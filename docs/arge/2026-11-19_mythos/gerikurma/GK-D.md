@@ -367,3 +367,27 @@ Ek ön kaydın beklentileri: **E1 tuttu** (P(c) (a)'da 3 855 / 3 855, (b)'de 2 7
 - `scripts/measurement/mutation_specs_gk_d.json`: **34 mutant, 34 / 34 öldü** (son kod; 19:55). Başka paketin mutasyon tanımı: bu paket var olan hiçbir ürün dosyasına dokunmadı; yeniden koşulacak eski tanım yok.
 - Son kodun sha256'sı: `karsilastir_komut.py` `0dead860b5138bf4d4b30e78e2d7fbe164e3034158a8f88e77413c3383220b25`; `cift_kumesi.py` `95b230e2f040663ec399a51fc2b049f248f8a2bade95fec180aa15f5d7cf951b`; `mutasyon_c.py` `1fbfdd30…75ac78` (dondurmadan beri aynı); `k1_olc.py` `7954a034…5c196d` (dondurmadan beri aynı).
 - Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/GKD/` — 2,1 GB; özet `ozet/` 2,9 MB (22 dosya: bütün ölçüm JSON'ları sürüm sürüm, küme kayıtları, A kümesi, `kor_nokta.json`). Kaynak kopyaları, nesne dosyaları ve mutant dizinleri (`kucuk/`, `tam/`, `ek/`, `aday*/`) ara üründür. Depoya üçüncü taraf kaynağı, nesne dosyası, ikili ya da ad listesi girmedi (yalnız sayı ve sha256).
+
+## Tam takım (20:08 – 20:19; bir kez, sonda)
+
+- Taban (`DURUM.md`; birleşik main `e1f8d2c4`): 11 614 geçti / 28 atlandı / 0 kaldı. Bu dalda beklenen: 11 614 + 83 = 11 697.
+- **Sonuç: 11 697 geçti / 28 atlandı / 0 kaldı** (152 seçim dışı; 627 sn; `uptime` 20:19 yük 6,84 / 5,65 / 6,02; yük altında). Komut: `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`. Çıktı `GKD/tam_takim.log`.
+- Geçici bağlar (`vendor`, `scripts/node_modules`, `sigs`, `sigs_macos_system.json`, `signatures.lmdb`, üç `signatures_homebrew*.json`) koşudan önce kuruldu, commit'lenmedi, koşudan sonra kaldırıldı; `git status` temiz.
+- Tam takımdan sonra (20:20) son commit'teki kodla: K1 testleri 83 / 83, mutasyon 34 / 34, `karsilastir_komut.py` sha256 aynı.
+
+## Kapanış (20:21)
+
+**İlk satır (gerçek sayı):** sınama programlarında (sqlite3, redis) N1 üstünde `bayt_eş` / `komut_eş` kabulü **0 / 740** (Wilson üst %0,52; kör noktasız ek kümede 0 / 742), N2 üstünde **0 / 218** (üst %1,73) — son karşılaştırıcıyla; dondurulmuş karşılaştırıcı aynı kümelerde 0 / 740 ölçtü ama ayıklamanın attığı 5 mutantı kabul ederdi. A kümesinde K1'den `geçti` alan işlev: **mac/tmux 254 / 546 derlenebilen / 2 821 işlev; Debian'ın 7 ikilisi 184 / 1 085 / 7 495** (`bayt_eş` = `komut_eş`).
+
+Doğrulanmayan / kalan (hepsi yukarıda ayrıntılı):
+
+- Dondurmadan sonra karşılaştırıcı üç kez değişti (hüküm 6: sınama sayıları "dondurulmuş" ve "dondurma sonrası" diye ayrı yazıldı). Son kodun sınama programlarındaki sayısı, dondurulmuş kümelerin yeniden ölçümü ve dondurmadan sonra kurulan ek kümedir; "kural dondurulduktan sonra hiç görülmemiş programda tek ölçüm" koşulunu yalnız dondurulmuş kodun ölçümü sağlar.
+- ELF'te etiketli hata oranı ve GCC profili: ölçülmedi. Bağlı ikilide ayrılmış parçanın karşılaştırılması: yazılmadı (`hükümsüz`).
+- `sandbox-exec` yazma kısıtının fiilen uygulandığı: doğrulanmadı.
+- libzstd ek kümeye alınmadı; sqlite3 ve redis 60'ar dosyalık alt kümeyle ölçüldü.
+- Karşılaştırıcının kabul yollarının bağımsız bir gözle yeniden okunması: yapılmadı (öneri).
+- Ana oturuma karar: K4 / K5 kapatılsın mı (ölçülen kazanç 0; bulunan kusurlardan biri buradaydı); A-43 Ç-1'deki "`bayt_eş` yapım gereği yanlış kabulsüzdür" cümlesine "işlevin ayrılmış parçaları dahil karşılaştırılıyorsa" kaydı.
+
+Commit'ler (bu dal, `e1f8d2c4`'ten sonra; sırayla): `52fd24f7` ilk sürüm · `cadfde56` küçük sınama ön kaydı · `08e1d49f` atlama çizelgesi etiketi · `30b97f3b` tur 2 ön kaydı · `2d310fd9` testler + mutasyon · `e34e4b77` küme betiği seçenekleri · `164e1920` tam küme ön kaydı · `72f8c03c` A kümesi kipi · `a530b548` belge · `58300b2c` bağlı ikili eşleme + ölçüm hızı · **`06b41927` dondurma** · `9dbe3840` düzeltme 1 · `bd27b2ac` düzeltme 2 · `213efbeb` düzeltme 3 · `215e652d` ek ön kayıt · `dda62e06`, `d9574a08` belge · bu kapanış commit'i.
+
+## PAKET BİTTİ
