@@ -40,4 +40,9 @@ Süre: her koşu 1–4 sn (yük 6,8–7,0). Beklenti tuttu → büyük ölçüme
 
 `GKA/kos_h1.sh`: dondurulmuş kopya `GKA/arac/gk_derlenebilirlik.py` (sha256 depodakiyle aynı: `180069b7…`; mutasyon koşusu depodaki dosyayı değiştirdiğinde ölçüm etkilenmesin diye). Sıra: önsöz 9 çıktı (ana + hedef) → ürün S8 8 çıktı (ana + hedef) → ürün Ollama örneklemi 1 000 (ana + hedef) → nesne kipi önsöz 9 çıktı (hedef) → `s8_taban_ed28e36b` önsöz (ana + hedef) ve ürün (ana). TAHMİN bitiş 14:15–14:30 (yük altında; GK-0'nun ölçümü ürün S8 ≈ 17 dk, Ollama örneklemi ≈ 8 dk sürmüştü, burada iki üçlü).
 
+## Kalem 7: testler ve mutasyon (commit `32b564cf`)
+
+- `tests/test_gk_derlenebilirlik.py`: 43 test, 8,9 sn (yük altında). Çekirdeğin GK-0 betiğiyle aynılığı (önsöz metni, bayraklar, sınıf ve ad ailesi kalıpları, işlev sezgiselinin `c_project_builder.py` üstünde aynı çıktısı, örneklem karıştırması); 15 yapay C dosyası (her hata sınıfına bir örnek + başlıktan gelen hata + geçen dosya); G kipi; B0; hedef üçlüsü ve `-ffreestanding`; hedef bilinmiyorsa sayı yok; nesne kipi + `nm` simge denetimi (ELF ve Mach-O); salt okunur kılınmış kopyada koşu (sha256 önce = sonra); taban + `karsilastir` çıkış kodları 0 / 1 / 2 / 3; derleyici yokken 3 ve özet yazılmaz; gerçek cat çıktısında GK-0'nun 24 Kasım kayıtlarıyla dosya dosya eşitlik (ürün + önsöz; kök yoksa atlanır). clang yoksa derleyici isteyen testler `derleyici yok` gerekçesiyle atlanır.
+- `scripts/measurement/mutation_specs_gk_a.json`: 13 mutant, **13 öldü**, 0 sağ, 0 hata (`GKA/mutasyon.log`); `git diff` temiz, araç sha256 değişmedi. Bu paket var olan ürün dosyasına dokunmadığı için eski mutasyon tanımı yeniden koşulmadı.
+
 Sıra notu: gönderimdeki sıra "araç + testler + mutasyon → H1". Süre yüzünden H1 koşusu testlerle eşzamanlı başlatıldı; koşu dondurulmuş araçla ve K0'dan sonra. Testler araçta sayıyı değiştiren bir kusur bulursa H1 yeniden koşulur ve burada yazılır.
