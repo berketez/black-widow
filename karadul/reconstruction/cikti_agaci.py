@@ -36,9 +36,16 @@ from karadul.core.naming_labels import (
     LABEL_CERTAIN,
     LABEL_METADATA,
     LABEL_VERIFIED,
+    METADATA_CHANNEL_FIELD,
+    ORIGINAL_NAME_FIELD,
+    SOURCE_C_NAMER,
     SOURCE_GO_PCLNTAB,
+    SOURCE_METADATA,
     SOURCE_OBJC_METHOD,
     SOURCE_SWIFT_TYPE,
+    provenance_channel,
+    provenance_confidence,
+    provenance_label,
 )
 from karadul.core.tembel_secim import GO_SINIF_ESLEME, SECIM_BILINMIYOR
 from karadul.pipeline.steps._feedback_naming_candidates import c_identifier
@@ -654,3 +661,27 @@ def ad_haritasi_kayitlari(mappings: Mapping[str, Any]) -> dict[int, AdKaydi]:
         if adres is not None:
             kayitlar[adres] = ad_haritasi_kaydi(kayit)
     return kayitlar
+
+
+def c_namer_kaydi(yeni_ad: str, koken: Mapping[str, Any] | None) -> AdKaydi:
+    """c_namer'ın genel ad haritası satırı (``global[anahtar] = yeni_ad``) + aynı dizindeki köken
+    kaydının ``global[anahtar]`` kaydı → ``AdKaydi`` (ÇA-B'nin girdisi; ``output_formatter``'ın
+    ad haritası kuralıyla aynı: köken kaydındaki ad haritadakiyle aynı değilse güven bilinmez)."""
+    if not isinstance(koken, Mapping) or koken.get("new_name") != yeni_ad:
+        koken = None
+    return AdKaydi(ad=yeni_ad, etiket=provenance_label(koken), guven=provenance_confidence(koken),
+                   kaynak=SOURCE_C_NAMER, kanal=provenance_channel(koken))
+
+
+def karar_kaydi(anahtar: str, karar: Mapping[str, Any]) -> AdKaydi | None:
+    """Birleştiricinin kararı (``name_merger.decisions[anahtar]``) → ``AdKaydi``; yalnız koda giden
+    (``applied_name`` dolu ve anahtardan farklı) ``üst veriden`` kararı, değilse ``None``. Adres
+    kararın ``adres`` alanındadır (``adres_coz``)."""
+    if karar.get("label") != LABEL_METADATA:
+        return None
+    uygulanan = karar.get("applied_name")
+    if not isinstance(uygulanan, str) or not uygulanan or uygulanan == anahtar:
+        return None
+    return AdKaydi(ad=uygulanan, etiket=LABEL_METADATA, guven=provenance_confidence(karar),
+                   kaynak=_metin(karar.get(METADATA_CHANNEL_FIELD)) or SOURCE_METADATA,
+                   kanal=provenance_channel(karar), ozgun_ad=_metin(karar.get(ORIGINAL_NAME_FIELD)))

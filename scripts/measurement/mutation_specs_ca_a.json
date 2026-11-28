@@ -162,6 +162,42 @@
    "find": "KATEGORI_ONEKI = \"cat-\"",
    "replace": "KATEGORI_ONEKI = \"kat_\" + \"\"",
    "expect": "killed"
+  },
+  {
+   "id": "caa_c_namer_ad_esligi",
+   "desc": "köken kaydındaki ad farklıyken güven taşınır",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestKokenUyarlayici::test_c_namer_kaydi_koken_adi_farkliysa_guven_yok",
+   "find": "if not isinstance(koken, Mapping) or koken.get(\"new_name\") != yeni_ad:",
+   "replace": "if not isinstance(koken, Mapping):",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_karar_etiketi",
+   "desc": "üst veriden olmayan karar da girer",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestKokenUyarlayici::test_karar_kaydi_yalniz_koda_giden_ust_veri",
+   "find": "    if karar.get(\"label\") != LABEL_METADATA:\n        return None\n",
+   "replace": "    pass\n",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_olc_kaynak_adi",
+   "desc": "kuru_agac'ın 'eski' adı eşlenmez (kıyas yalancı fark verir)",
+   "module": "scripts/measurement/agac_olc.py",
+   "test": "tests/test_ca_a_yol.py::TestAgacOlc::test_kiyas_ortak_alanlari_karsilastirir",
+   "find": "KURU_KAYNAK_ADI = {\"eski\": ca.KAYNAK_KUME}",
+   "replace": "KURU_KAYNAK_ADI = {}",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_olc_adressiz",
+   "desc": "adres başlığı taşımayan dosya sayılmaz",
+   "module": "scripts/measurement/agac_olc.py",
+   "test": "tests/test_ca_a_yol.py::TestAgacOlc::test_yapay_kosu_sayimi_ve_salt_okur",
+   "find": "            adressiz += 1\n",
+   "replace": "            pass\n",
+   "expect": "killed"
   }
  ]
 }

@@ -564,3 +564,137 @@ class TestSaflik:
             if yol.name == "cikti_agaci.py":
                 continue
             assert "cikti_agaci" not in yol.read_text(encoding="utf-8", errors="replace"), yol
+
+
+class TestKokenUyarlayici:
+    def test_c_namer_kaydi_koken_adi_ayniysa_guven_tasinir(self):
+        koken = {"new_name": "cmd_find", "label": "kesin", "confidence": 0.916, "strategy": "ks1",
+                 "ks1": {"satirlar": ["func_kalibi"]}}
+        k = ca.c_namer_kaydi("cmd_find", koken)
+        assert (k.ad, k.etiket, k.guven, k.kaynak, k.kanal) == (
+            "cmd_find", "kesin", 0.916, "c_namer", "ks1:func_kalibi")
+        assert ca.uygun(k)
+
+    def test_c_namer_kaydi_koken_adi_farkliysa_guven_yok(self):
+        k = ca.c_namer_kaydi("cmd_find", {"new_name": "baska", "label": "kesin", "confidence": 0.99})
+        assert (k.etiket, k.guven) == ("doğrulanmadı", None) and not ca.uygun(k)
+        assert ca.c_namer_kaydi("x", None).etiket == "doğrulanmadı"
+
+    def test_karar_kaydi_yalniz_koda_giden_ust_veri(self):
+        karar = {"label": "üst veriden", "applied_name": "runtime_x", "confidence": 0.9999,
+                 "ust_veri_kanali": "go_pclntab", "ozgun_ad": "runtime.x", "adres": "0x10"}
+        k = ca.karar_kaydi("FUN_10", karar)
+        assert k == AdKaydi("runtime_x", "üst veriden", 0.9999, "go_pclntab",
+                            "ust_veri:go_pclntab", "runtime.x")
+        assert ca.karar_kaydi("FUN_10", dict(karar, label="kesin")) is None
+        assert ca.karar_kaydi("runtime_x", karar) is None              # anahtarla aynı ad
+        assert ca.karar_kaydi("FUN_10", dict(karar, applied_name="")) is None
+
+
+# --- Ölçüm betiği (salt okur) --------------------------------------------------------------------
+
+def _yapay_kosu(kok: Path) -> Path:
+    """Yapay koşu kökü: out/src/src ağacı, out/naming_map.json, ws köken kaydı ve go_functions."""
+    src = kok / "out" / "src" / "src"
+    (src / "subsystem_misc").mkdir(parents=True)
+    (src / "import_thunks").mkdir()
+    dosyalar = {
+        "main.c": ["10"], "import_thunks/import_thunks.c": ["20", "21"],
+        "subsystem_misc/FUN_30.c": ["30"], "subsystem_misc/FUN_40.c": ["40"],
+        "subsystem_misc/FUN_50.c": ["50"], "subsystem_misc/FUN_60.c": ["60"],
+        "subsystem_misc/thunks_and_stubs.c": ["70", "71"],
+    }
+    for yol, adresler in dosyalar.items():
+        (src / yol).write_text("".join(f"// Address: {a}\nint f{a}(void) {{ return 0; }}\n"
+                                       for a in adresler), encoding="utf-8")
+    (src / "subsystem_misc" / "adressiz.c").write_text("int g;\n", encoding="utf-8")
+    mappings = {
+        "FUN_30": {"new_name": "runtime_x", "source": "go_pclntab", "confidence": 0.9999,
+                   "label": "üst veriden", "channel": "ust_veri:go_pclntab",
+                   "ozgun_ad": "runtime.x", "address": "0x30"},
+        "FUN_40": {"new_name": "time_NewTimer", "source": "go_pclntab", "confidence": 0.9999,
+                   "label": "üst veriden", "ozgun_ad": "time.NewTimer", "address": "0x40"},
+        "FUN_50": {"new_name": "time_newTimer", "source": "go_pclntab", "confidence": 0.9999,
+                   "label": "üst veriden", "ozgun_ad": "time.newTimer", "address": "0x50"},
+        "FUN_60": {"new_name": "foo", "source": "c_namer", "confidence": 0.8,
+                   "label": "doğrulanmadı"},
+    }
+    (kok / "out" / "naming_map.json").write_text(json.dumps({"mappings": mappings}),
+                                                 encoding="utf-8")
+    rec = kok / "ws" / "workspaces" / "p" / "1" / "reconstructed" / "src"
+    rec.mkdir(parents=True)
+    (rec / "naming_map.json").write_text(json.dumps({"global": {"FUN_60": "foo"}}),
+                                         encoding="utf-8")
+    kararlar = {k: {"label": "üst veriden", "applied_name": v["new_name"], "confidence": 0.9999,
+                    "ust_veri_kanali": "go_pclntab", "ozgun_ad": v["ozgun_ad"],
+                    "adres": v["address"]}
+                for k, v in mappings.items() if v["source"] == "go_pclntab"}
+    (rec / "naming_provenance.json").write_text(json.dumps({
+        "global": {"FUN_60": {"new_name": "foo", "label": "doğrulanmadı", "confidence": 0.8}},
+        "name_merger": {"decisions": kararlar}}), encoding="utf-8")
+    statik = kok / "ws" / "workspaces" / "p" / "1" / "static"
+    statik.mkdir(parents=True)
+    (statik / "go_functions.json").write_text(json.dumps({
+        "buildinfo": {"mod": "example.com/app"},
+        "fonksiyonlar": [{"giris": "0x30", "ad": "runtime.x", "dosya": "runtime/x.go",
+                          "baslangic_satiri": 7}]}), encoding="utf-8")
+    return kok
+
+
+class TestAgacOlc:
+    @pytest.fixture()
+    def agac_olc(self):
+        sys.path.insert(0, str(KOK / "scripts" / "measurement"))
+        try:
+            import agac_olc as modul
+        finally:
+            sys.path.pop(0)
+        return modul
+
+    def test_yapay_kosu_sayimi_ve_salt_okur(self, tmp_path, agac_olc):
+        kosu = _yapay_kosu(tmp_path / "kosu")
+        once = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in kosu.rglob("*") if p.is_file()}
+        cikti = tmp_path / "cikti"
+        assert agac_olc.main(["--kosu", f"yapay={kosu}", "--cikti", str(cikti), "--dizin-yaz",
+                              "--koken"]) == 0
+        sonra = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in kosu.rglob("*") if p.is_file()}
+        assert once == sonra                                   # koşu köküne yazılmadı
+        s = json.loads((cikti / "agac_olc.json").read_text(encoding="utf-8"))["kosular"]["yapay"]
+        assert (s["fonksiyon"], s["adres_basliksiz_dosya"], s["uygun_kayit"]) == (9, 1, 3)
+        assert s["yolu_degisen_fonksiyon"] == 3 and s["ana_modul_var"]
+        assert (s["cakisma"]["grup"], s["cakisma"]["uye"]) == (1, 2)
+        assert s["yol_kaynagi"] == {"giris": 1, "go_paket": 3, "kume": 3, "taslak": 2}
+        assert s["koken_kiyasi"]["yolu_farkli_fonksiyon"] == 0
+        assert s["koken_kiyasi"]["uygun_kayit"] == 3
+        assert s["koken_kiyasi"]["yalniz_ad_haritasinda_uygun"] == 0
+        dizin = json.loads((cikti / "indeks" / "yapay.function_index.json").read_text(
+            encoding="utf-8"))
+        f30 = next(f for f in dizin["fonksiyonlar"] if f["adres"] == "30")
+        assert f30["dosya"] == "src/go/standart/runtime/x.c"
+        assert (f30["kaynak_dosya"], f30["satir"]) == ("runtime/x.go", 7)
+
+    def test_karistirma_dizini_degistirmez(self, tmp_path, agac_olc):
+        kosu = _yapay_kosu(tmp_path / "kosu")
+        for ek, arg in (("a", []), ("b", ["--karistir", "3"])):
+            agac_olc.main(["--kosu", f"yapay={kosu}", "--cikti", str(tmp_path / ek),
+                           "--dizin-yaz", *arg])
+        a = (tmp_path / "a" / "indeks" / "yapay.function_index.json").read_bytes()
+        b = (tmp_path / "b" / "indeks_karisik3" / "yapay.function_index.json").read_bytes()
+        assert a == b
+
+    def test_kiyas_ortak_alanlari_karsilastirir(self, tmp_path, agac_olc):
+        kosu = _yapay_kosu(tmp_path / "kosu")
+        agac_olc.main(["--kosu", f"yapay={kosu}", "--cikti", str(tmp_path / "a")])
+        bizim = json.loads((tmp_path / "a" / "agac_olc.json").read_text(encoding="utf-8"))["kosular"]
+        kuru = json.loads(json.dumps(bizim))
+        kuru["yapay"]["yol_kaynagi"] = {("eski" if k == "kume" else k): v
+                                        for k, v in kuru["yapay"]["yol_kaynagi"].items()}
+        assert agac_olc.kiyasla(bizim, kuru)["fark"] == []
+        kuru["yapay"]["yeni"]["dizin"] += 1
+        assert [f["alan"] for f in agac_olc.kiyasla(bizim, kuru)["fark"]] == ["yeni.dizin"]
+
+    def test_eksik_kosu_olculmedi_yazilir(self, tmp_path, agac_olc):
+        assert agac_olc.main(["--kosu", f"yok={tmp_path / 'yok'}", "--cikti",
+                              str(tmp_path / "c")]) == 0
+        s = json.loads((tmp_path / "c" / "agac_olc.json").read_text(encoding="utf-8"))["kosular"]
+        assert "olculmedi" in s["yok"]
