@@ -1,0 +1,133 @@
+{
+  "_comment": "GK-B (types.h onarımı) mutasyon koruması. Her mutant bir onarımı bozar; ilgili test KIRMIZI olmalı. Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_b.json",
+  "mutants": [
+    {
+      "id": "gkb_enum_cakisan_oneklenmez",
+      "desc": "Enumlar arası çakışan sabit adı öneklenmez (VAL_0 iki enumda: yeniden tanım)",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_enum_cakisan_sabit_her_enumda_oneklenir_deger_korunur",
+      "find": "            if seen[name] > 1 or name in reserved or name in _C_RESERVED_WORDS:\n",
+      "replace": "            if name in reserved or name in _C_RESERVED_WORDS:\n"
+    },
+    {
+      "id": "gkb_eksi_isareti_cevrilmez",
+      "desc": "Eksi değerden üretilen ad (VAL_-3) M ile değil _ ile çevrilir: değer bilgisi addan düşer",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_c_identifier",
+      "find": "    text = (name or \"\").replace(\"-\", \"M\")\n",
+      "replace": "    text = (name or \"\")\n"
+    },
+    {
+      "id": "gkb_tanimsiz_tip_int",
+      "desc": "Tanımı dökümde olmayan tip int ile doldurulur (uydurma)",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_tanimsiz_tip_int_ile_doldurulmaz_boyut_korunur",
+      "find": "        return f\"    undefined{size} {name};  {tail} /* {why}: {raw} */\"\n",
+      "replace": "        return f\"    int {name};  {tail} /* {why}: {raw} */\"\n"
+    },
+    {
+      "id": "gkb_kategori_yolu_kalir",
+      "desc": "Ghidra'nın tip kategorisi yolu (/wchar.h/_union_27) atılmaz",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_gosterimler_cozulmus_adla_yazilir",
+      "find": "    return name.rsplit(\"/\", 1)[-1] if name.startswith(\"/\") else name\n",
+      "replace": "    return name\n"
+    },
+    {
+      "id": "gkb_typedef_gosterimi_kalir",
+      "desc": "Ghidra'nın typedef gösterimi (typedef __off_t long) çözülmez",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_gosterimler_cozulmus_adla_yazilir",
+      "find": "    if text.startswith(\"typedef \"):\n",
+      "replace": "    if text.startswith(\"typedef  \"):\n"
+    },
+    {
+      "id": "gkb_sira_yok",
+      "desc": "Typedef / yapı tanımları bağımlılık sırasına konmaz (değerle içerilen yapı sonra tanımlanır)",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_birlik_ve_tanim_sirasi",
+      "find": "            if deps.get(node, set()) <= done:\n",
+      "replace": "            if True or deps.get(node, set()) <= done:\n"
+    },
+    {
+      "id": "gkb_birlik_struct_yazilir",
+      "desc": "Dökümde union olan tip struct yazılır (yerleşim yanlış)",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_birlik_ve_tanim_sirasi",
+      "find": "        if s[\"dump\"] is not None and s[\"dump\"].get(\"kind\") == \"union\":\n",
+      "replace": "        if s[\"dump\"] is not None and s[\"dump\"].get(\"kind\") == \"unionx\":\n"
+    },
+    {
+      "id": "gkb_kendine_dayanan_typedef",
+      "desc": "Kendine dayanan typedef (__compar_fn_t -> __compar_fn_t *) yazılır",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_tanimsiz_tip_int_ile_doldurulmaz_boyut_korunur",
+      "find": "            if ref.base == name or not known(ref.base):\n",
+      "replace": "            if not known(ref.base):\n"
+    },
+    {
+      "id": "gkb_vtable_yinelenen_uye",
+      "desc": "Vtable'da aynı ofset iki kez: üye adı yinelenir (duplicate member)",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_yinelenen_vtable_uyesi_ve_desen_yapisi_korunur",
+      "find": "                    member = _unique_member(m.group(\"name\"), vt_used, st)\n",
+      "replace": "                    member = m.group(\"name\")\n"
+    },
+    {
+      "id": "gkb_string_dizisi_yok",
+      "desc": "Ghidra string üyesi char[N] olarak yazılmaz (tanımsız tip sayılır)",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_gosterimler_cozulmus_adla_yazilir",
+      "find": "    if not pointers and base in _GHIDRA_STRING_WORDS and size > 0 and not dims:\n",
+      "replace": "    if False:\n"
+    },
+    {
+      "id": "gkb_yazici_enum_onarimi_yok",
+      "desc": "CTypeRecoverer yazıcısı enum sabitlerini olduğu gibi yazar (çakışan / geçersiz ad)",
+      "module": "karadul/reconstruction/c_type_recoverer.py",
+      "test": "tests/test_gk_b_types_h.py::test_ctyperecoverer_yazicisi_tekil_enum_sabiti_yazar",
+      "find": "            renamed, _stats = c_enum_constant_names(\n                ordered, reserved=frozenset(s.name for s in structs))\n",
+      "replace": "            renamed, _stats = [items for _n, items in ordered], {}\n"
+    },
+    {
+      "id": "gkb_sistem_basligi_geri",
+      "desc": "types.h yine barındırılan sistem başlığını içerir (SDK çakışması)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_barindirilan_sistem_basligi_yok",
+      "find": "            *FREESTANDING_PRELUDE_LINES,\n            *GHIDRA_TYPEDEF_LINES,\n            *pointer_lines,\n        ]\n",
+      "replace": "            \"#include <stdint.h>\",\n            *FREESTANDING_PRELUDE_LINES,\n            *GHIDRA_TYPEDEF_LINES,\n            *pointer_lines,\n        ]\n"
+    },
+    {
+      "id": "gkb_temel_tip_eksik",
+      "desc": "Ghidra temel tip adı (dword) tanımlanmaz",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_ghidra_temel_tip_adlari_tanimli",
+      "find": "    \"typedef uint32_t  dword;\",\n",
+      "replace": "    \"\",\n"
+    },
+    {
+      "id": "gkb_hedef_uclusu_yok",
+      "desc": "Derleme dosyaları hedef üçlüsünü yazmaz",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_derleme_dosyalari_hedef_ve_freestanding_yazar",
+      "find": "    flags = [f\"--target={triple}\"] if triple else []\n",
+      "replace": "    flags = []\n"
+    },
+    {
+      "id": "gkb_freestanding_yok",
+      "desc": "Derleme dosyaları -ffreestanding yazmaz",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_program_bilgisi_yoksa_ucluyu_uydurmaz",
+      "find": "    return [*flags, \"-ffreestanding\", \"-std=c11\", \"-w\", \"-Iinclude\"]\n",
+      "replace": "    return [*flags, \"-std=c11\", \"-w\", \"-Iinclude\"]\n"
+    },
+    {
+      "id": "gkb_onarim_cagrilmaz",
+      "desc": "_build_types_h kurtarılan metni onarmadan ekler (eski davranış)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_dokum_yoksa_metin_yine_onarilir",
+      "find": "            content, self.types_h_stats = repair_types_header(\n                content, ghidra_types, predeclared, ghidra_words)\n",
+      "replace": "            self.types_h_stats = None\n"
+    }
+  ]
+}
