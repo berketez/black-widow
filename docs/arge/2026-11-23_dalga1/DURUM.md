@@ -420,3 +420,20 @@ Berke (12:3x): "biz devam edelim kaldığımız yerden, aynı anda 3 ajan gönde
 - `dogrulama-d1` `31032e79`'da, `dogrulama-d2` `abcedcfd`'de (ikisi de ayrık HEAD, temiz).
 - **GK-A bitti (14:02; dal `worktree-agent-a7ca15b7c981d156c`, son commit `b892d5a7`, `## PAKET BİTTİ` yazılı); main'de DEĞİL, doğrulanmadı** (Berke doğrulama koşusunu durdurdu; dönünce). Ajanın bildirdiği: H1 tuttu (§1.2 90 / 90, §1.3 100 / 100 hücre; 28 413 / 28 413 dosya kaydı aynı; Ollama örneklemi aynı), H2 tuttu (hedef üçlüsünde 7 / 7 ELF çıktısında SDK çakışması 0), H3 tuttu (S8 8 / 8 birebir; Ollama 13 554 ↔ 13 553, nedeni ayrılmadı), H4 13 / 13; Y1 (iki S8 tabanı bütün sayılarda aynı), Y2 (nesne kipi 1 729 / 1 729 simge tanımlı), Y3 (salt okunur kopya değişmedi); 43 test; tam takım 11 545 / 28 / 0. Taban `GKA/ozet/gk_taban.json` (45 ölçüm, sha256 `0f9c5134…`); kapı komutu ve çıkış kodları `GK-A.md`'de (tam takıma bağlanmadı). Notu: hedef üçlüsünde `types.h` bugün SDK'dan kazara gelen adları kendisi tanımlamalı (başlıkta `bilinmeyen_tip_adi` +45 532; GK-B'den ÖNCEKİ çıktıda ölçüldü, GK-B sonrası yeniden bakılmalı); `report.json`'da yapılandırılmış mimari alanı yok (GK-I'ye öneri). Koşu kökü 2,1 GB (`ozet/` 4,3 MB).
 - Çalışan ajan, koşu ve bekçi yok (14:03).
+
+
+### Akşam dilimi (18:42 – ) — Berke döndü: "kaldığımız yerden devam"; "bu 3 ajan bitince normal kapanış"
+
+- **Durum doğrulaması (18:42):** main `7ea763f0`, ağaç temiz; çalışan süreç yok; yük 5,5; boş alan 179,6 GB (kullanılan 787,7 GB).
+- **GK-A main'de (`e1f8d2c4`; 14 commit, yalnız 5 yeni dosya).** Bağımsız doğrulama (`dogrulama-d1`, dal `b892d5a7`; `ANA/dogrulama/gka`): 43 test; mutasyon 13 / 13; yeni araçla S8'in 8 çıktısı önsöz kipinde yeniden ölçüldü: geçen K 5 / 32 / 8 / 69 / 57 / 164 / 243 / 299 (toplam 877), G 39 / 108 / 19 / 290 / 186 / 477 / 1 027 / 1 754 — tasarım §1.3 tablosuyla çıktı çıktı aynı. Ürün kipi kolu (beklenen 0) 18:5x'te hâlâ koşuyordu; sonucu aşağıya yazılır. Ana oturumun hatası: cherry-pick komutu aynı satırda iki kez çağrıldı, ikincisi boş commit'te durdu; `git cherry-pick --abort` ile kapatıldı (main `e1f8d2c4`, 14 commit, ağaç temiz).
+- **Birleşik main `e1f8d2c4` tam takımı 18:46'da başladı** (`dogrulama-d2`; çıktı `ANA/dogrulama/tam_takim_e1f8d2c4.txt`); beklenen 11 614 geçti / 28 atlandı / 0 kaldı. **Sonuç buraya yazılacak; ajanlar tam takımdan önce bu satırı okur.**
+- **İkinci dilim 3 ajan (18:46–18:50 gönderildi; `ORTAK_D1.md` §9):**
+
+| Paket | Ajan | Model | Durum | Not |
+|---|---|---|---|---|
+| CAA | a813ddc14d7a0070f | Opus | çalışıyor | çıktı ağacının saf çekirdeği; sert son 21:30 |
+| GKC2 | af24e2ff3619200fb | Opus | çalışıyor | ürün kipinde birleşik ölçüm (onarılmış `types.h` + birim önsözü) + tip kümesi; sert son 21:30; metni bu dilimde yazıldı (`gonderim/GKC2.md`) |
+| GKD | ac14c086360dd8a20 | Mythos | çalışıyor | etiketli çift kümesi + K1; küçük sınamayla başlar; sert son 22:00 |
+
+- **Gönderim hatası (ana oturumun):** GK-D ilk seferde `developer` türüyle gönderildi; o tür Opus'a bağlı (kayıtta `claude-opus-5-5`), etiket "[Mythos]" yanlıştı. İki dakika içinde durduruldu (commit ve koşu kökü bırakmadı; boş worktree `agent-ad886eaf120aea872`) ve `general-purpose` türüyle, model verilmeden yeniden gönderildi (kayıtta `claude-mythos-5-2`). Mythos ajanı = `general-purpose` + model parametresiz (ana oturumun modelini alır).
+- Bekçi kuruldu (GK-D için beklenen model Mythos).
