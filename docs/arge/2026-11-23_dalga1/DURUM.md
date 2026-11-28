@@ -437,3 +437,44 @@ Berke (12:3x): "biz devam edelim kaldığımız yerden, aynı anda 3 ajan gönde
 
 - **Gönderim hatası (ana oturumun):** GK-D ilk seferde `developer` türüyle gönderildi; o tür Opus'a bağlı (kayıtta `claude-opus-5-5`), etiket "[Mythos]" yanlıştı. İki dakika içinde durduruldu (commit ve koşu kökü bırakmadı; boş worktree `agent-ad886eaf120aea872`) ve `general-purpose` türüyle, model verilmeden yeniden gönderildi (kayıtta `claude-mythos-5-2`). Mythos ajanı = `general-purpose` + model parametresiz (ana oturumun modelini alır).
 - Bekçi kuruldu (GK-D için beklenen model Mythos).
+
+
+## 28 Kasım kapanışı (20:3x)
+
+Berke (13:2x): "bu 3 ajan bitince duralım"; (18:4x, dönüşte): "kaldığımız yerden devam"; "bu 3 ajan bitince normal kapanış".
+
+- **Bugün main'e girenler** (6 paket; 5 Opus + 1 Mythos ajan; hiçbiri takılmadı, hepsi sert sondan önce bitti; her biri ana oturumca test + mutasyon + sayı yeniden üretimiyle doğrulandı): **GK-B** (`types.h` onarımı), **GK-C** (birim önsözü: bildirim üretimi), **GK-A** (derlenebilirlik ölçüm aracı + taban), **ÇA-A** (çıktı ağacının saf çekirdeği), **GK-C2** (ürün kipinde birleşik ölçüm + tip kümesi), **GK-D** (etiketli çift kümesi + K1 karşılaştırıcısı). Ürün davranışını değiştiren yalnız GK-B; öbür beşi yeni dosya, ürüne bağlı değil.
+- **Birleşik main `00e5eb5e` tam takımı (ürün kodu ve testler bu commit'te; sonrası yalnız belge): 11 788 geçti / 28 atlandı / 0 kaldı (672 sn, yük altında; `dogrulama-d2`; çıktı `ANA/dogrulama/tam_takim_00e5eb5e.txt`).** Beklenenle aynı: 11 502 + 33 (GK-B) + 36 (GK-C) + 43 (GK-A) + 66 (ÇA-A) + 25 (GK-C2) + 83 (GK-D). Atlanan 28, öğlenkiyle aynı küme. Ara denetim: `e1f8d2c4`'te 11 614 / 28 / 0.
+- **Geri kurma hattının bugünkü sayıları (S8 = 8 ikili, 7 127 dosya; Ollama 13 159 dosya; hepsi ana oturumca yeniden ölçüldü):**
+  - Ürün bugün: tek başına derlenen dosya S8 **877 (%12,3)**, Ollama **887 (%6,7)**; 27 Kasım'da ikisi de 0'dı. `types.h` 119 / 119 ikilide tek başına derleniyor.
+  - Bildirimler ürüne bağlanınca beklenen (GK-C2): S8 **1 705 (%23,9)**, Ollama **1 106 (%8,4)**.
+  - "Aynı davranış"ın ilk kanıt türü (K1, bayt eşitliği) gerçek adaylarda: mac/tmux 254 işlev (bütün işlevlerin %9,0'ı), Debian'ın 7 ikilisi 184 işlev (%2,5); Debian'da 9 komut ve üstünde 0 / 672.
+- **Kararlar:** A-43 (GK-0 tasarımı kabul; dört çekince), A-44 (ÇA-0 tasarımı kabul), A-45 (K1'in tek kanıtı `bayt_eş`; K4 / K5 etiket yazmaz; `bayt_eş` ancak işlevin ayrılmış parçaları dahil karşılaştırılırsa yanlış kabulsüz; etiketten önce bağımsız inceleme).
+- **Tutmayan ön kayıtlı hükümler (kayıtta):** GK-C H1 ve H2 (0 / 9; tasarımın kabul ölçütü karşılanmadı: kalan eksik bildirimin kaynağı yok); GK-D küçük sınama tur 1 S1 (499 / 500); GK-D'nin dondurulmuş karşılaştırıcısı ölçümün göremediği 5 mutantı kabul ederdi (5 / 745; düzeltildi, ek ön kayıtla yeniden ölçüldü); GK-D H4'ün dokuz maddesinden dördü (mac/tmux kapsamı beklenenden yüksek); ÇA-A'nın `kurucu_adi` yan tahmini (1 beklenirken 2).
+- **Ana oturumun hataları (hepsi düzeltildi, yukarıda yazılı):** S8 ve 119 yeniden oynatmasının aynı köke yazılması; cherry-pick komutunun iki kez çağrılması; GK-D'nin ilk seferde Opus'a bağlı türle gönderilmesi; iki doğrulama çıktısının girdi köküne / derleme kısıtının dışına yazdırılması.
+- **Push:** yapılmadı. Main origin'in 80 commit önünde; Berke'ye sorulur.
+
+**Öntanımda değişen ürün davranışı (bugün; yalnız GK-B):**
+1. `include/types.h`: hiçbir sistem başlığı içermiyor (bağımsız önsöz); Ghidra temel tip adları ve dökümdeki typedef'ler tanımlı; enum sabit adları enum adıyla önekli; tanımı dökümde olmayan tip uydurulmuyor (boyutu korunur, adı yorumda).
+2. `Makefile` / `CMakeLists.txt` / `compile_commands.json`: hedef üçlüsü + `-ffreestanding`; `CC = clang`.
+`.c` gövdeleri ve ad haritası değişmedi (9 / 9 çıktıda bayt eşit).
+
+**Berke'den beklenen cevap:** GK K-2 — P-code öykünmesi "hedef ikili çalıştırılmaz" kuralının dışında sayılır mı (önerim evet, beş koşulla; `gerikurma/GERI_KURMA_TASARIM.md` §3.3). GK-D'den sonra hattın en belirleyici kararı: K1 Linux ikililerinde yalnız en küçük işlevlerde tutuyor. Cevap gelmeden GK-E gönderilmez. K-3, K-5, K-7, K-8, ÇA K-2 soruldu (12:5x); itiraz gelmedi, öneriyle yürüyor.
+
+**Sonraki oturumun ilk işleri (sırayla):**
+1. **GK-E'den önce iki tasarım işi (ana oturum; Onuncu Adam turu burada):** (a) K-3 eşiğinin K2 için ölçüm zemini (eşdeğer mutantlar; `KAYNAK_TARAMASI.md` B-4); (b) K2'nin birimi "işlev + ayrılmış parçaları" ve çağrı sonrası bellek yenileme (A-43 Ç-2; `GK-D.md` "GK-E için notlar").
+2. **K1 karşılaştırıcısının bağımsız incelemesi** (A-45): `karsilastir_komut.py`'nin kabul yolları; ayrı paket ya da ana oturum.
+3. **Yazılacak gönderim metinleri:** ÇA-B (`c_project_builder.py` zincirinde sıra onda; önce ÇA-A'nın beş okuma kararı: `cikti/CA-A.md` "ÇA-B için notlar"); GK-G ya da GK-H'nin ön paketi (S8'de kalan en büyük sınıf `cagri_tip` %41,6: çağrı ↔ tanım imza tutarsızlığı); kitaplık imza tablosu (bilgisiz içe aktarım imzası: S8 4 766 çağrı çifti; ayrı ön kayıt); ÖL-3 (+ GK-C'nin veri simgesi tip dökümü önerisi); HZ-4c; PUV6d; MUTBAKIM-2 (+ `pb_baslik_dugum_sirasi`); GK-M (bildirimleri ürüne bağlama; K-5'e bağlı).
+4. **S8 tabanını GK-B sonrası ürünle yenile** (ürün ağacı `urun-e33c0a02` GK-B'den önceki; S8 satırları proje ağacını kıyaslamıyor ama taban ürünü eskidi).
+5. **GK-A'nın kapısını tabana bağla** (GK-B sonrası taban dosyası yeniden üretilmeli: `GKA/ozet/gk_taban.json` onarım öncesi çıktının tabanı).
+6. **Kaynak taramasının ikinci turu** (`KAYNAK_TARAMASI.md` §4: çeviri doğrulama ve ikili eşdeğerlik yazını aranmadı).
+
+**Kalan iş sayımı (ana oturumun; TAHMİN):** 27 Kasım'da yaklaşık 96 paket; bugün 5 bitti (GK-A, GK-B, GK-C, GK-D, ÇA-A); eklenenler: GK-C2 (bitti), kitaplık imza tablosu, K1 bağımsız incelemesi → yaklaşık 93 paket.
+
+**Duran ağaçlar ve koşu çıktıları (silme Berke'nin kalem kalem onayına bağlı; A-35):**
+- Bugünün 7 ajan worktree'si (altısının dalı main'e alındı; `agent-ad886eaf120aea872` boş: yanlış modelle açılıp durdurulan) + öncekiler; `dogrulama-d1` / `-d2` (ikisi de `00e5eb5e`'de, ayrık HEAD, temiz).
+- Ürün ağacı (bugün): `urun-e33c0a02`.
+- `~/karadul_olcum/runs/dalga1-2026-11-23/`: bugün eklenenler GKD 2,2 GB, GKA 2,1 GB, GKB 945 MB, GKC2 741 MB, GKC 328 MB, CAA 92 MB, `ANA/s8_taban_e33c0a02` 1,2 GB (yeni taban; silinmez), `ANA/dogrulama/{gkb,gkc,gka,caa}` ve `dogrulama/{gkc2,gkd}` (ana oturumun doğrulama koşuları), `GKD/ana_dogrulama_aday` (ana oturumun A kümesi koşusu). Her paketin `ozet/` dışı ara üründür.
+- Disk: kullanılan 780,0 GB (12:32) → 793,4 GB (20:29); boş 173,9 GB.
+
+Çalışan ajan, koşu ve Ghidra süreci yok; bekçi kapalı; kuyrukta bilet yok.
