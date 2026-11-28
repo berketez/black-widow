@@ -1,0 +1,553 @@
+"""GK-C: derleme birimi önsözü — birimin kullandığı işlev ve veri simgelerinin bildirimleri.
+
+Tasarım: ``docs/arge/2026-11-19_mythos/gerikurma/GERI_KURMA_TASARIM.md`` §8.3 (A-41).
+Bu modül SAF'tır: dosya okumaz, süreç başlatmaz; girdiler bellekteki metin ve
+dökümlerdir. Ürünün hiçbir yerinden çağrılmaz (bağlama GK-M'in işi).
+
+Akış
+----
+1. ``evren_kur``: projenin bütün birimlerinden ve statik dökümlerden (Ghidra işlev
+   listesi, dinamik simge tablosu) bir "evren" kurulur: her işlev adı için ya
+   yazılacak bildirim satırı ya da yazılmama nedeni; ayrıca adlı veri simgeleri.
+2. ``birim_onsozu``: tek birimin metni belirteç taramasıyla okunur (derleyicinin
+   iletilerinden DEĞİL); yalnız o birimin kullandığı adların bildirimleri yazılır.
+
+Uydurma yok (tasarım §9.2 risk 2; gönderim hükmü 2)
+--------------------------------------------------
+* Kaynağı olmayan bildirim yazılmaz; ``int f()`` biçiminde örtük dolgu yoktur.
+* İşlev bildiriminin kaynağı (a) projedeki tanım (``tanimdan``; P18'in kuralı:
+  bildirim tanımın başlığının kopyası) ya da (b) taslak (thunk) işlevlerde
+  Ghidra'nın imzası (``ghidra_imzasi``; tanımla karşılaştırılır).
+* Aynı ad için iki kaynak farklı imza söylüyorsa bildirim yazılmaz ve
+  ``celiski`` diye sayılır: projede farklı imzalı iki tanım (P18) ya da tanım ↔
+  Ghidra imzası farkı.
+* Ghidra'nın imzayı bilmediği taslak (dönüş ``undefined``, parametre yok) için
+  bildirim yazılmaz (``imza_bilinmiyor``): taslağın ``void f(void)`` gösterimi
+  bilgi değil, öntanımdır.
+* İmzasında kipte tanımlı olmayan bir tip adı geçen bildirim yazılmaz
+  (``tip_eksik``): tip uydurulmaz; bilinen tip kümesi çağıranın verdiği girdidir.
+* Veri simgesinin tipi bilinmiyorsa (bugünkü dökümlerde hiçbirinin tipi yok)
+  yalnız ``extern undefined1 AD[];`` yazılır ve ayrı sınıfta sayılır
+  (``tipi_bilinmeyen_veri``); kullanım biçimi (adres alma / dizinleme / değer)
+  birim başına sayılır.
+
+Belirlenimcilik: aynı girdiden aynı metin (bildirimler ada göre sıralı).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Iterable, Mapping
+
+from karadul.reconstruction.c_project_builder import definition_signatures
+
+# ---------------------------------------------------------------------------
+# Kaynak ve neden adları (rapor sütunları bunlardan dolar)
+# ---------------------------------------------------------------------------
+KAYNAK_TANIM = "tanimdan"            # projedeki tanımın başlığı (P18)
+KAYNAK_GHIDRA = "ghidra_imzasi"      # taslak işlev: Ghidra'nın imzası (tanımla aynı)
+KAYNAK_UST_VERI = "ust_veri"         # dinamik simge tablosundaki ad (symbols.json)
+KAYNAK_VERI_ADI = "ghidra_veri_adi"  # adresi adında taşıyan Ghidra veri adı (DAT_<adres> …)
+
+NEDEN_CELISKI = "celiski"                  # iki kaynak farklı imza söylüyor
+NEDEN_IMZA_BILINMIYOR = "imza_bilinmiyor"  # taslak; Ghidra imzayı bilmiyor
+NEDEN_TIP_EKSIK = "tip_eksik"              # imzadaki bir tip kipte tanımlı değil
+NEDEN_NITELIKLI_AD = "nitelikli_ad"        # C++ nitelikli ad: C bildirimi olamaz (P18)
+NEDEN_KAYNAK_YOK = "kaynak_yok"            # çağrılıyor ama hiçbir kaynakta yok
+NEDEN_PCODE = "pcode_isleci"               # Ghidra p-code işleci (GK-G'nin işi)
+
+SINIF_TIPI_BILINMEYEN_VERI = "tipi_bilinmeyen_veri"
+
+#: Tipi bilinmeyen veri simgesinin TEK biçimi (tasarım §8.3 kalem 4).
+VERI_BICIMI = "extern undefined1 {ad}[];"
+
+ONSOZ_BASLIGI = "/* GK-C birim önsözü (karadul.reconstruction.gerikurma.bildirim) */"
+
+# ---------------------------------------------------------------------------
+# C sözcükleri
+# ---------------------------------------------------------------------------
+C_TIP_SOZCUKLERI = frozenset({
+    "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned",
+    "_Bool", "_Complex", "__int128", "const", "volatile", "restrict", "__restrict",
+    "struct", "union", "enum",
+})
+C_ANAHTAR_SOZCUKLER = C_TIP_SOZCUKLERI | frozenset({
+    "auto", "break", "case", "continue", "default", "do", "else", "extern", "for",
+    "goto", "if", "inline", "register", "return", "sizeof", "static", "switch",
+    "typedef", "while", "_Alignas", "_Alignof", "_Atomic", "_Generic", "_Noreturn",
+    "_Static_assert", "_Thread_local", "__attribute__", "__asm__", "asm", "__inline",
+    "__extension__", "__typeof__", "typeof", "__builtin_va_list",
+})
+_ETIKET_SOZCUKLERI = frozenset({"struct", "union", "enum"})
+
+# Ghidra p-code işleçleri (derlenebilirlik.py'nin ad ailesiyle aynı küme).
+_PCODE_RE = re.compile(
+    r"^(CONCAT\d+|SUB\d+|ZEXT\d+|SEXT\d+|CARRY\d+|SCARRY\d+|SBORROW\d+|LZCOUNT|POPCOUNT"
+    r"|NAN|ABS|SQRT|ROUND|CEIL|FLOOR|TRUNC|FLOAT2FLOAT|INT2FLOAT|CONCAT|SUB|ZEXT|SEXT)$")
+
+# Adresi adında taşıyan Ghidra veri adları. Ghidra'nın "_" öneki (küçük simgeyle
+# örtüşen genel değişken uyarısı) dahil.
+_VERI_ADI_RE = re.compile(
+    r"^_?(?:DAT|PTR|UNK|BYTE|WORD|DWORD|QWORD)_[0-9A-Za-z_]*[0-9a-fA-F]{6,}$"
+    r"|^_?[a-z]{1,4}Ram[0-9a-fA-F]{6,}$"
+    r"|^_?[su]_[0-9A-Za-z_]*_[0-9a-fA-F]{6,}$")
+
+_YORUM_DIZGI_RE = re.compile(
+    r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
+_ONISLEMCI_RE = re.compile(r"^[ \t]*#[^\n]*", re.MULTILINE)
+_ADRES_SATIRI_RE = re.compile(r"^// Address:\s+(\S+)\s*$", re.MULTILINE)
+_BELIRTEC_RE = re.compile(r"[A-Za-z_]\w*")
+_AD_RE = re.compile(r"[A-Za-z_]\w*")
+
+
+# ---------------------------------------------------------------------------
+# Veri yapıları
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Tanim:
+    """Projedeki bir işlev tanımı."""
+
+    ad: str
+    imza: str               # tanımın `{`'den önceki başlığı (definition_signatures)
+    adres: int | None       # tanımın önündeki `// Address:` satırı
+    birim: str
+
+
+@dataclass(frozen=True)
+class IslevKarari:
+    """Bir işlev adı için evrenin kararı: bildirim satırı ya da yazılmama nedeni."""
+
+    ad: str
+    kaynak: str                 # KAYNAK_TANIM | KAYNAK_GHIDRA | "" (yazılmayan, kaynak yok)
+    bildirim: str | None        # `...;` satırı; None = yazılmaz
+    neden: str | None           # yazılmadıysa NEDEN_*
+    tip_eksik: tuple[str, ...] = ()   # NEDEN_TIP_EKSIK ise eksik tip adları
+
+
+@dataclass(frozen=True)
+class Evren:
+    """Projenin bildirim evreni (``evren_kur``)."""
+
+    islevler: Mapping[str, IslevKarari]
+    veri_adlari: frozenset[str]          # dinamik simge tablosundaki işlev olmayan adlar
+    bilinen_tipler: frozenset[str]
+    tanim_sayisi: int
+    ghidra_disi_ad: int                  # Ghidra listesinde olup projede tanımı olmayan ad
+
+
+@dataclass(frozen=True)
+class Bildirim:
+    ad: str
+    tur: str        # "islev" | "veri"
+    kaynak: str
+    satir: str
+
+
+@dataclass(frozen=True)
+class VeriKullanimi:
+    """Tipi bilinmeyen veri simgesinin birimdeki kullanım biçimleri."""
+
+    ad: str
+    adres: int      # `&AD` (tekli)
+    dizin: int      # `AD[`
+    deger: int      # öbürleri (değer olarak okuma / yazma, işaretçi gibi kullanma)
+
+
+@dataclass(frozen=True)
+class BirimOnsozu:
+    metin: str
+    bildirimler: tuple[Bildirim, ...]
+    yazilmayan: tuple[tuple[str, str], ...]        # (ad, neden), ada göre sıralı
+    veri_kullanimi: tuple[VeriKullanimi, ...]
+    cagrilan_adlar: tuple[str, ...] = ()           # birimde `ad(` biçiminde geçen adlar
+
+    @property
+    def bos(self) -> bool:
+        return not self.bildirimler
+
+
+# ---------------------------------------------------------------------------
+# Metin yardımcıları
+# ---------------------------------------------------------------------------
+def kod_metni(metin: str) -> str:
+    """Yorum, dizgi, karakter sabiti ve önişlemci satırlarını aynı uzunlukta boşlukla değiştir.
+
+    Satır sonları korunur; konum hesabı özgün metinle aynı kalır.
+    """
+    def bosalt(m: re.Match[str]) -> str:
+        return re.sub(r"[^\n]", " ", m.group())
+
+    return _ONISLEMCI_RE.sub(bosalt, _YORUM_DIZGI_RE.sub(bosalt, metin))
+
+
+def birim_tanimlari(metin: str, birim: str = "") -> list[Tanim]:
+    """Birimin dosya kapsamındaki işlev tanımları; her tanım önündeki `// Address:` ile.
+
+    Birim `// Address:` satırlarında parçalanır (taslak dosyasında her işlevin kendi
+    başlığı var); her parçada ``definition_signatures`` (P18) koşar.
+    """
+    sinirlar = [(m.start(), m.group(1)) for m in _ADRES_SATIRI_RE.finditer(metin)]
+    parcalar: list[tuple[str, int | None]] = []
+    if not sinirlar:
+        parcalar.append((metin, None))
+    else:
+        parcalar.append((metin[: sinirlar[0][0]], None))
+        for i, (bas, adres_metni) in enumerate(sinirlar):
+            son = sinirlar[i + 1][0] if i + 1 < len(sinirlar) else len(metin)
+            parcalar.append((metin[bas:son], _onaltilik(adres_metni)))
+    sonuc: list[Tanim] = []
+    for parca, adres in parcalar:
+        for ad, imza in definition_signatures(parca):
+            sonuc.append(Tanim(ad=ad, imza=imza, adres=adres, birim=birim))
+    return sonuc
+
+
+def _onaltilik(metin: str) -> int | None:
+    try:
+        return int(metin, 16)
+    except (TypeError, ValueError):
+        return None
+
+
+def _ust_duzey_bol(metin: str) -> list[str]:
+    """Parametre listesini üst düzey virgüllerden böl."""
+    parcalar, derinlik, bas = [], 0, 0
+    for i, c in enumerate(metin):
+        if c in "([":
+            derinlik += 1
+        elif c in ")]":
+            derinlik -= 1
+        elif c == "," and derinlik == 0:
+            parcalar.append(metin[bas:i])
+            bas = i + 1
+    parcalar.append(metin[bas:])
+    return [p.strip() for p in parcalar]
+
+
+def _belirtecler(metin: str) -> list[str]:
+    return re.findall(r"[A-Za-z_]\w*|\d+|\.\.\.|\S", metin)
+
+
+def parametre_tipi(parametre: str) -> str:
+    """Parametre bildiriminden adı at: `char *__s` → `char *`; `void (*f)(int)` → `void (*)(int)`."""
+    p = parametre.strip()
+    if p in ("", "void", "..."):
+        return p
+    if "(" in p:
+        p = re.sub(r"\(\s*(\*+)\s*[A-Za-z_]\w*\s*\)", r"(\1)", p, count=1)
+        return " ".join(_belirtecler(p))
+    bt = _belirtecler(p)
+    # Dizi parametresi: `char buf[16]` → adı `[`'den önceki son tanımlayıcı.
+    kes = bt.index("[") if "[" in bt else len(bt)
+    on, arka = bt[:kes], bt[kes:]
+    adlar = [t for t in on if _AD_RE.fullmatch(t)]
+    if len(adlar) >= 2 and _AD_RE.fullmatch(on[-1]) and on[-1] not in C_TIP_SOZCUKLERI:
+        on = on[:-1]
+    return " ".join(on + arka)
+
+
+@dataclass(frozen=True)
+class Imza:
+    donus: str
+    parametreler: tuple[str, ...]   # adsız tipler; `(void)` → ()
+    degisken: bool                  # `...`
+
+    @property
+    def esas(self) -> tuple[str, tuple[str, ...]]:
+        """Karşılaştırma anahtarı: dönüş + sabit parametre tipleri (`...` hariç)."""
+        return (self.donus, self.parametreler)
+
+
+def imza_ayristir(imza: str, ad: str) -> Imza | None:
+    """Tanım başlığını dönüş tipi + parametre tiplerine ayır; ayrılamazsa None."""
+    s = imza.strip()
+    if not s.endswith(")"):
+        return None
+    derinlik = 0
+    acilis = -1
+    for i in range(len(s) - 1, -1, -1):
+        if s[i] == ")":
+            derinlik += 1
+        elif s[i] == "(":
+            derinlik -= 1
+            if derinlik == 0:
+                acilis = i
+                break
+    if acilis < 0:
+        return None
+    on = s[:acilis].rstrip()
+    if not on.endswith(ad):
+        return None
+    donus = " ".join(_belirtecler(on[: len(on) - len(ad)]))
+    if not donus:
+        return None
+    ham = _ust_duzey_bol(s[acilis + 1:-1])
+    degisken = bool(ham) and ham[-1] == "..."
+    sabit = ham[:-1] if degisken else ham
+    tipler = tuple(parametre_tipi(p) for p in sabit)
+    if tipler in ((), ("",), ("void",)):
+        tipler = ()
+    return Imza(donus=donus, parametreler=tipler, degisken=degisken)
+
+
+def ghidra_tipi(tip: str) -> str:
+    """Ghidra döküm tipini C gösterimine indir: `typedef size_t ulong` → `size_t`."""
+    t = " ".join(str(tip).split())
+    if t.startswith("typedef "):
+        parca = t.split()
+        if len(parca) >= 2:
+            return parca[1]
+    return " ".join(_belirtecler(t))
+
+
+def ghidra_imzasi_bilgili(kayit: Mapping) -> bool:
+    """Ghidra'nın imzası bilgi taşıyor mu (öntanım: dönüş `undefined`, parametre yok)."""
+    return str(kayit.get("return_type", "undefined")) != "undefined" or bool(kayit.get("parameters"))
+
+
+def ghidra_imzasi(kayit: Mapping) -> Imza:
+    parametreler = sorted(
+        (p for p in kayit.get("parameters") or [] if isinstance(p, Mapping)),
+        key=lambda p: int(p.get("ordinal", 0)))
+    return Imza(
+        donus=ghidra_tipi(kayit.get("return_type", "undefined")),
+        parametreler=tuple(ghidra_tipi(p.get("type", "")) for p in parametreler),
+        degisken=False,
+    )
+
+
+def imzadaki_tip_adlari(imza: str, ad: str) -> tuple[str, ...]:
+    """Bildirimde geçen tip adları (anahtar sözcükler, işlev adı ve parametre adları hariç).
+
+    `struct X` / `union X` / `enum X` etiketleri `struct X` biçiminde döner.
+    """
+    ayrik = imza_ayristir(imza, ad)
+    if ayrik is None:
+        return ()
+    parcalar = [ayrik.donus, *ayrik.parametreler]
+    adlar: list[str] = []
+    for parca in parcalar:
+        bt = _belirtecler(parca)
+        i = 0
+        while i < len(bt):
+            t = bt[i]
+            if t in _ETIKET_SOZCUKLERI and i + 1 < len(bt) and _AD_RE.fullmatch(bt[i + 1]):
+                adlar.append(f"{t} {bt[i + 1]}")
+                i += 2
+                continue
+            if _AD_RE.fullmatch(t) and t not in C_TIP_SOZCUKLERI:
+                adlar.append(t)
+            i += 1
+    return tuple(sorted(set(adlar)))
+
+
+# ---------------------------------------------------------------------------
+# Evren
+# ---------------------------------------------------------------------------
+def _nitelikli_mi(ad: str, imza: str) -> bool:
+    return re.search(r"(?:::|~)\s*%s\s*\(" % re.escape(ad), imza) is not None
+
+
+def evren_kur(
+    birimler: Mapping[str, str],
+    ghidra_islevleri: Iterable[Mapping],
+    semboller: Iterable[Mapping],
+    bilinen_tipler: Iterable[str],
+) -> Evren:
+    """Projenin bildirim evreni.
+
+    ``birimler``: birim anahtarı → metin (bütün ``.c`` birimleri).
+    ``ghidra_islevleri``: ``static/ghidra_functions.json`` ``functions`` listesi.
+    ``semboller``: ``static/symbols.json`` ``symbols`` listesi.
+    ``bilinen_tipler``: bildirimin yazılacağı kipte tanımlı tip adları
+    (`struct X` biçimi dahil); dışındaki bir tipi anan bildirim yazılmaz.
+    """
+    tipler = frozenset(bilinen_tipler)
+    tanimlar: dict[str, list[Tanim]] = {}
+    for anahtar in sorted(birimler):
+        for t in birim_tanimlari(birimler[anahtar], anahtar):
+            tanimlar.setdefault(t.ad, []).append(t)
+
+    adrese: dict[int, Mapping] = {}
+    ada: dict[str, list[Mapping]] = {}
+    for k in ghidra_islevleri:
+        if not isinstance(k, Mapping):
+            continue
+        a = _onaltilik(str(k.get("address", "")))
+        if a is not None and a not in adrese:
+            adrese[a] = k
+        ada.setdefault(str(k.get("name", "")), []).append(k)
+
+    kararlar: dict[str, IslevKarari] = {}
+    for ad in sorted(tanimlar):
+        kararlar[ad] = _islev_karari(ad, tanimlar[ad], adrese, ada, tipler)
+
+    ghidra_disi = 0
+    for ad in sorted(ada):
+        if ad and ad not in kararlar:
+            ghidra_disi += 1
+            # Ghidra listesinde var, projede tanımı yok: döküm `...`'yı taşımıyor,
+            # tek başına bildirim kaynağı sayılmaz (yazılmaz, sayılır).
+            kararlar[ad] = IslevKarari(ad=ad, kaynak="", bildirim=None, neden=NEDEN_KAYNAK_YOK)
+
+    islev_adlari = set(kararlar)
+    veri: set[str] = set()
+    for s in semboller:
+        if not isinstance(s, Mapping):
+            continue
+        ad = str(s.get("name", "") or "")
+        if not _AD_RE.fullmatch(ad):
+            continue
+        adaylar = {ad}
+        if ad.startswith("_") and len(ad) > 1:   # Mach-O: `_ad` simgesi C'de `ad`
+            adaylar.add(ad[1:])
+        if adaylar & islev_adlari:
+            continue
+        veri |= {a for a in adaylar if a not in C_ANAHTAR_SOZCUKLER and a not in tipler}
+    return Evren(
+        islevler=kararlar, veri_adlari=frozenset(veri), bilinen_tipler=tipler,
+        tanim_sayisi=sum(len(v) for v in tanimlar.values()), ghidra_disi_ad=ghidra_disi,
+    )
+
+
+def _islev_karari(
+    ad: str, tanimlar: list[Tanim], adrese: Mapping[int, Mapping],
+    ada: Mapping[str, list[Mapping]], tipler: frozenset[str],
+) -> IslevKarari:
+    def yazilmaz(neden: str, kaynak: str = "", eksik: tuple[str, ...] = ()) -> IslevKarari:
+        return IslevKarari(ad=ad, kaynak=kaynak, bildirim=None, neden=neden, tip_eksik=eksik)
+
+    if any(_nitelikli_mi(ad, t.imza) for t in tanimlar):
+        return yazilmaz(NEDEN_NITELIKLI_AD)
+    ayrik = [imza_ayristir(t.imza, ad) for t in tanimlar]
+    if any(a is None for a in ayrik):
+        return yazilmaz(NEDEN_KAYNAK_YOK)
+    esaslar = {(a.esas, a.degisken) for a in ayrik if a is not None}
+    if len(esaslar) > 1:
+        return yazilmaz(NEDEN_CELISKI, KAYNAK_TANIM)
+
+    # Ghidra kaydı: tanımın adresindeki kayıt; adres yoksa ada göre kayıtlar.
+    kayitlar: list[Mapping] = []
+    for t in tanimlar:
+        if t.adres is not None and t.adres in adrese:
+            kayitlar.append(adrese[t.adres])
+    if not kayitlar:
+        kayitlar = list(ada.get(ad, []))
+    taslak = bool(kayitlar) and all(bool(k.get("is_thunk")) for k in kayitlar)
+    bilgili = [k for k in kayitlar if ghidra_imzasi_bilgili(k)]
+    tanim_imzasi = ayrik[0]
+    assert tanim_imzasi is not None
+    if bilgili:
+        ghidra_esaslari = {ghidra_imzasi(k).esas for k in bilgili}
+        if len(ghidra_esaslari) > 1 or tanim_imzasi.esas not in ghidra_esaslari:
+            return yazilmaz(NEDEN_CELISKI, KAYNAK_GHIDRA if taslak else KAYNAK_TANIM)
+    kaynak = KAYNAK_TANIM
+    if taslak:
+        if not bilgili:
+            return yazilmaz(NEDEN_IMZA_BILINMIYOR, KAYNAK_GHIDRA)
+        kaynak = KAYNAK_GHIDRA
+    imza = tanimlar[0].imza
+    eksik = tuple(a for a in imzadaki_tip_adlari(imza, ad) if a not in tipler)
+    if eksik:
+        return yazilmaz(NEDEN_TIP_EKSIK, kaynak, eksik)
+    return IslevKarari(ad=ad, kaynak=kaynak, bildirim=f"{imza};", neden=None)
+
+
+# ---------------------------------------------------------------------------
+# Birim önsözü
+# ---------------------------------------------------------------------------
+def _veri_adi_mi(ad: str, evren: Evren) -> str | None:
+    """Ad bir veri simgesiyse kaynağı; değilse None."""
+    if _VERI_ADI_RE.match(ad):
+        return KAYNAK_VERI_ADI
+    if ad in evren.veri_adlari:
+        return KAYNAK_UST_VERI
+    if ad.startswith("_") and ad[1:] in evren.veri_adlari:   # Ghidra'nın örtüşme öneki
+        return KAYNAK_UST_VERI
+    return None
+
+
+def _onceki_karakter(kod: str, i: int) -> tuple[str, int]:
+    j = i - 1
+    while j >= 0 and kod[j] in " \t\r\n":
+        j -= 1
+    return (kod[j] if j >= 0 else ""), j
+
+
+def _sonraki_karakter(kod: str, i: int) -> str:
+    j = i
+    while j < len(kod) and kod[j] in " \t\r\n":
+        j += 1
+    return kod[j] if j < len(kod) else ""
+
+
+def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
+    """Birimin önsözü: kullandığı adların bildirimleri (ada göre sıralı)."""
+    kod = kod_metni(metin)
+    kullanim: dict[str, list[tuple[int, int]]] = {}
+    cagrilan: set[str] = set()
+    for m in _BELIRTEC_RE.finditer(kod):
+        ad = m.group()
+        if ad in C_ANAHTAR_SOZCUKLER:
+            continue
+        onceki, j = _onceki_karakter(kod, m.start())
+        if onceki == "." or (onceki == ">" and j > 0 and kod[j - 1] == "-"):
+            continue   # üye adı
+        if m.start() > 0 and (kod[m.start() - 1].isdigit()):
+            continue   # sayı sonekinin parçası değil (ör. 0x10ULL zaten tek belirteç)
+        kullanim.setdefault(ad, []).append((m.start(), m.end()))
+        if _sonraki_karakter(kod, m.end()) == "(":
+            cagrilan.add(ad)
+
+    bildirimler: list[Bildirim] = []
+    yazilmayan: list[tuple[str, str]] = []
+    veri_kullanimi: list[VeriKullanimi] = []
+    for ad in sorted(kullanim):
+        if ad in evren.bilinen_tipler:
+            continue
+        karar = evren.islevler.get(ad)
+        if karar is not None:
+            if karar.bildirim is not None:
+                bildirimler.append(Bildirim(ad=ad, tur="islev", kaynak=karar.kaynak,
+                                            satir=karar.bildirim))
+            elif karar.neden is not None:
+                yazilmayan.append((ad, karar.neden))
+            continue
+        if ad in cagrilan and _PCODE_RE.match(ad):
+            yazilmayan.append((ad, NEDEN_PCODE))
+            continue
+        kaynak = _veri_adi_mi(ad, evren)
+        if kaynak is not None:
+            bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=kaynak,
+                                        satir=VERI_BICIMI.format(ad=ad)))
+            veri_kullanimi.append(_veri_kullanimi(ad, kullanim[ad], kod))
+            continue
+        if ad in cagrilan:
+            yazilmayan.append((ad, NEDEN_KAYNAK_YOK))
+
+    satirlar = [ONSOZ_BASLIGI]
+    for b in bildirimler:
+        satirlar.append(f"{b.satir} /* {b.kaynak} */")
+    return BirimOnsozu(
+        metin="\n".join(satirlar) + "\n",
+        bildirimler=tuple(bildirimler),
+        yazilmayan=tuple(yazilmayan),
+        veri_kullanimi=tuple(veri_kullanimi),
+        cagrilan_adlar=tuple(sorted(cagrilan)),
+    )
+
+
+def _veri_kullanimi(ad: str, konumlar: list[tuple[int, int]], kod: str) -> VeriKullanimi:
+    adres = dizin = deger = 0
+    for bas, son in konumlar:
+        onceki, j = _onceki_karakter(kod, bas)
+        if onceki == "&" and not (j > 0 and kod[j - 1] == "&"):
+            on2, _ = _onceki_karakter(kod, j)
+            if not (on2.isalnum() or on2 in "_)]"):
+                adres += 1
+                continue
+        if _sonraki_karakter(kod, son) == "[":
+            dizin += 1
+            continue
+        deger += 1
+    return VeriKullanimi(ad=ad, adres=adres, dizin=dizin, deger=deger)

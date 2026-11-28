@@ -1,0 +1,167 @@
+{
+  "_comment": "GK-C birim önsözü (karadul/reconstruction/gerikurma/bildirim.py) mutasyon koruması. Her mutant bir kuralı bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_c.json",
+  "mutants": [
+    {
+      "id": "gkc_celiski_tanim",
+      "desc": "farklı imzalı iki tanım çelişki sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestIslevKaynagi::test_iki_farkli_tanim_celiski_yazilmaz",
+      "find": "    if len(esaslar) > 1:",
+      "replace": "    if len(esaslar) > 99:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_celiski_ghidra",
+      "desc": "tanım ↔ Ghidra imzası farkı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestIslevKaynagi::test_ghidra_bilgili_imza_tanimla_celisirse_yazilmaz",
+      "find": "if len(ghidra_esaslari) > 1 or tanim_imzasi.esas not in ghidra_esaslari:",
+      "replace": "if len(ghidra_esaslari) > 1:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_imza_bilinmiyor",
+      "desc": "bilgisiz taslak imzası (void f(void)) bildirilir",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestTaslak::test_bilgisiz_taslak_yazilmaz",
+      "find": "        if not bilgili:",
+      "replace": "        if bilgili is None:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_taslak_tespiti",
+      "desc": "taslak tespiti kapalı: bilgisiz taslak tanımdan bildirilir",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestTaslak::test_bilgisiz_taslak_yazilmaz",
+      "find": "taslak = bool(kayitlar) and all(",
+      "replace": "taslak = False and all(",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_tip_eksik",
+      "desc": "kipte tanımsız tipli bildirim yazılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestYazilmayanlar::test_tip_eksik",
+      "find": "    if eksik:",
+      "replace": "    if eksik and 0:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_nitelikli_ad",
+      "desc": "C++ nitelikli ad bildirilir",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestYazilmayanlar::test_nitelikli_ad",
+      "find": "if any(_nitelikli_mi(ad, t.imza) for t in tanimlar):",
+      "replace": "if 0 and any(_nitelikli_mi(ad, t.imza) for t in tanimlar):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_pcode",
+      "desc": "p-code işleci ayrı sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestYazilmayanlar::test_kaynaksiz_cagri_ve_pcode",
+      "find": "        if ad in cagrilan and _PCODE_RE.match(ad):",
+      "replace": "        if ad in cagrilan and _PCODE_RE.match(ad) and 0:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_uye_adi",
+      "desc": "nokta sonrası üye adı kullanım sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestKullanimKumesi::test_uye_adi_kullanim_sayilmaz",
+      "find": "if onceki == \".\" or",
+      "replace": "if onceki == \"..\" or",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_yorum_dizgi",
+      "desc": "yorum ve dizgi atılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestKullanimKumesi::test_yorum_ve_dizgi_kullanim_sayilmaz",
+      "find": "return _ONISLEMCI_RE.sub(bosalt, _YORUM_DIZGI_RE.sub(bosalt, metin))",
+      "replace": "return _ONISLEMCI_RE.sub(bosalt, metin)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_sira",
+      "desc": "önsöz ada göre sıralı değil",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestKullanimKumesi::test_ada_gore_sirali_ve_belirlenimci",
+      "find": "    for ad in sorted(kullanim):",
+      "replace": "    for ad in kullanim:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_veri_bicimi",
+      "desc": "tipi bilinmeyen veri biçimi kalem 4'ten sapar",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestVeri::test_bicim_ve_kaynak",
+      "find": "VERI_BICIMI = \"extern undefined1 {ad}[];\"",
+      "replace": "VERI_BICIMI = \"extern undefined1 {ad};\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_ortusme_oneki",
+      "desc": "Ghidra'nın _ örtüşme öneki tanınmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestVeri::test_bicim_ve_kaynak",
+      "find": "    if ad.startswith(\"_\") and ad[1:] in evren.veri_adlari:",
+      "replace": "    if ad.startswith(\"_\") and ad[1:] in ():",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_macho_oneki",
+      "desc": "Mach-O simgesinin _ öneki atılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestVeri::test_bicim_ve_kaynak",
+      "find": "        if ad.startswith(\"_\") and len(ad) > 1:",
+      "replace": "        if ad.startswith(\"_\") and len(ad) > 99:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_islev_simgesi_veri",
+      "desc": "işlev olan simge veri sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestVeri::test_islev_olan_simge_veri_sayilmaz",
+      "find": "        if adaylar & islev_adlari:",
+      "replace": "        if adaylar & set():",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_adres_kullanimi",
+      "desc": "&AD sayımı bozuk",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestVeri::test_kullanim_bicimleri",
+      "find": "                adres += 1",
+      "replace": "                adres += 10",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_degisken_parametre",
+      "desc": "`...` sabit parametre sayılır (döküm ↔ tanım sahte çelişkisi)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestTaslak::test_degisken_parametre_dokumde_yok_celiski_sayilmaz",
+      "find": "degisken = bool(ham) and ham[-1] == \"...\"",
+      "replace": "degisken = bool(ham) and ham[-1] == \"....\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_typedef_gosterimi",
+      "desc": "Ghidra `typedef A B` gösterimi B sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestTaslak::test_bilgili_taslak_ghidra_imzasi",
+      "find": "            return parca[1]",
+      "replace": "            return parca[-1]",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc_parametre_adi",
+      "desc": "parametre adı atılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c_bildirim.py::TestYardimci::test_parametre_tipi",
+      "find": "    if len(adlar) >= 2 and _AD_RE.fullmatch(on[-1])",
+      "replace": "    if len(adlar) >= 99 and _AD_RE.fullmatch(on[-1])",
+      "expect": "killed"
+    }
+  ]
+}
