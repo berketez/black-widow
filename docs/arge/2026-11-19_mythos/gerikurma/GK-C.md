@@ -14,3 +14,10 @@ Görev metni: `docs/arge/2026-11-23_dalga1/gonderim/GKC.md`; teknik tanım `GERI
 ## Kalemler
 
 (her kalem bitince aşağıya eklenir)
+
+### Kalem 1 — envanter (12:50; ölçümden önce)
+
+- Gerçek çalışma alanlarında sayıldı (`onsoz_olc.py envanter`, 9 çıktı, 19,5 sn); tablolar ön kayıtta (§3). Ham çıktı `GKC/envanter/envanter.json`.
+- Bulgular: veri simgelerinin hiçbirinin tipi dökümlerde yok (`DAT_00120270` cat'in hiçbir JSON dökümünde geçmiyor); `symbols.json` yalnız ad + tür harfi (U/B/T…) veriyor. Taslakların (thunk) önemli kısmında Ghidra imzası bilgisiz (dönüş `undefined`, parametre yok): bunlar yazılmıyor. Önsöz kipinde `FILE`, `ssize_t`, `ID`, `SEL` … tanımlı değil: bu tipleri anan bildirimler yazılmıyor (`tip_eksik`).
+- Ölçümden önce kendi sınama dosyamla (`GKC/kesif/t1.c`) görüldü: `extern undefined1 AD[];` biçiminde `&AD + n` hata, `AD == 0` yalnız uyarı, `*(long *)AD` hatasız → tasarım kalem 4'ün "değer olarak kullanım derlenmez" cümlesi her bağlamda doğru değil. Ön kayıtta E1 ayrımı bunun için.
+- Keşif açıklaması: cat'in bildirimsiz kolu bir kez elle derlendi (987 hata = §1.3), ad iletileri okundu; bildirimli kol koşulmadı.
