@@ -65,4 +65,22 @@ Süre: her koşu 1–4 sn (yük 6,8–7,0). Beklenti tuttu → büyük ölçüme
 
 Gerçek cat çıktısının (`s8_taban_534e252b/debian/coreutils/cat/out/src` + `report.json`) kopyası `chmod -R a-w` ile salt okunur kılındı (gerçek köklerin izinlerine dokunulmadı). Araç kopyada üç kez koştu: ürün kipi (ana + hedef), önsöz + nesne kipi (ana + hedef), çıktı dizini girdinin içinde (beklenen ret). Sonuç: ilk ikisi 0 ile bitti (109 / 109 dosya; nesne kipinde iki üçlüde de 5 nesne, 5 / 5 simge), üçüncüsü 2 ile reddetti; kopyanın 139 dosyasının sha256'sı ve 163 girdinin dosya listesi + izinleri önce = sonra. **Y3 tuttu.**
 
+## Tam takım
+
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`, worktree kökünden, HEAD `7fa21a7d` (araç, testler ve mutasyon tanımı commit'li; sonrasında yalnız belge), ORTAK_D1 §6'daki geçici bağlarla (`vendor`, `sigs`, `scripts/node_modules`, `signatures_homebrew*.json`, `sigs_macos_system.json`, `signatures.lmdb`; commit'lenmedi, sonda kaldırıldı).
+- **11 545 geçti / 28 atlandı / 0 kaldı** (152 seçilmedi; 712 sn, **yük altında**: başta 6,88 / 8,57 / 7,31, sonda 10,41 / 11,40 / 9,81; ölçüm koşusu ve iki ajan eşzamanlı). Beklenen 11 502 + bu paketin 43 testi = 11 545: birebir. Atlanan sayısı tabanla aynı (28): bu paketin testlerinin hiçbiri atlanmadı (clang var).
+- Günlük `GKA/tam_takim.log`, künye `GKA/tam_takim_kunye.txt`.
+
+## Kapı (kalem 6'nın karşılaştırma kipi): komut ve çıkış kodu sözleşmesi
+
+Bu pakette tam takıma **bağlanmadı** (gönderim hüküm 6; taban GK-B ile değişecek). Bağlama GK-B main'e girdikten sonra ana oturumun işi.
+
+1. Yeni ürün çıktısını (ya da yeniden oynatmayı) aynı 9 kökle ölç (bu paketin `GKA/kos_h1.sh`'sindeki `olc` çağrıları; kök yolları yeni çıktınınkiler):
+   `python scripts/measurement/gk_derlenebilirlik.py olc --kok <etiket>=<…/out/src> … --cikti <kök> [--onsoz] --uclu ana --uclu hedef --is 4 --ad <ad>`
+2. Karşılaştır:
+   `python scripts/measurement/gk_derlenebilirlik.py karsilastir --taban ~/karadul_olcum/runs/dalga1-2026-11-23/GKA/ozet/gk_taban.json --olcum <kök>/ozet/<ad>.json [--olcum …] [--yalniz '<etiket>|<kip>|<üçlü kipi>|<sozdizimi|nesne>' …] [--rapor <json>]`
+3. Çıkış kodu: **0** geriye gitme yok (tabanda B0 / B1 olan her birim yeni ölçümde aynı ya da üst basamakta) · **1** geriye gitme var (birim adresiyle ve `eski → yeni` basamakla basılır; tabanda B0 / B1 olup yeni ölçümde hiç bulunmayan adres de "kayıp" olarak geriye gitmedir) · **2** kullanım ya da girdi hatası (taban okunamadı; tabandaki bir (çıktı, kip, üçlü) yeni ölçümde yok; derleyici sürümü, temel / tanı bayrakları, ek bayraklar, önsöz metni ya da üçlü tabanınkinden farklı → karşılaştırılamaz) · **3** derleyici yok (hiçbir sayı üretilmez).
+4. Birim anahtarı adrestir (`adr:<onaltılık>`); ÇA dosya adlarını değiştirince taban bozulmaz. Adres satırı olmayan dosya `yol:` anahtarıyla girer (bugün S8'de ve Ollama'da 0 dosya; aşağıda).
+5. Kip / üçlü anahtarın parçasıdır: GK-C'nin `-include` önsözüyle yapılan ölçüm (ek bayrak farklı) bu tabana karşı 2 döner; kendi tabanı gerekir.
+
 Sıra notu: gönderimdeki sıra "araç + testler + mutasyon → H1". Süre yüzünden H1 koşusu testlerle eşzamanlı başlatıldı; koşu dondurulmuş araçla ve K0'dan sonra. Testler araçta sayıyı değiştiren bir kusur bulursa H1 yeniden koşulur ve burada yazılır.
