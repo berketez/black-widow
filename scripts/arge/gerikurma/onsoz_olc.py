@@ -403,6 +403,217 @@ def komut_belirlenimci(args: argparse.Namespace) -> int:
     return 0 if all(v["esit"] for v in sonuc.values()) else 1
 
 
+# ---------------------------------------------------------------------------
+# Kıyas: M0, H1–H4, E1–E3 (ön kayıt §4–§6)
+# ---------------------------------------------------------------------------
+S8_ETIKETLERI = ("debian/cat", "debian/sort", "debian/tree", "debian/htop", "debian/sqlite3",
+                 "debian/zstd", "debian/tmux", "mac/tmux")
+H1_ESIK = 0.10   # tasarım §8.3 H1: tabanın ≤ %10'u
+
+
+def _jsonl(yol: Path) -> list[dict]:
+    return [json.loads(s) for s in yol.read_text(encoding="utf-8").splitlines() if s.strip()]
+
+
+def _sinif_sayimi(kayitlar) -> collections.Counter:
+    """Kesilmemiş ``sayim``'dan sınıf toplamı (GK-0 ``havuz.py`` ile aynı anahtar)."""
+    return collections.Counter(sinif_tam(kayitlar))
+
+
+def _kaba(c: collections.Counter) -> collections.Counter:
+    k: collections.Counter = collections.Counter()
+    for a, n in c.items():
+        yer, _, sinif = a.partition(":")
+        k[("kendi" if yer == "kendi" else "baslik") + ":" + sinif.split("[")[0].split("+")[0]] += n
+    return k
+
+
+def _ebi(c) -> int:
+    return sum(n for a, n in c.items() if a.split(":", 1)[1].startswith("eksik_bildirim_islev"))
+
+
+def _tcb(c) -> int:
+    return sum(n for a, n in c.items() if a.split(":", 1)[1].startswith("tip_celiskisi_bildirim"))
+
+
+def _olcu(kayitlar) -> dict:
+    t = [r for r in kayitlar if r.get("durum") == "tamam"]
+    c = _sinif_sayimi(kayitlar)
+    return {
+        "dosya": len(t), "zaman_asimi": len([r for r in kayitlar if r.get("durum") == "zaman_asimi"]),
+        "gecen_K": sum(r["hata_K"] == 0 for r in t), "gecen_G": sum(r["hata_G"] == 0 for r in t),
+        "hata_K": sum(r["hata_K"] for r in t), "ebi": _ebi(c), "tcb": _tcb(c),
+        "islev": sum(r["islev_sayisi"] for r in t),
+        "islev_dosyasi_gecen_K": sum(r["islev_sayisi"] for r in t if r["hata_K"] == 0),
+        "islev_govdesi_temiz_K": sum(r["govdesi_temiz_islev_K"] for r in t),
+        "ayristirma_hatasiz": sum(r["ayristirma_hatasi"] == 0 for r in t),
+        "sinif": c,
+    }
+
+
+def kiyas(olcum: Path, gk0: Path, belirlenimcilik: Path | None) -> dict:
+    h4 = (json.loads(belirlenimcilik.read_text(encoding="utf-8"))
+          if belirlenimcilik and belirlenimcilik.is_file() else {})
+    sonuc = []
+    for d in sorted((olcum / "bildirimli").iterdir()):
+        if not (d / "dosyalar.jsonl").is_file():
+            continue
+        ad = d.name
+        etiket = ad.replace("__", "/")
+        once = _jsonl(olcum / "bildirimsiz" / ad / "dosyalar.jsonl")
+        sonra = _jsonl(d / "dosyalar.jsonl")
+        taban = _jsonl(gk0 / ad / "dosyalar.jsonl")
+        o, s, t = _olcu(once), _olcu(sonra), _olcu(taban)
+        m0 = (all(o[k] == t[k] for k in ("dosya", "gecen_K", "gecen_G", "hata_K", "ebi"))
+              and o["sinif"] == t["sinif"])
+        gecen_once = {r["dosya"] for r in once if r.get("durum") == "tamam" and r["hata_K"] == 0}
+        gecen_sonra = {r["dosya"]: r for r in sonra if r.get("durum") == "tamam" and r["hata_K"] == 0}
+        e1: collections.Counter = collections.Counter()
+        for r in gecen_sonra.values():
+            on = r.get("onsoz") or {}
+            if not on.get("veri_simgesi"):
+                e1["veri_yok"] += 1
+            elif on.get("veri_deger_kullanimi", 0) + on.get("veri_dizin_kullanimi", 0) == 0:
+                e1["yalniz_adres"] += 1
+            else:
+                e1["dizin_ya_da_deger"] += 1
+        bildirim: collections.Counter = collections.Counter()
+        yazilmayan: collections.Counter = collections.Counter()
+        yazilmayan_cagri: collections.Counter = collections.Counter()
+        veri_simgesi = tbv = onsozde = 0
+        for r in sonra:
+            on = r.get("onsoz") or {}
+            bildirim.update(on.get("bildirim", {}))
+            yazilmayan.update(on.get("yazilmayan", {}))
+            yazilmayan_cagri.update(on.get("yazilmayan_cagrilan", {}))
+            veri_simgesi += on.get("veri_simgesi", 0)
+            tbv += r.get("hata_tipi_bilinmeyen_veri", 0)
+            onsozde += r.get("hata_onsozde", 0)
+        ko, ks = _kaba(o["sinif"]), _kaba(s["sinif"])
+        fark = {a: ks.get(a, 0) - ko.get(a, 0) for a in sorted(set(ko) | set(ks))}
+        sonuc.append({
+            "etiket": etiket,
+            "M0": m0,
+            "taban": {k: v for k, v in t.items() if k != "sinif"},
+            "bildirimsiz": {k: v for k, v in o.items() if k != "sinif"},
+            "bildirimli": {k: v for k, v in s.items() if k != "sinif"},
+            "H1": {"ebi_taban": t["ebi"], "ebi_bildirimli": s["ebi"],
+                   "oran": (s["ebi"] / t["ebi"]) if t["ebi"] else None,
+                   "tuttu": bool(t["ebi"]) and s["ebi"] <= H1_ESIK * t["ebi"]},
+            "H2": {"G_orani_taban": t["gecen_G"] / t["dosya"], "K_orani_bildirimli": s["gecen_K"] / s["dosya"],
+                   "tuttu": s["gecen_K"] / s["dosya"] >= t["gecen_G"] / t["dosya"]},
+            "H3": {"tcb_bildirimsiz": o["tcb"], "tcb_bildirimli": s["tcb"], "yeni": s["tcb"] - o["tcb"],
+                   "pay": (s["tcb"] - o["tcb"]) / s["hata_K"] if s["hata_K"] else None},
+            "H4": h4.get(etiket),
+            "geriye_giden_dosya": len(gecen_once - set(gecen_sonra)),
+            "yeni_gecen_dosya": len(set(gecen_sonra) - gecen_once),
+            "E1": dict(e1),
+            "E2": {"bildirim": dict(sorted(bildirim.items())), "yazilmayan": dict(sorted(yazilmayan.items())),
+                   "yazilmayan_cagrilan": dict(sorted(yazilmayan_cagri.items())),
+                   "tipi_bilinmeyen_veri_simgesi": veri_simgesi,
+                   "tipi_bilinmeyen_veriye_atfedilen_hata": tbv, "onsozde_hata": onsozde},
+            "sinif_farki_kaba": {a: v for a, v in fark.items() if v},
+            "kalan_sinif_kaba": dict(ks.most_common()),
+        })
+    return {"ciktilar": sonuc}
+
+
+def _y(n) -> str:
+    return format(n, ",").replace(",", " ")
+
+
+def _p(a, b) -> str:
+    return "—" if not b else f"%{100.0 * a / b:.1f}".replace(".", ",")
+
+
+def kiyas_md(r: dict) -> str:
+    c = r["ciktilar"]
+    s8 = [x for x in c if x["etiket"] in S8_ETIKETLERI]
+
+    def topla(xs, kol, alan):
+        return sum(x[kol][alan] for x in xs)
+
+    out = ["# GK-C ölçümü — birim önsözünün etkisi (önsöz kipi)\n"]
+    out.append("| Çıktı | dosya | geçer K: bildirimsiz → bildirimli | bunun: veri yok / yalnız `&AD` / "
+               "dizin-değer kullanımlı | geçer G: → | işlev: dosyası geçer K → | işlev: gövdesi temiz K → | "
+               "hata K → | geriye giden dosya | M0 |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|")
+
+    def satir(et, xs):
+        n, f = topla(xs, "bildirimli", "dosya"), topla(xs, "bildirimli", "islev")
+        k0, k1 = topla(xs, "bildirimsiz", "gecen_K"), topla(xs, "bildirimli", "gecen_K")
+        g0, g1 = topla(xs, "bildirimsiz", "gecen_G"), topla(xs, "bildirimli", "gecen_G")
+        e1: collections.Counter = collections.Counter()
+        for x in xs:
+            e1.update(x["E1"])
+        i0, i1 = topla(xs, "bildirimsiz", "islev_dosyasi_gecen_K"), topla(xs, "bildirimli", "islev_dosyasi_gecen_K")
+        t0, t1 = topla(xs, "bildirimsiz", "islev_govdesi_temiz_K"), topla(xs, "bildirimli", "islev_govdesi_temiz_K")
+        h0, h1 = topla(xs, "bildirimsiz", "hata_K"), topla(xs, "bildirimli", "hata_K")
+        geri = sum(x["geriye_giden_dosya"] for x in xs)
+        m0 = sum(x["M0"] for x in xs)
+        out.append(f"| {et} | {_y(n)} | {_y(k0)} ({_p(k0, n)}) → **{_y(k1)} ({_p(k1, n)})** | "
+                   f"{_y(e1['veri_yok'])} / {_y(e1['yalniz_adres'])} / {_y(e1['dizin_ya_da_deger'])} | "
+                   f"{_y(g0)} ({_p(g0, n)}) → {_y(g1)} ({_p(g1, n)}) | {_y(i0)} → {_y(i1)} ({_p(i1, f)}) | "
+                   f"{_y(t0)} → {_y(t1)} ({_p(t1, f)}) | {_y(h0)} → {_y(h1)} | {_y(geri)} | {m0} / {len(xs)} |")
+
+    for x in c:
+        satir(x["etiket"], [x])
+    if s8:
+        satir("**S8 toplam**", s8)
+    out.append("\n## Hipotezler\n")
+    out.append("| Çıktı | H1: `ebi` taban → bildirimli (oran; eşik ≤ %10) | H2: K oranı bildirimli ↔ §1.3 G oranı | "
+               "H3: yeni `tip_celiskisi_bildirim` (pay) | önsözde hata | H4 |")
+    out.append("|---|---|---|---|---|---|")
+    for x in c:
+        h1, h2, h3, h4 = x["H1"], x["H2"], x["H3"], x["H4"]
+        out.append(f"| {x['etiket']} | {_y(h1['ebi_taban'])} → {_y(h1['ebi_bildirimli'])} "
+                   f"({_p(h1['ebi_bildirimli'], h1['ebi_taban'])}; {'tuttu' if h1['tuttu'] else 'tutmadı'}) | "
+                   f"{_p(h2['K_orani_bildirimli'], 1)} ↔ {_p(h2['G_orani_taban'], 1)} "
+                   f"({'tuttu' if h2['tuttu'] else 'tutmadı'}) | "
+                   f"{_y(h3['yeni'])} ({_p(h3['yeni'], x['bildirimli']['hata_K'])}) | {_y(x['E2']['onsozde_hata'])} | "
+                   f"{'ölçülmedi' if not h4 else ('eşit' if h4['esit'] else 'FARKLI')} |")
+    out.append("\n## Bildirimler (birim × ad)\n")
+    out.append("| Çıktı | işlev: tanımdan | işlev: Ghidra imzası | veri: Ghidra veri adı | veri: üst veri | "
+               "yazılmayan çağrı: imza bilinmiyor / tip eksik / çelişki / nitelikli / p-code / kaynak yok | "
+               "tipi bilinmeyen veri simgesi | ona atfedilen hata (yaklaşık) |")
+    out.append("|---|---|---|---|---|---|---|---|")
+    for x in c:
+        b, y = x["E2"]["bildirim"], x["E2"]["yazilmayan_cagrilan"]
+        out.append(f"| {x['etiket']} | {_y(b.get('islev:tanimdan', 0))} | {_y(b.get('islev:ghidra_imzasi', 0))} | "
+                   f"{_y(b.get('veri:ghidra_veri_adi', 0))} | {_y(b.get('veri:ust_veri', 0))} | "
+                   f"{_y(y.get('imza_bilinmiyor', 0))} / {_y(y.get('tip_eksik', 0))} / {_y(y.get('celiski', 0))} / "
+                   f"{_y(y.get('nitelikli_ad', 0))} / {_y(y.get('pcode_isleci', 0))} / {_y(y.get('kaynak_yok', 0))} | "
+                   f"{_y(x['E2']['tipi_bilinmeyen_veri_simgesi'])} | "
+                   f"{_y(x['E2']['tipi_bilinmeyen_veriye_atfedilen_hata'])} |")
+    for ad, xs in (("S8 havuzu", s8), ("mac/Ollama", [x for x in c if x["etiket"] == "mac/Ollama"])):
+        if not xs:
+            continue
+        fark: collections.Counter = collections.Counter()
+        kalan: collections.Counter = collections.Counter()
+        for x in xs:
+            fark.update(x["sinif_farki_kaba"])
+            kalan.update(x["kalan_sinif_kaba"])
+        toplam = sum(kalan.values())
+        out.append(f"\n## Sınıf farkı ve kalan sınıflar — {ad} (bildirimli; hata {_y(toplam)})\n")
+        out.append("| Sınıf (yer:sınıf) | fark (bildirimli − bildirimsiz) | kalan | kalan pay |")
+        out.append("|---|---|---|---|")
+        for a in sorted(set(fark) | set(kalan), key=lambda a: (-kalan.get(a, 0), a))[:16]:
+            out.append(f"| `{a}` | {fark.get(a, 0):+d} | {_y(kalan.get(a, 0))} | {_p(kalan.get(a, 0), toplam)} |")
+    return "\n".join(out) + "\n"
+
+
+def komut_kiyas(args: argparse.Namespace) -> int:
+    olcum = args.olcum.expanduser().resolve()
+    r = kiyas(olcum, args.gk0.expanduser().resolve(),
+              args.belirlenimcilik.expanduser().resolve() if args.belirlenimcilik else None)
+    hedef = args.cikti.expanduser().resolve()
+    hedef.mkdir(parents=True, exist_ok=True)
+    (hedef / "gkc_kiyas.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    (hedef / "gkc_kiyas.md").write_text(kiyas_md(r), encoding="utf-8")
+    print(f"kıyas: {hedef / 'gkc_kiyas.md'}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -415,10 +626,16 @@ def main() -> int:
             p.add_argument("--is", dest="is_sayisi", type=int, default=D.ONTANIM_IS)
             p.add_argument("--dosya-zaman-asimi", type=int, default=D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
             p.add_argument("--ad", default="olcum")
+    k = alt.add_parser("kiyas")
+    k.add_argument("--olcum", required=True, type=Path, help="olc komutunun --cikti dizini")
+    k.add_argument("--gk0", required=True, type=Path, help="GK-0'ın önsöz koşusu (<GK0>/onsoz)")
+    k.add_argument("--belirlenimcilik", type=Path, help="belirlenimci komutunun JSON'u")
+    k.add_argument("--cikti", required=True, type=Path, help="özet dizini")
     args = ap.parse_args()
     if getattr(args, "is_sayisi", 1) > 4:
         raise SystemExit("eşzamanlı clang en çok 4 (ORTAK_D1 §8)")
-    return {"envanter": komut_envanter, "olc": komut_olc, "belirlenimci": komut_belirlenimci}[args.komut](args)
+    return {"envanter": komut_envanter, "olc": komut_olc, "belirlenimci": komut_belirlenimci,
+            "kiyas": komut_kiyas}[args.komut](args)
 
 
 if __name__ == "__main__":
