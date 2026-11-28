@@ -125,3 +125,29 @@ Beklenen büyüklükler (TAHMİN) ↔ ölçülen: K1 S8 1 600–1 660 ↔ 1 631 
 - Sessiz çakışma sayımı ölçülmeyen ikinci önsözden çıkar (aynı evren, iki atlama kapalı); ilk sürümündeki hata ölçümde bulundu ve düzeltildi (ara bulgu); düzeltilmiş sayım yalnız yapay projede ve bu 9 çıktıda denendi.
 - `_aday_olmayanlar` (H5 geri çağırma) yalnız başlıkta geçen tanımlayıcıları sınar; başlıkta hiç geçmeyen bir adın tip olmadığı ayrıca gösterilmedi (gerek yok: derleyici başlıkta olmayan adı tip yapamaz, derleyicinin öntanımlı `__…__` makroları hariç).
 - K2'nin Ollama'da yeni geçen dosya üretmemesinin birim başına nedeni ayrıştırılmadı (sınıf farkı yalnız toplamda: `eksik_bildirim_islev` −8, `cagri_tip` +12).
+- Ürün davranışı değişmedi: `tip_kumesi.py` ürünün hiçbir yerinden içe aktarılmıyor (`grep`: `karadul/` ve `ui/` içinde yalnız kendi paketi; `c_type_recoverer.py`'deki eşleşme GK-B'nin yorumundaki belge yolu). Var olan hiçbir dosya değişmedi (`git diff e1f8d2c4..HEAD --stat`: 6 yeni dosya).
+
+## Tam takım (19:37:40 – 19:47:51)
+
+- Önce ORTAK_D1 §6'daki geçici bağlar (`vendor`, `sigs`, `signatures_homebrew*.json` (3), `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules` → ana ağaç); commit'lenmedi, bitince kaldırıldı (`git status` temiz).
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`: **11 639 geçti / 28 atlandı / 0 kaldı** (152 seçilmedi), 621,6 sn, yük altında (`uptime` 19:37 6,55 / 7,16 / 7,01; 19:47 4,53 / 5,07 / 5,79). Taban (`DURUM.md`, birleşik main `e1f8d2c4`) 11 614 / 28 / 0 + bu paketin 25 testi = 11 639: beklenenle aynı. Günlük `GKC2/ozet/tam_takim.log`.
+
+## Koşu kökü
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/GKC2/` — 741 MB (`du -sh`, 19:48): `olcum/` (dört kolun `dosyalar.jsonl`'leri ve K1 / K2 önsöz dosyaları; üçüncü taraf adı içerir, depoya girmez), `olcum_cakisma_hatali/` 92 MB (çakışma sayımı hatalı ilk S8 K1 / K2 koşusu; derleme sonuçları ikinciyle dosya dosya eşit), `tipler/`, `belirlenimcilik/`, `kesif/` (keşif ve ek rapor betikleri), `kos.sh`, `kos.log`, özet `ozet/` 296 KB (kıyas JSON / MD, `tipler_h5.json`, `belirlenimcilik_*.json`, `tip_envanter.json`, `tip_eksik_neden.json`, `k1_kume_gkc.json`, `kos.sh`, `kos.log`, `tam_takim.log`). `ozet/` dışı ara üründür (A-35). Disk 19:48'de kullanılan 791,5 GB, boş 175,9 GB.
+
+## Commit'ler
+
+- `ce294dff` Belge: GK-C2 ilerleme dosyası (künye, girdiler)
+- `2c823ac4` Ölçüm: GK-C2 tip kümesi saf işlevi ve ürün kipi ölçüm betiği
+- `686a7397` Belge: GK-C2 ilerleme — kalem 1 (tip kümesi, betik, 25 test, 15 / 15 mutant)
+- `21ccdfe6` Belge: GK-C2 ön kayıt (ölçümden önce)
+- `2f869b99` Belge: GK-C2 — H5 tuttu (9 / 9), S0 küçük sınama tuttu (cat: 5 → 34 → 41)
+- `6dd34ea4` Bug: GK-C2 sessiz çakışma sayımının veri evreni işlev adlarını görmüyordu
+- `0a304a1e` Belge: GK-C2 — çakışma sayımı betik hatası ve S8 K1 / K2 yeniden koşusu
+- `0fc8f677` Belge: GK-C2 — S8 yeniden koşusu eşit; Ollama ölçümü başlıyor
+- `8ca1a545` Belge: GK-C2 — S8 sonuçları; Ollama bekleniyor
+- `8033abac` Belge: GK-C2 sonuçlar — H1–H7, çakışmalar, tip_eksik nedenleri, GK-M notları
+- (bu commit) Belge: GK-C2 tam takım, koşu kökü, kapanış
+
+## PAKET BİTTİ
