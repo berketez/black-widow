@@ -37,3 +37,9 @@
 - S8'in ilk koşusunda (19:08:39–19:12:35) mac/tmux K1'de 85 "sessiz çakışma" çıktı (75'i `err`). Neden betikte: atlaması kapalı ikinci önsözün veri adları boş işlev kümesiyle kuruluyordu; `evren_kur` Mach-O `_ad` simgesinin iki adayından biri işlev adıysa ikisini de dışlıyor, boş kümeyle dışlamıyordu. Ön kayıt §2'nin tanımı ("aynı evrenle, yalnız iki atlama kapalı") böyle değildi: uygulama tanıma çekildi, tanım değişmedi.
 - Etki yalnız çakışma sayımında: derlenen önsözler ve clang sonuçları aynı (ikinci önsöz ölçülmez). İlk koşunun K1 / K2 kayıtları `GKC2/olcum_cakisma_hatali/`'ya taşındı (silinmedi); K1 / K2 S8'de yeniden koşuldu.
 - Test (yapay projede `_yerel` işlev + simge, birimde yerel değişken `yerel`): eski satırla kırmızı, yenisiyle yeşil. Yeni mutant `gkc2_ham_veri_islevsiz`; mutasyon 16 / 16.
+- Yeniden koşu (19:15:17–19:17:23): K1 / K2'nin derleme sonuçları (durum, `hata_K`, `hata_G`, hata yeri, önsöz sha256) ilk koşuyla 16 / 16 kök × kolda dosya dosya eşit (`kesif/iki_kosu_esit.py`; fark 0). mac/tmux'taki sahte sessiz çakışma 85 → 0.
+
+### Kalem 5 — S8 ölçümü bitti; Ollama başlıyor (19:18)
+
+- S8 sonuçları aşağıdaki "Sonuç" bölümünde (kıyas `GKC2/ozet/gkc2_kiyas_s8_v2.md`).
+- **Şu an bekleniyor:** Ollama, dört kol (`kos.sh ollama mac/Ollama`), TAHMİN bitiş 19:40 (kol başına ≈ 4–5 dk; yük altında).
