@@ -114,6 +114,26 @@ Başlık kaynaklı sınıf: 0 (9 / 9). Bütün hatalar `.c` dosyalarının kendi
 5. **GK-A:** Hedef üçlüsü eşlemem `target_triple` (Ghidra program bilgisi); GK-A'nınki `report.json`'dan. İkisi aynı üçlüyü vermeli (S8: `aarch64-unknown-linux-gnu`, `arm64-apple-macos`); ana oturum karşılaştırsın.
 6. **Ollama girdisi** `reconstructed/commented/` (annotated yok); sağlama bayt eşit (yukarıda).
 
+## Ek sütun: hedef üçlüsü + `-ffreestanding` (hükme girmez)
+
+Aynı araç, `--ek-bayrak=--target=<üçlü> --ek-bayrak=-ffreestanding` (üçlü üretilen Makefile'dakiyle aynı): `ozet/gkb_hedef_elf.json`, `gkb_hedef_macho.json`. Geçen K dosya sayısı 9 / 9 çıktıda ana makine üçlüsündekiyle aynı (5, 32, 8, 69, 57, 164, 243, 299; Ollama 887); başlık kaynaklı hata 0. G sütununda küçük fark (cat 46 → 47, sort 118 → 117), toplam hata Debian'da biraz yüksek (cat 862 → 880 …; hedefin `char`'ı işaretsiz, tip uyarıları değişiyor — yorum, ayrıca bakılmadı).
+
+## Tam takım
+
+`PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider` (worktree kökü, §6'daki geçici bağlarla; bağlar sonra kaldırıldı): **11 535 geçti / 28 atlandı / 0 kaldı** (152 seçilmedi), 682,9 sn, yük altında (`uptime` 13:14 4,54 → 13:25 5,79). Taban 11 502 + bu paketin 33 testi = 11 535. Günlük `ozet/tam_takim.log`.
+
+## Koşu kökü
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/GKB/` — 945 MB (`du -sh`, 13:3x): `k119/` 288 MB, `sonra/` 199 MB, `once/` 198 MB, `olcum_urun/` 129 MB, hedef sütunları, `ozet/` (özet JSON / MD, tam takım günlüğü). `ozet/` dışı ara üründür (A-35). Disk 13:3x'te kullanılan 784,7 GB, boş 182,6 GB.
+
+## Doğrulanmayan / kalan
+
+- types.h `clang` varsayar (`_BitInt`, `_Float16`; Makefile `CC = clang`): GCC ile derlenmesi sınanmadı.
+- Yapıların C yerleşimi Ghidra ofsetleriyle karşılaştırılmadı; 8 baytlık Ghidra enumları C'de `int` boyutunda (Not 4).
+- ELF → Linux varsayımı (üçlü); ELF OS/ABI baytı okunmuyor.
+- Ollama'nın girdi dizini `commented` (annotated yok; sağlama bayt eşit) — ana oturumun onayına (Not 6).
+- `pb_baslik_dugum_sirasi` (eski mutant, hedefi P18'de kalkmış) ana oturumda silinmeli / yeniden hedeflenmeli.
+
 ## Commit'ler
 
 - `19e656c0` Belge: GK-B ön kayıt (ölçümden önce)
@@ -121,3 +141,7 @@ Başlık kaynaklı sınıf: 0 (9 / 9). Bütün hatalar `.c` dosyalarının kendi
 - `ddf03bd2` Bug: bağımsız önsöz, Ghidra temel tip adları, derleme dosyaları hedef üçlüsü + -ffreestanding (kalem 1, 5)
 - `89be24e2` Test: 33 test, 16 mutant (16 / 16 öldü)
 - `5c72977f` Test: bayat mutant `pb_dugum_sirasi` find metni tekil
+- `62e2db7a` Belge: ölçüm sonuçları
+- (bu commit) Belge: tam takım, hedef sütunu, koşu kökü, kapanış
+
+## PAKET BİTTİ
