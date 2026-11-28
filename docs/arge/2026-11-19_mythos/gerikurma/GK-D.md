@@ -103,3 +103,54 @@ Mutant atılır: derlenmezse; işlevin simgesi bir düzeyde yoksa; **beş düzey
 
 - `tests/test_gk_d_k1.py`: 77 test. Yapay (elle kurulmuş AArch64 sözcükleri; derleyici gerekmez): `bayt_eş` (maske sınırları, hedef adı / eki / içeriği / sınıfı, iç başvuru, `hükümsüz` koşulları, yerleşim), `komut_eş` (tutarlı / tutarsız / bire bir olmayan eşleme, gözlenebilir yazmaçlar, kural kapalı, vektör, çağrı içeren işlev, anlık sabit, kodlama çapraz denetimi, çözülmemiş sözcük), bağlı ikili (adres, içerik, ad haritası + adres farkı, saplama, yazılabilir bölüm), mutasyon işleçleri, yardımcılar. clang ile (`/usr/bin/clang -c`; yoksa atlanır): iki ayrı derleme bayt eş; yalnız dizgisi / sabit havuzu / birim içi tablosu / çağrı hedefi değişen işlev `geçmedi` (kod baytları aynıyken); atlama çizelgesi etiketi (tur 1'in bulgusu); ELF nesnesi; bağımsız parmak izi yolu.
 - `scripts/measurement/mutation_specs_gk_d.json`: 27 mutant (maske, hedef adı / eki / içeriği / sınıfı, `hükümsüz` → `geçti` üç yol, yerleşim, yaprak koşulu, bire birlik, tutarlılık, gözlenebilir yazmaç kümesi, kodlama denetimi iki yol, kural seçimi, çözülmemiş sözcük, `ret`, bağlı ikili beş yol, atlama ofseti, içerik çıkarma). İlk koşu (19:17): **27 / 27 öldü**; `git status` temiz.
+
+## Kalem 4 — tam küme, geliştirme programları (19:19 – 19:33)
+
+Ön kayıt `GK-D_on_kayit.md` (commit `164e1920`). Kümeler `GKD/tam/<program>/kume.json`; ölçüm `GKD/tam/olcum_gelistirme.json`.
+
+| Program | dosya (derlenen / toplam) | işlev evreni | seçilen | N1 mutant | N2 çift | `kume.json` sha256 | kurulum süresi (yük altında) |
+|---|---|---|---|---|---|---|---|
+| tree | 12 / 12 (gcc 12) | 111 | 111 | 356 (98 işlev) | 65 | `ddad5845…e4e132` | 71 sn (`uptime` 19:20 yük 9,57 / 6,84 / 5,56) |
+| libzstd | 30 / 30 (gcc 30) | 456 | 220 | 351 (189 işlev) | 77 | `bdf57c43…21d340` | 368 sn (`uptime` 19:27 yük 9,48 / 9,65 / 7,45) |
+
+İşlev evreni = beş düzeyin hepsinde simgesi olan ve `-O0 -g`'de kod üreten satırı bilinen işlevler (libzstd'de `static` ve satır içine alınan işlevlerin çoğu bu yüzden evrende yok). N2'de eşi olmayan işlev: tree 46, libzstd 143 (aynı DWARF imzalı başka işlev yok ya da ilk 5 adayın hepsi dışlandı); komut dizisi aynı olduğu için dışlanan aday: tree 3, libzstd 23.
+
+Sonuç (geliştirme; dört kural bileşimi — `bayt_eş`, `komut_eş[K4]`, `komut_eş[K5]`, `komut_eş` — bütün satırlarda aynı sayıyı verdi):
+
+| Küme | örnek | `geçti` | `geçmedi` | `hükümsüz` | işlev | not |
+|---|---|---|---|---|---|---|
+| P(c) | 1 655 | **1 655 (%100; Wilson alt %99,8)** | 0 | 0 | 331 / 331 hepsi geçti | H1 geliştirmede tuttu |
+| P(a) | 3 310 | 952 (%28,8 [27,2–30,3]) | 2 358 | 0 | 229 / 331'de en az bir düzey çifti geçti | yanlış ret %71,2 |
+| P(b) (25 hücre) | 8 275 | 265 (%3,2 [2,8–3,6]) | 7 815 | 195 | 22 / 331'de en az bir hücre | yanlış ret %96,8 (`hükümsüz` dahil) |
+| P(b) aynı düzey | 1 655 | 63 (%3,8 [3,0–4,8]) | 1 553 | 39 | 22 / 331 | |
+| **N1** | 707 mutant | **0** (Wilson üst %0,5) | 707 | 0 | 0 / 287 | H2 geliştirmede tuttu |
+| **N2** | 142 çift | **0** (Wilson üst %2,6) | 142 | 0 | 0 / 142 | |
+
+- `hükümsüz`'ün tek nedeni (195 hücre, 39 işlev × 5, hepsi libzstd P(b)): gcc tarafında işlevin simgesi yok (gcc `static` işlevi satır içine alıyor ya da başka adla özelleştiriyor).
+- `geçmedi` nedenleri — P(a): boyut farklı 2 282, bayt farklı 43, başvuru yerleşimi farklı 31, hedef farklı 2. N1: bayt farklı 495, boyut farklı 201, başvuru yerleşimi farklı 11. N2: boyut farklı 117, **hedef farklı 13** (kod baytları aynı, çağrı / veri hedefi farklı: hedef eşlemesinin yakaladığı çiftler), bayt farklı 12.
+- **K4 / K5 hiçbir çiftte devreye girmedi** (P'de 0 / 13 240 çift; N'de 0). Yani bu iki programda `komut_eş` = `bayt_eş`.
+- İşleç başına (denenen / derlenmedi / simge yok / bayt eş diye atılan / kalan):
+
+| İşleç | tree | libzstd |
+|---|---|---|
+| `karsilastirma` | 68 / 0 / 0 / 0 / 68 | 66 / 0 / 2 / 1 / 63 |
+| `sinir` | 33 / 0 / 0 / 3 / 30 | 33 / 0 / 0 / 5 / 28 |
+| `sabit` | 67 / 1 / 0 / 1 / 65 | 111 / 3 / 0 / 22 / 86 |
+| `arguman_sirasi` | 49 / 17 / 0 / 0 / 32 | 103 / 35 / 0 / 2 / 66 |
+| `isaret_genislik` | 30 / 5 / 0 / 13 / 12 | 65 / 19 / 0 / 27 / 19 |
+| `atama_silme` | 64 / 1 / 0 / 2 / 61 | 67 / 17 / 1 / 3 / 46 |
+| `kosul_degil` | 88 / 0 / 0 / 0 / 88 | 47 / 0 / 1 / 3 / 43 |
+
+- Ölçüm süresi: ilk koşu (19:27) 3 dakikada bitmedi ve durduruldu (her mutantın beş nesne dosyası baştan sona çözülüyor ve bellekte tutuluyordu); ölçüm betiği düzeltildi (komut metni yalnız çağrısız işlevde ve yalnız işlevin adres aralığında çözülür; mutantın nesneleri işi bitince bellekten atılır). Hüküm mantığı değişmedi. İkinci koşu 114,4 sn. Durdurulan koşunun çıktısı yok.
+- Geliştirme programlarının gösterdiği karşılaştırıcı / işleç kusuru: yok (küçük sınamanın tur 1 bulgusu dışında). A kümesi betiği en küçük çıktıda (debian/tree, 250 işlev) bir kez duman için koşuldu (`GKD/aday_duman/`; betik çalışıyor; sayı A kümesi kaleminde yeniden üretilir).
+
+## Dondurma (19:34)
+
+Bu commit'ten sonra normalleştirme kuralı, hedef eşleme, mutasyon işleci ve ayıklama değişmez. Dondurulan dosyaların sha256'sı:
+
+- `karadul/reconstruction/gerikurma/karsilastir_komut.py` `ddc2a80333d1de8d28aed043a5fb504d0ee027406470a76c3963944078508149`
+- `scripts/arge/gerikurma/mutasyon_c.py` `1fbfdd303640b580197d2036a4434c3b07a18e682b7c9427ff72b3a3ad75ac78`
+- `scripts/arge/gerikurma/cift_kumesi.py` `ff2ee684a08978e8890850bb13b602a021e64b131205301d90f5599a60815263`
+- `scripts/arge/gerikurma/k1_olc.py` `7954a0349b58d8bfc11c4bbdf1faffbbfcd31f301ef740c1b16894460f5c196d` (ölçüm betiği; kural içermez)
+
+H5 dondurulan kodla (19:33): **27 / 27 mutant öldü**, `git status` temiz. Test: 78 / 78.
