@@ -1,0 +1,109 @@
+{
+  "_comment": "GK-A (derlenebilirlik ölçüm aracı, taban, kapı) mutasyon koruması. Her mutant aracın bir hükmünü bozar; ilgili test kırmızı olmalı. Mutant metninin uzunluğu özgününden farklı (.pyc tuzağı). Derleyici isteyen testler clang yoksa atlanır: o durumda bu tanım koşulmaz. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_a.json",
+  "mutants": [
+    {
+      "id": "gka_sinif_eksik_islev",
+      "desc": "eksik işlev bildirimi kalıbı yalnız 'library function'a daralır; clang 21'in iletisi başka sınıfa düşer",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_sinif",
+      "find": "r\"call to undeclared (library )?function|implicit declaration of function\"",
+      "replace": "r\"call to undeclared library function|implicit declaration of function\""
+    },
+    {
+      "id": "gka_sdk_notu",
+      "desc": "SDK notu yolu yanlış aranır; ana makine SDK'sıyla çakışma sınıfı hiç etiketlenmez (H2 körleşir)",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_tanilari_ayir_sdk_notu_ve_secenek",
+      "find": "if son is not None and \"/SDKs/\" in m[\"yol\"]:",
+      "replace": "if son is not None and \"/SDK/\" in m[\"yol\"]:"
+    },
+    {
+      "id": "gka_gevsek_kip",
+      "desc": "G (gevşek) kipi [-W…] etiketli hataları da sayar; G = K olur",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_her_hata_sinifi_bir_ornek",
+      "find": "gevsek = [h for h in hatalar if not h[\"secenek\"]]",
+      "replace": "gevsek = list(hatalar)"
+    },
+    {
+      "id": "gka_uclu_elf",
+      "desc": "ELF arm64 çıktısı Mach-O üçlüsüyle derlenir",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_hedef_uclusu",
+      "find": "(\"elf\", \"arm64\"): \"aarch64-unknown-linux-gnu\",",
+      "replace": "(\"elf\", \"arm64\"): \"arm64-apple-macos\","
+    },
+    {
+      "id": "gka_freestanding",
+      "desc": "hedef üçlüsü kipinden -ffreestanding düşer; Linux hedefinde <stdint.h> bulunamaz",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_hedef_uclusu_kipi",
+      "find": "HEDEF_EK_BAYRAKLARI = [\"-ffreestanding\"]",
+      "replace": "HEDEF_EK_BAYRAKLARI = []"
+    },
+    {
+      "id": "gka_basamak_esigi",
+      "desc": "tek hatalı dosya B1 sayılır (B1 = hata 0 tanımı bozulur)",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_birim_basamagi",
+      "find": "    if kayit[\"hata_K\"] == 0:",
+      "replace": "    if kayit[\"hata_K\"] <= 1:"
+    },
+    {
+      "id": "gka_geriye_esitlik",
+      "desc": "kapı aynı basamakta kalan birimi de geriye gitme sayar",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_karsilastir_birimler",
+      "find": "if BASAMAK_SIRASI[yeni] < BASAMAK_SIRASI[eski]:",
+      "replace": "if BASAMAK_SIRASI[yeni] <= BASAMAK_SIRASI[eski]:"
+    },
+    {
+      "id": "gka_kayip_birim",
+      "desc": "tabanda B0/B1 olup yeni ölçümde kaybolan birim kayıp sayılmaz (kapı sessizce geçer)",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_karsilastir_birimler",
+      "find": "kayip.append(a)",
+      "replace": "ilerleme += 0"
+    },
+    {
+      "id": "gka_girdi_koku",
+      "desc": "çıktı dizininin girdi kökünün içinde olması engellenmez (araç girdiye yazabilir)",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_cikti_girdi_icinde_olamaz",
+      "find": "if cikti == p or p in cikti.parents or cikti in p.parents:",
+      "replace": "if cikti == p:"
+    },
+    {
+      "id": "gka_derleyici_yok",
+      "desc": "derleyici yokken ölçüme girilir (sahte sayı / çöküş yerine 'derleyici yok' ve 3 beklenir)",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_derleyici_yok_sayi_uretmez",
+      "find": "    if derleyici is None:",
+      "replace": "    if derleyici is None and False:"
+    },
+    {
+      "id": "gka_ds_sayimi",
+      "desc": "definition_signatures sayımı yerine sezgisel sayım yazılır (H3 kendisiyle karşılaştırılır)",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_islev_sayimi_farki_raporlanir",
+      "find": "\"ds_islev_sayisi\": None if tanimlar is None else len(tanimlar),",
+      "replace": "\"ds_islev_sayisi\": None if tanimlar is None else len(araliklar),"
+    },
+    {
+      "id": "gka_macho_onek",
+      "desc": "Mach-O nesnesinde simge '_' öneksiz aranır; derlenen dosyanın simgesi tanımsız görünür",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_nesne_kipi_simge_denetimi",
+      "find": "onek = \"_\" if macho else \"\"",
+      "replace": "onek = \"\""
+    },
+    {
+      "id": "gka_adres_satiri",
+      "desc": "adres satırı kalıbı bozulur; birimler adres yerine yolla anahtarlanır",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_derlenebilirlik.py::test_islev_araliklari_ve_adres",
+      "find": "r\"^//\\s*Address:",
+      "replace": "r\"^//\\s*Adres:"
+    }
+  ]
+}
