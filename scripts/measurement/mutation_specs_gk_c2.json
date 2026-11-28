@@ -1,0 +1,140 @@
+{
+  "_comment": "GK-C2 tip kümesi (karadul/reconstruction/gerikurma/tip_kumesi.py) ve ürün kipi ölçüm betiği (scripts/arge/gerikurma/urun_onsoz_olc.py) mutasyon koruması. Her mutant bir kuralı bozar; ilgili test KIRMIZI olmalı (killed). find metni dosyada tekil, replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_c2.json",
+  "mutants": [
+    {
+      "id": "gkc2_yorum_atilmaz",
+      "desc": "yorum ve dizgiler atılmaz: 'tanımsız tip' yorumundaki adlar kümeye girer",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_tanimsiz_tip_yorumu_kumeye_girmez",
+      "find": "    return _YORUM_DIZGI_RE.sub(_bosalt, metin)",
+      "replace": "    return metin",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_typedef_adi_belirtec",
+      "desc": "her tanımlayıcı belirteç sayılır: `typedef _IO_FILE FILE;` adı kaybolur",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_typedef_adi_belirtec_olarak_kullanilinca_bildirilen_ad_sonraki",
+      "find": "        elif _AD_RE.fullmatch(t) and not tip_goruldu:",
+      "replace": "        elif _AD_RE.fullmatch(t):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_enum_sabiti_tip",
+      "desc": "enum sabitleri tip kümesine girer",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_adsiz_enum_typedef_sabitleri_tip_degil",
+      "find": "                    top.enum_sabitleri.add(oge[0])",
+      "replace": "                    top.typedefler.add(oge[0])",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_makro_hepsi_tip",
+      "desc": "her nesne benzeri makro tip sayılır (true, NULL)",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_makrolar_yalniz_tip_makrosu_kumede",
+      "find": "        if sozcukler and all(s in MAKRO_TIP_SOZCUKLERI for s in sozcukler):",
+      "replace": "        if sozcukler:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_makro_adi_kaybolur",
+      "desc": "makro adları sıradan ad alanına girmez (önsöz bildirimiyle makro çakışması sayılmaz)",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_makrolar_yalniz_tip_makrosu_kumede",
+      "find": "        adlar.add(ad)\n        if islev_gibi:",
+      "replace": "        if islev_gibi:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_nesne_tip",
+      "desc": "işlev / nesne bildirimi typedef sayılır",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_islev_ve_nesne_bildirimi_tip_degil",
+      "find": "        (top.typedefler if typedef_mi else top.nesneler).add(ad)",
+      "replace": "        top.typedefler.add(ad)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_ic_ice_govde_atlanir",
+      "desc": "yapı gövdesi işlenmez: iç içe etiket ve üyede anılan etiket kaybolur",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_uye_icinde_anilan_ve_ic_ice_tanimlanan_etiket_dosya_kapsaminda",
+      "find": "                _bildirim(uye_bt, top, uye=True)",
+      "replace": "                continue",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_ileri_bildirim_duser",
+      "desc": "yalnız ileri bildirilen etiket kümeden düşer",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_yalniz_ileri_bildirilen_etiket_eksik",
+      "find": "    for etiket in sorted(top.etiket_anilan - top.etiket_tam):",
+      "replace": "    for etiket in sorted(set()):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_gruplama_ayraci",
+      "desc": "bildirimcide gruplama ayracı atlanmaz: işlev işaretçisi typedef'i kaybolur",
+      "module": "karadul/reconstruction/gerikurma/tip_kumesi.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_islev_isaretcisi_ve_islev_tipi_typedef",
+      "find": "        if t in (\"*\", \"(\", \"^\") or t in NITELEYICILER:",
+      "replace": "        if t in (\"*\", \"^\") or t in NITELEYICILER:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_k2_tip_kumesi_yok",
+      "desc": "K2 kolu types.h tip kümesini kullanmaz",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_uret_k1_tip_eksik_k2_yazilir",
+      "find": "    if kol == \"K2\":",
+      "replace": "    if kol == \"K2x\":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_sessiz_cakisma_sayilmaz",
+      "desc": "tip kümesi yüzünden yazılmayan bildirim (sessiz çakışma) sayılmaz",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_cakisma_sinifi_yazilan_ve_sessiz",
+      "find": "    acik = dataclasses.replace(evren, bilinen_tipler=frozenset(), veri_adlari=ham_veri)",
+      "replace": "    acik = evren",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_yazilan_cakisma_sayilmaz",
+      "desc": "önsöz bildirimi ↔ types.h sıradan adı çakışması sayılmaz",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_cakisma_sinifi_yazilan_ve_sessiz",
+      "find": "    return None if s is None else f\"{bildirim_turu}~{s}\"",
+      "replace": "    return None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_types_h_once_gelmez",
+      "desc": "önsözlü kolda types.h -include ile önsözden önce verilmez",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_kollar_ve_geriye_gitme_clang",
+      "find": "        if kol != \"K0\":",
+      "replace": "        if kol == \"K0i\":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_etiket_sinamasi_gevsek",
+      "desc": "etiket sınaması görünürlüğü denetlemez (her etiket tip gibi geçer)",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_derleyici_sagi_kumede_olmayan_adlar_tip_degil",
+      "find": "    if \" \" in ad:\n        # `struct X`",
+      "replace": "    if \" \" in ad and False:\n        # `struct X`",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc2_gerileme_ters",
+      "desc": "geriye gitme K0'da geçmeyen dosyalardan sayılır",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_kollar_ve_geriye_gitme_clang",
+      "find": "        if r[\"dosya\"] in k0 and not",
+      "replace": "        if r[\"dosya\"] not in k0 and not",
+      "expect": "killed"
+    }
+  ]
+}
