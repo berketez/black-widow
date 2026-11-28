@@ -154,3 +154,116 @@ Bu commit'ten sonra normalleştirme kuralı, hedef eşleme, mutasyon işleci ve 
 - `scripts/arge/gerikurma/k1_olc.py` `7954a0349b58d8bfc11c4bbdf1faffbbfcd31f301ef740c1b16894460f5c196d` (ölçüm betiği; kural içermez)
 
 H5 dondurulan kodla (19:33): **27 / 27 mutant öldü**, `git status` temiz. Test: 78 / 78.
+
+## Kalem 5 — sınama programları, dondurulmuş kodla, bir kez (19:34 – 19:45)
+
+Koşu `GKD/kos_sinama.sh` (HEAD `06b41927`); kümeler `GKD/tam/{sqlite3,redis}/kume.json`; ölçüm `GKD/tam/olcum_sinama.json`.
+
+| Program | dosya (derlenen / denenen) | işlev evreni | seçilen | N1 mutant | N2 çift | `kume.json` sha256 | kurulum (yük altında) |
+|---|---|---|---|---|---|---|---|
+| sqlite3 | 59 / 60 (gcc 59) | 1 482 | 220 | 378 (200 işlev) | 124 | `f9c1934a…57db51` | 197 sn (`uptime` 19:37 yük 5,19 / 6,79 / 6,88) |
+| redis | 26 / 60 (gcc 26) | 513 | 220 | 362 (200 işlev) | 94 | `673c3565…8f6a81` | 111 sn (`uptime` 19:39 yük 5,61 / 6,67 / 6,83) |
+
+- **Derlenmeyen dosyalar** (kaynak doğrudan `clang -c` ile derlendi; hiçbir üreteç ya da derleme düzeneği koşmadı): sqlite3'te 1 (`ext/misc/pcachetrace.c`: tek başına derlenmiyor). redis'te 34: 27'si `lua.h` (ön kayıt gereği `deps/lua` başlıkları verilmedi; `server.h` onu içeriyor), 1 `openssl/ssl.h`, 1 `release.h` (üretilen başlık; üreteç çalıştırılmadı), 3 hiredis / redis `sds.h` çakışması (ikisinin başlık dizini birlikte verildi), 1 `ae_kqueue.c` (başka dosyaya gömülen parça), 1 `linenoise/example.c`.
+- sqlite3'ün dört üretilmiş başlığı PK-6'nın 20 Kasım ağacından salt okunur kopyalandı (sha256: `sqlite3.h` `f319f664…`, `opcodes.h` `1b0b2ad8…`, `parse.h` `6298fcbf…`, `keywordhash.h` `a29a36eb…`; tamamı küme kaydında).
+- **Küme büyüklüğü koşulu tuttu:** 4 program; seçilen işlev 771; P = 771 × 40 = 30 840 çift (P(c) 3 855, P(a) 7 710, P(b) 19 275); N1 = 356 + 351 + 378 + 362 = **1 447 mutant**; N2 360 çift. Mutant üretimi (dört program): denenen 1 932, derlenmedi 315, simge yok 11, bayt eş diye atılan 159, kalan 1 447.
+
+Sonuç (sınama programları, **dondurulmuş kod**; dört kural bileşimi bütün satırlarda aynı sayıyı verdi):
+
+| Küme | örnek | `geçti` | `geçmedi` | `hükümsüz` | işlev düzeyi | hüküm |
+|---|---|---|---|---|---|---|
+| P(c) | 2 200 | **2 200 (%100; Wilson alt %99,8)** | 0 | 0 | 440 / 440 hepsi geçti | H1 dondurulmuş kodla tuttu (aşağıdaki kusur 2'ye bak) |
+| P(a) | 4 400 | 1 344 (%30,6 [29,2–31,9]) | 3 056 | 0 | 346 / 440'ta en az bir düzey çifti | yanlış ret %69,4 |
+| P(b) (25 hücre) | 11 000 | 385 (%3,5 [3,2–3,9]) | 10 395 | 220 | 39 / 440 | yanlış ret %96,5 |
+| P(b) aynı düzey | 2 200 | 98 (%4,5 [3,7–5,4]) | 2 058 | 44 | 39 / 440 | |
+| **N1** | 740 mutant | **0** (Wilson üst %0,5) | 740 | 0 | 0 / 400 | H2 dondurulmuş kodla tuttu (kör noktasıyla; aşağıda) |
+| **N2** | 218 çift | **0** (Wilson üst %1,7) | 218 | 0 | 0 / 218 | |
+
+Program başına: sqlite3 P(c) 1 100 / 1 100, N1 0 / 378, N2 0 / 124; redis P(c) 1 100 / 1 100, N1 0 / 362, N2 0 / 94. `hükümsüz` yalnız P(b)'de ve tek nedenle: gcc tarafında işlev simgesi yok (sqlite3 185, redis 35 hücre). K4 / K5 hiçbir çiftte devreye girmedi.
+
+İşleç başına (denenen / derlenmedi / simge yok / bayt eş diye atılan / kalan):
+
+| İşleç | sqlite3 | redis |
+|---|---|---|
+| `karsilastirma` | 71 / 0 / 1 / 0 / 70 | 64 / 0 / 0 / 0 / 64 |
+| `sinir` | 33 / 0 / 0 / 1 / 32 | 28 / 0 / 0 / 4 / 24 |
+| `sabit` | 74 / 8 / 1 / 1 / 64 | 81 / 0 / 0 / 11 / 70 |
+| `arguman_sirasi` | 57 / 26 / 0 / 0 / 31 | 88 / 53 / 0 / 2 / 33 |
+| `isaret_genislik` | 78 / 48 / 0 / 26 / 4 | 103 / 56 / 0 / 31 / 16 |
+| `atama_silme` | 120 / 19 / 4 / 0 / 97 | 97 / 7 / 0 / 1 / 89 |
+| `kosul_degil` | 81 / 0 / 1 / 0 / 80 | 66 / 0 / 0 / 0 / 66 |
+
+Kabul edilen mutant / çift: 0 (liste boş; `olcum_sinama.json` `kabul_edilen`).
+
+## Dondurma sonrası değişiklikler (19:45 – 20:00; hüküm 6 gereği ayrı)
+
+Dondurulmuş kodla sınama ölçümü bittikten sonra, karşılaştırıcının kabul yolları satır satır yeniden okundu ("N1'de 0" bir kusurun yokluğunu göstermez; yalnız N1'in gördüğü yollarda kusur olmadığını gösterir). Üç kusur bulundu; üçü de kabul yönünde.
+
+**Kusur 1 — K4 / K5'te dal hedefi (kod okumasıyla; ölçümde görünmedi).** `komut_eş` komut metnini iskelete çevirirken çıplak adres işlenenini (dal hedefi) atıyor, eşitliğini kodlama çapraz denetimine bırakıyordu. Dal ofsetinin bitleri 5 bitlik yazmaç alanlarıyla çakışır: `cbz x9, +0x24` ↔ `cbz x10, +0x28` çiftinde ofsetin düşük 5 biti (9 ↔ 10) yazmaç eşlemesiyle aynıdır ve denetim geçer. Yani çağrısız bir işlevde farklı yere dallanan iki kod "komut eş" sayılabilirdi. N1 göstermedi: K4 / K5 dört programın 30 840 P çiftinde ve 1 447 mutantında bir kez bile kabul vermedi. Düzeltme (`9dbe3840`): dal hedefi komutun kendi adresine göre bağıl yazılıp iskelette kalır; başvuru kaydı taşıyan komutta `@B` olur (hedefi başvuru eşlemesi denetler). Aynı commit: başvuru kaydı taşımayan ve işlevin bayt aralığının dışına çıkan doğrudan dal → `hükümsüz` (hedefteki kod karşılaştırılamaz).
+
+**Kusur 2 — `bayt_eş`te işlevin ayrılmış parçası (ölçümle doğrulandı).** Apple clang `-O2` ve üstünde işlevin seyrek yolunu ayrı simgeye taşıyor (`<işlev>.cold.N`; redis'in `-O2` nesnelerinde 197 simge), `-Os`'ta ortak komut dizilerini dışarı çıkarıyor (`OUTLINED_FUNCTION_N`). Dondurulmuş karşılaştırıcı o simgeye dalı "aynı adlı çağrı hedefi" sayıyor, taşınan kodu hiç karşılaştırmıyordu. Seçilen 771 işlevin 68'inde (tree 10, libzstd 5, sqlite3 7, redis 46) en az bir düzeyde kendi adını taşıyan ayrılmış parça var.
+
+**Kusur 3 — ayıklamanın aynı kör noktası.** Ç-3 ayıklaması karşılaştırıcıdan bağımsız bir araç yolundan çalışıyordu ama **aynı işlev sınırı tanımını** kullanıyordu (simgeden sıradaki simgeye). Farkı bir düzeyde yalnız ayrılmış parçada kalan mutant o düzeyde "bayt eş" görünüp ATILDI. Sayımı (`GKD/deneme/kor_nokta.py`, `GKD/ozet/kor_nokta.json`; atılan mutantların kimliği yeniden hesaplanarak): dizini duran 170 atılmış mutantın 154'ü en az bir düzeyde gerçekten aynı (parçalar dahil), 11'i "simge yok", **5'i (hepsi redis; `arguman_sirasi` 2, `sabit` 1, `sinir` 1, `atama_silme` 1) her düzeyde farklı**. Bu 5 mutantın her birinde tam bir hücre (özgün düzey × mutant düzeyi) var ki işlevin kendi baytları aynı, ayrılmış parçası farklı: **dondurulmuş `bayt_eş` bu 5 mutantı kabul ederdi.** Yani dondurulmuş kodun gerçek N1 sayısı "0 / 740" değil, kör nokta kapatılsaydı "5 / 745" olurdu (redis'te 5 / 367; Wilson üst sınırı %3,2). "`bayt_eş` yapım gereği yanlış kabulsüzdür" cümlesi (tasarım §3.5, A-43 Ç-1) ancak **işlevin bütün parçaları karşılaştırılıyorsa** doğrudur.
+
+Düzeltmeler ve ara ölçümler (kümeler aynı; yalnız karşılaştırıcı değişti):
+
+| Sürüm | commit | `karsilastir_komut.py` sha256 | sınama P(c) `geçti` / `hükümsüz` | sınama N1 kabul | sınama N2 kabul | geliştirme P(c) | geliştirme N1 |
+|---|---|---|---|---|---|---|---|
+| dondurulmuş | `06b41927` | `ddc2a803…` | 2 200 / 0 | 0 / 740 | 0 / 218 | 1 655 / 0 | 0 / 707 |
+| düzeltme 1 (dal hedefi; dışarı dal; `.cold` → `hükümsüz`) | `9dbe3840` | `a89420ba…` | 2 007 / 193 | 0 / 740 | 0 / 218 | 1 603 / 52 | 0 / 707 |
+| düzeltme 2 (her ayrılmış parça → `hükümsüz`) | `bd27b2ac` | `19e5edcd…` | 2 000 / 200 | 0 / 740 | 0 / 218 | 1 603 / 52 | 0 / 707 |
+| düzeltme 3 (parça işlevle birlikte karşılaştırılır) | `213efbeb` | `0dead860…` | aşağıda (Kalem 7) | | | | |
+
+- Düzeltme 3'te ayıklamanın parmak izi de parçayı görür (`cift_kumesi.py` sha256 `95b230e2…`); mutasyon işleçleri (`mutasyon_c.py`) hiç değişmedi.
+- Kör noktadaki 5 mutant son karşılaştırıcıyla ayrıca ölçüldü: 5 / 5'i 25 hücrenin hepsinde `geçmedi`; her birinde tam 1 hücrenin nedeni "ayrılmış parça farklı" (dondurulmuş kodun kabul edeceği hücre).
+- Her düzeltmeyle birlikte test ve mutant eklendi: 78 → 81 → 83 test; 27 → 30 → 34 mutant; her sürümde hepsi öldü.
+- Ölçüm süresi notu: dondurulmuş kodla sınama ölçümü 332 sn, aynı kümelerde sonraki ölçümler 11–16 sn sürdü. Hüküm sayıları (geçmedi sütunları dahil) birebir aynı; farkın nedeni ayrılmadı (o sırada makine yük altındaydı: `uptime` 19:39 yük 5,6; betikte o aralıkta değişiklik yok). Süre hükmü yok.
+
+## Kalem 6 — A kümesi: S8'in 8 çıktısında K1 (19:45 – 20:02)
+
+Koşu `GKD/kos_aday.sh`; üç kez koşuldu ve üçü de aynı hüküm sayılarını verdi: dondurulmuş kodla (`GKD/aday_dondurulmus/`, 19:45), düzeltme 1 ve 2 ile (`aday_duzeltme1/`, `aday_duzeltme2/`), son karşılaştırıcıyla (`GKD/aday/`, 20:00; aşağıdaki tablo). Süre 8 çıktı için ≈ 120 sn (`uptime` 20:02 yük 8,14 / 6,71 / 6,34; yük altında). Girdi `ANA/s8_taban_534e252b`; birim önsözü main'deki `bildirim.py` (değiştirilmedi); derleme `-std=c11`, hedef üçlüsü, beş düzey + tanımsız davranış bayrakları, ELF'te `-ffreestanding -mbranch-protection=standard`, `-w` yok. Özgün ikililer çalıştırılmadı.
+
+| Çıktı | işlev | derlenebilen (yapay bildirimli) | `bayt_eş` `geçti` | `komut_eş` `geçti` | `geçmedi` | `hükümsüz` | geçti / derlenebilen | geçti / bütün işlevler | ≤ 8 komut | 9–32 | > 32 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| mac/tmux (Mach-O) | 2 821 | 546 (30) | 254 | **254** | 292 | 0 | %46,5 [42,4–50,7] | %9,0 | 174 / 210 | 76 / 264 | 4 / 72 |
+| debian/cat | 296 | 34 (13) | 1 | **1** | 33 | 0 | %2,9 | %0,3 | 1 / 12 | 0 / 20 | 0 / 2 |
+| debian/sort | 625 | 86 (18) | 11 | **11** | 75 | 0 | %12,8 | %1,8 | 11 / 29 | 0 / 37 | 0 / 20 |
+| debian/tree | 250 | 15 (3) | 4 | **4** | 11 | 0 | %26,7 | %1,6 | 4 / 7 | 0 / 6 | 0 / 2 |
+| debian/htop | 1 148 | 132 (4) | 16 | **16** | 116 | 0 | %12,1 | %1,4 | 16 / 42 | 0 / 69 | 0 / 21 |
+| debian/sqlite3 | 1 144 | 75 (3) | 6 | **6** | 69 | 0 | %8,0 | %0,5 | 6 / 42 | 0 / 12 | 0 / 21 |
+| debian/zstd | 1 444 | 329 (0) | 90 | **90** | 239 | 0 | %27,4 | %6,2 | 90 / 143 | 0 / 127 | 0 / 59 |
+| debian/tmux | 2 588 | 414 (25) | 56 | **56** | 357 | 1 | %13,5 | %2,2 | 56 / 138 | 0 / 189 | 0 / 87 |
+| **Debian 7 ikili (ELF)** | 7 495 | 1 085 (66) | 184 | **184** | 900 | 1 | %17,0 [14,8–19,3] | %2,5 | 184 / 413 | **0 / 460** | **0 / 212** |
+
+- Derlenebilen birim sayıları GK-C'nin bildirimli kolundaki "K ile geçen dosya" sayılarıyla birebir aynı (mac/tmux 546, Debian toplam 1 085).
+- **"Yapay bildirimli" sütunu:** önsözünde tipi bilinmeyen veri bildirimi (`extern undefined1 AD[];`) olan birimler. Bunlardan `geçti` alan işlev: mac 0 / 30, Debian 0 / 66.
+- **K4 / K5 hiçbir işlevde devreye girmedi**: `bayt_eş` = `komut_eş` (fark 0).
+- **`hükümsüz`:** 1 işlev (debian/tmux; hedef eşlenemedi). Payın küçük olmasının nedeni: baytı tutan işlevlerin başvuruları eşlenebilen türden (adres taşıyan ad, çıktının adlı işlevi, içe aktarım saplaması, dizgi içeriği); baytı tutmayan işlev zaten `geçmedi`.
+- **Hedef eşlemesinin boş olmadığının denetimi** (`GKD/deneme/aday_denetim.py`; teşhis): mac/tmux'ta `geçti` alan 254 işlevin 178'i başvurusuz, 75'inde başvuru var (123 çağrı, 18 dizgi çifti). Adres haritası 4 bayt kaydırılınca başvurulu 75 işlevin 74'ü `geçmedi`ye döndü; kalan 1'in başvuruları yalnız dizgi içeriği. debian/zstd: 90 `geçti`, 21'i başvurulu; kaydırınca 20'si `geçmedi`, 1'i yalnız içerik hedefli.
+- **`geçmedi` nedenleri:** mac/tmux — boyut farklı 193, bayt farklı 43, komut farklı 41, gözlenebilir yazmaç farklı 12, öbür 3. Debian — boyut farklı 603, gözlenebilir yazmaç farklı 135, bayt farklı 121, komut farklı 40, öbür 1. Geçmeyenlerden adayında GOT üstünden veri erişimi olan: mac 31, Debian 65 (önsöz veriyi `extern` bildirdiği için derleyici dolaylı erişim üretiyor; özgün ikili doğrudan erişiyor — K1'in bu profil kümesiyle tutamayacağı bir sınıf).
+
+### Derleyici profili yakınsaması (hüküm 9, D6)
+
+| | `-O0` | `-O1` | `-O2` | `-Os` | `-O3` | geçen düzey kümeleri |
+|---|---|---|---|---|---|---|
+| mac/tmux (254 `geçti`) | 3 | 240 | 239 | **254** | 234 | `-O1 -O2 -Os -O3` 231; yalnız `-Os` 14; `-O1 -O2 -Os` 5; beşi 3; `-O1 -Os` 1 |
+| Debian 7 ikili (184 `geçti`) | 35 | 162 | 162 | 162 | 162 | `-O1 -O2 -Os -O3` 149; yalnız `-O0` 22; beşi 13 |
+
+- **mac/tmux tek profile yakınsıyor:** geçen 254 işlevin hepsi `-Os`'ta geçiyor; 14'ü yalnız `-Os`'ta. Öbür düzeylerin hiçbiri `-Os`'un geçmediği bir işlevi geçirmiyor. Bu ikili için "önce `-Os` dene" ölçülmüş bir sıradır (§1.5'in işareti doğrulandı).
+- **Debian'da yakınsama yok:** `-O1`, `-O2`, `-Os`, `-O3` aynı 162 işlevi geçiriyor (≤ 8 komutluk işlevlerde düzeyler ayrışmıyor); 22 işlev yalnız `-O0`'da geçiyor. Tek ikili düzeyinde de aynı.
+
+### Beklentiyle (H4, `GK-D_on_kayit.md` §4) karşılaştırma
+
+| Beklenti | Ölçülen | Tuttu mu |
+|---|---|---|
+| mac/tmux `geçti` 120–200 | 254 | **tutmadı (üstünde)** |
+| mac/tmux geçti / derlenebilen %25–%45 | %46,5 | tutmadı (üstünde, sınırda) |
+| mac/tmux `hükümsüz` payı %5–%30 | %0 | **tutmadı (altında)** |
+| Debian `geçti` 100–180 | 184 | tutmadı (üstünde, sınırda) |
+| Debian geçti / derlenebilen %8–%20 | %17,0 | tuttu |
+| Debian 9 komut ve üstünde `geçti` ≤ 5 | 0 / 672 | tuttu |
+| K4 / K5'in kazandırdığı işlev ≤ 5 | 0 | tuttu |
+| mac/tmux'ta en çok geçen düzey `-Os`; Debian'da `-O1 … -O3` yakın, `-O0` az | öyle | tuttu |
+| bütün işlevlere oran: mac ≤ %8, Debian ≤ %3 | %9,0; %2,5 | mac tutmadı, Debian tuttu |
+
+§1.5'in keşfiyle yan yana: önsözsüz derlenen 299 mac/tmux işlevinde 178 "komut eş adayı" vardı; bugün başvurusuz geçen işlev sayısı da 178. GK-C'nin önsözüyle derlenebilir hâle gelen 247 işlevden 76'sı (çağrı ve dizgi başvurulu) hedefleri de doğrulanarak geçti. Debian'da 146 → 184; 9 komut ve üstünde yine sıfır (keşifte 0 / 274, bugün 0 / 672).
