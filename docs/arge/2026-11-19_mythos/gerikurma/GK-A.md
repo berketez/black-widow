@@ -155,6 +155,27 @@ Gerçek cat çıktısının (`s8_taban_534e252b/debian/coreutils/cat/out/src` + 
 
 Kapının kendi tabanına karşı koşusu (aynı dört ölçüm): **çıkış 0**, 45 / 45 ölçümde geriye 0, kayıp 0, ilerleme 0, yeni birim 0 (`GKA/ozet/kapi_kendisi.{txt,json}`).
 
+## Y1 — iki S8 tabanı yan yana (`s8_taban_534e252b` ↔ `s8_taban_ed28e36b`; `GKA/ozet/y1.md`, `y1_sha256.json`)
+
+Önce dosyalar: 8 çıktının `out/src` altındaki `.c` ve `include/*.h` dosyaları (7 316 dosya) sha256 ile karşılaştırıldı: küme 8 / 8 aynı, içerik farkı **1 dosya**: debian/zstd `src/subsystem_memory/FUN_001063c0.c` (iki yerel değişkenin Ghidra adı yer değiştirmiş: `iVar11` ↔ `iVar12`; satır sayısı aynı). Bu, DURUM.md'de 27 Kasım'da yazılan "zstd'de bilinen decompiler takası"dır (P16e'nin bulduğu belirlenimsizlik). Başlıklar 8 / 8 bayt eşit.
+
+Ölçüm (ana makine üçlüsü; önsöz kipinde ayrıca hedef üçlüsü). Bütün özet alanları (dosya geçer K / G, B0, işlev sayımları, hata K, başlıkta, kendi satırlarında hatasız, SDK çakışması) ve dosya düzeyinde 13 sayım alanı:
+
+| Çıktı | ürün · ana: geçen K (534e / ed28) | hata K (534e / ed28) | önsöz · ana: geçen K | G | B0 | hata K | önsöz · hedef: geçen K | hata K | alan farkı | dosya düzeyi aynı (3 ölçüm) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| debian/cat | 0 / 0 | 20 582 / 20 582 | 5 / 5 | 39 / 39 | 104 / 104 | 987 / 987 | 5 / 5 | 1 014 / 1 014 | yok | 327 / 327 |
+| debian/sort | 0 / 0 | 77 688 / 77 688 | 32 / 32 | 108 / 108 | 227 / 227 | 3 592 / 3 592 | 32 / 32 | 3 697 / 3 697 | yok | 741 / 741 |
+| debian/tree | 0 / 0 | 22 689 / 22 689 | 8 / 8 | 19 / 19 | 107 / 107 | 2 527 / 2 527 | 8 / 8 | 2 674 / 2 674 | yok | 360 / 360 |
+| debian/htop | 0 / 0 | 326 887 / 326 887 | 69 / 69 | 290 / 290 | 560 / 560 | 7 368 / 7 368 | 69 / 69 | 7 498 / 7 498 | yok | 1 839 / 1 839 |
+| debian/sqlite3 | 0 / 0 | 143 753 / 143 753 | 57 / 57 | 186 / 186 | 391 / 391 | 6 530 / 6 530 | 57 / 57 | 6 674 / 6 674 | yok | 1 302 / 1 302 |
+| debian/zstd | 0 / 0 | 577 769 / 577 769 | 164 / 164 | 477 / 477 | 1 011 / 1 011 | 28 437 / 28 437 | 164 / 164 | 28 904 / 28 904 | yok | 3 267 / 3 267 |
+| debian/tmux | 0 / 0 | 1 292 035 / 1 292 035 | 243 / 243 | 1 027 / 1 027 | 1 851 / 1 851 | 19 406 / 19 406 | 243 / 243 | 20 170 / 20 170 | yok | 5 775 / 5 775 |
+| mac/tmux | 0 / 0 | 1 779 246 / 1 779 246 | 299 / 299 | 1 754 / 1 754 | 2 522 / 2 522 | 18 958 / 18 958 | 299 / 299 | 19 034 / 19 034 | yok | 7 770 / 7 770 |
+
+**Y1 tuttu:** iki S8 tabanı bütün sayılarda aynı (zstd'nin farklı dosyası da aynı hükmü ve aynı hata sayısını veriyor). Yeni tabanın hedef üçlüsünde ürün kipi bu pakette ölçülmedi (süre; ana makine üçlüsü ve önsöz kipinin iki üçlüsü ölçüldü).
+
+Taban dosyası (yeni S8 tabanı): `GKA/ozet/gk_taban_ed28e36b.json`, sha256 `e4b25f42e05808b7623c019e5f82355f9aa40649122b5f4e1cb20a90aa33b497`, 807 282 bayt, 24 ölçüm (8 çıktı × {önsöz ana, önsöz hedef, ürün ana}). Kapı iki yönde: ed28 ölçümleri ↔ `gk_taban.json` (24 ortak anahtar, `--yalniz`) **çıkış 0**; 534e ölçümleri ↔ `gk_taban_ed28e36b.json` **çıkış 0** (`GKA/ozet/kapi_ed28.*`, `kapi_534e_ed28taban.*`). Süre: önsöz 1 dk 39 sn (13:41 → 13:43), ürün 11 dk 54 sn (13:43 → 13:55; yük 6,38 → 3,49).
+
 ## Tam takım
 
 - `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`, worktree kökünden, HEAD `7fa21a7d` (araç, testler ve mutasyon tanımı commit'li; sonrasında yalnız belge), ORTAK_D1 §6'daki geçici bağlarla (`vendor`, `sigs`, `scripts/node_modules`, `signatures_homebrew*.json`, `sigs_macos_system.json`, `signatures.lmdb`; commit'lenmedi, sonda kaldırıldı).
