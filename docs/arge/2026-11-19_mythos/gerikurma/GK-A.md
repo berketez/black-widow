@@ -45,4 +45,24 @@ Süre: her koşu 1–4 sn (yük 6,8–7,0). Beklenti tuttu → büyük ölçüme
 - `tests/test_gk_derlenebilirlik.py`: 43 test, 8,9 sn (yük altında). Çekirdeğin GK-0 betiğiyle aynılığı (önsöz metni, bayraklar, sınıf ve ad ailesi kalıpları, işlev sezgiselinin `c_project_builder.py` üstünde aynı çıktısı, örneklem karıştırması); 15 yapay C dosyası (her hata sınıfına bir örnek + başlıktan gelen hata + geçen dosya); G kipi; B0; hedef üçlüsü ve `-ffreestanding`; hedef bilinmiyorsa sayı yok; nesne kipi + `nm` simge denetimi (ELF ve Mach-O); salt okunur kılınmış kopyada koşu (sha256 önce = sonra); taban + `karsilastir` çıkış kodları 0 / 1 / 2 / 3; derleyici yokken 3 ve özet yazılmaz; gerçek cat çıktısında GK-0'nun 24 Kasım kayıtlarıyla dosya dosya eşitlik (ürün + önsöz; kök yoksa atlanır). clang yoksa derleyici isteyen testler `derleyici yok` gerekçesiyle atlanır.
 - `scripts/measurement/mutation_specs_gk_a.json`: 13 mutant, **13 öldü**, 0 sağ, 0 hata (`GKA/mutasyon.log`); `git diff` temiz, araç sha256 değişmedi. Bu paket var olan ürün dosyasına dokunmadığı için eski mutasyon tanımı yeniden koşulmadı.
 
+## H3 — işlev sayısı (önsöz koşusu, 9 çıktının bütün dosyaları; `GKA/ozet/h3.md`)
+
+| Çıktı | dosya | sezgisel | `definition_signatures` | fark | oran | sayısı farklı dosya |
+|---|---|---|---|---|---|---|
+| debian/cat | 109 | 296 | 296 | 0 | %0,00 | 0 |
+| debian/sort | 247 | 625 | 625 | 0 | %0,00 | 0 |
+| debian/tree | 120 | 250 | 250 | 0 | %0,00 | 0 |
+| debian/htop | 613 | 1 148 | 1 148 | 0 | %0,00 | 0 |
+| debian/sqlite3 | 434 | 1 144 | 1 144 | 0 | %0,00 | 0 |
+| debian/zstd | 1 089 | 1 444 | 1 444 | 0 | %0,00 | 0 |
+| debian/tmux | 1 925 | 2 588 | 2 588 | 0 | %0,00 | 0 |
+| mac/tmux | 2 590 | 2 821 | 2 821 | 0 | %0,00 | 0 |
+| mac/Ollama | 13 159 | 13 554 | 13 553 | +1 | %0,01 | 1 |
+
+**H3 tuttu** (≤ %2, 9 / 9). Tek fark Ollama'da bir içe aktarım taslağı dosyasında (`src/import_thunks/import_thunks_part3.c`, 79 ↔ 78): sezgisel bir gövde fazla sayıyor; nedeni ayrılmadı (iki ayrıştırıcının dizgi / karakter sabiti işleyişi farklı; TAHMİN). §1.4'teki "`#include` satırı sayısı = sezgisel sayım (9 / 9)" bulgusuyla birlikte: S8'in 8 çıktısında üç sayım birebir aynı.
+
+## Y3 — salt okunur girdi kopyası (kabul sınaması; `GKA/salt_okunur/`)
+
+Gerçek cat çıktısının (`s8_taban_534e252b/debian/coreutils/cat/out/src` + `report.json`) kopyası `chmod -R a-w` ile salt okunur kılındı (gerçek köklerin izinlerine dokunulmadı). Araç kopyada üç kez koştu: ürün kipi (ana + hedef), önsöz + nesne kipi (ana + hedef), çıktı dizini girdinin içinde (beklenen ret). Sonuç: ilk ikisi 0 ile bitti (109 / 109 dosya; nesne kipinde iki üçlüde de 5 nesne, 5 / 5 simge), üçüncüsü 2 ile reddetti; kopyanın 139 dosyasının sha256'sı ve 163 girdinin dosya listesi + izinleri önce = sonra. **Y3 tuttu.**
+
 Sıra notu: gönderimdeki sıra "araç + testler + mutasyon → H1". Süre yüzünden H1 koşusu testlerle eşzamanlı başlatıldı; koşu dondurulmuş araçla ve K0'dan sonra. Testler araçta sayıyı değiştiren bir kusur bulursa H1 yeniden koşulur ve burada yazılır.
