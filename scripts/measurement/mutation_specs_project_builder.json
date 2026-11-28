@@ -302,8 +302,8 @@
    "desc": "Aynı adlı düğümlerde sonuç JSON sırasına kalır (sınıflama)",
    "module": "karadul/reconstruction/c_project_builder.py",
    "test": "tests/test_c_project_builder_saglamlik.py::test_ayni_adli_dugumlerde_girdi_sirasindan_bagimsiz",
-   "find": "        for _addr, node in sorted(nodes.items(), key=lambda item: item[0]):",
-   "replace": "        for _addr, node in nodes.items():"
+   "find": "        for _addr, node in sorted(nodes.items(), key=lambda item: item[0]):\n            name = node.get(\"name\", \"\")\n            callees = node.get(\"callees\", [])\n",
+   "replace": "        for _addr, node in nodes.items():\n            name = node.get(\"name\", \"\")\n            callees = node.get(\"callees\", [])\n"
   },
   {
    "id": "pb_baslik_dugum_sirasi",
