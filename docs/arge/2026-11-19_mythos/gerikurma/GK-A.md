@@ -139,6 +139,22 @@ Dosya düzeyi hüküm hedef üçlüsüyle çok az değişiyor: ürün kipinde S8
 
 Gerçek cat çıktısının (`s8_taban_534e252b/debian/coreutils/cat/out/src` + `report.json`) kopyası `chmod -R a-w` ile salt okunur kılındı (gerçek köklerin izinlerine dokunulmadı). Araç kopyada üç kez koştu: ürün kipi (ana + hedef), önsöz + nesne kipi (ana + hedef), çıktı dizini girdinin içinde (beklenen ret). Sonuç: ilk ikisi 0 ile bitti (109 / 109 dosya; nesne kipinde iki üçlüde de 5 nesne, 5 / 5 simge), üçüncüsü 2 ile reddetti; kopyanın 139 dosyasının sha256'sı ve 163 girdinin dosya listesi + izinleri önce = sonra. **Y3 tuttu.**
 
+## Taban dosyası (kalem 6)
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/GKA/ozet/gk_taban.json` (depoya girmez: adres ve göreli dosya yolu içerir). sha256 `0f9c51349c99c3a80ced6d403ccbe1356ee306174d07f180b0052b457d9dad28`, 2 538 401 bayt, araç sha256 `180069b7…`. Kaynak ölçümler: `h1_onsoz_534e`, `h1_urun_s8_534e`, `h1_urun_ollama`, `nesne_onsoz_534e` (girdi `s8_taban_534e252b` + `ollama_ba_kapali`).
+
+45 ölçüm = (9 çıktı × önsöz × {ana, hedef}) + (8 S8 × ürün × {ana, hedef}) + (Ollama örneklemi × ürün × {ana, hedef}) + (9 çıktı × önsöz × hedef × nesne). Birim = işlev adresi; yinelenen adres 0, adressiz dosya 0 (45 / 45 ölçümde).
+
+| Kip · üçlü · tür | birim (adres) | B1 | B0 (B1 değil) | yok |
+|---|---|---|---|---|
+| ürün · ana · sözdizimi | 11 316 (S8 10 316 + Ollama örneklemi 1 000) | 0 | 0 | 11 316 |
+| ürün · hedef · sözdizimi | 11 316 | 0 | 0 | 11 316 |
+| önsöz · ana · sözdizimi | 23 870 (S8 10 316 + Ollama 13 554) | 1 729 | 11 119 | 11 022 |
+| önsöz · hedef · sözdizimi | 23 870 | 1 729 | 11 118 | 11 023 |
+| önsöz · hedef · nesne | 23 870 | 1 729 | 11 118 | 11 023 |
+
+Kapının kendi tabanına karşı koşusu (aynı dört ölçüm): **çıkış 0**, 45 / 45 ölçümde geriye 0, kayıp 0, ilerleme 0, yeni birim 0 (`GKA/ozet/kapi_kendisi.{txt,json}`).
+
 ## Tam takım
 
 - `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`, worktree kökünden, HEAD `7fa21a7d` (araç, testler ve mutasyon tanımı commit'li; sonrasında yalnız belge), ORTAK_D1 §6'daki geçici bağlarla (`vendor`, `sigs`, `scripts/node_modules`, `signatures_homebrew*.json`, `sigs_macos_system.json`, `signatures.lmdb`; commit'lenmedi, sonda kaldırıldı).
