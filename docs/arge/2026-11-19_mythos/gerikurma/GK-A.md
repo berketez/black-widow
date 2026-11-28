@@ -45,6 +45,32 @@ Süre: her koşu 1–4 sn (yük 6,8–7,0). Beklenti tuttu → büyük ölçüme
 - `tests/test_gk_derlenebilirlik.py`: 43 test, 8,9 sn (yük altında). Çekirdeğin GK-0 betiğiyle aynılığı (önsöz metni, bayraklar, sınıf ve ad ailesi kalıpları, işlev sezgiselinin `c_project_builder.py` üstünde aynı çıktısı, örneklem karıştırması); 15 yapay C dosyası (her hata sınıfına bir örnek + başlıktan gelen hata + geçen dosya); G kipi; B0; hedef üçlüsü ve `-ffreestanding`; hedef bilinmiyorsa sayı yok; nesne kipi + `nm` simge denetimi (ELF ve Mach-O); salt okunur kılınmış kopyada koşu (sha256 önce = sonra); taban + `karsilastir` çıkış kodları 0 / 1 / 2 / 3; derleyici yokken 3 ve özet yazılmaz; gerçek cat çıktısında GK-0'nun 24 Kasım kayıtlarıyla dosya dosya eşitlik (ürün + önsöz; kök yoksa atlanır). clang yoksa derleyici isteyen testler `derleyici yok` gerekçesiyle atlanır.
 - `scripts/measurement/mutation_specs_gk_a.json`: 13 mutant, **13 öldü**, 0 sağ, 0 hata (`GKA/mutasyon.log`); `git diff` temiz, araç sha256 değişmedi. Bu paket var olan ürün dosyasına dokunmadığı için eski mutasyon tanımı yeniden koşulmadı.
 
+## H1 — §1.2 ve §1.3'ün birebir yeniden üretimi (`GKA/ozet/h1.md`, `h1.json`)
+
+Girdi: tasarım §1.1'in kökleri (`ANA/s8_taban_534e252b` 8 çıktı, `ANA/ollama_ba_kapali/out`), salt okundu. Araç: dondurulmuş kopya, sha256 `180069b7…` (= commit `2a19aef3`'teki dosya). Derleyici Apple clang 21.0.0 (clang-2100.4.1.1), ana makine üçlüsü `arm64-apple-darwin27.2.0`. Üç yönlü karşılaştırma: tasarım belgesindeki tablo hücresi = GK-0'nun özet JSON'u = yeni ölçüm.
+
+| Tablo | çıktı satırı (+ S8 toplamı) | hücre | belge = GK-0 JSON = yeni |
+|---|---|---|---|
+| §1.2 ürün kipi (`.c` ölçülen / toplam, işlev, dosya geçer K, işlev: dosyası geçer, hata toplam, başlıkta, kendi satırlarında hatasız, kendi satırlarında ayrıştırma hatasız) | 9 + 1 | 9 × 10 = 90 | **90 / 90** |
+| §1.3 önsöz kipi (`.c` ölçülen / toplam, işlev, dosya geçer K, G, B0, işlev: dosyası geçer K, gövdesi temiz K, G, hata K) | 9 + 1 | 10 × 10 = 100 | **100 / 100** |
+
+Dosya düzeyi (GK-0'nun `dosyalar.jsonl` kayıtları ↔ yeni; 13 sayım alanının hepsi: durum, satır, işlev, hata K / G, kendi K / G, başlık K / G, ayrıştırma hatası, kendi ayrıştırma hatası, gövdesi temiz işlev K / G): ürün kipinde 8 S8 çıktısının 7 127 dosyası + Ollama örnekleminin 1 000 dosyası, önsöz kipinde 9 çıktının 20 286 dosyası — **28 413 / 28 413 dosya kaydı aynı**, 0 farklı.
+
+Ollama ürün kipi örneklemi (tohum 20261124, `Random("20261124:mac/Ollama")`, sıralı listenin karıştırmasının ilk 1 000'i): GK-0'nun kaydıyla küme olarak ve sıra olarak aynı (ayrıca derleyicisiz denetimle de: `GKA/yardimci/orneklem_denetle.py`).
+
+**H1 tuttu** (9 / 9 çıktı; fark yok, ayrılacak dosya yok).
+
+Süreler (yük altında; `kos.log`'da `uptime` künyeleri): önsöz kipi 9 çıktı × 2 üçlü 7 dk 38 sn (12:47 → 12:54; yük 5,61 → 11,56); bunun içinde Ollama 13 159 dosya ana üçlü 181,8 sn, hedef 167,6 sn. GK-0'nun 464 sn'lik önsöz koşusu her dosyayı `-w` doğrulaması için iki kez derliyordu (`--dogrula-w`); bu koşuda o doğrulama yok, yani süreler karşılaştırılamaz. Ürün kipi S8 8 çıktı × 2 üçlü 26 dk 25 sn (12:54 → 13:21; yük 11,56 → 5,37); Ollama örneklemi 1 000 dosya ana 383,2 sn, hedef 534,1 sn (13:21 → 13:36; yük 5,37 → 15,57).
+
+### Dönüşün ilk satırı (ürün kipi = bugünkü `out/src` olduğu gibi)
+
+| Çıktı | `.c` ölçülen | derlenen dosya (K), ana makine üçlüsü | derlenen dosya (K), hedef üçlüsü | B0, ana / hedef |
+|---|---|---|---|---|
+| S8 8 çıktı | 7 127 / 7 127 | **0** | **0** | 0 / 0 |
+| mac/Ollama (örneklem) | 1 000 / 13 159 | **0** | **0** | 0 / 0 |
+
+Önsöz kipinde (karşı olgu; ürün değil): K ile S8 877, Ollama 852, iki üçlüde de aynı.
+
 ## H3 — işlev sayısı (önsöz koşusu, 9 çıktının bütün dosyaları; `GKA/ozet/h3.md`)
 
 | Çıktı | dosya | sezgisel | `definition_signatures` | fark | oran | sayısı farklı dosya |
