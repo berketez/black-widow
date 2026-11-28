@@ -267,3 +267,103 @@ Koşu `GKD/kos_aday.sh`; üç kez koşuldu ve üçü de aynı hüküm sayıları
 | bütün işlevlere oran: mac ≤ %8, Debian ≤ %3 | %9,0; %2,5 | mac tutmadı, Debian tuttu |
 
 §1.5'in keşfiyle yan yana: önsözsüz derlenen 299 mac/tmux işlevinde 178 "komut eş adayı" vardı; bugün başvurusuz geçen işlev sayısı da 178. GK-C'nin önsözüyle derlenebilir hâle gelen 247 işlevden 76'sı (çağrı ve dizgi başvurulu) hedefleri de doğrulanarak geçti. Debian'da 146 → 184; 9 komut ve üstünde yine sıfır (keşifte 0 / 274, bugün 0 / 672).
+
+## Kalem 7 — son ölçüm ve ek küme (ek ön kayıt `215e652d`; 19:59 – 20:08)
+
+Koşu `GKD/kos_son.sh` (HEAD `215e652d`; `karsilastir_komut.py` `0dead860…220b25`, `cift_kumesi.py` `95b230e2…7cf951b`); günlük `GKD/kos_son2.log`; `uptime` 20:07 yük 8,01 / 8,12 / 7,16 (yük altında).
+
+**(a) Dondurulmuş dört küme, son karşılaştırıcıyla** (`tam/olcum_{sinama,gelistirme}_son.json`; dört kural bileşimi yine aynı sayıları verdi):
+
+| Küme | sınama (sqlite3 + redis) | geliştirme (tree + libzstd) |
+|---|---|---|
+| P(c) `geçti` / örnek | **2 200 / 2 200** (Wilson alt %99,8); işlev 440 / 440 | **1 655 / 1 655**; işlev 331 / 331 |
+| P(a) `geçti` / örnek | 1 297 / 4 400 (%29,5 [28,2–30,8]) → **yanlış ret %70,5**; işlev: en az bir çift 337 / 440 | 946 / 3 310 (%28,6 [27,1–30,1]) → yanlış ret %71,4; 229 / 331 |
+| P(b) (25 hücre) `geçti` / örnek | 385 / 11 000 (%3,5 [3,2–3,9]) → **yanlış ret %96,5** (`hükümsüz` 220 dahil); işlev 39 / 440 | 265 / 8 275 (%3,2) → %96,8; 22 / 331 |
+| P(b) aynı düzey | 98 / 2 200 (%4,5 [3,7–5,4]) | 63 / 1 655 (%3,8) |
+| **N1 kabul** | **0 / 740** (Wilson üst %0,52); işlev 0 / 400 | 0 / 707 (üst %0,54); 0 / 287 |
+| **N2 kabul** | **0 / 218** (Wilson üst %1,73) | 0 / 142 (üst %2,63) |
+
+- Dondurulmuş koda göre tek fark P(a)'da: sınamada 47, geliştirmede 6 çift `geçti` → `geçmedi` ("ayrılmış parça farklı": iki düzeyde işlevin kendi baytları aynı, soğuk parçası farklı). Dondurulmuş kod bunları bayt eş sayıyordu.
+- K4 / K5 son ölçümde de hiçbir çiftte devreye girmedi (P'de 0 / 30 840, N1'de 0 / 1 447, N2'de 0 / 360).
+
+**(b) Ek küme** (`GKD/ek/`; ayıklama parça farkında; parametreler ve tohum aynı; `kume.json` sha256: tree `8fa95579…`, sqlite3 `7bd2e7a2…`, redis `2f1dc675…`; ölçüm `ek/olcum_ek.json`):
+
+| Program | seçilen işlev | P(c) `geçti` | N1 mutant → kabul | N2 çift → kabul | not |
+|---|---|---|---|---|---|
+| tree | 111 | 555 / 555 | 356 → 0 | 65 → 0 | dondurulmuş kümeyle aynı mutant sayısı |
+| sqlite3 | 220 | 1 100 / 1 100 | 378 → 0 | 124 → 0 | aynı |
+| redis | 220 | 1 100 / 1 100 | **364** → 0 (dondurulmuşta 362) | 94 → 0 | bayt eş diye atılan 49 → 43; 3 mutantın birer hücresi "ayrılmış parça farklı" nedeniyle reddedildi (dondurulmuş kümede böyle mutant 0: atılmışlardı) |
+| **toplam** | 551 | **2 755 / 2 755** | **1 098 → 0** (Wilson üst %0,35) | **283 → 0** (üst %1,34) | sınama programları (sqlite3 + redis): N1 0 / 742 (üst %0,52), N2 0 / 218 |
+
+**(c) A kümesi** son karşılaştırıcıyla: Kalem 6'daki tablo (dondurulmuş kodla aynı hüküm sayıları).
+
+Ek ön kaydın beklentileri: **E1 tuttu** (P(c) (a)'da 3 855 / 3 855, (b)'de 2 755 / 2 755; `hükümsüz` 0). **E2 tuttu** (N1 ve N2'de dört kural bileşiminde kabul 0). **E3 tuttu** (redis N1 362 → 364; parça nedeniyle reddedilen hücresi olan mutant 3). **E4 tuttu** (A kümesi aynı).
+
+## Hipotezlerin hükmü
+
+| | Beklenti | Sonuç |
+|---|---|---|
+| S1 (küçük sınama) | P(c) `bayt_eş` %100 | tur 1 TUTMADI (499 / 500, 1 `hükümsüz`); tur 2 tuttu (500 / 500) |
+| S2 | N1 kabul 0 | iki turda tuttu (0 / 90) |
+| S3 | yanlış ret yazılır | P(a) %69,2; P(b) %98,6 |
+| S4 | ≤ 15 dk | tuttu (≈ 71 sn) |
+| **H1** | P(c) `bayt_eş` %100 | **dondurulmuş kodla tuttu** (sınama 2 200 / 2 200, geliştirme 1 655 / 1 655) — ama o kod işlevin ayrılmış parçasını karşılaştırmıyordu (sınamada 200 çift, 54 işlev). **Son kodla da tuttu** (aynı sayılar; parçalar dahil). Arada: düzeltme 1 ve 2 ile 2 007 ve 2 000 `geçti` (parçalı işlevler `hükümsüz`; `geçmedi` hiç olmadı) |
+| **H2** | N1 ∪ N2 kabul 0; kurallar ayrı ayrı | **dondurulmuş kodla ölçülen: N1 0 / 740, N2 0 / 218 (tuttu) — ama ayıklamanın kör noktası yüzünden eksik:** kör nokta kapatılınca dondurulmuş `bayt_eş` 5 mutantı kabul ederdi (5 / 745, Wilson üst %1,6; redis 5 / 367, üst %3,2). **Son kodla: dondurulmuş kümede N1 0 / 740, N2 0 / 218; ek kümede (kör noktasız) sınama programlarında N1 0 / 742, N2 0 / 218; kör noktadaki 5 mutantın 5'i reddedildi.** K4, K5, K4 + K5 ayrı ayrı 0 |
+| **H3** | yanlış ret (eşik yok) | son kod, sınama: P(a) %70,5 [69,2–71,9] çift; işlev düzeyinde 103 / 440 işlev hiçbir düzey çiftinde geçmiyor. P(b) %96,5 [96,1–96,8]; işlev düzeyinde 401 / 440 işlev hiçbir hücrede geçmiyor. TAHMİN aralıkları (P(a) %60–%85, P(b) ≥ %95) içinde |
+| **H4** | A kümesi beklentisi | Kalem 6: dokuz maddenin beşi tuttu, dördü tutmadı (mac/tmux'ta kapsam beklenenden yüksek, `hükümsüz` payı beklenenden düşük) |
+| **H5** | mutant ≥ 10, hepsi ölür | dondurulmuş kod 27 / 27; son kod **34 / 34**; `git status` temiz |
+| Küme büyüklüğü | ≥ 3 program, P ≥ 300, N1 ≥ 1 000 | tuttu: 4 program, P 30 840, N1 1 447 (ek kümede ayrıca 1 098) |
+| Ek TAHMİN | K4 / K5'in devreye girdiği P çifti ≤ 20 | 0 |
+
+**Kabul edilen mutantların sınıflaması (hüküm 4):** ölçülen kümelerde karşılaştırıcının kabul ettiği mutant ve yabancı çift yok (liste boş). Ölçümün dışında kalan ve dondurulmuş kodun kabul edeceği 5 mutant (redis; ayıklamanın attıkları): sınıf "karşılaştırıcı hatası" (ayrılmış parça karşılaştırılmıyordu), eşdeğer mutant değil; düzeltildi, yeni ön kayıtla (ek) yeniden ölçüldü. Eşik gevşetilmedi.
+
+## `komut_eş` kural listesinin son hâli (hüküm 2)
+
+| Kod | Kural | N1'de kabul (sınama; dondurulmuş küme / ek küme) | Kuralın kazandırdığı çift |
+|---|---|---|---|
+| K0 (`bayt_eş`) | başvuru alanı maskesi (dal 26 bit; sayfa `immlo` + `immhi`; sayfa içi `imm12`; mutlak başvuruda alanın tamamı) + hedef eşleme (ad + ek; birim içi veride ve özel etikette içerik; metin içi etikette kapsayan işlev + ofset) + **ayrılmış parçalar** (`<işlev>.cold.N`, `.part.N`, `OUTLINED_FUNCTION_N` işlevle birlikte, özyinelemeli) + işlev dışına başvurusuz dal → `hükümsüz` | 0 / 740; 0 / 742 | — (taban) |
+| K4 | x9–x15 tutarlı bire bir yeniden adlandırma; yalnız çağrısız işlevde; gözlenebilir yazmaçlar sabit; kodlama çapraz denetimi; **dal hedefi iskelette kalır** | 0 / 740; 0 / 742 | P'de 0 / 30 840; A kümesinde 0 |
+| K5 | v16–v31 için aynısı | 0 / 740; 0 / 742 | 0; 0 |
+| K4 + K5 | | 0 / 740; 0 / 742 | 0; 0 |
+
+**Ölçülen sonuç: bu veri üstünde `komut_eş` = `bayt_eş`.** K4 / K5 dört programda, beş düzeyde, iki derleyicide ve A kümesinin 1 631 derlenebilen işlevinde tek bir çift bile kazandırmadı; buna karşılık paketin bulduğu üç kusurdan biri bu kuraldaydı. Öneri (karar ana oturumun): K4 / K5 kanıt türü olarak etiket yazmasın (kapalı kalsın ya da kaldırılsın); B3 için K1'in tek kanıtı `bayt_eş` olsun. Derleyici farkını yazmaç adı kapatmıyor (sınama P(b)'de `geçti` almayan 10 615 hücrenin 9 386'sı, %88'i, boyut farkı).
+
+## `hükümsüz` payı ve nedenleri
+
+| Küme | `hükümsüz` | neden |
+|---|---|---|
+| P(c), P(a), N1, N2 (son kod; dört program + ek küme) | 0 | — |
+| P(b) | sınama 220 / 11 000 (%2,0); geliştirme 195 / 8 275 (%2,4) | gcc tarafında işlev simgesi yok (satır içine alınmış ya da başka adla özelleştirilmiş `static` işlev) |
+| A kümesi | mac 0 / 546; Debian 1 / 1 085 | hedef eşlenemedi (1) |
+| ara sürümler (düzeltme 1–2) | sınama P(c) 193–200 / 2 200 | ayrılmış parça karşılaştırılmıyordu (son kodda karşılaştırılıyor) |
+
+## Bilinen sınırlar (ölçülmedi ya da yalnız yazıyla)
+
+1. **Nesne ↔ nesne kipinde aynı adlı `static` çağrılan aynı sayılır.** Derleyici, bir işlevdeki değişikliğin etkisini birim içi başka bir işleve taşıyabilir (işlevler arası sabit yayılımı). Böyle bir mutant ayıklamada "bayt eş" görünür. Dört dondurulmuş kümede arandı: atılan 154 "gerçekten aynı" mutantın hepsinde en az bir düzeyde **birimin bütün işlevleri** aynı; etkisi yalnız başka işlevde kalan mutant 0. Ürün yolunda (nesne ↔ bağlı ikili) bu sınır yok: çağrılan, özgün ikilideki adresle eşlenir.
+2. **Nesne ↔ bağlı ikili kipinde ayrılmış parça karşılaştırılmaz** (`hükümsüz`): adayın soğuk parçasının özgün ikilideki karşılığı adres + boyutla bulunmalı; yazılmadı. A kümesinde bu nedenle `hükümsüz` alan işlev 0 (baytı tutan parçalı işlev çıkmadı).
+3. **Bağlayıcının dönüşümleri** (`adrp` + `add` → `adr` + `nop` gibi) ve **GOT üstünden veri erişimi** (aday `extern` veriyi dolaylı okuyor, özgün doğrudan) eşit sayılmaz: hüküm 2 gereği. A kümesinde geçmeyenlerin mac 31, Debian 65'inde adayda GOT erişimi var; bağlayıcı dönüşümü ayrıca sayılmadı.
+4. **K4 / K5 ve GCC `-fipa-ra`:** yukarıda (Kalem 1). Kural hiç devreye girmediği için ölçülmüş etkisi yok.
+5. **ELF'te P(b) ölçülemedi** (GCC çapraz derleyicisi yok); etiketli küme yalnız Mach-O. ELF nesne okuyucusu ve ELF bağlı ikili yolu yalnız A kümesinde ve bir testte kullanıldı; ELF'te etiketli hata oranı **ölçülmedi**.
+6. **Mutasyon satırı seçimi `-O0` satır tablosuna dayanır**; makro içinden ya da birden çok işleve düşen satırdan mutant üretilmez. `isaret_genislik` işleci kalan mutantların yalnız %3,5'ini veriyor (51 / 1 447; çoğu derlenmiyor ya da bayt eş): bu sınıfta N1'in gücü düşük.
+7. redis'te 60 dosyanın 34'ü derlenmedi (27'si `lua.h`); sqlite3 ve redis dosyaların tohumlu 60'lık alt kümesiyle ölçüldü. Kümenin tamamı **ölçülmedi**.
+8. Derleme düzeni PK-6'dakinden sıkı yazıldı (ağ kapalı + yazma yalnız koşu köküne); ama `sandbox-exec` kuralının ajanın kendi korumalı kabuğu içinde gerçekten uygulandığı ayrıca **doğrulanmadı** (komut hata vermeden çalıştı; engellenmesi beklenen bir yazma denenmedi).
+9. "N1'de 0" bir kusurun yokluğunu göstermedi: bu pakette bulunan üç kusurun ikisi kod okumasıyla, biri okumayla bulunup ölçümle doğrulandı. Kalan okunmamış yol olabilir; karşılaştırıcı etiket yazmadan önce bağımsız bir gözün (ana oturum ya da ayrı bir inceleme paketi) kabul yollarını yeniden okuması önerilir.
+
+## GK-E için notlar
+
+- **K1'in tuttuğu yer küçük ve derleyiciye bağlı:** mac/tmux'ta derlenebilen 546 işlevin 254'ü (%46,5), Debian'ın 7 ikilisinde 1 085'in 184'ü (%17,0). Bütün işlevlere oranla %9,0 ve %2,5. Debian'da 9 komut ve üstünde yine sıfır (0 / 672).
+- **Öykünmeye kalan yük (derlenebilen işlevler içinde):** mac/tmux 292 işlev = 38 940 / 47 256 bayt (%82,4); Debian 901 işlev = 112 916 / 115 424 bayt (%97,8). İşlev sayısıyla %53,5 ve %83,0; bayt ağırlığıyla çok daha fazlası: K1 küçük işlevleri alıyor.
+- **K1'in tutmadığı işlevlerin boyut dağılımı (özgün komut sayısı):** mac/tmux ≤ 8: 36, 9–32: 188, > 32: 68. Debian ≤ 8: 229, 9–32: 460, > 32: 212.
+- **Aynı kaynağın başka düzeyi K1'den geçmez:** P(a) yanlış ret %70,5, P(b) %96,5. Özgün derleyici ve düzeyi tutturulmadıkça K1 susar; bu, "doğru kaynak" için bile öyledir. K2'nin değeri tam burada ölçülmeli: P(a) ve P(b) K2 için hazır pozitif kümedir (30 840 çift, `kume.json`'larda; nesneler koşu kökünde).
+- **N1 kümeleri K2 için de kullanılabilir** (1 447 + ek 1 098 mutant; işleç, satır, sütun kayıtlı). Dikkat: (i) Ç-3 ayıklaması bayt eşitliğiyle yapıldı, **eşdeğer mutantlar duruyor** (B-4: K2 bunları haklı olarak kabul eder; eşik zemini GK-E'den önce tanımlanmalı). (ii) Dondurulmuş `tam/redis` kümesinde 5 mutant kör nokta yüzünden eksik; `ek/` kümesi parça farkında.
+- **Ayrılmış parça K2'yi de ilgilendirir:** Apple clang `-O2`'de işlevlerin önemli kısmını böler (redis'te seçilen 220 işlevin 46'sı). Öykünücü yalnız işlevin adres aralığını yüklerse soğuk yol görünmez; çağrı izi "aynı adlı parça" diye eşit çıkar. K2'nin birimi "işlev + ayrılmış parçaları" olmalı.
+- **Profil sırası:** Mach-O'da önce `-Os` (mac/tmux'ta 254 / 254); ELF'te düzeyler ayrışmıyor, GCC profili yok (K-4'ün sorusu açık: ELF'te K1'in %17'si GCC çapraz derleyicisiyle kaça çıkar — **ölçülmedi**).
+- **Ucuz kapsam adayları (ölçülmedi; karar gerektirir):** (a) önsözde veriyi doğrudan erişilir bildirmek ya da `-fdirect-access-external-data` profili (GOT farkı); (b) bağlayıcı dönüşümlerinin tersini normalleştirmek. İkisi de hüküm 2'nin dışında: ayrı ön kayıt ve N1 ölçümü ister.
+
+## Dosyalar, test, mutasyon
+
+- Yeni dosyalar (hepsi bu paketin listesinde): `karadul/reconstruction/gerikurma/karsilastir_komut.py`, `scripts/arge/gerikurma/{cift_kumesi,mutasyon_c,k1_olc}.py`, `tests/test_gk_d_k1.py`, `scripts/measurement/mutation_specs_gk_d.json`, bu belge ve iki ön kayıt. Var olan hiçbir dosya değişmedi; `__init__.py`, `bildirim.py`, `onsoz_olc.py`, `derlenebilirlik.py` yalnız içe aktarıldı.
+- `tests/test_gk_d_k1.py`: **83 test** (73'ü derleyicisiz; clang gerektiren 10'u clang yoksa atlanır).
+- `scripts/measurement/mutation_specs_gk_d.json`: **34 mutant, 34 / 34 öldü** (son kod; 19:55). Başka paketin mutasyon tanımı: bu paket var olan hiçbir ürün dosyasına dokunmadı; yeniden koşulacak eski tanım yok.
+- Son kodun sha256'sı: `karsilastir_komut.py` `0dead860b5138bf4d4b30e78e2d7fbe164e3034158a8f88e77413c3383220b25`; `cift_kumesi.py` `95b230e2f040663ec399a51fc2b049f248f8a2bade95fec180aa15f5d7cf951b`; `mutasyon_c.py` `1fbfdd30…75ac78` (dondurmadan beri aynı); `k1_olc.py` `7954a034…5c196d` (dondurmadan beri aynı).
+- Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/GKD/` — 2,1 GB; özet `ozet/` 2,9 MB (22 dosya: bütün ölçüm JSON'ları sürüm sürüm, küme kayıtları, A kümesi, `kor_nokta.json`). Kaynak kopyaları, nesne dosyaları ve mutant dizinleri (`kucuk/`, `tam/`, `ek/`, `aday*/`) ara üründür. Depoya üçüncü taraf kaynağı, nesne dosyası, ikili ya da ad listesi girmedi (yalnız sayı ve sha256).
