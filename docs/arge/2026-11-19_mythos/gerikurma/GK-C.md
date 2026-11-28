@@ -31,3 +31,8 @@ Görev metni: `docs/arge/2026-11-23_dalga1/gonderim/GKC.md`; teknik tanım `GERI
 - `tests/test_gk_c_bildirim.py`: 36 test (kaynak, iki tür çelişki, bilgisiz taslak, `...`, tip eksik, nitelikli ad, Ghidra'da olup tanımı olmayan ad, p-code, üye adı / yorum / dizgi dışlama, sıra, veri biçimi ve kaynakları, kullanım biçimleri, yardımcılar, clang ile uçtan uca: önsözle derleniyor, bilgisiz taslak çağrısı derlenmiyor).
 - Mutasyon `scripts/measurement/mutation_specs_gk_c.json`: 18 / 18 öldü; `git status` yalnız yeni dosyalar (mutasyon sonrası testler yeniden yeşil, sha256 aynı).
 - Başka paketin mutasyon tanımı: bu paket var olan hiçbir ürün dosyasına dokunmadığı için yeniden koşulacak eski tanım yok.
+
+### Kalem 5 — ölçüm (başladı 13:08)
+
+- Şu an bekleniyor: `GKC/kos.sh` (cat iki kol + S0 denetimi → S8 kalan 7 çıktı iki kol → Ollama iki kol → H4). TAHMİN bitiş 13:25–13:40 (yük altında; üç ajan clang koşuyor). Kod künyesi `aa81a0c0`.
+- Ön deneme (12:51, ön kayıt commit'inden sonra, sayı ayırıcı düzeltmesinden önceki kodla): cat bildirimsiz K 5 / G 39 / hata 987 / `ebi` 389 (= §1.3), bildirimli K 34 / G 52 / hata 673 / `ebi` 184 → S0 tuttu. Resmî S0 `kos.sh` içinde yeniden koşuluyor.
