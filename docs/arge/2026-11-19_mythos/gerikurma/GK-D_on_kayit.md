@@ -52,3 +52,32 @@ Derleme düzeni küçük sınamadakiyle aynı: Mach-O arm64 (`--target=arm64-app
 ## 5. Sıra ve kapsam bütçesi
 
 Geliştirme programları → dondurma → sınama programları → A kümesi → tam takım. Sert son 22:00. Yetişmeyen kalem "kalan" yazılır; yarım ölçüm tam diye yazılmaz. Dondurma commit'inden sonra kural değiştirilmez.
+
+---
+
+# Ek ön kayıt — dondurma sonrası düzeltmeler ve ek küme (2026-11-28 20:00; ölçümden ÖNCE, ayrı commit)
+
+Yukarıdaki ön kayıt ve dondurulmuş kümeler olduğu gibi durur. Bu ek, dondurma commit'inden (`06b41927`) SONRA bulunan üç kusuru ve onların ölçümünü kaydeder; hüküm 6 gereği sınama programlarının sayıları "dondurulmuş kod" ve "dondurma sonrası değişiklik" diye ayrı yazılır.
+
+## Dondurmadan sonra olanlar (ölçülmüş; ayrıntı `GK-D.md`)
+
+1. **Dondurulmuş kodla sınama ölçümü (bir kez, 19:34 – 19:45):** P(c) `bayt_eş` 2 200 / 2 200; N1 kabul 0 / 740 (dört kural bileşimi); N2 kabul 0 / 218. Ön kayıttaki H1 ve H2 bu ölçümde tuttu.
+2. **Kod okumasıyla bulunan kusur 1 (K4 / K5):** dal hedefi komut iskeletinden çıkarılıyor, eşitliği yalnız kodlama denetimine bırakılıyordu; dal ofsetinin bitleri yazmaç alanlarıyla çakıştığı için `cbz x9, +0x24` ↔ `cbz x10, +0x28` eşit sayılabiliyordu. N1 bunu göstermedi (K4 / K5 hiçbir çiftte devreye girmedi). Düzeltme `9dbe3840`.
+3. **Kusur 2 (`bayt_eş`; ölçümle doğrulandı):** Apple clang `-O2` ve üstünde işlevin seyrek yolunu ayrı simgeye taşıyor (`<işlev>.cold.N`; `-Os`'ta ayrıca `OUTLINED_FUNCTION_N`). Dondurulmuş karşılaştırıcı o simgeye dalı "aynı adlı çağrı hedefi" sayıyor, taşınan kodu karşılaştırmıyordu. Ayıklama (Ç-3) da aynı işlev sınırını kullandığı için, farkı yalnız ayrılmış parçada kalan mutantlar "bayt eş" diye ATILDI: dondurulmuş dört kümede atılan 170 mutantın 5'i (hepsi redis) böyle. **Dondurulmuş `bayt_eş` bu 5 mutantı kabul ederdi**; N1'deki 0 bu kör noktayı içermiyordu.
+4. Düzeltmeler: `9dbe3840` (dal hedefi; işlev dışına başvurusuz dal `hükümsüz`), `bd27b2ac` (ayrılmış parça `hükümsüz`), `213efbeb` (ayrılmış parça işlevle birlikte karşılaştırılır; ayıklamanın parmak izi de parçayı görür). Mutasyon işleçleri değişmedi.
+
+## Bu ekten sonra ölçülecekler
+
+**(a) Dondurulmuş dört küme, son karşılaştırıcıyla** (`karsilastir_komut.py` sha256 `0dead860…220b25`; kümeler aynı): çıktı `tam/olcum_{gelistirme,sinama}_son.json`.
+
+**(b) Ek küme (`--etiket ek`):** tree (geliştirme), sqlite3 ve redis (sınama); parametreler ve tohum dondurulmuş kümelerle aynı; fark yalnız ayıklamanın parça farkında parmak izi (`cift_kumesi.py` sha256 `95b230e2…7cf951b`). libzstd ek kümeye alınmadı (kurulumu ≈ 6 dk; dondurulmuş kümesinde kör noktaya düşen mutant 0). Çıktı `ek/olcum_ek.json`.
+
+**(c) A kümesi, son karşılaştırıcıyla:** çıktı `aday/`.
+
+## Beklentiler
+
+- **E1:** (a) ve (b)'de P(c) `bayt_eş` %100 (`hükümsüz` tutmama sayılır).
+- **E2:** (a) ve (b)'de N1 kabulü 0 (dört kural bileşimi ayrı ayrı), N2 kabulü 0.
+- **E3:** (b)'de redis'in N1'i dondurulmuş kümeden büyük (362 → TAHMİN 363–372: kör noktadaki mutantlar artık atılmıyor) ve "ayrılmış parça farklı" nedeniyle reddedilen hücresi olan mutant ≥ 1.
+- **E4:** (c) dondurulmuş kodun A kümesi sayılarıyla aynı (mac/tmux 254 / 546, Debian 184 / 1 085): düzeltmeler nesne ↔ bağlı ikili yolunda yalnız `hükümsüz` yönünde etki edebilir.
+- Karar: E1 ya da E2 tutmazsa neden ayrılır ve yazılır; yeni düzeltme yapılırsa bu ekin sayıları geçersiz sayılmaz, "son" ölçüm ayrıca yazılır. Eşik gevşetilmez.
