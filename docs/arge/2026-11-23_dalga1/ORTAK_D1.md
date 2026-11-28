@@ -135,3 +135,25 @@ Eski mutasyon tanım dosyalarında (`scripts/measurement/mutation_specs_*.json`)
 | GK-C | yalnız yeni dosyalar: `karadul/reconstruction/gerikurma/{__init__,bildirim}.py`, `tests/test_gk_c_bildirim.py`, `scripts/arge/gerikurma/onsoz_olc.py`, `scripts/measurement/mutation_specs_gk_c.json` |
 
 `scripts/arge/gerikurma/derlenebilirlik.py` üç paketin de okuduğu ortak araçtır: kimse değiştirmez.
+
+
+## 9. 28 Kasım akşam eki (2026-11-28 18:40'tan sonra gönderilen paketler)
+
+§8'deki "taban", "bu dilim", "GK paketlerinin girdisi", "sabit ürün ağacı", "Ghidra kuyruğu", "disk" ve "ilerleme dosyaları" satırlarının yerine bunlar geçerlidir; §8'in kalanı, §7'nin A-42 kuralı ve eski mutasyon tanımları kuralı, §6'nın eksik çalışma verisi bağları aynen.
+
+- **Taban:** main, kısa hash'i gönderim iletisinde. Öğleden sonra main'e girenler: **GK-B** (`types.h` onarımı; ürün çıktısında tek başına derlenen dosya S8 0 → 877 / 7 127, Ollama 0 → 887 / 13 159), **GK-C** (birim önsözü: `karadul/reconstruction/gerikurma/{__init__,bildirim}.py`, `scripts/arge/gerikurma/onsoz_olc.py`; ürüne bağlı değil), **GK-A** (ölçüm aracı `scripts/measurement/gk_derlenebilirlik.py`; taban `~/karadul_olcum/runs/dalga1-2026-11-23/GKA/ozet/gk_taban.json`). Ajanların ayrı ayrı tam takımları: GK-B 11 535, GK-C 11 538, GK-A 11 545 geçti / 28 atlandı / 0 kaldı. **Birleşik main'in tam takımını ana oturum bu dilim sürerken koşuyor;** beklenen 11 614 geçti / 28 atlandı / 0 kaldı (11 502 + 33 + 36 + 43). Sonucu `DURUM.md`'ye yazılır: tam takımını koşmadan önce oradan oku ve kendi sayını ona göre ver.
+- **Öntanımda değişen ürün davranışı (GK-B):** `include/types.h` artık hiçbir sistem başlığı içermiyor (bağımsız önsöz), Ghidra temel tip adlarını ve dökümdeki typedef'leri tanımlıyor, enum sabit adları enum adıyla önekli; Makefile / CMake / `compile_commands.json` hedef üçlüsü + `-ffreestanding` yazıyor. Bunları kendi değişikliğine bağlama.
+- **Bu dilim 3 paket, aynı anda en çok 3:** ÇA-A (Opus), GK-D (Mythos), GK-C2 (Opus). Dosya kümeleri ayrık (aşağıdaki tablo). Üçü de Ghidra'sız.
+- **Girdiler (salt okunur):** S8 `ANA/s8_taban_534e252b` (tasarım tablolarının ölçüldüğü kök) ve Ollama `ANA/ollama_ba_kapali`; GK-B'nin onarımlı yeniden oynatması (main'in koduyla, ana oturum üretti): `ANA/dogrulama/gkb/s8/<anahtar>/out/src` (8 çıktı) ve `ANA/dogrulama/gkb/sonra/mac/Ollama/out/src`. `ANA/dogrulama/gkb/sonra/` altındaki **öbür** dizinleri KULLANMA (119'un yeniden oynatması aynı köke yazıldı; tmux, zstd, cat anahtarları oradaki S8 çıktılarının üstüne bindi). ÇA-A'nın girdileri gönderim metninde. Yeni S8 tabanı `ANA/s8_taban_e33c0a02` (GK-B'den ÖNCEKİ ürün): proje ağacını kıyaslamayan S8 satırları için geçerli.
+- **Ghidra kuyruğu:** bu dilimde ajanlar kuyruğa girmez.
+- **Yük:** üç ajan birlikte derliyor; her uzun ölçümün süresini ve `uptime` künyesini yaz ("yük altında"). Eşzamanlı clang / derleme işi ajan başına en çok 4.
+- **Disk:** boş alan 18:42'de 179,6 GB (kullanılan 787,7 GB). 10 GB'ı aşacak veri üretmeden önce dur ve bildir.
+- **Dönmeden önce:** ilerleme dosyasının son satırı `## PAKET BİTTİ`; arka planda bıraktığın her süreç kapalı.
+
+| Paket | Yazabileceği dosyalar (hepsi YENİ; tam liste gönderim metninde) |
+|---|---|
+| ÇA-A | `karadul/reconstruction/cikti_agaci.py`, `tests/test_ca_a_yol.py`, `scripts/measurement/agac_olc.py`, `scripts/measurement/mutation_specs_ca_a.json`, `docs/arge/2026-11-19_mythos/cikti/{CA-A,on_kayit_CA_A}.md` |
+| GK-D | `karadul/reconstruction/gerikurma/karsilastir_komut.py`, `scripts/arge/gerikurma/{cift_kumesi,mutasyon_c,k1_olc}.py`, `tests/test_gk_d_k1.py`, `scripts/measurement/mutation_specs_gk_d.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-D*.md` |
+| GK-C2 | `karadul/reconstruction/gerikurma/tip_kumesi.py`, `scripts/arge/gerikurma/urun_onsoz_olc.py`, `tests/test_gk_c2_tip_kumesi.py`, `scripts/measurement/mutation_specs_gk_c2.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-C2*.md` |
+
+Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__init__,bildirim}.py`, `scripts/arge/gerikurma/{derlenebilirlik,onsoz_olc}.py`, `scripts/measurement/gk_derlenebilirlik.py`, `karadul/reconstruction/{c_project_builder,c_type_recoverer}.py`, `karadul/config.py`.
