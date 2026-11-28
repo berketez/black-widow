@@ -61,6 +61,38 @@ Süre: her koşu 1–4 sn (yük 6,8–7,0). Beklenti tuttu → büyük ölçüme
 
 **H3 tuttu** (≤ %2, 9 / 9). Tek fark Ollama'da bir içe aktarım taslağı dosyasında (`src/import_thunks/import_thunks_part3.c`, 79 ↔ 78): sezgisel bir gövde fazla sayıyor; nedeni ayrılmadı (iki ayrıştırıcının dizgi / karakter sabiti işleyişi farklı; TAHMİN). §1.4'teki "`#include` satırı sayısı = sezgisel sayım (9 / 9)" bulgusuyla birlikte: S8'in 8 çıktısında üç sayım birebir aynı.
 
+## H2 — hedef üçlüsünde SDK çakışması (`GKA/ozet/h2.md`, `h2.json`)
+
+Hedef üçlüleri `report.json`'dan: 7 Debian çıktısı `aarch64-unknown-linux-gnu` (biçim `elf_binary`, mimari anti-debug künyesinden `arm64`), mac/tmux `arm64-apple-macos` (biçim `macho_binary`, aynı yol), Ollama `arm64-apple-macos` (`universal_binary`, `universal_slice = arm64`). Ek bayrak `--target=<üçlü> -ffreestanding`.
+
+`+sdk_cakismasi` sınıfı (dosya başına kesilmeyen sayım), ana makine → hedef üçlüsü:
+
+| Çıktı | ürün kipi: hata (dosya) | önsöz kipi: hata (dosya) |
+|---|---|---|
+| debian/cat | 218 (109) → **0** | 6 (2) → **0** |
+| debian/sort | 497 (247) → **0** | 7 (2) → **0** |
+| debian/tree | 371 (120) → **0** | 13 (4) → **0** |
+| debian/htop | 1 851 (613) → **0** | 15 (4) → **0** |
+| debian/sqlite3 | 1 303 (434) → **0** | 1 (1) → **0** |
+| debian/zstd | 2 178 (1 089) → **0** | 0 → 0 |
+| debian/tmux | 3 850 (1 925) → **0** | 0 → 0 |
+| mac/tmux (Mach-O; H2'nin dışında) | 0 → 0 | 0 → 0 |
+
+**H2 tuttu** (7 / 7 ELF çıktısı, iki kipte de 0). "Önce" sayıları GK-0'nun kayıtlarındaki kesilmeyen `sayim` alanından ayrıca sayıldı: ürün kipinde 7 / 7 aynı (218, 497, 371, 1 851, 1 303, 2 178, 3 850; ELF'in **bütün** 4 537 dosyasında; §1.4'teki "969 dosyada ilk hata" bunun alt kümesi).
+
+Hedef üçlüsünün değiştirdiği sınıflar (S8 havuzu, hata sayısı farkı hedef − ana; dosya düzeyi hüküm aşağıda):
+
+| Kip | sınıf | fark | yorum |
+|---|---|---|---|
+| ürün | `proje_basligi:bilinmeyen_tip_adi[diger_ad]` | +45 532 | 8 / 8 çıktıda artıyor; en büyüğü mac/tmux (+36 260). Barındırılan `<stdint.h>` ana makinede SDK başlıklarını çekiyor ve `types.h`'nin kullandığı bazı adlar (ör. `__int64_t` ailesi) oradan **kazara** tanımlı geliyordu; `-ffreestanding` ile gelmiyor. GK-B için: hedef üçlüsünde `types.h` bu adları kendisi tanımlamalı (ölçüldü; hangi adlar olduğu ayrılmadı) |
+| ürün | `proje_basligi:gecersiz_bildirim` | −12 861 | 7 / 8 çıktıda 0'a iniyor, htop'ta 2 452 → 1 839 |
+| ürün | `proje_basligi:bilinmeyen_tip_adi+sdk_cakismasi` / `tip_celiskisi_bildirim+sdk_cakismasi` | −9 272 / −969 | H2'nin kendisi |
+| ürün | `proje_basligi:sozdizimi_beklenen` | −4 537 | ELF dosyası başına tam 1 (4 537 dosya) |
+| ürün ve önsöz | `kendi:eksik_bildirim_islev[diger_ad]` | +1 131 / +1 132 | `-ffreestanding` `-fno-builtin`'i içerir: kitaplık işlevi yerleşik sayılmaz, örtük bildirimi blok kapsamlı olur ve aynı dosyada her işlevde yeniden hata verir (ana makinede dosya başına bir kez). Küçük bir dosyayla sınandı: iki işlevde `strlen` çağrısı ana makinede 1, hedefte 2 hata (`GKA/deneme/d.c`) |
+| ürün ve önsöz | `kendi:deger_tip_uyusmazligi` | +413 / +530 | aynı nedenle: örtük bildirim `int` döndürür, işaretçiye atama tamsayı → işaretçi hatası olur (`GKA/deneme/c.c`) |
+
+Dosya düzeyi hüküm hedef üçlüsüyle çok az değişiyor: ürün kipinde S8'in 8 / 8 çıktısında geçen 0 → 0, B0 0 → 0 (Ollama ürün kipi aşağıda); önsöz kipinde geçen K 9 / 9 çıktıda aynı (877 S8 + 852 Ollama), G'de sort 108 → 107, debian/tmux 1 027 → 1 025, mac/tmux 1 754 → 1 742, cat 39 → 40 (Ollama 1 589 → 1 589); B0'da yalnız mac/tmux 2 522 → 2 521. Ollama önsöz kipinde ana ve hedef bütün sayılarda aynı (hata 470 819 ↔ 470 819).
+
 ## Y3 — salt okunur girdi kopyası (kabul sınaması; `GKA/salt_okunur/`)
 
 Gerçek cat çıktısının (`s8_taban_534e252b/debian/coreutils/cat/out/src` + `report.json`) kopyası `chmod -R a-w` ile salt okunur kılındı (gerçek köklerin izinlerine dokunulmadı). Araç kopyada üç kez koştu: ürün kipi (ana + hedef), önsöz + nesne kipi (ana + hedef), çıktı dizini girdinin içinde (beklenen ret). Sonuç: ilk ikisi 0 ile bitti (109 / 109 dosya; nesne kipinde iki üçlüde de 5 nesne, 5 / 5 simge), üçüncüsü 2 ile reddetti; kopyanın 139 dosyasının sha256'sı ve 163 girdinin dosya listesi + izinleri önce = sonra. **Y3 tuttu.**
