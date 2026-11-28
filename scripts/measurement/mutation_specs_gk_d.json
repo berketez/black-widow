@@ -69,8 +69,8 @@
       "desc": "desteklenmeyen başvuru türü geçti sayılır",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBaytEs::test_desteklenmeyen_basvuru_hukumsuz",
-      "find": "    if da or db:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    if _soguk_parca(a) or _soguk_parca(b):\n        return Hukum(HUKUMSUZ, _SOGUK_PARCA)\n    if disari_dal(a) or disari_dal(b):\n        return Hukum(HUKUMSUZ, _DISARI_DAL)\n    return Hukum(GECTI, \"bayt eşit\")",
-      "replace": "    if da and db and False:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    if _soguk_parca(a) or _soguk_parca(b):\n        return Hukum(HUKUMSUZ, _SOGUK_PARCA)\n    if disari_dal(a) or disari_dal(b):\n        return Hukum(HUKUMSUZ, _DISARI_DAL)\n    return Hukum(GECTI, \"bayt eşit\")",
+      "find": "    if da or db:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    parca = _parcalari_karsilastir(a, b)",
+      "replace": "    if da and db and False:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    parca = _parcalari_karsilastir(a, b)",
       "expect": "killed"
     },
     {
@@ -83,12 +83,48 @@
       "expect": "killed"
     },
     {
-      "id": "gkd_soguk_parca",
-      "desc": "işlevin ayrılmış (soğuk) parçası denetlenmez",
+      "id": "gkd_parca_adi",
+      "desc": "işlevin ayrılmış parçası tanınmaz (çağrı hedefi sayılır)",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ayrilmis_soguk_parca_hukumsuz",
-      "find": "    return any(r.tur == DAL26 and (r.hedef.ad.startswith(onek) or \"OUTLINED_FUNCTION\" in r.hedef.ad)",
-      "replace": "    return any(False and r.tur == DAL26 and (r.hedef.ad.startswith(onek) or \"OUTLINED_FUNCTION\" in r.hedef.ad)",
+      "find": "    return hedef_adi.startswith(islev_adi + \".\") or \"OUTLINED_FUNCTION\" in hedef_adi",
+      "replace": "    return False",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_parca_farki",
+      "desc": "ayrılmış parçadaki fark görmezden gelinir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ayrilmis_parca_isleviyle_birlikte_karsilastirilir",
+      "find": "        if h.hukum == GECMEDI:\n            return Hukum(GECMEDI, f\"ayrılmış parça farklı (+{ofset:#x}): {h.neden}\")",
+      "replace": "        if False:\n            return Hukum(GECMEDI, f\"ayrılmış parça farklı (+{ofset:#x}): {h.neden}\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_parca_hukumsuz",
+      "desc": "hükümsüz parça geçti sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ayrilmis_parca_isleviyle_birlikte_karsilastirilir",
+      "find": "        if h.hukum == HUKUMSUZ:\n            return Hukum(HUKUMSUZ, f\"ayrılmış parça hükümsüz: {h.neden}\")",
+      "replace": "        if False:\n            return Hukum(HUKUMSUZ, f\"ayrılmış parça hükümsüz: {h.neden}\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_parca_eksik",
+      "desc": "görüntüsü olmayan parça eş sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ayrilmis_soguk_parca_hukumsuz",
+      "find": "    if oa != ob or set(pa) != oa or set(pb) != ob:\n        return Hukum(HUKUMSUZ, _SOGUK_PARCA)",
+      "replace": "    if oa != ob:\n        return Hukum(HUKUMSUZ, _SOGUK_PARCA)\n    if set(pa) != oa or set(pb) != ob:\n        return None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_parca_goruntusu",
+      "desc": "nesne okuyucu ayrılmış parçayı işleve eklemez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestDerleyiciyle::test_soguk_parcasi_degisen_islev_gecmez",
+      "find": "                    parcalar.append((r.ofset, self.goruntu(r.hedef.ad, *sinirlar[r.hedef.ad], None, derinlik - 1)))",
+      "replace": "                    pass",
       "expect": "killed"
     },
     {

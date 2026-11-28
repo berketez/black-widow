@@ -166,7 +166,19 @@ def parmak_izi(nesne: Path) -> dict[str, str]:
             k = bisect.bisect_right(bas_adres, a) - 1
             if k >= 0:
                 govde[bas_adres[k]].append((a - bas_adres[k], m.group(2).strip()))
-    return {ad: hashlib.sha256(json.dumps(govde[a]).encode()).hexdigest() for a, ad in baslar}
+    ad_govdesi = {ad: govde[a] for a, ad in baslar}
+
+    def tam(ad: str, derinlik: int = 2) -> list:
+        # derleyicinin işlevden ayırdığı parçalar (``<ad>.cold.N``, ``OUTLINED_FUNCTION_N``) işlevin
+        # izine girer: yoksa yalnız parçası değişen mutant "aynı" görünür
+        icerik = [ad_govdesi[ad]]
+        hedefler = sorted({k[2].split("+")[0].strip() for k in ad_govdesi[ad] if len(k) == 3})
+        for h in hedefler:
+            if derinlik > 0 and h != ad and h in ad_govdesi and (h.startswith(ad + ".") or "OUTLINED_FUNCTION" in h):
+                icerik.append([h if h.startswith(ad + ".") else "", tam(h, derinlik - 1)])
+        return icerik
+
+    return {ad: hashlib.sha256(json.dumps(tam(ad)).encode()).hexdigest() for ad in ad_govdesi}
 
 
 # ------------------------------------------------------------- satır ve imza bilgisi

@@ -223,6 +223,20 @@ class TestBaytEs:
         assert kk.bayt_es(g, g).hukum == kk.GECTI
         assert kk.bayt_es(dallanan("_f.cold.1"), dallanan("_g")).hukum == kk.GECMEDI
 
+    def test_ayrilmis_parca_isleviyle_birlikte_karsilastirilir(self):
+        def islev(parca_sozcukleri, parca_var=True):
+            parca = goruntu(parca_sozcukleri, ad="_f.cold.1")
+            hedef = kk.Hedef(kk.YEREL, "_f.cold.1", 0, "metin")
+            ana = goruntu([B, RET], [kk.Basvuru(0, kk.DAL26, hedef)])
+            return kk.IslevGoruntusu(ana.ad, ana.baytlar, ana.basvurular, ana.komutlar, 0,
+                                     ((0, parca),) if parca_var else ())
+        assert kk.bayt_es(islev([ADD_X9, RET]), islev([ADD_X9, RET])).hukum == kk.GECTI
+        h = kk.bayt_es(islev([ADD_X9, RET]), islev([ADD_X10, RET]))       # ana gövde aynı, parça farklı
+        assert h.hukum == kk.GECMEDI and h.neden.startswith("ayrılmış parça farklı")
+        assert kk.bayt_es(islev([ADD_X9, RET]), islev([ADD_X9, RET], parca_var=False)).hukum == kk.HUKUMSUZ
+        # parçanın kendisi hükümsüzse işlev de hükümsüz
+        assert kk.bayt_es(islev([B | 0x10, RET]), islev([B | 0x10, RET])).hukum == kk.HUKUMSUZ
+
     def test_hukumsuz_gecti_degildir(self):
         assert not kk.Hukum(kk.HUKUMSUZ, "x").gecti
         assert not kk.Hukum(kk.GECMEDI, "x").gecti
@@ -613,6 +627,39 @@ class TestDerleyiciyle:
         assert h.hukum == kk.GECMEDI and h.neden.startswith("hedef farklı")
         assert kk.komut_es(a[islev], b[islev]).hukum == kk.GECMEDI
         assert kk.bayt_es(a["_yaprak"], b["_yaprak"]).hukum == kk.GECTI
+
+    SOGUK = r"""
+extern void hata(const char *, int) __attribute__((noreturn, cold));
+extern int is(int);
+int f(int a) {
+    if (__builtin_expect(a < 0, 0)) {
+        int t = a * 31 + 7;
+        t = is(t) + is(t + 1) + is(t + 2) + is(t * 3) + is(t - 9);
+        t = is(t) * is(t + 4) - is(t + 11);
+        hata("olumsuz", t + 5);
+    }
+    return is(a) + 1;
+}
+"""
+
+    def test_soguk_parcasi_degisen_islev_gecmez(self, tmp_path):
+        # Apple clang -O2'de seyrek yolu ayrı simgeye taşır (_f.cold.1): işlevin kendi baytları
+        # aynı kalır, değişiklik yalnız parçadadır. Parça karşılaştırılmazsa bu bir yanlış kabuldür.
+        a_nesne = self._derle(tmp_path, "a", self.SOGUK)
+        if "_f.cold.1" not in a_nesne.islev_sinirlari():
+            pytest.skip("bu derleyici soğuk parça ayırmadı")
+        a = a_nesne.islevler(coz=False)["_f"]
+        b = self._derle(tmp_path, "b", self.SOGUK).islevler(coz=False)["_f"]
+        c = self._derle(tmp_path, "c", self.SOGUK.replace("t + 5)", "t + 6)")).islevler(coz=False)["_f"]
+        assert len(a.parcalar) == 1 and a.parcalar[0][1].ad == "_f.cold.1"
+        assert kk.bayt_es(a, b).hukum == kk.GECTI
+        assert a.baytlar == c.baytlar and a.parcalar[0][1].baytlar != c.parcalar[0][1].baytlar
+        h = kk.bayt_es(a, c)
+        assert h.hukum == kk.GECMEDI and h.neden.startswith("ayrılmış parça farklı")
+        assert kk.komut_es(a, c).hukum == kk.GECMEDI
+        # bağımsız parmak izi yolu da parçayı görür (Ç-3 ayıklaması kör kalmasın)
+        ia, ic = (cift_kumesi.parmak_izi(tmp_path / f"{x}.o") for x in "ac")
+        assert ia["_f"] != ic["_f"]
 
     def test_komut_metni_sozcuklerle_ortusur(self, tmp_path):
         g = self._derle(tmp_path, "a", KAYNAK).islevler()["_tablolu"]

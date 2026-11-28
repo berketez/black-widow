@@ -128,6 +128,8 @@ class IslevGoruntusu:
     basvurular: tuple[Basvuru, ...] = ()
     komutlar: tuple[str | None, ...] = ()   # sözcük başına çözülmüş metin (yoksa None)
     adres: int = 0
+    # derleyicinin işlevden ayırdığı parçalar: ((dalın işlev içi ofseti, parçanın görüntüsü), …)
+    parcalar: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -513,8 +515,8 @@ class Nesne:
                 sonuc.setdefault(ad, (bi, a, bitis))
         return sonuc
 
-    def goruntu(self, ad: str, bolum: int, bas: int, son: int, komutlar: dict[int, str] | None = None
-                ) -> IslevGoruntusu:
+    def goruntu(self, ad: str, bolum: int, bas: int, son: int, komutlar: dict[int, str] | None = None,
+                derinlik: int = 2) -> IslevGoruntusu:
         b = self.bolumler[bolum]
         baytlar = b.veri[bas - b.adres:son - b.adres]
         basv = tuple(
@@ -524,7 +526,15 @@ class Nesne:
         metin: tuple[str | None, ...] = ()
         if komutlar is not None:
             metin = tuple(komutlar.get(a) for a in range(bas, son - 3, 4))
-        return IslevGoruntusu(ad, baytlar, basv, metin, bas)
+        # işlevden ayrılmış parçalar (sıcak / soğuk bölme, dışarı çıkarma) işlevle birlikte taşınır
+        parcalar = []
+        if derinlik > 0:
+            sinirlar = self.islev_sinirlari()
+            for r in basv:
+                if (r.tur == DAL26 and r.hedef.ek == 0 and r.hedef.ad != ad and parca_adi_mi(ad, r.hedef.ad)
+                        and r.hedef.ad in sinirlar):
+                    parcalar.append((r.ofset, self.goruntu(r.hedef.ad, *sinirlar[r.hedef.ad], None, derinlik - 1)))
+        return IslevGoruntusu(ad, baytlar, basv, metin, bas, tuple(parcalar))
 
     def islev(self, ad: str, komutlar: dict[int, str] | None = None) -> IslevGoruntusu | None:
         sinir = self.islev_sinirlari().get(ad)
@@ -673,8 +683,9 @@ def bayt_es(a: IslevGoruntusu, b: IslevGoruntusu) -> Hukum:
         return Hukum(HUKUMSUZ, "desteklenmeyen başvuru türü")
     if durum == BELIRSIZ:
         return Hukum(HUKUMSUZ, neden)
-    if _soguk_parca(a) or _soguk_parca(b):
-        return Hukum(HUKUMSUZ, _SOGUK_PARCA)
+    parca = _parcalari_karsilastir(a, b)
+    if parca is not None:
+        return parca
     if disari_dal(a) or disari_dal(b):
         return Hukum(HUKUMSUZ, _DISARI_DAL)
     return Hukum(GECTI, "bayt eşit")
@@ -771,17 +782,48 @@ _DISARI_DAL = "işlev dışına başvurusuz dal: hedef karşılaştırılamaz"
 _SOGUK_PARCA = "işlevin ayrılmış parçası karşılaştırılmadı"
 
 
-def _soguk_parca(g: IslevGoruntusu) -> bool:
-    """İşlev, derleyicinin ondan ayırdığı bir parçaya dallanıyor mu.
+def parca_adi_mi(islev_adi: str, hedef_adi: str) -> bool:
+    """``hedef_adi`` derleyicinin ``islev_adi`` işlevinden ayırdığı bir parça mı.
 
     Sıcak / soğuk bölme (``<ad>.cold.N``), kısmi satır içine alma (``<ad>.part.N``) ve
     makine kodu dışarı çıkarma (``OUTLINED_FUNCTION_N``) işlevin kodunun bir kısmını başka
-    simgeye taşır. Çağrı hedefi ad eşitliğiyle "eş" görünür ama taşınan kod
-    karşılaştırılmamıştır: hüküm ``hükümsüz`` olur.
+    simgeye taşır.
     """
-    onek = g.ad + "."
-    return any(r.tur == DAL26 and (r.hedef.ad.startswith(onek) or "OUTLINED_FUNCTION" in r.hedef.ad)
-               for r in g.basvurular)
+    return hedef_adi.startswith(islev_adi + ".") or "OUTLINED_FUNCTION" in hedef_adi
+
+
+def _parca_ofsetleri(g: IslevGoruntusu) -> set[int]:
+    return {r.ofset for r in g.basvurular if r.tur == DAL26 and parca_adi_mi(g.ad, r.hedef.ad)}
+
+
+def _soguk_parca(g: IslevGoruntusu) -> bool:
+    """İşlev, derleyicinin ondan ayırdığı bir parçaya dallanıyor mu.
+
+    Çağrı hedefi ad eşitliğiyle "eş" görünür ama taşınan kod işlevin baytlarında değildir:
+    ya parça da karşılaştırılır (``_parcalari_karsilastir``) ya da hüküm ``hükümsüz`` olur.
+    """
+    return bool(_parca_ofsetleri(g))
+
+
+def _parcalari_karsilastir(a: IslevGoruntusu, b: IslevGoruntusu) -> Hukum | None:
+    """İki nesne dosyasındaki işlevin ayrılmış parçaları da bayt eş mi.
+
+    ``None``: parça yok ya da hepsi eş. Parçanın görüntüsü yoksa (başka birimde, derinlik
+    sınırı) ``hükümsüz``; bir parça farklıysa ``geçmedi``.
+    """
+    oa, ob = _parca_ofsetleri(a), _parca_ofsetleri(b)
+    if not oa and not ob:
+        return None
+    pa, pb = dict(a.parcalar), dict(b.parcalar)
+    if oa != ob or set(pa) != oa or set(pb) != ob:
+        return Hukum(HUKUMSUZ, _SOGUK_PARCA)
+    for ofset in sorted(oa):
+        h = bayt_es(pa[ofset], pb[ofset])
+        if h.hukum == GECMEDI:
+            return Hukum(GECMEDI, f"ayrılmış parça farklı (+{ofset:#x}): {h.neden}")
+        if h.hukum == HUKUMSUZ:
+            return Hukum(HUKUMSUZ, f"ayrılmış parça hükümsüz: {h.neden}")
+    return None
 
 
 def _aile(harf: str) -> str:
