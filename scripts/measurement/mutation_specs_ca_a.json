@@ -1,0 +1,167 @@
+{
+ "_comment": "ÇA-A çıktı ağacı çekirdeği (karadul/reconstruction/cikti_agaci.py) mutasyon koruması. Her mutant kuralın bir dalını bozar; ilgili test KIRMIZI olmalı (killed). find dosyada tekil, replace farklı uzunlukta (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ca_a.json",
+ "mutants": [
+  {
+   "id": "caa_esik_sinir",
+   "desc": "eşik tam değerinde ad girmez",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestUygun::test_esik_tam_degerinde_girer_altinda_girmez",
+   "find": "or not guven >= AD_ESIGI:",
+   "replace": "or not guven > AD_ESIGI:",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_etiket_kumesi",
+   "desc": "doğrulandı etiketi düşer",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestUygun::test_uc_etiket_girer",
+   "find": "UYGUN_ETIKETLER = (LABEL_CERTAIN, LABEL_VERIFIED, LABEL_METADATA)",
+   "replace": "UYGUN_ETIKETLER = (LABEL_CERTAIN, LABEL_METADATA)",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_tanimlayici",
+   "desc": "C tanımlayıcısı olmayan ad girer",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestUygun::test_ad_tanimlayici_degilse_girmez",
+   "find": "return isinstance(kayit.ad, str) and bool(TANIMLAYICI_RE.match(kayit.ad))",
+   "replace": "return isinstance(kayit.ad, str) and bool(kayit.ad)",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_govde_siniri",
+   "desc": "gövde sınırı 120 → 1200",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestDosyaSistemi::test_govde_siniri_120",
+   "find": "GOVDE_SINIRI = 120 ",
+   "replace": "GOVDE_SINIRI = 1200 ",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_derleyici_ad_alani",
+   "desc": "derleyici adları tipin paketine dağılır",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestGo::test_derleyici_ad_alani_tek_dizin",
+   "find": "dizin_paketi = paket.split(GO_DERLEYICI_AYIRACI, 1)[0] + GO_DERLEYICI_AYIRACI",
+   "replace": "dizin_paketi = paket",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_sinif_dizinsiz",
+   "desc": "sınıf dizinsiz kol kapatılamaz (K-2 parametresi)",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestGo::test_sinif_dizinsiz_kol_tek_parametre",
+   "find": "dizin = [KAYNAK_KOKU, DIL_GO] + ([sinif_dizini] if go_sinif_dizini else [])",
+   "replace": "dizin = [KAYNAK_KOKU, DIL_GO] + [sinif_dizini]",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_k8_hepsi",
+   "desc": "ilk üye eksiz kalır (K-8 çiğnenir)",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestCakisma::test_yalniz_harf_farki_hepsi_ek_alir",
+   "find": "        for u in uyeler:\n",
+   "replace": "        for u in uyeler[1:]:\n",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_eski_yol",
+   "desc": "yerinde kalan dosyanın yoluna inen ek almaz",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestCakisma::test_yerinde_kalan_dosyayla_cakisan_yalniz_kendisi_ek_alir",
+   "find": "if len(uyeler) < 2 and not eski_ile:",
+   "replace": "if len(uyeler) < 2:",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_harf_duyarsiz",
+   "desc": "çakışma harf duyarlı karşılaştırılır",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestCakisma::test_yalniz_harf_farki_hepsi_ek_alir",
+   "find": "gruplar[k.yol.casefold()].append(k)",
+   "replace": "gruplar[k.yol].append(k)",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_kurucu_adi",
+   "desc": "kurucunun adı harf duyarlı aranır",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestDosyaSistemi::test_kurucunun_kendi_adi_adres_eki_alir",
+   "find": "if k.turemis and KURUCU_GOVDE_RE.match(k.govde.casefold()):",
+   "replace": "if k.turemis and KURUCU_GOVDE_RE.match(k.govde):",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_yol_siniri",
+   "desc": "200 karakterlik yol sınırı uygulanmaz",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestDosyaSistemi::test_yol_siniri_200",
+   "find": "        if fazla > 0:\n",
+   "replace": "        if fazla > 999:\n",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_dizin_harf",
+   "desc": "harfle çakışan dizin ek almaz",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestCakisma::test_dizin_adi_harf_cakismasi",
+   "find": "yeni[o] = ust + (f\"{o[-1]}-{_ozet('/'.join(o), DIZIN_OZET_BOYU)}\",)",
+   "replace": "yeni[o] = ust + (o[-1],)",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_dizin_sabit",
+   "desc": "bugünkü dizin sabit sayılmaz",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestCakisma::test_dizin_harf_cakismasinda_bugunku_dizin_sabit",
+   "find": "eksiz = sabitler if sabitler else serbest[:1]",
+   "replace": "eksiz = serbest[:1]",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_adres_sirasi",
+   "desc": "dizin kayıtları adres sırasında değil",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestDizinDosyasi::test_sema_ve_alanlar",
+   "find": "kayitlar_listesi.sort(key=lambda x: x[0])",
+   "replace": "kayitlar_listesi.sort(key=lambda x: -x[0])",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_onek_dus",
+   "desc": "önek düşülürken alt çizgi kalır",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestGo::test_onek_dusulemiyorsa_ad_oldugu_gibi",
+   "find": "return ad[len(onek) + 1:]",
+   "replace": "return ad[len(onek):]",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_windows_govde",
+   "desc": "Windows'un ayrılmış adı gövdede kalır",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestDosyaSistemi::test_windows_ayrilmis_adlar",
+   "find": "    if WINDOWS_AYRILMIS_RE.match(govde):\n",
+   "replace": "    if False:\n",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_nokta_kirpma",
+   "desc": "baştaki / sondaki nokta kırpılmaz",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestDosyaSistemi::test_parca_kirpma_ve_bos",
+   "find": "NOKTA_DIZISI_RE.sub(\".\", TASINABILIR_DISI_RE.sub(\"_\", s)).strip(\".\")",
+   "replace": "NOKTA_DIZISI_RE.sub(\".\", TASINABILIR_DISI_RE.sub(\"_\", s))",
+   "expect": "killed"
+  },
+  {
+   "id": "caa_kategori_oneki",
+   "desc": "kategori dizininin öneki değişir",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_a_yol.py::TestDiller::test_objc_kategori_alt_dizini",
+   "find": "KATEGORI_ONEKI = \"cat-\"",
+   "replace": "KATEGORI_ONEKI = \"kat_\" + \"\"",
+   "expect": "killed"
+  }
+ ]
+}
