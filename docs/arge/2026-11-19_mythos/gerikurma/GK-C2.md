@@ -19,3 +19,15 @@
 - `tests/test_gk_c2_tip_kumesi.py`: 25 test (typedef biçimleri, etiket tam / eksik, prototip kapsamı, iç içe tanım, enum sabiti, yorum / dizgi, makrolar, nesne bildirimi, ürünün önsöz satırları, belirlenimcilik, `evren_kur` ile birlikte, clang ile küme sağlaması iki yönde, yapay projede dört kol + çakışma + geriye gitme).
 - Mutasyon `scripts/measurement/mutation_specs_gk_c2.json`: 15 / 15 öldü. İlk koşuda `gkc2_islev_gibi_makro_tip` hayatta kaldı: eşdeğer mutant (işlev benzeri makronun yakalanan gövdesi her zaman `)` içerdiği için tip makrosu sayılamaz; `continue` savunma satırı). Aynı kuralın başka yerini bozan `gkc2_makro_adi_kaybolur` ile değiştirildi, öldü. `git status` yalnız yeni dosyalar.
 - Eski mutasyon tanımları: bu paket var olan hiçbir ürün dosyasına dokunmadı; yeniden koşulacak eski tanım yok.
+
+### Kalem 2 — ön kayıt (19:06; commit `21ccdfe6`, ölçümden önce)
+
+`GK-C2_on_kayit.md`: kollar, tip kümesi kuralı, çakışma sayımı, S0 / M1 / H1–H7, TAHMİN aralıkları. Ön kayıttan önce yalnız ayrıştırıcı envanteri koşuldu (tip kümesi boyları; clang yok, önsöz üretilmedi).
+
+### Kalem 3 — H5 (tip kümesinin derleyici sağlaması; 19:07, 13 sn)
+
+`GKC2/tipler/tipler_h5.json`. **TUTTU, 9 / 9**: kümenin her adı tek satırlık dosyada tip olarak derlendi (cat 140 / 140, sort 205 / 205, tree 141 / 141, sqlite3 169 / 169, htop 220 / 220, debian/tmux 237 / 237, zstd 195 / 195, mac/tmux 262 / 262, Ollama 320 / 320). Tamlık: `etiket_tam`'ın hepsinde `sizeof` geçti, `etiket_eksik`'in hiçbirinde geçmedi (9 / 9). Geri çağırma: başlıkta geçen, kümede olmayan tanımlayıcıların (cat 381 … Ollama 1 795) hiçbiri tip olarak derlenmedi; derleyicinin öntanımlı 31 `__…__` makrosu (`__INT8_TYPE__` …) ayrı sayıldı. `uptime` 19:07 yük 2,49.
+
+### Kalem 4 — S0 küçük sınama (debian/cat, dört kol; 19:07:58–19:08:03)
+
+`GKC2/ozet/gkc2_kiyas_s0_cat.md`. **TUTTU:** K0 geçen 5 = GK-B, başlık (types.h) hatası 0, dosya başına `hata_K` GK-B'nin kaydıyla eşit; K0i dosya dosya = K0; K1'in önsöz kümesi özeti GK-C'ninkine eşit; K1 34 ≥ 5; K2 **41** ≥ 5. K1 = 34 = GK-C'nin önsöz kipindeki bildirimli sayısı. `tip_eksik` çağrı çifti 66 → 0. Önsözde 4 hata (2 birim × `main`'in Ghidra imzası: "must return int", "argument array"; GK-C'nin bildiği GK-G kalemi). Büyük ölçüme geçildi.
