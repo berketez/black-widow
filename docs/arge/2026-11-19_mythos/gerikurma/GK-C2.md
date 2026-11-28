@@ -45,4 +45,83 @@
 - **S8 (8 çıktı), ürün kipinde geçen dosya K0 → K1 → K2: 877 → 1 631 → 1 705 / 7 127 (%12,3 → %22,9 → %23,9).** İşlev düzeyi "dosyası geçen işlev" aynı sayılar / 10 316 (%8,5 → %15,8 → %16,5); "gövdesi temiz işlev" 1 880 → 2 720 → 2 794. Hata K 79 013 → 52 642 → 50 370; types.h'de hata 0 / 0 / 0; önsözde hata K1 98, K2 104.
 - Çıktı başına K2: cat 41, sort 93, tree 19, htop 142, sqlite3 80, zstd 350, debian/tmux 418, mac/tmux 562.
 - K1 = GK-C'nin önsöz kipindeki sayılar, 8 / 8 çıktıda yalnız sayı değil geçen dosya kümesi de aynı (`kesif/k1_kume_gkc.py` → `ozet/k1_kume_gkc.json`); E1 de aynı (1 535 / 52 / 44).
-- **Şu an bekleniyor:** Ollama, dört kol (`kos.sh ollama mac/Ollama`, 19:18:03'te başladı), TAHMİN bitiş 19:50 (ürün kipinde her dosya 3 032 satırlık başlığı ayrıştırıyor; kol başına TAHMİN 6–8 dk; yük altında). Aynı anda H6 (belirlenimcilik, clang'sız) 9 çıktıda koşuyor.
+
+### Kalem 6 — Ollama (19:18:03–19:37:08), H6, kıyas
+
+- Kol süreleri (yük altında; süre hükmü yok): K0 269,7 sn, K0i 304,3 sn, K1 241,8 sn, K2 270,1 sn (önsöz üretimi hariç); `uptime` yük 4,6 → 10,8 → 7,3.
+- **Ollama, ürün kipinde geçen dosya K0 → K1 → K2: 887 → 1 106 → 1 106 / 13 159 (%6,7 → %8,4 → %8,4).** K1'in geçen kümesi GK-C'ninkinin üst kümesi (1 047 + 59; GK-C'de geçip K1'de geçmeyen 0): ürün başlığının tanımladığı tipler (GK-B'de de önsöz 852 → ürün 887). K2'de `tip_eksik`'in 145 çiftinin hepsi yazıldı, yeni geçen dosya yok (o birimlerin başka engelleri var; `eksik_bildirim_islev` −8, `cagri_tip` +12).
+- H6 (`belirlenimcilik/belirlenimcilik_tum.json`, 19:24–19:27, clang'sız): 9 / 9 eşit; ölçülen K1 / K2 önsöz kümelerinin özetleri de belirlenimcilik koşusununkiyle 18 / 18 aynı.
+- Son kıyas: `GKC2/ozet/gkc2_kiyas_tum.md` / `.json`; `tip_eksik` nedenleri `ozet/tip_eksik_neden.json`; K1 ↔ GK-C kümesi `ozet/k1_kume_gkc.json`.
+
+## Sonuç
+
+**İlk satır: ürün kipinde (onarılmış `types.h` etkin) tek başına derlenen dosya, yalnız ürün → + GK-C önsözü → + önsöz ve `types.h` tip kümesi: S8 877 → 1 631 → 1 705 / 7 127 (%12,3 → %22,9 → %23,9); Ollama 887 → 1 106 → 1 106 / 13 159 (%6,7 → %8,4 → %8,4). İşlev düzeyi ("dosyası geçen işlev"): S8 877 → 1 631 → 1 705 / 10 316 (%8,5 → %15,8 → %16,5); Ollama 887 → 1 106 → 1 106 / 13 554 (%6,5 → %8,2 → %8,2). Bunların içinde tipi bilinmeyen veriyi dizin ya da değer olarak kullanan (E1-iii; derleniyor ama anlamı denetlenmemiş): K2'de S8 65, Ollama 67; düşülünce S8 1 640, Ollama 1 039.**
+
+| Çıktı | `.c` | geçen K: K0 → K1 → **K2** | işlev: gövdesi temiz K0 → K1 → K2 | hata K: K0 → K1 → K2 | types.h'de hata | önsözde hata K1 / K2 | K2 E1: veri yok / yalnız `&AD` / dizin-değer | geriye giden K1 / K2 |
+|---|---|---|---|---|---|---|---|---|
+| debian/cat | 109 | 5 → 34 → **41** | 69 → 99 → 106 | 862 → 547 → 509 | 0 / 0 / 0 | 4 / 4 | 27 / 13 / 1 | 0 / 0 |
+| debian/sort | 247 | 32 → 86 → **93** | 154 → 209 → 216 | 2 947 → 2 124 → 2 016 | 0 / 0 / 0 | 0 / 6 | 74 / 15 / 4 | 0 / 0 |
+| debian/tree | 120 | 8 → 15 → **19** | 70 → 78 → 82 | 2 297 → 1 356 → 1 242 | 0 / 0 / 0 | 4 / 4 | 12 / 3 / 4 | 0 / 0 |
+| debian/htop | 613 | 69 → 132 → **142** | 243 → 308 → 318 | 6 311 → 4 394 → 4 144 | 0 / 0 / 0 | 10 / 10 | 138 / 0 / 4 | 0 / 0 |
+| debian/sqlite3 | 434 | 57 → 75 → **80** | 296 → 315 → 320 | 5 792 → 4 595 → 4 437 | 0 / 0 / 0 | 6 / 6 | 72 / 2 / 6 | 0 / 0 |
+| debian/zstd | 1 089 | 164 → 329 → **350** | 279 → 445 → 466 | 24 981 → 13 193 → 12 092 | 0 / 0 / 0 | 42 / 42 | 343 / 0 / 7 | 0 / 0 |
+| debian/tmux | 1 925 | 243 → 414 → **418** | 463 → 635 → 639 | 17 910 → 13 261 → 13 005 | 0 / 0 / 0 | 10 / 10 | 393 / 7 / 18 | 0 / 0 |
+| mac/tmux | 2 590 | 299 → 546 → **562** | 306 → 631 → 647 | 17 913 → 13 172 → 12 925 | 0 / 0 / 0 | 22 / 22 | 527 / 14 / 21 | 0 / 0 |
+| **S8 toplam** | 7 127 | 877 → 1 631 → **1 705** | 1 880 → 2 720 → 2 794 | 79 013 → 52 642 → 50 370 | 0 / 0 / 0 | 98 / 104 | 1 586 / 54 / 65 | 0 / 0 |
+| mac/Ollama | 13 159 | 887 → 1 106 → **1 106** | 888 → 1 384 → 1 384 | 469 710 → 397 882 → 397 886 | 0 / 0 / 0 | 26 893 / 26 893 | 1 022 / 17 / 67 | 0 / 0 |
+
+- K0i (yalnız `-include types.h`) 9 / 9 çıktıda dosya dosya K0'a eşit (`hata_K`, `hata_G`): önsözden önce başlığın `-include` ile verilmesi ölçümü değiştirmiyor. Dosya zaman aşımı 0 (her kolda).
+- G sütunu (bilgi için; hükme girmez): S8 3 996 → 3 005 → 2 995, Ollama 1 626 → 1 619 → 1 619 — bildirim gelince G düşüyor (GK-C'nin bulgusu, ürün kipinde de).
+
+### Hipotezler (ön kayıt `21ccdfe6`; eşikler değişmedi)
+
+| | Hüküm | Ayrıntı |
+|---|---|---|
+| S0 (cat küçük sınama) | **TUTTU** | yukarıda kalem 4 |
+| M1 (K1 = GK-C'nin önsözü) | **TUTTU, 9 / 9** | önsöz kümesi özeti ve yazılmayan çağrı sayımları GK-C'yle aynı; E1 S8'de aynı; geçen küme S8'de 8 / 8 aynı, Ollama'da üst küme |
+| H1 (K0 = GK-B, başlık hatası 0) | **TUTTU, 9 / 9** | 5, 32, 8, 69, 57, 164, 243, 299; Ollama 887; dosya başına `hata_K` GK-B'nin `olcum_urun` kaydıyla 9 / 9 eşit; types.h'de hata 0 |
+| H2 (K2 ≥ GK-C bildirimli) | **TUTTU, 9 / 9** | 41 ≥ 34, 93 ≥ 86, 19 ≥ 15, 142 ≥ 132, 80 ≥ 75, 350 ≥ 329, 418 ≥ 414, 562 ≥ 546; Ollama 1 106 ≥ 1 047 (TAHMİN: tutar) |
+| H3 (`tip_eksik` çağrı çifti ≤ %10) | **TUTTU** | S8 2 177 → **40** (%1,8; eşik 217); Ollama 145 → **0**. TAHMİN S8 için "tutmaz, 150–600" idi: **TAHMİN tutmadı** (GK-B'nin tanımsız bıraktığı tiplerin payı beklenenden küçük; ön kayıttaki "mac/tmux'ta `ID` / `SEL` eksik" dayanağı yanlıştı: K1'de `ID` / `SEL` 132'şer kez Ollama'da, mac/tmux'un 301 çiftinin hepsi kendi `types.h`'siyle kapandı — `FILE`, `pid_t`, `va_list`, `__darwin_ct_rune_t` …) |
+| H4 (geriye gitme 0) | **TUTTU** | K0'da geçip K1 ya da K2'de düşen dosya 9 / 9 çıktıda 0 |
+| H5 (tip kümesinin derleyici sağlaması) | **TUTTU, 9 / 9** | kalem 3 |
+| H6 (belirlenimcilik) | **TUTTU, 9 / 9** | tip kümesi, K1 ve K2 önsöz kümeleri iki üretimde eşit |
+| H7 (mutant ≥ 8, hepsi ölür) | **TUTTU** | 16 / 16 (ölçüm sırasında bulunan betik hatası için eklenen 1 dahil) |
+
+Beklenen büyüklükler (TAHMİN) ↔ ölçülen: K1 S8 1 600–1 660 ↔ 1 631 (tuttu); K1 Ollama 1 040–1 100 ↔ 1 106 (**tutmadı**, 6 üstünde: ürün başlığının tiplerinin K1'e katkısı hesaba katılmamıştı); K2 S8 1 650–1 900 ↔ 1 705 (tuttu); K2 Ollama 1 047–1 100 ↔ 1 106 (**tutmadı**, aynı neden); yazılan çakışma S8 0–50 ↔ 0; sessiz çakışma S8 5–60 ↔ 52, Ollama 0–20 ↔ 0 (bildirim düzeyinde; aşağıda yazılmayan çağrı düzeyinde 5).
+
+### Önsöz bildirimi ↔ `types.h` çakışmaları (sınıf ve sayı; hiçbiri giderilmedi)
+
+- **Yazılan (önsözde yazılan bildirimin adı `types.h`'de sıradan bir ad): 0** — K1 ve K2, 9 / 9 çıktı. Enum sabiti, makro, typedef adıyla aynı adlı bildirim yazılmadı; önsözdeki hataların hiçbiri çakışma sınıfında değil (`tip_celiskisi_bildirim` önsözde 0).
+- **Sessiz, `islev~tip` (aynı ad hem `types.h`'de typedef hem işlev; bildirim.py tip kümesindeki adı bildirmiyor): K2'de S8 52 birim × ad (44 birim), Ollama 0; K1'de 0.** Çıktı başına: sort 10, tree 6, htop 16, sqlite3 7, zstd 4, debian/tmux 9; cat ve mac/tmux 0. Adlar GK-B'nin bildirdiği aile: `stat`, `sigaction`, `statfs`, `statvfs`, `sysinfo`, `stat64` (CTypeRecoverer'ın `typedef struct X X;` ileri bildirimi C'de etiket ad alanındaki adı sıradan ad alanına taşıyor; libc'de aynı ad işlevin adı). Bu birimler her üç kolda da derlenmiyor (gövdede `stat(…)` çağrısı typedef adına çarpıyor); K1'de bu işlevler zaten `tip_eksik` idi.
+- **Sessiz, yazılmayan çağrı düzeyinde (`nitelikli_ad`~tip): Ollama'da 5 çağrı çifti** (K1 25 → K2 20 `nitelikli_ad` çağrısı): C++ kurucusunun adı sınıfın adıyla aynı (`exception`, `length_error`, `logic_error`); ad K2 tip kümesinde. İki kolda da bildirim yazılmıyor (nitelikli ad kuralı); yalnız sayım sınıfı değişiyor. Bu sınıf ön kayıttaki "sessiz" tanımının (yazılmayan *bildirim*) dışında kaldı, ayrıca sayıldı (`kesif/nitelikli_tip.py`).
+- **`types.h`'de doğan hata: 0** (K1, K2; 9 / 9).
+- **Önsözde doğan hata (çakışma değil; tanımın kopyası olan bildirimin kendisi geçersiz):** S8 K1 98 → K2 104, Ollama 26 893 / 26 893. Sınıflar: dizi döndüren işlev bildirimi (`undefined1 [16] f(…)`; `gecersiz_bildirim` + `deger_tip_uyusmazligi` çifti; S8 76, Ollama 26 888), `main`'in Ghidra imzası ("must return int" + "argument array"; S8 K1 22 → K2 28: sort'ta `main`'in bildirimi K2'de yazılabildi), Ollama'da 5 sözdizimi. GK-C'nin önsöz kipindeki sayılarla aynı (S8 98, Ollama 26 893).
+
+### `tip_eksik`'ten kalanlar ve nedeni (K2; `ozet/tip_eksik_neden.json`)
+
+- S8'de kalan 40 çağrı çifti (cat 0, sort 7, tree 4, htop 5, sqlite3 2, zstd 14, debian/tmux 8, mac/tmux 0); Ollama 0.
+- **32 çift: tip `types.h`'de yalnız yorumda** (GK-B'nin "tanımsız tip" yorumu; Ghidra'nın tip dökümünde tanımı yok): `__sighandler_t`, `__compar_fn_t`, `__compar_d_fn_t`. **8 çift: tip `types.h`'de hiç geçmiyor**: Ghidra'nın işlev tanımı tipleri (`__start_routine`, `__errfunc`; tanım başlığında `__start_routine *__start_routine` biçiminde), dökümde yok. K1 kümesinde olup `types.h`'de olmadığı için eksik kalan: 0. Hiçbiri uydurulmadı.
+
+### Kalan hata sınıfları (K2; GK-G, GK-H, GK-M'e girdi)
+
+- **S8 havuzu (50 370 hata):** `cagri_tip` %41,6, `deger_tip_uyusmazligi` %25,2, `eksik_bildirim_islev` %19,7, `uye_erisimi_tip` %7,5, `yeniden_tanim` %1,9, `eksik_bildirim_tanimlayici` %1,8, `tamamlanmamis_tip` %1,4; önsözde (başlık) %0,2. K2 − K1 farkı: `eksik_bildirim_islev` −2 279, `deger_tip_uyusmazligi` −142, `cagri_tip` +147 (yeni bildirimler çağrı noktası ↔ tanım imza farkını gösteriyor: GK-H).
+- **Ollama (397 886 hata):** `eksik_bildirim_tanimlayici` %53,8 (Ghidra yazmaç değişkenleri; GK-G / GK-L), `uye_erisimi_tip` %12,6, `cagri_tip` %9,8, `deger_tip_uyusmazligi` %9,8, önsözdeki dizi döndüren bildirim %6,8, `eksik_bildirim_islev` %3,2, `sozdizimi_beklenen` %3,0.
+- Yazılmayan çağrı çiftleri (K2; bu paketin bilerek yazmadığı): S8 imza bilinmiyor 4 766, p-code 922, kaynak yok 323, çelişki 5, nitelikli 6; Ollama imza bilinmiyor 1 678, p-code 4 202, kaynak yok 2 676, çelişki 19, nitelikli 20.
+
+### GK-M için notlar
+
+1. **Tip kümesi** `tip_kumesi(types.h metni)` saftır; ürüne bağlanınca kurucunun o koşuda ürettiği `types.h` metninden (dosyaya yazmadan önceki metin) çağrılmalı. Küme 9 / 9 çıktıda derleyiciyle doğrulandı (H5); başlığın biçimi değişirse (ÇA-B / ÇA-C) H5 sınaması yeniden koşulmalı (`urun_onsoz_olc.py tipler`).
+2. **Sıra:** derleme biriminde `types.h` önsözden ÖNCE gelmeli (`-include types.h -include <önsöz>` ya da önsözün ilk satırı `#include "types.h"`); önsöz `types.h`'nin tiplerini anıyor. K0i ölçümü bunun yalnız sırayı değiştirdiğini, sonucu değiştirmediğini gösterdi (9 / 9).
+3. **Beklenen oran (bu ölçümün söylediği):** bildirimler ürüne bağlanırsa, bugünkü çıktıyla tek başına derlenen dosya S8'de %23,9, Ollama'da %8,4 (E1-iii düşülünce %23,0 ve %7,9). B1 sütunu E1-iii'yi ayrı göstermeli (GK-C notu 8).
+4. **`stat` ailesi** (52 birim × ad, 44 birim): çözüm bildirimi silmek ya da tipi silmek değil; CTypeRecoverer'ın libc'de işlev adıyla aynı olan etiketlere `typedef struct X X;` yazması kök neden. Bu, `c_type_recoverer.py`'nin (GK-B / ÇA-B zinciri) kararıdır; bu pakette dokunulmadı ve ölçülmedi.
+5. **Önsözde geçersiz bildirim** (dizi döndüren işlev, `main`'in Ghidra imzası): tanımın kendisi derlenmediği için K sayısını değiştirmiyor ama hata sayımını şişiriyor (Ollama 26 893 / 397 886). GK-G ya da GK-M bunları "geçersiz tanım" diye ayrı saymalı (GK-C notu 3 ve 7, ürün kipinde de aynı sayı).
+6. **Kalan `tip_eksik`** (S8 40 çift) yalnız Ghidra'nın tip dökümü genişlerse gelir (işlev tanımı tiplerinin imzası, `__sighandler_t` gibi typedef'lerin tabanı): ÖL-3 zincirine öneri; uydurulmaz.
+7. **İmza bilinmiyor** (S8 4 766, Ollama 1 678 çift) en büyük yazılmayan sınıf olarak kaldı: kitaplık başlıklarından imza tablosu ayrı bir kaynak eklemesidir (gönderim hüküm 4), ayrı ön kayıtla.
+
+### Doğrulanmayan / kalan
+
+- Yalnız ana makine üçlüsüyle ölçüldü (GK-B'nin H1 / H2'siyle aynı); hedef üçlüsü + `-ffreestanding` kolu bu pakette koşulmadı (GK-B'de K0 için iki üçlü aynı geçen sayıyı vermişti; K1 / K2 için ölçülmedi).
+- "Tipi bilinmeyen veriye atfedilen hata" GK-C'nin yaklaşık atfıdır (S8 K2 9 533, Ollama 38 199); elle doğrulanmadı.
+- Sessiz çakışma sayımı ölçülmeyen ikinci önsözden çıkar (aynı evren, iki atlama kapalı); ilk sürümündeki hata ölçümde bulundu ve düzeltildi (ara bulgu); düzeltilmiş sayım yalnız yapay projede ve bu 9 çıktıda denendi.
+- `_aday_olmayanlar` (H5 geri çağırma) yalnız başlıkta geçen tanımlayıcıları sınar; başlıkta hiç geçmeyen bir adın tip olmadığı ayrıca gösterilmedi (gerek yok: derleyici başlıkta olmayan adı tip yapamaz, derleyicinin öntanımlı `__…__` makroları hariç).
+- K2'nin Ollama'da yeni geçen dosya üretmemesinin birim başına nedeni ayrıştırılmadı (sınıf farkı yalnız toplamda: `eksik_bildirim_islev` −8, `cagri_tip` +12).
