@@ -111,3 +111,27 @@ Dalga 1 aynı klasörde sürüyor: koşu kökün `~/karadul_olcum/runs/dalga1-20
 | PUV6c | `karadul/pipeline/steps/{_feedback_naming_candidates,_feedback_naming_merger,go_metadata_recovery}.py`, `karadul/analyzers/ustveri/{go_pclntab,tutarlilik}.py`, `karadul/core/naming_labels.py`, `karadul/stages.py` (yalnız hüküm 5), rapora uyarıyı taşıyan tek dosya |
 
 Eski mutasyon tanım dosyalarında (`scripts/measurement/mutation_specs_*.json`) yalnız kendi dokunduğun ürün dosyasına bakan mutantın `find` / `replace` metnini düzelt; başka paketin dosyasına bakan mutanta dokunma, yalnız bildir.
+
+
+## 8. 28 Kasım eki (2026-11-28'de gönderilen paketler)
+
+§7'deki "taban", "sabit ürün ağacı", "bu dilim", "Ghidra kuyruğu", "süre ölçümü" ve "disk" satırlarının yerine bunlar geçerlidir; §7'nin kalanı (A-42 küçük sınama, eski mutasyon tanımları kuralı) ve §6'nın kalanı (eksik çalışma verisi bağları) aynen.
+
+- **Taban:** main `09acb413` (= origin/main; ürün kodu commit'i `e33c0a02`, ondan sonra main'e yalnız belge girdi). Tam takım `e33c0a02`'de 11 502 geçti / 28 atlandı / 0 kaldı (614 sn). 27 Kasım'da main'e girenler: GS1, HZ7a, PUV6c. Gönderim metinlerindeki "… aynı anda çalışıyor olabilir" notlarından geçerli olanlar bu bölümdeki tablodadır.
+- **Öntanımlar 27 Kasım'da değişti:** `analyze` Ghidra sonrası her adım ve aşama için `ILERLEME` satırı basıyor (GS1); `c_naming` deseni önbellekten (HZ7a; çıktı aynı). Bunları kendi değişikliğine bağlama.
+- **Bu dilim 3 paket, aynı anda en çok 3** (Berke, 28 Kasım 12:3x): GK-B, GK-A, GK-C. Üçü de Opus. Dosya kümeleri ayrık (aşağıdaki tablo). Üçü de Ghidra'sız.
+- **GK paketlerinin S8 ve Ollama girdisi (§7'deki "`s8_taban_534e252b` yazan her yerde yenisini kullan" kuralının İSTİSNASI):** tasarım belgesi §1.2 / §1.3 tablolarına karşı verilen her hüküm, o sayıların ölçüldüğü köklerle verilir: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_534e252b/` (8 çıktı) ve `…/ANA/ollama_ba_kapali/out`. Yeni S8 tabanı (`ANA/s8_taban_ed28e36b`) yalnız GK-A'nın yan yana sayımı içindir. Bu kökler salt okunur: yeniden oynatma çıktısı kendi koşu köküne yazılır, girdi kökünün içine değil.
+- **Sabit ürün ağacı (bugünkü ürün):** `~/karadul_olcum/urun-ed28e36b` duruyor ama `e33c0a02` değil; bu dilimin üç paketi ürün koşusu yapmaz (yeniden oynatma ve ölçüm kendi worktree'nin koduyla, `python -m …`).
+- **Ghidra kuyruğu:** bu dilimde ajanlar kuyruğa girmez. Ana oturum S8 tabanını yenileyebilir (iki yuva, ≈ 17 dk); clang ölçümlerinle aynı çekirdekleri paylaşır.
+- **Süre ölçümü:** bu dilimde süre hükmü yok. Yine de her uzun ölçümün süresini ve `uptime` künyesini yaz ("yük altında").
+- **Eşzamanlı iş sayısı:** üç ajan birlikte clang koşuyor; ölçüm betiklerinde eşzamanlı iş sayısı en çok 4 (tasarım belgesi §1.1'deki değer).
+- **Disk:** boş alan 12:32'de 187,3 GB (kullanılan 780,0 GB). 10 GB'ı aşacak veri üretmeden önce dur ve bildir. GK-B'nin 119 ikili yeniden oynatması: önce bir ikilide çıktının boyutunu ölç, 119 ile çarp, ilerleme dosyana yaz; 10 GB'ı geçecekse yalnız `include/types.h` ve derleme dosyalarını sakla, `src/` kopyalarını her ikiliden sonra sil.
+- **İlerleme dosyaları:** `docs/arge/2026-11-19_mythos/gerikurma/GK-A.md`, `GK-B.md`, `GK-C.md` (kendi dalında; son satır tam olarak `## PAKET BİTTİ`). Ön kayıtlar aynı dizinde `GK-A_on_kayit.md`, `GK-B_on_kayit.md`, `GK-C_on_kayit.md`.
+
+| Paket | Yazabileceği dosyalar (tam liste tasarım belgesi §8.1–§8.3 "Dosyalar" satırında) |
+|---|---|
+| GK-B | `karadul/reconstruction/c_project_builder.py` (yalnız `GHIDRA_TYPEDEF_LINES`, `_build_types_h`, üç derleme dosyası üreticisi), `karadul/reconstruction/c_type_recoverer.py` (yalnız enum sabit adı ve `types.h` metnini üreten işlevler), yeni `tests/test_gk_b_types_h.py`, `scripts/measurement/mutation_specs_gk_b.json` |
+| GK-A | yalnız yeni dosyalar: `scripts/measurement/gk_derlenebilirlik.py`, `tests/test_gk_derlenebilirlik.py`, `scripts/measurement/mutation_specs_gk_a.json` |
+| GK-C | yalnız yeni dosyalar: `karadul/reconstruction/gerikurma/{__init__,bildirim}.py`, `tests/test_gk_c_bildirim.py`, `scripts/arge/gerikurma/onsoz_olc.py`, `scripts/measurement/mutation_specs_gk_c.json` |
+
+`scripts/arge/gerikurma/derlenebilirlik.py` üç paketin de okuduğu ortak araçtır: kimse değiştirmez.

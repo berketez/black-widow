@@ -383,3 +383,19 @@ Bayrak arkasında, öntanımda kapalı: Go tutarlılık damgası (PUV6c). Öntan
 - `~/karadul_olcum/ghidra_kuyruk.sh.2026-11-24.yedek` (sırasız eski sürüm).
 
 Çalışan ajan, koşu ve Ghidra süreci yok; bekçi süresi dolunca kapanır; kuyrukta bilet ve bekletme dosyası yok.
+
+
+## 2026-11-28 (12:3x – ) — uygulama oturumu 6
+
+Berke (12:3x): "biz devam edelim kaldığımız yerden, aynı anda 3 ajan gönderecek şekilde."
+
+- **Düzen:** ana oturum Mythos 5.2 (plan, gönderim, birleştirme, bağımsız doğrulama); aynı anda en çok **3** ajan, yazanlar Opus. **İlk dilim:** GK-B, GK-A, GK-C (metinleri 27 Kasım'da yazıldı; dosya kümeleri ayrık; üçü de Ghidra'sız: `ORTAK_D1.md` §8).
+- **Durum doğrulaması (12:32):** main `09acb413` = origin/main, ağaç temiz; çalışan Ghidra / ajan / pytest yok; kuyrukta bilet yok; yük 1,7; boş alan 187,3 GB (kullanılan 780,0 GB). Girdiler yerinde: `ANA/s8_taban_534e252b`, `ANA/s8_taban_ed28e36b` (`BITTI` var), `ANA/ollama_ba_kapali/out`, `runs/urun-onarim-a62f15e`, `scripts/arge/gerikurma/derlenebilirlik.py`; `/usr/bin/clang` Apple clang 21.0.0 (tasarım belgesi §1.1'deki sürüm).
+- **A-42 hükümleri:** GK-B olasılık yüksek (neden tek ve belli; karşı olguda `types.h` devre dışıyken S8'de %12,3 derleniyor) → doğrudan. GK-A ölçüm aracı (H1 var olan sayıların yeniden üretimi) → doğrudan. GK-C: eksik bildirimin kaynağı işlevlerde elde, veri simgelerinde yok (tasarım §8.3 kalem 1) → H1 yalnız işlev sınıfına yazılı, envanter ön kayıttan önce; doğrudan.
+- **Ana oturumun bu dilimdeki işleri:** S8 tabanını yenile (`e33c0a02`), tam takımda atlanan 2 eski testi bul (`-rs`), GK-0 ve ÇA-0 belgelerinin satır satır okuması.
+
+| Paket | Ajan | Model | Durum | Not |
+|---|---|---|---|---|
+| GKB | — | Opus | gönderiliyor | sert son 15:30 |
+| GKA | — | Opus | gönderiliyor | sert son 15:30 |
+| GKC | — | Opus | gönderiliyor | sert son 15:30 |
