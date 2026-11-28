@@ -176,6 +176,13 @@ _MERGED_BANNER = (
 # Ghidra'nın `undefinedN` tipleri "N bayt, türü bilinmiyor" der (P18 Kalem 3). Kodda Ghidra'nın
 # adıyla kalırlar; typedef yalnız kodun ayrıştırılabilmesi içindir, tür iddiası değildir.
 # Ghidra'da `undefined` 1 bayttır (eskiden `void*` yazılıyordu: yanlış boyut).
+#
+# GK-B (2026-11-28): Ghidra'nın öbür yerleşik (BuiltIn) tip adları da burada. Ölçülen: üretilen
+# types.h bu adlar (`dword`, `qword`, `byte`, `uint`, `ulong` …) tanımsız olduğu için tek başına
+# derlenmiyordu (GERI_KURMA_TASARIM.md §1.2). Her biri Ghidra'nın kendi tanımıdır (boyut ve
+# işaret); C'de tam karşılığı olmayan boyutlar (3, 5, 6, 7 bayt) değer genişliği aynı olan
+# `_BitInt` ile yazılır (sizeof derleyicinindir; yapı üyesinde dökümden gelen bayt dizisi
+# kullanılır). `float10` (x87 80 bit) yazılmaz: hedefte karşılığı olmayabilir.
 GHIDRA_TYPEDEF_LINES: tuple[str, ...] = (
     "// ---- Ghidra undefined type definitions ----",
     "// undefinedN = N bytes of unknown kind (Ghidra). These typedefs only let the",
@@ -185,9 +192,165 @@ GHIDRA_TYPEDEF_LINES: tuple[str, ...] = (
     "typedef uint32_t  undefined4;",
     "typedef uint64_t  undefined8;",
     "typedef uint8_t   undefined;",
+    "typedef unsigned _BitInt(24) undefined3;",
+    "typedef unsigned _BitInt(40) undefined5;",
+    "typedef unsigned _BitInt(48) undefined6;",
+    "typedef unsigned _BitInt(56) undefined7;",
     "typedef void    (*code)(void);",
     "",
+    "// ---- Ghidra built-in base types (Ghidra's own definitions: size and sign) ----",
+    "// 3/5/6/7-byte integers have no C type; _BitInt keeps the value width (the storage",
+    "// size is the compiler's).",
+    "typedef uint8_t   byte;",
+    "typedef int8_t    sbyte;",
+    "typedef unsigned char uchar;",
+    "typedef uint16_t  word;",
+    "typedef int16_t   sword;",
+    "typedef unsigned short ushort;",
+    "typedef uint32_t  dword;",
+    "typedef int32_t   sdword;",
+    "typedef unsigned int uint;",
+    "typedef uint64_t  qword;",
+    "typedef int64_t   sqword;",
+    "typedef unsigned long ulong;",
+    "typedef long long longlong;",
+    "typedef unsigned long long ulonglong;",
+    "typedef uint16_t  wchar16;",
+    "typedef uint32_t  wchar32;",
+    "typedef _BitInt(24) int3;",
+    "typedef unsigned _BitInt(24) uint3;",
+    "typedef _BitInt(40) int5;",
+    "typedef unsigned _BitInt(40) uint5;",
+    "typedef _BitInt(48) int6;",
+    "typedef unsigned _BitInt(48) uint6;",
+    "typedef _BitInt(56) int7;",
+    "typedef unsigned _BitInt(56) uint7;",
+    "typedef _Float16  float2;",
+    "",
 )
+
+# GK-B: types.h barındırılan (hosted) hiçbir sistem başlığını içermez. Ölçülen: `<stdint.h>`
+# ana makinede SDK başlıklarını çekiyor ve hedefin tipleriyle çakışıyordu (Mac SDK'nın
+# `__mbstate_t` birliği ↔ Linux hedefinin `__mbstate_t` yapısı; §1.4 madde 4). Sabit genişlikli
+# tipler derleyicinin HEDEF için öntanımlı makrolarından gelir (clang ve GCC her hedefte
+# tanımlar); `<stdint.h>` / `<stddef.h>` / `<stdbool.h>`'nin tanımladığı adların aynısı.
+FREESTANDING_PRELUDE_LINES: tuple[str, ...] = (
+    "// ---- Freestanding prelude: no hosted system header is included ----",
+    "// Types come from the compiler's predefined macros for the target triple",
+    "// (the names <stdint.h>, <stddef.h> and <stdbool.h> define).",
+    "typedef __INT8_TYPE__    int8_t;",
+    "typedef __INT16_TYPE__   int16_t;",
+    "typedef __INT32_TYPE__   int32_t;",
+    "typedef __INT64_TYPE__   int64_t;",
+    "typedef __UINT8_TYPE__   uint8_t;",
+    "typedef __UINT16_TYPE__  uint16_t;",
+    "typedef __UINT32_TYPE__  uint32_t;",
+    "typedef __UINT64_TYPE__  uint64_t;",
+    "typedef __INT_LEAST8_TYPE__   int_least8_t;",
+    "typedef __INT_LEAST16_TYPE__  int_least16_t;",
+    "typedef __INT_LEAST32_TYPE__  int_least32_t;",
+    "typedef __INT_LEAST64_TYPE__  int_least64_t;",
+    "typedef __UINT_LEAST8_TYPE__  uint_least8_t;",
+    "typedef __UINT_LEAST16_TYPE__ uint_least16_t;",
+    "typedef __UINT_LEAST32_TYPE__ uint_least32_t;",
+    "typedef __UINT_LEAST64_TYPE__ uint_least64_t;",
+    "typedef __INT_FAST8_TYPE__    int_fast8_t;",
+    "typedef __INT_FAST16_TYPE__   int_fast16_t;",
+    "typedef __INT_FAST32_TYPE__   int_fast32_t;",
+    "typedef __INT_FAST64_TYPE__   int_fast64_t;",
+    "typedef __UINT_FAST8_TYPE__   uint_fast8_t;",
+    "typedef __UINT_FAST16_TYPE__  uint_fast16_t;",
+    "typedef __UINT_FAST32_TYPE__  uint_fast32_t;",
+    "typedef __UINT_FAST64_TYPE__  uint_fast64_t;",
+    "typedef __INTPTR_TYPE__  intptr_t;",
+    "typedef __UINTPTR_TYPE__ uintptr_t;",
+    "typedef __INTMAX_TYPE__  intmax_t;",
+    "typedef __UINTMAX_TYPE__ uintmax_t;",
+    "typedef __SIZE_TYPE__    size_t;",
+    "typedef __PTRDIFF_TYPE__ ptrdiff_t;",
+    "typedef __WCHAR_TYPE__   wchar_t;",
+    "#define INT8_MAX   __INT8_MAX__",
+    "#define INT16_MAX  __INT16_MAX__",
+    "#define INT32_MAX  __INT32_MAX__",
+    "#define INT64_MAX  __INT64_MAX__",
+    "#define INT8_MIN   (-INT8_MAX - 1)",
+    "#define INT16_MIN  (-INT16_MAX - 1)",
+    "#define INT32_MIN  (-INT32_MAX - 1)",
+    "#define INT64_MIN  (-INT64_MAX - 1)",
+    "#define UINT8_MAX  __UINT8_MAX__",
+    "#define UINT16_MAX __UINT16_MAX__",
+    "#define UINT32_MAX __UINT32_MAX__",
+    "#define UINT64_MAX __UINT64_MAX__",
+    "#define INTPTR_MAX __INTPTR_MAX__",
+    "#define UINTPTR_MAX __UINTPTR_MAX__",
+    "#define SIZE_MAX   __SIZE_MAX__",
+    "#define NULL ((void *)0)",
+    "#define offsetof(type, member) __builtin_offsetof(type, member)",
+    "#define bool _Bool",
+    "#define true 1",
+    "#define false 0",
+    "#define __bool_true_false_are_defined 1",
+    "",
+)
+
+# Ghidra'nın program bilgisinden (işlemci, adres genişliği, biçim) derleyici hedef üçlüsü.
+# Yalnız bu tablodaki eşlemeler yazılır; bilinmeyen birleşimde üçlü yazılmaz (uydurma yok).
+# ELF için işletim sistemi baytı okunmuyor: ELF → Linux varsayımı derleme dosyasında yorumla
+# yazılır (S8 ve 119'un ELF ikilileri Debian'dır).
+_TARGET_TRIPLES: dict[tuple[str, int, str], str] = {
+    ("AARCH64", 64, "elf"): "aarch64-unknown-linux-gnu",
+    ("x86", 64, "elf"): "x86_64-unknown-linux-gnu",
+    ("x86", 32, "elf"): "i386-unknown-linux-gnu",
+    ("AARCH64", 64, "macho"): "arm64-apple-macos",
+    ("x86", 64, "macho"): "x86_64-apple-macos",
+    ("x86", 64, "pe"): "x86_64-pc-windows-msvc",
+    ("x86", 32, "pe"): "i386-pc-windows-msvc",
+}
+
+
+def target_triple(program_info: Any) -> str | None:
+    """Ghidra `program_info`'dan (processor, address_size, executable_format) hedef üçlüsü."""
+    if not isinstance(program_info, dict):
+        return None
+    processor = program_info.get("processor")
+    bits = program_info.get("address_size")
+    fmt = str(program_info.get("executable_format") or "").lower()
+    if "elf" in fmt:
+        family = "elf"
+    elif "mach-o" in fmt:
+        family = "macho"
+    elif "portable executable" in fmt or fmt.startswith("pe"):
+        family = "pe"
+    else:
+        return None
+    if not isinstance(processor, str) or isinstance(bits, bool) or not isinstance(bits, int):
+        return None
+    return _TARGET_TRIPLES.get((processor, bits, family))
+
+
+_TYPEDEF_FUNC_PTR_NAME_RE = re.compile(r"\(\*([A-Za-z_][A-Za-z0-9_]*)\)")
+
+
+def _declared_names(lines: tuple[str, ...]) -> frozenset[str]:
+    """Önsöz satırlarının tanımladığı adlar (`typedef … ad;`, `#define ad …`)."""
+    names: set[str] = set()
+    for line in lines:
+        text = line.strip()
+        if text.startswith("#define "):
+            names.add(text.split()[1].split("(", 1)[0])
+        elif text.startswith("typedef ") and text.endswith(";"):
+            pointer = _TYPEDEF_FUNC_PTR_NAME_RE.search(text)
+            if pointer:
+                names.add(pointer.group(1))
+            else:
+                names.add(_C_IDENTIFIER_RE.findall(text[:-1])[-1])
+    return frozenset(names)
+
+
+def _compile_flags(triple: str | None) -> list[str]:
+    """Projenin derleme bayrakları: hedef üçlüsü (biliniyorsa) + `-ffreestanding` (GK-B)."""
+    flags = [f"--target={triple}"] if triple else []
+    return [*flags, "-ffreestanding", "-std=c11", "-w", "-Iinclude"]
 
 # Ghidra'nın thunk olarak işaretlediği fonksiyonlar (içe aktarım taslakları, başka
 # fonksiyona atlama) programın kendi kodu değildir; raporun fonksiyon sayısı da
@@ -1537,21 +1700,38 @@ class CProjectBuilder:
     # ------------------------------------------------------------------
 
     def _build_types_h(self, source_dir: Path, workspace) -> str:
-        """types.h uret — mevcut + Ghidra undefined typedef'leri."""
-        lines = [
-            "#ifndef _TYPES_H_",
-            "#define _TYPES_H_",
-            "",
-            "#include <stdint.h>",
-            "#include <stddef.h>",
-            "#include <stdbool.h>",
-            "",
-            *GHIDRA_TYPEDEF_LINES,
+        """types.h üret: bağımsız önsöz + Ghidra typedef'leri + kurtarılan tipler (GK-B).
+
+        Başlık tek başına derlenir olmalı (her `.c` dosyası onu içerir): barındırılan sistem
+        başlığı içermez, Ghidra'nın temel tip adlarını tanımlar, kurtarılan tipler
+        `c_type_recoverer.repair_types_header` ile derlenir metne çevrilir (enum sabit adları,
+        Ghidra tip gösterimleri, tanım sırası; tanımı Ghidra dökümünde olmayan tip uydurulmaz).
+        Çalışma alanındaki program bilgisinden hedef üçlüsü de burada okunur; üç derleme
+        dosyası üreticisi (`_build_makefile`, `_build_cmake`, `_build_compile_commands`) onu
+        kullanır (`build` types.h'yi derleme dosyalarından önce yazar).
+        """
+        from karadul.reconstruction.c_type_recoverer import repair_types_header
+
+        program = self._load_static_json(workspace, _PROGRAM_INFO_JSON_CANDIDATES)
+        self._target_triple = target_triple(
+            program.get("program_info") if isinstance(program, dict) else None)
+        pointer_lines = (
             "// ---- Ghidra pointer-sized types ----",
             "typedef intptr_t  addr;",
             "typedef uintptr_t uaddr;",
             "",
+        )
+        lines = [
+            "#ifndef _TYPES_H_",
+            "#define _TYPES_H_",
+            "",
+            *FREESTANDING_PRELUDE_LINES,
+            *GHIDRA_TYPEDEF_LINES,
+            *pointer_lines,
         ]
+        predeclared = _declared_names((*FREESTANDING_PRELUDE_LINES, *GHIDRA_TYPEDEF_LINES,
+                                       *pointer_lines))
+        ghidra_words = _declared_names(GHIDRA_TYPEDEF_LINES)
 
         # Mevcut types.h varsa icerigini ekle
         existing_types_h = None
@@ -1565,13 +1745,16 @@ class CProjectBuilder:
             if candidate.exists():
                 existing_types_h = candidate
 
+        self.types_h_stats = None
         if existing_types_h:
             lines.append("// ---- Recovered types from analysis ----")
             content = existing_types_h.read_text(errors="replace")
-            # Header guard'lari kaldir, cakisma olmasin
-            content = re.sub(r"#ifndef\s+\w+\s*\n#define\s+\w+\s*\n", "", content)
-            content = re.sub(r"#endif\s*/\*.*?\*/\s*$", "", content, flags=re.MULTILINE)
-            content = re.sub(r"#include\s+<std\w+\.h>", "", content)
+            # Kurtarılan tipler derlenir metne çevrilir: guard ve sistem başlığı atılır, enum
+            # sabitleri tekil, Ghidra tip gösterimleri çözülür (GK-B).
+            ghidra_types = self._load_static_json(
+                workspace, ("ghidra_types.json", "ghidra_output/types.json"))
+            content, self.types_h_stats = repair_types_header(
+                content, ghidra_types, predeclared, ghidra_words)
             lines.append(content.strip())
             lines.append("")
 
@@ -1652,10 +1835,23 @@ class CProjectBuilder:
             paths.append(str(f.relative_to(project_root)))
         return paths
 
+    def _target_comment(self) -> str:
+        """Derleme dosyalarındaki hedef notu (üçlü nereden geldi / neden yok)."""
+        triple = getattr(self, "_target_triple", None)
+        if not triple:
+            return ("target triple unknown (Ghidra program info missing or unmapped); "
+                    "host target is used")
+        note = " (ELF: Linux assumed; the ELF OS/ABI byte is not read)" if "linux" in triple else ""
+        return f"target triple from Ghidra program info: {triple}{note}"
+
     def _build_cmake(self, program_name: str, sources: list[str]) -> str:
         safe_name = re.sub(r"[^a-zA-Z0-9_]", "_", program_name)
+        triple = getattr(self, "_target_triple", None)
         lines = [
             "cmake_minimum_required(VERSION 3.16)",
+            f"# {self._target_comment()}",
+            "# -ffreestanding: include/types.h needs no hosted system header",
+            *([f"set(CMAKE_C_COMPILER_TARGET {triple})"] if triple else []),
             f'project({safe_name} C)',
             "",
             "set(CMAKE_C_STANDARD 11)",
@@ -1670,17 +1866,20 @@ class CProjectBuilder:
             f"add_executable({safe_name} ${{SOURCES}})",
             "",
             "# Warnings (relaxed — decompiled code triggers many)",
-            f"target_compile_options({safe_name} PRIVATE -w)",
+            f"target_compile_options({safe_name} PRIVATE -ffreestanding -w)",
             "",
         ]
         return "\n".join(lines)
 
     def _build_makefile(self, program_name: str, sources: list[str]) -> str:
         safe_name = re.sub(r"[^a-zA-Z0-9_]", "_", program_name)
+        flags = _compile_flags(getattr(self, "_target_triple", None))
         lines = [
+            f"# {self._target_comment()}",
+            "# -ffreestanding: include/types.h needs no hosted system header",
             f"TARGET = {safe_name}",
-            "CC = cc",
-            "CFLAGS = -std=c11 -w -Iinclude",
+            "CC = clang",
+            f"CFLAGS = {' '.join(flags)}",
             "",
             "SOURCES = $(shell find src -name '*.c')",
             "OBJECTS = $(SOURCES:.c=.o)",
@@ -1702,10 +1901,11 @@ class CProjectBuilder:
     def _build_compile_commands(self, sources: list[str], project_root: Path) -> str:
         entries = []
         root_str = str(project_root)
+        flags = " ".join(_compile_flags(getattr(self, "_target_triple", None)))
         for src in sources:
             entries.append({
                 "directory": root_str,
-                "command": f"cc -std=c11 -w -Iinclude -c {src}",
+                "command": f"clang {flags} -c {src}",
                 "file": src,
             })
         return json.dumps(entries, indent=2) + "\n"
