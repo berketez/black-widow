@@ -57,8 +57,12 @@ KAYNAK_PROGRAMLARI = {
     "libzstd": {"kok": "x_libzstd/zstd-1.5.7",
                 "kalip": ["lib/common/*.c", "lib/compress/*.c", "lib/decompress/*.c", "lib/dictBuilder/*.c"],
                 "bayrak": ["-Ilib", "-Ilib/common"], "haric": [], "rol": "geliştirme"},
+    # sqlite3'ün dört başlığı üreteçle (tclsh, lemon, mkkeywordhash) üretilir; bu pakette üreteç
+    # ÇALIŞTIRILMAZ: başlıklar PK-6'nın 20 Kasım'daki izinli derleme ağacından salt okunur kopyalanır.
     "sqlite3": {"kok": "x_sqlite3/sqlite3-3.46.1", "kalip": ["src/*.c", "ext/misc/*.c"],
-                "bayrak": ["-Isrc"], "haric": ["src/test", "src/tcl"], "rol": "sınama"},
+                "bayrak": ["-Isrc", "-Igkd_uretilmis"], "haric": ["src/test", "src/tcl"], "rol": "sınama",
+                "ek_dosya": [str(Path.home() / "karadul_olcum/runs/dalga0-2026-11-20/KIMLIK/v1/src/clang/sqlite3" / ad)
+                             for ad in ("sqlite3.h", "opcodes.h", "parse.h", "keywordhash.h")]},
     "redis": {"kok": "x_redis/redis-8.0.2", "kalip": ["src/*.c", "deps/hiredis/*.c", "deps/linenoise/*.c"],
               "bayrak": ["-std=gnu11", "-Isrc", "-Ideps/hiredis", "-Ideps/linenoise", "-Ideps/hdr_histogram",
                          "-Ideps/fpconv", "-Ideps/fast_float"],
@@ -260,9 +264,17 @@ def kur(a: argparse.Namespace) -> None:
     for k in kopyalar:
         if not k.exists():
             shutil.copytree(kaynak_koku, k, ignore=yoksay, symlinks=True)
+            for ek_dosya in ayar.get("ek_dosya", []):
+                (k / "gkd_uretilmis").mkdir(exist_ok=True)
+                shutil.copy2(ek_dosya, k / "gkd_uretilmis" / Path(ek_dosya).name)
     kaynak = kume / "kaynak"
     dosyalar = sorted({str(p.relative_to(kaynak)) for kalip in ayar["kalip"] for p in kaynak.glob(kalip)
                        if not any(str(p.relative_to(kaynak)).startswith(h) for h in ayar["haric"])})
+    if a.dosya and len(dosyalar) > a.dosya:
+        # süre bütçesi: dosyaların tohumlu alt kümesi
+        karisik = list(dosyalar)
+        random.Random(f"{a.tohum}:dosya:{a.program}").shuffle(karisik)
+        dosyalar = sorted(karisik[:a.dosya])
     bayrak = ayar["bayrak"]
     gunluk: dict = {"dosya": {}, "derlenmeyen": {}}
 
@@ -439,6 +451,7 @@ def kur(a: argparse.Namespace) -> None:
         "kaynak": str(kaynak_koku), "derleyici": {"clang": _calistir(CLANG, "--version").splitlines()[0],
                                                   "gcc": _calistir(GCC, "--version").splitlines()[0] if a.gcc else None},
         "uclu": UCLU, "profiller": list(DERLEME_PROFILLERI), "td_bayraklari": list(TANIMSIZ_DAVRANIS_BAYRAKLARI), "bayrak": bayrak,
+        "ek_dosya_sha256": {Path(e).name: sha256_dosya(Path(e)) for e in ayar.get("ek_dosya", [])},
         "dosya_sayisi": len(dosyalar), "derlenen_dosya": len(derlenen), "derlenmeyen": gunluk["derlenmeyen"],
         "gcc_derlenmeyen": sorted(d for d, k in gunluk["dosya"].items() if not k["gcc"]),
         "islev_evreni": len(evren), "secilen": [{k: e[k] for k in ("dosya", "islev", "imza")} for e in secilen],
@@ -449,7 +462,7 @@ def kur(a: argparse.Namespace) -> None:
                          if nesne_yolu(kume, d, p, dosya).is_file()},
         "kaynak_sha256": {dosya: sha256_dosya(kaynak / dosya) for dosya in derlenen},
         "sure_sn": round(time.time() - t0, 1), "uptime": _calistir("/usr/bin/uptime").strip(),
-        "parametre": {"islev": a.islev, "mutant": a.mutant, "deneme": a.deneme, "dosya_siniri": a.dosya_siniri,
+        "parametre": {"dosya": a.dosya, "islev": a.islev, "mutant": a.mutant, "deneme": a.deneme, "dosya_siniri": a.dosya_siniri,
                       "mutant_butcesi": a.mutant_butcesi, "gcc": a.gcc},
     }
     (kume / "kume.json").write_text(json.dumps(kume_kaydi, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -467,6 +480,7 @@ def main() -> None:
     k.add_argument("--kaynak", default="", help="yalnız duman sınaması: küme dışı kaynak dizini (mutlak yol)")
     k.add_argument("--etiket", required=True)
     k.add_argument("--tohum", type=int, default=20261128)
+    k.add_argument("--dosya", type=int, default=0, help="en çok bu kadar kaynak dosyası (tohumlu alt küme; 0 = hepsi)")
     k.add_argument("--islev", type=int, default=100, help="tohumla seçilen işlev sayısı (en çok)")
     k.add_argument("--mutant", type=int, default=1, help="işlev başına tutulan mutant (her biri tek mutasyon)")
     k.add_argument("--deneme", type=int, default=4, help="işlev başına denenen aday mutasyon (en çok)")
