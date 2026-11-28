@@ -135,6 +135,15 @@
       "find": "        if r[\"dosya\"] in k0 and not",
       "replace": "        if r[\"dosya\"] not in k0 and not",
       "expect": "killed"
+    },
+    {
+      "id": "gkc2_ham_veri_islevsiz",
+      "desc": "sessiz çakışmanın veri evreni işlev adlarını görmeden kurulur (Mach-O `_ad` simgesinin ikinci adayı sahte veri sayılır; 19:1x'te ölçümde bulunan hata)",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_c2_tip_kumesi.py::test_cakisma_sinifi_yazilan_ve_sessiz",
+      "find": "    ham_veri = B.evren_kur(birimler, islevler, semboller, frozenset()).veri_adlari\n",
+      "replace": "    ham_veri = B.evren_kur({}, [], semboller, frozenset()).veri_adlari - set(evren.islevler)\n",
+      "expect": "killed"
     }
   ]
 }

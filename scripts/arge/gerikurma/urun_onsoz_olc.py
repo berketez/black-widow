@@ -301,7 +301,9 @@ def uret(kol: str, g: Girdi, birimler: dict[str, str]) -> Uretim:
     # Sessiz çakışma: bildirim.py tip kümesindeki adı bildirmez (`birim_onsozu`) ve veri
     # simgesi saymaz (`evren_kur`). Aynı kararlarla, yalnız bu iki atlama kapalıyken ne
     # yazılacağını görmek için ikinci bir önsöz üretilir (ölçülmez; yalnız sayılır).
-    ham_veri = B.evren_kur({}, [], semboller, frozenset()).veri_adlari - set(evren.islevler)
+    # Veri süzmesi kapalı evren AYNI işlev adı kümesiyle kurulur (evren_kur, `_ad` simgesinin
+    # iki adayından biri işlev adıysa ikisini de dışlar); işlev kararları ilk evrenden kalır.
+    ham_veri = B.evren_kur(birimler, islevler, semboller, frozenset()).veri_adlari
     acik = dataclasses.replace(evren, bilinen_tipler=frozenset(), veri_adlari=ham_veri)
     return Uretim(evren=evren,
                   onsozler={k: B.birim_onsozu(birimler[k], evren) for k in sorted(birimler)},

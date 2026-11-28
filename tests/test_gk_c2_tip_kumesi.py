@@ -305,7 +305,7 @@ def _yapay_girdi(tmp_path):
         "a.c": _birim("00001000", "long oku(FILE *fp)\n{\n  return 0;\n}"),
         "b.c": _birim("00002000", "long ana(void)\n{\n  return oku(0);\n}"),
         "c.c": _birim("00003000", "long sabit(void)\n{\n  return VAL_A;\n}"),
-        "e.c": _birim("00004000", "int cagir(void)\n{\n  return stat(0, 0);\n}"),
+        "e.c": _birim("00004000", "int cagir(void)\n{\n  int yerel = 0;\n  return stat(0, 0) + yerel;\n}"),
         "thunk.c": _birim("00005000", "int stat(char *p, stat *b)\n{\n  return 0;\n}"),
     }
     for ad, metin in birimler.items():
@@ -318,9 +318,11 @@ def _yapay_girdi(tmp_path):
         {"name": "stat", "address": "00005000", "is_thunk": True, "return_type": "int",
          "parameters": [{"name": "p", "type": "char *", "ordinal": 0},
                         {"name": "b", "type": "stat *", "ordinal": 1}]},
+        # Mach-O biçimi: `_yerel` hem Ghidra işlev adı hem simge; `yerel` birimde yerel değişken.
+        {"name": "_yerel", "address": "00006000"},
     ]}), encoding="utf-8")
-    (statik / "symbols.json").write_text(json.dumps({"symbols": [{"name": "VAL_A", "type": "D"}]}),
-                                         encoding="utf-8")
+    (statik / "symbols.json").write_text(json.dumps({"symbols": [
+        {"name": "VAL_A", "type": "D"}, {"name": "_yerel", "type": "T"}]}), encoding="utf-8")
     return OLC.Girdi("yapay/x", proje, statik)
 
 
