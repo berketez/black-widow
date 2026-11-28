@@ -1,0 +1,569 @@
+"""GK-D — K1 karşılaştırıcısı (``bayt_eş``, ``komut_eş``), mutasyon işleçleri ve ölçüm yardımcıları.
+
+Yapay testler elle kurulmuş AArch64 sözcükleriyle çalışır (derleyici gerekmez).
+``TestDerleyiciyle`` sınıfı gerçek nesne dosyası üretir (``/usr/bin/clang -c``);
+hiçbir çıktı çalıştırılmaz. clang yoksa o sınıf atlanır.
+"""
+from __future__ import annotations
+
+import importlib.util
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from karadul.reconstruction.gerikurma import karsilastir_komut as kk
+
+KOK = Path(__file__).resolve().parents[1]
+CLANG = Path("/usr/bin/clang")
+
+
+def _betik(ad: str):
+    yol = KOK / "scripts" / "arge" / "gerikurma" / f"{ad}.py"
+    spec = importlib.util.spec_from_file_location(f"gk_d_{ad}", yol)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+mutasyon_c = _betik("mutasyon_c")
+k1_olc = _betik("k1_olc")
+cift_kumesi = _betik("cift_kumesi")
+
+# AArch64 sözcükleri
+ADD_X9 = 0x8B010009      # add x9, x0, x1
+ADD_X10 = 0x8B01000A     # add x10, x0, x1
+ADD_X11 = 0x8B01000B
+ADD_X19 = 0x8B010013
+ADD_X20 = 0x8B010014
+MOV_X0_X9 = 0xAA0903E0   # mov x0, x9
+MOV_X0_X10 = 0xAA0A03E0
+MOV_X0_X11 = 0xAA0B03E0
+MOV_X1_X9 = 0xAA0903E1
+RET = 0xD65F03C0
+BL = 0x94000000
+B = 0x14000000
+ADRP_X8 = 0x90000008
+ADD_X8_0 = 0x91000108
+FADD_D16 = 0x1E612810    # fadd d16, d0, d1
+FADD_D17 = 0x1E612811
+FMOV_D0_D16 = 0x1E604200
+FMOV_D0_D17 = 0x1E604220
+
+METIN = {
+    ADD_X9: "add\tx9, x0, x1", ADD_X10: "add\tx10, x0, x1", ADD_X11: "add\tx11, x0, x1",
+    ADD_X19: "add\tx19, x0, x1", ADD_X20: "add\tx20, x0, x1",
+    MOV_X0_X9: "mov\tx0, x9", MOV_X0_X10: "mov\tx0, x10", MOV_X0_X11: "mov\tx0, x11", MOV_X1_X9: "mov\tx1, x9",
+    RET: "ret", BL: "bl\t0x0 <_f>", B: "b\t0x0 <_f>",
+    FADD_D16: "fadd\td16, d0, d1", FADD_D17: "fadd\td17, d0, d1",
+    FMOV_D0_D16: "fmov\td0, d16", FMOV_D0_D17: "fmov\td0, d17",
+}
+
+
+def goruntu(sozcukler, basvurular=(), metinler=None, ad="_f", adres=0):
+    bayt = b"".join(struct.pack("<I", w) for w in sozcukler)
+    if metinler is None:
+        metinler = [METIN.get(w) for w in sozcukler]
+    komutlar = tuple(None if m is None else f"{w:08x}\t{m}" for w, m in zip(sozcukler, metinler))
+    return kk.IslevGoruntusu(ad, bayt, tuple(basvurular), komutlar, adres)
+
+
+def genel(ad, ek=0):
+    return kk.Hedef(kk.ADLI_GENEL, ad, ek)
+
+
+def ozel(icerik, bolum="dizgi"):
+    return kk.Hedef(kk.OZEL, "", 0, bolum, icerik)
+
+
+class TestBaytEs:
+    def test_ayni_baytlar_gecer(self):
+        h = kk.bayt_es(goruntu([ADD_X9, RET]), goruntu([ADD_X9, RET]))
+        assert h.hukum == kk.GECTI and h.gecti
+
+    def test_boyut_farki_gecmez(self):
+        assert kk.bayt_es(goruntu([ADD_X9, RET]), goruntu([ADD_X9, MOV_X0_X9, RET])).hukum == kk.GECMEDI
+
+    def test_bayt_farki_gecmez(self):
+        h = kk.bayt_es(goruntu([ADD_X9, RET]), goruntu([ADD_X10, RET]))
+        assert (h.hukum, h.neden) == (kk.GECMEDI, "bayt farklı")
+
+    def test_bos_islev_hukumsuz(self):
+        assert kk.bayt_es(goruntu([]), goruntu([])).hukum == kk.HUKUMSUZ
+
+    def test_basvuru_alani_maskelenir(self):
+        a = goruntu([BL | 0x10, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        b = goruntu([BL | 0x2345, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECTI
+
+    def test_maske_islem_kodunu_ortmez(self):
+        # bl ↔ b: fark başvuru alanının dışında (bit 31)
+        a = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        b = goruntu([B, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_sayfa_maskesi_yazmaci_ortmez(self):
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, genel("_v"))])
+        b = goruntu([ADRP_X8 | 1, RET], [kk.Basvuru(0, kk.SAYFA21, genel("_v"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_sayfa_ici_maskesi(self):
+        a = goruntu([ADD_X8_0, RET], [kk.Basvuru(0, kk.SAYFA_ICI12, genel("_v"))])
+        b = goruntu([ADD_X8_0 | (0x123 << 10), RET], [kk.Basvuru(0, kk.SAYFA_ICI12, genel("_v"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECTI
+
+    def test_cagri_hedefi_adi_farkliysa_gecmez(self):
+        a = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        b = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, genel("_h"))])
+        h = kk.bayt_es(a, b)
+        assert h.hukum == kk.GECMEDI and h.neden.startswith("hedef farklı")
+
+    def test_hedef_eki_farkliysa_gecmez(self):
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, genel("_v", 0))])
+        b = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, genel("_v", 8))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_sabit_havuzu_icerigi_farkliysa_gecmez(self):
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, ozel(b"merhaba\0"))])
+        b = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, ozel(b"merhabb\0"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_ozel_etiketin_adi_onemsiz_icerik_ayniysa_gecer(self):
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, kk.Hedef(kk.OZEL, "l_.str.1", 0, "dizgi", b"a\0"))])
+        b = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, kk.Hedef(kk.OZEL, "l_.str.7", 0, "dizgi", b"a\0"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECTI
+
+    def test_ozel_bolum_turu_farkliysa_gecmez(self):
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, ozel(b"abcd", "sabit4"))])
+        b = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, ozel(b"abcd", "veri"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_yerel_veri_ayni_ad_farkli_icerik_gecmez(self):
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, kk.Hedef(kk.YEREL, "_f.t", 0, "veri", b"\1\0\0\0"))])
+        b = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, kk.Hedef(kk.YEREL, "_f.t", 0, "veri", b"\2\0\0\0"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_yerel_metin_hedefinin_eki_farkliysa_gecmez(self):
+        # atlama çizelgesi: (kapsayan işlev, ofset); ofset farklıysa hedef farklıdır
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, kk.Hedef(kk.YEREL, "_f", 476, "metin"))])
+        b = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, kk.Hedef(kk.YEREL, "_f", 480, "metin"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+        assert kk.bayt_es(a, a).hukum == kk.GECTI
+
+    def test_ic_basvuru_hedefi_farkliysa_gecmez(self):
+        def tablo(ad):
+            return kk.Hedef(kk.YEREL, "_t", 0, "veri", bytes(8), ((0, kk.MUTLAK, genel(ad)),))
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, tablo("_g"))])
+        b = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, tablo("_h"))])
+        c = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, tablo("_g"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+        assert kk.bayt_es(a, c).hukum == kk.GECTI
+
+    def test_eslenemeyen_hedef_hukumsuz(self):
+        a = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, kk.Hedef(kk.BILINMIYOR, eksik=True))])
+        h = kk.bayt_es(a, a)
+        assert h.hukum == kk.HUKUMSUZ and not h.gecti
+
+    def test_eksik_icerik_hukumsuz(self):
+        hedef = kk.Hedef(kk.OZEL, "", 0, "veri", b"\0" * 8, (), True)
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, hedef)])
+        assert kk.bayt_es(a, a).hukum == kk.HUKUMSUZ
+
+    def test_desteklenmeyen_basvuru_hukumsuz(self):
+        a = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.DESTEKSIZ, genel("_v"))])
+        assert kk.bayt_es(a, a).hukum == kk.HUKUMSUZ
+
+    def test_desteklenmeyen_basvuru_olsa_da_bayt_farki_gecmez(self):
+        a = goruntu([ADRP_X8, ADD_X9, RET], [kk.Basvuru(0, kk.DESTEKSIZ, genel("_v"))])
+        b = goruntu([ADRP_X8, ADD_X10, RET], [kk.Basvuru(0, kk.DESTEKSIZ, genel("_v"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_basvuru_yerlesimi_farkliysa_gecmez(self):
+        a = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        b = goruntu([BL, RET])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_sinif_farki_gecmez(self):
+        a = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        b = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, kk.Hedef(kk.YEREL, "_g", 0, "metin"))])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+
+    def test_hukumsuz_gecti_degildir(self):
+        assert not kk.Hukum(kk.HUKUMSUZ, "x").gecti
+        assert not kk.Hukum(kk.GECMEDI, "x").gecti
+
+
+class TestKomutEs:
+    def test_bayt_esit_ise_kuralsiz_gecer(self):
+        h = kk.komut_es(goruntu([ADD_X9, MOV_X0_X9, RET]), goruntu([ADD_X9, MOV_X0_X9, RET]))
+        assert h.hukum == kk.GECTI and h.kural == ()
+
+    def test_gecici_tamsayi_yazmaci_tutarli_esleme_gecer(self):
+        h = kk.komut_es(goruntu([ADD_X9, MOV_X0_X9, RET]), goruntu([ADD_X10, MOV_X0_X10, RET]))
+        assert h.hukum == kk.GECTI and h.kural == (kk.KURAL_TAMSAYI,)
+
+    def test_tutarsiz_esleme_gecmez(self):
+        h = kk.komut_es(goruntu([ADD_X9, MOV_X0_X9, RET]), goruntu([ADD_X10, MOV_X0_X11, RET]))
+        assert h.hukum == kk.GECMEDI
+
+    def test_bire_bir_olmayan_esleme_gecmez(self):
+        # x9 → x11 ve x10 → x11: iki yazmaç tek yazmaca düşemez
+        h = kk.komut_es(goruntu([ADD_X9, ADD_X10, RET]), goruntu([ADD_X11, ADD_X11, RET]))
+        assert h.hukum == kk.GECMEDI
+
+    def test_cagrida_korunan_yazmac_yeniden_adlandirilamaz(self):
+        assert kk.komut_es(goruntu([ADD_X19, RET]), goruntu([ADD_X20, RET])).hukum == kk.GECMEDI
+
+    def test_arguman_donus_yazmaci_yeniden_adlandirilamaz(self):
+        assert kk.komut_es(goruntu([MOV_X0_X9, RET]), goruntu([MOV_X1_X9, RET])).hukum == kk.GECMEDI
+
+    def test_kural_kapaliyken_gecmez(self):
+        a, b = goruntu([ADD_X9, MOV_X0_X9, RET]), goruntu([ADD_X10, MOV_X0_X10, RET])
+        assert kk.komut_es(a, b, ()).hukum == kk.GECMEDI
+        assert kk.komut_es(a, b, (kk.KURAL_VEKTOR,)).hukum == kk.GECMEDI
+        assert kk.komut_es(a, b, (kk.KURAL_TAMSAYI,)).hukum == kk.GECTI
+
+    def test_gecici_vektor_yazmaci(self):
+        a, b = goruntu([FADD_D16, FMOV_D0_D16, RET]), goruntu([FADD_D17, FMOV_D0_D17, RET])
+        h = kk.komut_es(a, b)
+        assert h.hukum == kk.GECTI and h.kural == (kk.KURAL_VEKTOR,)
+        assert kk.komut_es(a, b, (kk.KURAL_TAMSAYI,)).hukum == kk.GECMEDI
+
+    def test_cagri_iceren_islevde_kural_uygulanmaz(self):
+        cagri = [kk.Basvuru(8, kk.DAL26, genel("_g"))]
+        a = goruntu([ADD_X9, MOV_X0_X9, BL, RET], cagri)
+        b = goruntu([ADD_X10, MOV_X0_X10, BL, RET], cagri)
+        assert kk.komut_es(a, b).hukum == kk.GECMEDI
+
+    def test_basvurusuz_cagri_sozcugu_de_cagridir(self):
+        a = goruntu([ADD_X9, MOV_X0_X9, BL | 4, RET])
+        b = goruntu([ADD_X10, MOV_X0_X10, BL | 4, RET])
+        assert kk.komut_es(a, b).hukum == kk.GECMEDI
+
+    def test_anlik_sabit_farki_gecmez(self):
+        a = goruntu([0x91000529, RET], metinler=["add\tx9, x9, #0x1", "ret"])
+        b = goruntu([0x9100094A, RET], metinler=["add\tx10, x10, #0x2", "ret"])
+        assert kk.komut_es(a, b).hukum == kk.GECMEDI
+
+    def test_kodlama_yazmac_alani_disinda_farkliysa_gecmez(self):
+        # metin yalan söylüyor (sub'ı add diye basıyor): kodlama denetimi yakalar
+        a = goruntu([ADD_X9, RET])
+        b = goruntu([0xCB01000A, RET], metinler=["add\tx10, x0, x1", "ret"])
+        h = kk.komut_es(a, b)
+        assert h.hukum == kk.GECMEDI and "kodlama" in h.neden
+
+    def test_kodlama_eslemeyle_uyusmuyorsa_gecmez(self):
+        # metin x10 diyor, sözcükte x11 var
+        a = goruntu([ADD_X9, RET])
+        b = goruntu([ADD_X11, RET], metinler=["add\tx10, x0, x1", "ret"])
+        h = kk.komut_es(a, b)
+        assert h.hukum == kk.GECMEDI and "kodlama" in h.neden
+
+    def test_cozulmemis_sozcuk_bayt_esit_olmali(self):
+        a = goruntu([ADD_X9, 0x00000011, RET], metinler=["add\tx9, x0, x1", None, "ret"])
+        b = goruntu([ADD_X10, 0x00000012, RET], metinler=["add\tx10, x0, x1", None, "ret"])
+        c = goruntu([ADD_X10, 0x00000011, RET], metinler=["add\tx10, x0, x1", None, "ret"])
+        assert kk.komut_es(a, b).hukum == kk.GECMEDI
+        assert kk.komut_es(a, c).hukum == kk.GECTI
+
+    def test_metin_yoksa_bayt_esin_hukmu_kalir(self):
+        a = kk.IslevGoruntusu("_f", struct.pack("<II", ADD_X9, RET))
+        b = kk.IslevGoruntusu("_f", struct.pack("<II", ADD_X10, RET))
+        assert kk.komut_es(a, b).hukum == kk.GECMEDI
+
+    def test_yeniden_adlandirmada_hedef_yine_eslenir(self):
+        def cift(yazmac, hedef):
+            adrp, ldr = 0x90000000 | yazmac, 0xB9400000 | yazmac << 5
+            return goruntu([adrp, ldr, RET],
+                           [kk.Basvuru(0, kk.SAYFA21, hedef), kk.Basvuru(4, kk.SAYFA_ICI12, hedef)],
+                           [f"adrp\tx{yazmac}, 0x0 <_f>", f"ldr\tw0, [x{yazmac}]", "ret"])
+        assert kk.komut_es(cift(9, genel("_v")), cift(10, genel("_v"))).hukum == kk.GECTI
+        assert kk.komut_es(cift(9, genel("_v")), cift(10, genel("_w"))).hukum == kk.GECMEDI
+        bilinmeyen = kk.Hedef(kk.BILINMIYOR, eksik=True)
+        assert kk.komut_es(cift(9, bilinmeyen), cift(10, bilinmeyen)).hukum == kk.HUKUMSUZ
+
+
+class TestYardimcilar:
+    def test_komut_ayristir_yazmaclar(self):
+        iskelet, y = kk.komut_ayristir("b940012a\tldr\tw10, [x9, #0x1b]")
+        assert y == [("w", 10), ("x", 9)] and "#0x1b" in iskelet and "10" not in iskelet
+
+    def test_komut_ayristir_dal_hedefi_cikarilir(self):
+        assert kk.komut_ayristir("5400018b\tb.lt\t0x68 <_f+0x48>") == ("b.lt @", [])
+
+    def test_komut_ayristir_negatif_anlik_korunur(self):
+        iskelet, y = kk.komut_ayristir("mov\tx9, #-0x24             ; =-36")
+        assert "#-0x24" in iskelet and y == [("x", 9)]
+
+    def test_komut_ayristir_vektor(self):
+        assert kk.komut_ayristir("movi\tv16.16b, #0x1")[1] == [("v", 16)]
+        assert kk.komut_ayristir("fmov\td2, #3.25000000")[1] == [("d", 2)]
+        assert kk.komut_ayristir("csel\tw9, w10, w11, hs")[1] == [("w", 9), ("w", 10), ("w", 11)]
+
+    def test_cagri_iceriyor(self):
+        assert not kk.cagri_iceriyor(goruntu([ADD_X9, RET]))
+        assert kk.cagri_iceriyor(goruntu([BL, RET]))
+        assert kk.cagri_iceriyor(goruntu([0xD61F0200]))            # br x16
+        assert kk.cagri_iceriyor(goruntu([0xD63F0120, RET]))       # blr x9
+        assert kk.cagri_iceriyor(goruntu([B, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))]))
+
+    def test_addan_adres(self):
+        assert kk.addan_adres("_FUN_100003f20") == 0x100003F20
+        assert kk.addan_adres("DAT_0010a010") == 0x10A010
+        assert kk.addan_adres("PTR_stdout_00120f80") == 0x120F80
+        assert kk.addan_adres("printf") is None
+        assert kk.addan_adres("deadbeef_100003f20") is None
+
+    def test_objdump_metni_ayristir(self):
+        cikti = ("\nt.o:\tfile format mach-o arm64\n\nDisassembly of section __TEXT,__text:\n\n"
+                 "0000000000000000 <ltmp0>:\n       0: d10083ff     \tsub\tsp, sp, #0x20\n"
+                 "       4: 94000000     \tbl\t0x4 <ltmp0+0x4>\n       8: 1c 00\t.short\t0x001c\n")
+        assert kk.objdump_metni_ayristir(cikti) == {0: "d10083ff\tsub\tsp, sp, #0x20", 4: "94000000\tbl\t0x4 <ltmp0+0x4>"}
+
+    def test_wilson(self):
+        assert k1_olc.wilson(0, 0) == (0.0, 1.0)
+        alt, ust = k1_olc.wilson(0, 90)
+        assert alt == 0.0 and 0.040 < ust < 0.042
+        alt, ust = k1_olc.wilson(500, 500)
+        assert ust == 1.0 and 0.992 < alt < 0.993
+
+
+def _sahte_ikili(bolumler, yuvalar=None, fark=0):
+    n = object.__new__(kk.Nesne)
+    n.veri, n.yol, n.bolumler, n.simgeler = b"", "", bolumler, []
+    n.bagli, n.bicim, n.dolayli = True, "macho", []
+    n.yuva_adlari, n.adres_farki = dict(yuvalar or {}), fark
+    return n
+
+
+class TestBagli:
+    """Aday (nesne dosyası) ↔ özgün (bağlı ikili): hedefler adresle eşlenir."""
+
+    TABAN = 0x100001000
+
+    def _ozgun(self, veri=b"abc\0", yazilabilir=False, yuvalar=None, fark=0):
+        # bl 0x100002000; adrp x8, 0x100004000; add x8, x8, #0x10; ret
+        sozcukler = [0x94000400, 0xF0000008, 0x91004108, RET]
+        metin = b"".join(struct.pack("<I", w) for w in sozcukler)
+        bolumler = [
+            kk.Bolum("__TEXT,__text", self.TABAN, len(metin), "metin", False, metin),
+            kk.Bolum("__TEXT,__stubs", 0x100002000, 24, "saplama", False, bytes(24)),
+            kk.Bolum("__TEXT,__cstring", 0x100004000, 0x20, "veri" if yazilabilir else "dizgi", yazilabilir,
+                     bytes(0x10) + veri + bytes(0x10 - len(veri))),
+        ]
+        ikili = _sahte_ikili(bolumler, yuvalar, fark)
+        return ikili, ikili.bagli_goruntu(self.TABAN, 16)
+
+    def _aday(self, cagri="_FUN_100002000", icerik=b"abc\0"):
+        dizgi = ozel(icerik)
+        return goruntu([BL, ADRP_X8, ADD_X8_0, RET],
+                       [kk.Basvuru(0, kk.DAL26, genel(cagri)), kk.Basvuru(4, kk.SAYFA21, dizgi),
+                        kk.Basvuru(8, kk.SAYFA_ICI12, dizgi)])
+
+    def test_adresli_ad_ve_icerik_tutarsa_gecer(self):
+        ikili, ozgun = self._ozgun()
+        assert kk.bayt_es_bagli(self._aday(), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECTI
+
+    def test_cagri_adresi_tutmazsa_gecmez(self):
+        ikili, ozgun = self._ozgun()
+        h = kk.bayt_es_bagli(self._aday(cagri="_FUN_100002004"), ozgun, kk.BagliCozucu(ikili))
+        assert h.hukum == kk.GECMEDI
+
+    def test_icerik_tutmazsa_gecmez(self):
+        ikili, ozgun = self._ozgun()
+        assert kk.bayt_es_bagli(self._aday(icerik=b"abd\0"), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECMEDI
+
+    def test_bilinmeyen_ad_hukumsuz(self):
+        ikili, ozgun = self._ozgun()
+        assert kk.bayt_es_bagli(self._aday(cagri="_bilinmeyen"), ozgun, kk.BagliCozucu(ikili)).hukum == kk.HUKUMSUZ
+
+    def test_ad_haritasi_ve_adres_farki(self):
+        ikili, ozgun = self._ozgun(fark=0x1000)
+        cozucu = kk.BagliCozucu(ikili, {"islev": 0x100003000}, simge_oneki="_")
+        assert kk.bayt_es_bagli(self._aday(cagri="_islev"), ozgun, cozucu).hukum == kk.GECTI
+        cozucu = kk.BagliCozucu(ikili, {"islev": 0x100002000}, simge_oneki="_")
+        assert kk.bayt_es_bagli(self._aday(cagri="_islev"), ozgun, cozucu).hukum == kk.GECMEDI
+
+    def test_ice_aktarilan_ad_saplamadan_eslenir(self):
+        ikili, ozgun = self._ozgun(yuvalar={0x100002000: "_printf"})
+        assert kk.bayt_es_bagli(self._aday(cagri="_printf"), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECTI
+        assert kk.bayt_es_bagli(self._aday(cagri="_puts"), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECMEDI
+
+    def test_yazilabilir_bolumdeki_icerik_hukumsuz(self):
+        ikili, ozgun = self._ozgun(yazilabilir=True)
+        assert kk.bayt_es_bagli(self._aday(), ozgun, kk.BagliCozucu(ikili)).hukum == kk.HUKUMSUZ
+
+    def test_bayt_farki_gecmez(self):
+        ikili, ozgun = self._ozgun()
+        aday = self._aday()
+        bozuk = kk.IslevGoruntusu(aday.ad, aday.baytlar[:12] + struct.pack("<I", ADD_X9), aday.basvurular)
+        assert kk.bayt_es_bagli(bozuk, ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECMEDI
+
+    def test_boyut_farki_gecmez(self):
+        ikili, _ = self._ozgun()
+        kisa = ikili.bagli_goruntu(self.TABAN, 12)
+        assert kk.bayt_es_bagli(self._aday(), kisa, kk.BagliCozucu(ikili)).hukum == kk.GECMEDI
+
+    def test_komut_es_bagli_bayt_esitte_gecer(self):
+        ikili, ozgun = self._ozgun()
+        assert kk.komut_es_bagli(self._aday(), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECTI
+
+    def test_komut_es_bagli_yaprakta_yeniden_adlandirma(self):
+        sozcukler = [ADD_X10, MOV_X0_X10, RET]
+        metin = b"".join(struct.pack("<I", w) for w in sozcukler)
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", self.TABAN, 12, "metin", False, metin)])
+        komutlar = {self.TABAN + 4 * i: f"{w:08x}\t{METIN[w]}" for i, w in enumerate(sozcukler)}
+        ozgun = ikili.bagli_goruntu(self.TABAN, 12, komutlar)
+        aday = goruntu([ADD_X9, MOV_X0_X9, RET])
+        cozucu = kk.BagliCozucu(ikili)
+        assert kk.bayt_es_bagli(aday, ozgun, cozucu).hukum == kk.GECMEDI
+        h = kk.komut_es_bagli(aday, ozgun, cozucu)
+        assert h.hukum == kk.GECTI and h.kural == (kk.KURAL_TAMSAYI,)
+        assert kk.komut_es_bagli(aday, ozgun, cozucu, ()).hukum == kk.GECMEDI
+
+
+class TestMutasyonIslecleri:
+    def _islecler(self, satir):
+        return {(m.islec, m.eski, m.yeni) for m in mutasyon_c.adaylar(satir)}
+
+    def test_karsilastirma_ve_sinir(self):
+        s = self._islecler("    if (a < b) return 1;")
+        assert ("karsilastirma", "<", ">") in s and ("sinir", "<", "<=") in s
+        assert ("kosul_degil", "(a < b)", "(!(a < b))") in s
+
+    def test_ok_ve_kaydirma_islecleri_karsilastirma_degil(self):
+        s = self._islecler("    x = p->alan << 2;")
+        assert not any(i in ("karsilastirma", "sinir") for i, _, _ in s)
+
+    def test_sabit(self):
+        s = self._islecler("    t = t + 10;")
+        assert ("sabit", "10", "9") in s or ("sabit", "10", "11") in s
+
+    def test_dizgi_ve_aciklama_icine_dokunulmaz(self):
+        s = self._islecler('    yaz("a < b ve 10", n); // 7 > 3')
+        assert not any(i in ("karsilastirma", "sinir", "sabit") for i, _, _ in s)
+
+    def test_onislemci_satiri_atlanir(self):
+        assert mutasyon_c.adaylar("#define N 10") == []
+        assert mutasyon_c.adaylar("    x = y + 1; \\") == []
+
+    def test_arguman_sirasi(self):
+        s = self._islecler("    n = kopyala(hedef, kaynak, 8);")
+        assert ("arguman_sirasi", "hedef, kaynak", "kaynak, hedef") in s
+        assert not any(i == "arguman_sirasi" for i, _, _ in self._islecler("    if (a, b) x();"))
+
+    def test_isaret_genislik(self):
+        assert ("isaret_genislik", "unsigned int", "int") in self._islecler("    unsigned int h = 5381;")
+        assert ("isaret_genislik", "size_t", "int") in self._islecler("    size_t n = 0;")
+        assert ("isaret_genislik", "int", "unsigned") in self._islecler("    int t = a - b;")
+
+    def test_atama_silme(self):
+        s = self._islecler("    toplam += dizi[i];")
+        assert ("atama_silme", "toplam += dizi[i];", ";") in s
+        assert not any(i == "atama_silme" for i, _, _ in self._islecler("    int t = a - b;"))
+        assert not any(i == "atama_silme" for i, _, _ in self._islecler("    if (a == b) x = 1;"))
+
+    def test_her_mutasyon_satiri_degistirir(self):
+        satir = "    for (i = 0; i < n; i++) t += f(a, b) * 3;"
+        for m in mutasyon_c.adaylar(satir):
+            assert m.satir != satir and m.islec in mutasyon_c.ISLECLER
+
+    def test_kod_maskesi_uzunlugu_korur(self):
+        satir = 'x = "a\\"b" + \'c\'; /* y */ z // w'
+        maske = mutasyon_c.kod_maskesi(satir)
+        assert len(maske) == len(satir) and "y" not in maske and "w" not in maske and "z" in maske
+
+
+KAYNAK = r"""
+static const int tablo[] = {3, 5, 7, 11, 13, 17, 19, 23, 29};
+extern int dis(int, const char *);
+int genel;
+__attribute__((noinline)) static int yardimci(int a) { return a * 3 + genel; }
+int dizgili(int t) { return dis(t, "merhaba"); }
+void vektorlu(int *a) { for (int i = 0; i < 4; i++) a[i] = i + 5; }
+int tablolu(int i) { return tablo[i] + yardimci(i); }
+int secmeli(int b) {
+    switch (b) { case 0: return dis(4, "a"); case 1: return dis(9, "b"); case 2: return dis(17, "c");
+                 case 3: return dis(1, "d"); case 4: return dis(22, "e"); default: break; }
+    return 0;
+}
+int yaprak(int a, int b) { return a * b + 7; }
+"""
+
+
+@pytest.mark.skipif(not CLANG.is_file(), reason="clang yok")
+class TestDerleyiciyle:
+    """Gerçek nesne dosyaları (yalnız ``clang -c``; hiçbir çıktı çalıştırılmaz)."""
+
+    def _derle(self, dizin: Path, ad: str, kaynak: str, profil="-O2", uclu="arm64-apple-macos", ek=()):
+        c = dizin / f"{ad}.c"
+        c.write_text(kaynak)
+        o = dizin / f"{ad}.o"
+        subprocess.run([str(CLANG), "-c", f"--target={uclu}", profil, *ek, "-o", str(o), str(c)], check=True,
+                       stdin=subprocess.DEVNULL, capture_output=True, cwd=str(dizin))
+        return kk.Nesne.oku(o)
+
+    def test_iki_ayri_derleme_bayt_esit(self, tmp_path):
+        for profil in ("-O0", "-O2"):
+            a = self._derle(tmp_path, f"a{profil}", KAYNAK, profil).islevler()
+            b = self._derle(tmp_path, f"b{profil}", KAYNAK, profil).islevler()
+            assert set(a) == set(b) and len(a) >= 6
+            for ad in a:
+                assert kk.bayt_es(a[ad], b[ad]).hukum == kk.GECTI, (profil, ad)
+
+    def test_atlama_cizelgesi_etiketi_eslenir(self, tmp_path):
+        # tur 1'in bulgusu: -O0'da switch'in çizelgesi metin bölümünde özel etiket
+        kaynak = ("extern int dis(int, const char *);\nint secmeli(int b) {\n    int x = 0;\n    switch (b) {\n"
+                  + "".join(f'    case {k}: x = dis({k * 7 + 1}, "s{k}"); break;\n' for k in range(16))
+                  + "    default: break;\n    }\n    return x;\n}\n")
+        a = self._derle(tmp_path, "a", kaynak, "-O0").islevler()
+        b = self._derle(tmp_path, "b", kaynak, "-O0").islevler()
+        assert any(r.hedef.ad == "_secmeli" and r.hedef.ek > 0 for r in a["_secmeli"].basvurular)
+        assert kk.bayt_es(a["_secmeli"], b["_secmeli"]).hukum == kk.GECTI
+
+    @pytest.mark.parametrize("islev, eski, yeni", [
+        ("_dizgili", '"merhaba"', '"merhabb"'),          # dizgi sabiti: kod aynı, içerik farklı
+        ("_vektorlu", "i + 5", "i + 6"),                 # sabit havuzu (literal16)
+        ("_tablolu", "{3, 5, 7,", "{3, 5, 8,"),          # birim içi adlı veri
+        ("_dizgili", "dis(t,", "genel_dis(t,"),          # çağrı hedefi
+    ])
+    def test_yalniz_hedefi_degisen_islev_gecmez(self, tmp_path, islev, eski, yeni):
+        assert eski in KAYNAK
+        degisik = KAYNAK.replace(eski, yeni).replace("extern int dis(", "extern int genel_dis(int, const char *);\nextern int dis(")
+        a = self._derle(tmp_path, "a", KAYNAK).islevler()
+        b = self._derle(tmp_path, "b", degisik).islevler()
+        assert a[islev].baytlar == b[islev].baytlar          # fark kodda değil, hedefte
+        h = kk.bayt_es(a[islev], b[islev])
+        assert h.hukum == kk.GECMEDI and h.neden.startswith("hedef farklı")
+        assert kk.komut_es(a[islev], b[islev]).hukum == kk.GECMEDI
+        assert kk.bayt_es(a["_yaprak"], b["_yaprak"]).hukum == kk.GECTI
+
+    def test_komut_metni_sozcuklerle_ortusur(self, tmp_path):
+        g = self._derle(tmp_path, "a", KAYNAK).islevler()["_tablolu"]
+        assert len(g.komutlar) == len(g.baytlar) // 4
+        for i, ham in enumerate(g.komutlar):
+            assert ham is not None and int(ham[:8], 16) == int.from_bytes(g.baytlar[4 * i:4 * i + 4], "little")
+
+    def test_elf_nesnesi(self, tmp_path):
+        govde = "extern int dis(int, const char *);\nint f(int t) { return dis(t, \"merhaba\"); }\nint g(int a) { return a + 1; }\n"
+        ek = ("-ffreestanding",)
+        a = self._derle(tmp_path, "a", govde, uclu="aarch64-unknown-linux-gnu", ek=ek).islevler()
+        b = self._derle(tmp_path, "b", govde, uclu="aarch64-unknown-linux-gnu", ek=ek).islevler()
+        c = self._derle(tmp_path, "c", govde.replace("merhaba", "merhabb"), uclu="aarch64-unknown-linux-gnu",
+                        ek=ek).islevler()
+        assert set(a) == {"f", "g"}
+        assert kk.bayt_es(a["f"], b["f"]).hukum == kk.GECTI
+        assert kk.bayt_es(a["g"], c["g"]).hukum == kk.GECTI
+        assert a["f"].baytlar == c["f"].baytlar
+        assert kk.bayt_es(a["f"], c["f"]).hukum == kk.GECMEDI
+
+    def test_parmak_izi_bagimsiz_yol(self, tmp_path):
+        a = self._derle(tmp_path, "a", KAYNAK)
+        b = self._derle(tmp_path, "b", KAYNAK)
+        c = self._derle(tmp_path, "c", KAYNAK.replace('"merhaba"', '"merhabb"'))
+        ia, ib, ic = (cift_kumesi.parmak_izi(Path(n.yol)) for n in (a, b, c))
+        assert ia == ib and set(ia) == set(a.islevler(coz=False))
+        assert ia["_dizgili"] != ic["_dizgili"] and ia["_yaprak"] == ic["_yaprak"]

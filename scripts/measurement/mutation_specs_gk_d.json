@@ -1,0 +1,248 @@
+{
+  "_comment": "GK-D K1 karşılaştırıcısı (karadul/reconstruction/gerikurma/karsilastir_komut.py) mutasyon koruması. Her mutant bir kuralı ya da bir güvenlik denetimini bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_d.json",
+  "mutants": [
+    {
+      "id": "gkd_maske_dal",
+      "desc": "dal başvurusunun maskesi işlem kodunu da örter",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_maske_islem_kodunu_ortmez",
+      "find": "    DAL26: 0x03FFFFFF,",
+      "replace": "    DAL26: 0xFFFFFFFF | 0,",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_maske_sayfa",
+      "desc": "sayfa başvurusunun maskesi hedef yazmacını da örter",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_sayfa_maskesi_yazmaci_ortmez",
+      "find": "    SAYFA21: 0x60FFFFE0,",
+      "replace": "    SAYFA21: 0x60FFFFE0 | 0x1F,",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_hedef_ad",
+      "desc": "genel hedefte ad karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_cagri_hedefi_adi_farkliysa_gecmez",
+      "find": "        return ES if (a.ad, a.ek) == (b.ad, b.ek) else FARKLI",
+      "replace": "        return ES",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_yerel_ek",
+      "desc": "yerel hedefte ek (ofset) karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_yerel_metin_hedefinin_eki_farkliysa_gecmez",
+      "find": "if (a.ad, a.ek) != (b.ad, b.ek) or (a.bolum == \"metin\") != (b.bolum == \"metin\"):",
+      "replace": "if a.ad != b.ad or (a.bolum == \"metin\") != (b.bolum == \"metin\"):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_icerik",
+      "desc": "sabit havuzu / dizgi içeriği karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_sabit_havuzu_icerigi_farkliysa_gecmez",
+      "find": "    if a.icerik != b.icerik or len(a.ic) != len(b.ic):",
+      "replace": "    if len(a.ic) != len(b.ic):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_bilinmiyor_gecer",
+      "desc": "eşlenemeyen hedef eş sayılır (hükümsüz → geçti)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_eslenemeyen_hedef_hukumsuz",
+      "find": "    if BILINMIYOR in (a.sinif, b.sinif):\n        return BELIRSIZ",
+      "replace": "    if BILINMIYOR in (a.sinif, b.sinif):\n        return ES",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_eksik_gecer",
+      "desc": "içeriği eksik hedef eş sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_eksik_icerik_hukumsuz",
+      "find": "    if a.eksik or b.eksik:\n        return BELIRSIZ",
+      "replace": "    if a.eksik and b.eksik and False:\n        return BELIRSIZ",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_desteksiz_gecer",
+      "desc": "desteklenmeyen başvuru türü geçti sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_desteklenmeyen_basvuru_hukumsuz",
+      "find": "    if da or db:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    return Hukum(GECTI, \"bayt eşit\")",
+      "replace": "    if da and db and False:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    return Hukum(GECTI, \"bayt eşit\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_yerlesim",
+      "desc": "başvuru yerleşimi karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_basvuru_yerlesimi_farkliysa_gecmez",
+      "find": "    if _yerlesim(a) != _yerlesim(b):",
+      "replace": "    if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_sinif",
+      "desc": "hedef sınıfı farkı görmezden gelinir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_sinif_farki_gecmez",
+      "find": "    if a.sinif != b.sinif:\n        return FARKLI",
+      "replace": "    if a.sinif != b.sinif and False:\n        return FARKLI",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_ic_basvuru",
+      "desc": "içerikteki başvuruların hedefi karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ic_basvuru_hedefi_farkliysa_gecmez",
+      "find": "        if alt == FARKLI:\n            return FARKLI",
+      "replace": "        if alt == FARKLI and False:\n            return FARKLI",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_yaprak",
+      "desc": "yazmaç kuralı çağrı içeren işlevde de uygulanır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_cagri_iceren_islevde_kural_uygulanmaz",
+      "find": "    if cagri_iceriyor(a) or cagri_iceriyor(b):",
+      "replace": "    if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_bire_bir",
+      "desc": "yazmaç eşlemesinin bire bir olması denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_bire_bir_olmayan_esleme_gecmez",
+      "find": " or geri.setdefault((aile, nb), na) != na:",
+      "replace": ":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_tutarli",
+      "desc": "yazmaç eşlemesinin tutarlılığı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_tutarsiz_esleme_gecmez",
+      "find": "            if ileri.setdefault((aile, na), nb) != nb or",
+      "replace": "            if False and ileri.setdefault((aile, na), nb) != nb or",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_gozlenebilir",
+      "desc": "çağrıda korunan ve argüman yazmaçları da yeniden adlandırılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_cagrida_korunan_yazmac_yeniden_adlandirilamaz",
+      "find": "GECICI_TAMSAYI = frozenset(range(9, 16))",
+      "replace": "GECICI_TAMSAYI = frozenset(range(0, 31)) | {31}",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_kodlama_alan",
+      "desc": "kodlama yazmaç alanı dışındaki fark denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_kodlama_yazmac_alani_disinda_farkliysa_gecmez",
+      "find": "        if fark & ~YAZMAC_ALANLARI & 0xFFFFFFFF:",
+      "replace": "        if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_kodlama_esleme",
+      "desc": "kodlamadaki yazmaç alanı eşlemeyle karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_kodlama_eslemeyle_uyusmuyorsa_gecmez",
+      "find": "            if fa != fb and (fa, fb) not in eslenen:",
+      "replace": "            if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_kural_secimi",
+      "desc": "K4 kuralı kapalıyken de uygulanır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_kural_kapaliyken_gecmez",
+      "find": "    if KURAL_TAMSAYI in kurallar:",
+      "replace": "    if True:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_cozulmemis",
+      "desc": "çözülmemiş sözcükte bayt farkı görmezden gelinir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestKomutEs::test_cozulmemis_sozcuk_bayt_esit_olmali",
+      "find": "            if wa != wb:\n                return Hukum(GECMEDI, f\"bayt farklı (+{4 * i:#x}; çözülmemiş sözcük)\")",
+      "replace": "            if False:\n                return Hukum(GECMEDI, f\"bayt farklı (+{4 * i:#x}; çözülmemiş sözcük)\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_ret_cagri",
+      "desc": "ret komutu çağrı sayılır (yaprak işlev kalmaz)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestYardimcilar::test_cagri_iceriyor",
+      "find": " and (w >> 21) & 3 != 2:",
+      "replace": ":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_bagli_adres",
+      "desc": "bağlı ikilide çağrı / veri adresi karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBagli::test_cagri_adresi_tutmazsa_gecmez",
+      "find": "                return ES if beklenen - self.fark + hedef.ek == adres else FARKLI",
+      "replace": "                return ES",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_bagli_icerik",
+      "desc": "bağlı ikilide sabit içeriği karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBagli::test_icerik_tutmazsa_gecmez",
+      "find": "            return ES if ozgun == hedef.icerik else FARKLI",
+      "replace": "            return ES",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_bagli_yazilabilir",
+      "desc": "yazılabilir bölümdeki içerik sabit sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBagli::test_yazilabilir_bolumdeki_icerik_hukumsuz",
+      "find": "if bi < 0 or self.ozgun.bolumler[bi].yazilabilir or self.ozgun.bolumler[bi].tur == \"sifir\":",
+      "replace": "if bi < 0 or self.ozgun.bolumler[bi].tur == \"sifir\":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_bagli_yuva",
+      "desc": "saplamanın bağlı olduğu ad karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBagli::test_ice_aktarilan_ad_saplamadan_eslenir",
+      "find": "            if yuva is not None:\n                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI\n            return BELIRSIZ",
+      "replace": "            if yuva is not None:\n                return ES\n            return BELIRSIZ",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_bagli_bilinmeyen",
+      "desc": "bağlı ikilide eşlenemeyen ad eş sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBagli::test_bilinmeyen_ad_hukumsuz",
+      "find": "                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI\n            return BELIRSIZ\n        if hedef.icerik is None or hedef.ic:",
+      "replace": "                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI\n            return ES\n        if hedef.icerik is None or hedef.ic:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_atlama_ofseti",
+      "desc": "atlama çizelgesi etiketinin işlev içi ofseti atılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestDerleyiciyle::test_atlama_cizelgesi_etiketi_eslenir",
+      "find": "return Hedef(ADLI_GENEL if genel else YEREL, ad, adres - bas, \"\" if genel else \"metin\")",
+      "replace": "return Hedef(ADLI_GENEL if genel else YEREL, ad, 0, \"\" if genel else \"metin\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_icerik_cikarma",
+      "desc": "hedef içeriği nesne dosyasından çıkarılmaz (boş içerik)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestDerleyiciyle::test_yalniz_hedefi_degisen_islev_gecmez",
+      "find": "        govde = bytearray(b.veri[bas:son])\n        if len(govde) != son - bas:\n            return None, (), True",
+      "replace": "        govde = bytearray(b.veri[bas:bas + 0])\n        if False:\n            return None, (), True",
+      "expect": "killed"
+    }
+  ]
+}
