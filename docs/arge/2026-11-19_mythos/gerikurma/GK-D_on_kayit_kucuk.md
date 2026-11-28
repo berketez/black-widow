@@ -38,3 +38,37 @@ S1 ya da S2 tutmazsa tam küme KURULMAZ: neden ayrılır (karşılaştırıcı /
 ## Bu ön kayıttan önce yapılan (ölçüm değil)
 
 - Betiklerin çalıştığı, küme dışı iki yapay C dosyasıyla (`GKD/duman_kaynak/`: 10 işlev; tohum 1) görüldü. tree'ye bu ön kayıttan önce karşılaştırıcı ya da küme betiği uygulanmadı; yalnız `Makefile`'ının bayrak satırları ve dosya listesi okundu.
+
+---
+
+# Tur 2 — yeni ön kayıt (2026-11-28 19:1x; ölçümden ÖNCE, ayrı commit)
+
+## Tur 1'in sonucu (yukarıdaki ön kayıt; silinmedi)
+
+- **S1 TUTMADI:** P(c) üstünde `bayt_eş` 499 / 500 `geçti`, 1 `hükümsüz` (ön kayıt `hükümsüz`'ü tutmama sayıyordu). `geçmedi` 0.
+- **S2 tuttu:** N1'de 90 mutantın kabul edileni 0 (`bayt_eş`, `komut_eş[K4]`, `komut_eş[K5]`, `komut_eş` ayrı ayrı 0).
+- **S3:** `komut_eş` yanlış ret — P(a) 692 / 1 000 (%69,2), P(b) 2 464 / 2 500 (%98,6), P(b) aynı düzey 492 / 500 (%98,4).
+- **S4 tuttu:** küme kurulumu 30,9 sn + ölçüm 39,8 sn.
+
+## Nedenin ayrılması
+
+Sınıf: **karşılaştırıcı** (derleme belirlenimsizliği ya da mutasyon ayıklaması değil). Tek çift: `tree.c` `_main`, `-O0`. İki derlemenin baytları aynı; `hükümsüz`'ün nedeni iki başvurunun (+0x494 `sayfa21`, +0x498 `sayfa_ici12`) hedefi: metin bölümündeki özel etiket `lJTI7_0` (switch'in atlama çizelgesi, işlevin kendi baytlarının içinde). Karşılaştırıcı metin bölümündeki özel etiketi "eşlenemez" sayıyordu.
+
+## Düzeltme (bu ön kayıttan önce commit'lendi)
+
+Metin bölümündeki özel etiket (atlama çizelgesi, işlev içi etiket) artık **(kapsayan işlevin adı, işlev başına göre ofset)** olarak eşlenir: çizelgenin baytları zaten işlevin baytlarıyla karşılaştırılıyor; hedefin eş olması için kapsayan işlevin adı ve ofset aynı olmalı. Kapsayan işlev bulunamazsa hedef yine `hükümsüz`. Aynı commit'te, ölçüme bakılmadan eklenenler: iş parçacığına özgü değişken başvuruları (`tlv_sayfa21`, `tlv_sayfa_ici12`; önce "desteklenmeyen tür" idi), içerik derinliği 3 → 4, hedef önbelleği. Kural listesi (K4, K5) ve mutasyon işleçleri değişmedi.
+
+## Girdi
+
+Tur 1'in kümesi olduğu gibi: `…/GKD/kucuk/tree/kume.json` (sha256 `de820eec0a09ccf89d7ce3933a098061fee53b985d9240b49806349fe8edc46c`; 100 işlev, N1 90 mutant, N2 57 çift). Küme yeniden kurulmaz (küme betiği değişmedi; aynı tohum aynı kümeyi verir). Çıktı `…/GKD/kucuk/olcum_tur2.json`.
+
+## Beklentiler (tur 1 ile aynı; eşik değişmedi)
+
+- **S1:** P(c) üstünde `bayt_eş` 500 / 500 `geçti`.
+- **S2:** N1 üstünde dört kural bileşiminin her birinde kabul 0.
+- **S3:** P(a), P(b) yanlış ret oranı yazılır (tur 1'deki sayıların aynısı beklenir: düzeltme yalnız `hükümsüz` hükmünü etkiler).
+- **S4:** ≤ 15 dk.
+
+## Karar kuralı
+
+S1 ya da S2 yine tutmazsa tam küme kurulmaz; dönülür (A-42: iki tur).
