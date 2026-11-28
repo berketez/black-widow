@@ -73,11 +73,19 @@ class Goruntuler:
                 self._nesne[y] = kk.Nesne.oku(yol)
             komutlar = None
             if metinli:
-                if y not in self._metin:
-                    self._metin[y] = kk.objdump_coz(yol, self._nesne[y])
-                komutlar = self._metin[y]
+                # yalnız işlevin adres aralığı çözülür (büyük nesne dosyalarında süre)
+                sinir = self._nesne[y].islev_sinirlari().get(islev)
+                komutlar = kk.objdump_coz(yol, self._nesne[y], sinir[1:] if sinir else None)
             self._goruntu[anahtar] = self._nesne[y].islev(islev, komutlar)
         return self._goruntu[anahtar]
+
+    def unut(self, dizin: Path) -> None:
+        """Bir dizinin (mutantın) nesnelerini önbellekten çıkarır."""
+        onek = str(dizin)
+        for y in [y for y in self._nesne if y.startswith(onek)]:
+            del self._nesne[y]
+        for anahtar in [a for a in self._goruntu if a[0].startswith(onek)]:
+            del self._goruntu[anahtar]
 
     def bosalt(self) -> None:
         self._nesne.clear()
@@ -94,6 +102,10 @@ def hukumler(g: Goruntuler, yol_a: Path, ad_a: str, yol_b: Path, ad_b: str) -> d
     taban = kk.bayt_es(a, b)
     sonuc = {k: taban for k in KURAL_BILESIMLERI}
     if taban.hukum == kk.GECMEDI and taban.neden == "bayt farklı":
+        if kk.cagri_iceriyor(a) or kk.cagri_iceriyor(b):
+            # K4 / K5 çağrı içeren işlevde uygulanmaz: komut metnini çözmeye gerek yok
+            h = kk.Hukum(kk.GECMEDI, "bayt farklı; çağrı içeren işlevde yazmaç kuralı uygulanmaz")
+            return {k: (taban if kural is None else h) for k, kural in KURAL_BILESIMLERI.items()}
         a, b = g.al(yol_a, ad_a, True), g.al(yol_b, ad_b, True)
         for k, kural in KURAL_BILESIMLERI.items():
             if kural is not None:
@@ -192,6 +204,7 @@ def cift(a: argparse.Namespace) -> None:
                 yerel["N1"][k].ekle(f"{dosya}:{ad}", ozet)
                 toplam["N1"][k].ekle(f"{program}:{dosya}:{ad}", ozet)
                 n1_islec[m["islec"]][f"{k}:{ozet.hukum}"] += 1
+            g.unut(dizin / "mut" / m["kimlik"])
         for c in kume["n2"]:
             hucre = collections.defaultdict(list)
             for p in DERLEME_PROFILLERI:

@@ -411,6 +411,23 @@ class TestBagli:
         ikili, ozgun = self._ozgun()
         assert kk.komut_es_bagli(self._aday(), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECTI
 
+    def test_paylasilan_adrp_farkli_ekli_basvurular(self):
+        # adrp x8, sayfa; ldr w0, [x8, #0x10]; ldr w1, [x8, #0x14]; ret — tek adrp, iki ofset
+        sozcukler = [0xF0000008, 0xB9401100, 0xB9401501, RET]
+        metin = b"".join(struct.pack("<I", w) for w in sozcukler)
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", self.TABAN, 16, "metin", False, metin),
+                              kk.Bolum("__DATA,__data", 0x100004000, 0x20, "veri", True, bytes(0x20))])
+        ozgun = ikili.bagli_goruntu(self.TABAN, 16)
+
+        def aday(ikinci_ek):
+            return goruntu([ADRP_X8, 0xB9400100, 0xB9400101, RET],
+                           [kk.Basvuru(0, kk.SAYFA21, genel("_DAT_100004010")),
+                            kk.Basvuru(4, kk.SAYFA_ICI12, genel("_DAT_100004010")),
+                            kk.Basvuru(8, kk.SAYFA_ICI12, genel("_DAT_100004010", ikinci_ek))])
+        cozucu = kk.BagliCozucu(ikili)
+        assert kk.bayt_es_bagli(aday(4), ozgun, cozucu).hukum == kk.GECTI
+        assert kk.bayt_es_bagli(aday(8), ozgun, cozucu).hukum == kk.GECMEDI
+
     def test_komut_es_bagli_yaprakta_yeniden_adlandirma(self):
         sozcukler = [ADD_X10, MOV_X0_X10, RET]
         metin = b"".join(struct.pack("<I", w) for w in sozcukler)

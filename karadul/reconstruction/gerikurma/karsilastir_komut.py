@@ -572,8 +572,13 @@ def objdump_metni_ayristir(cikti: str, nesne: Nesne | None = None) -> dict[int, 
     return sonuc
 
 
-def objdump_coz(yol: str | Path, nesne: Nesne | None = None) -> dict[int, str]:
-    s = subprocess.run([OBJDUMP, "-d", str(yol)], stdin=subprocess.DEVNULL, capture_output=True,
+def objdump_coz(yol: str | Path, nesne: Nesne | None = None,
+                aralik: tuple[int, int] | None = None) -> dict[int, str]:
+    """Durağan çözme. ``aralik`` (başlangıç, bitiş adresi) verilirse yalnız o aralık (Mach-O)."""
+    komut = [OBJDUMP, "-d"]
+    if aralik is not None and (nesne is None or nesne.bicim == "macho"):
+        komut += [f"--start-address={aralik[0]:#x}", f"--stop-address={aralik[1]:#x}"]
+    s = subprocess.run([*komut, str(yol)], stdin=subprocess.DEVNULL, capture_output=True,
                        text=True, errors="replace", check=False)
     return objdump_metni_ayristir(s.stdout, nesne)
 
@@ -910,6 +915,8 @@ def _sayfa_ici(w: int) -> int | None:
 
 def _bagli_hedefler(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCozucu) -> tuple[str, str]:
     sayfalar: dict[tuple, int] = {}
+    # aynı simgenin başka ekli (ofsetli) sayfa içi başvurusu aynı adrp'yi paylaşabilir
+    ad_sayfalari: dict[tuple, set[int]] = {}
     for r in aday.basvurular:
         if r.tur in (SAYFA21, GOT_SAYFA21) and r.ofset + 4 <= len(ozgun.baytlar):
             w = int.from_bytes(ozgun.baytlar[r.ofset:r.ofset + 4], "little")
@@ -919,6 +926,8 @@ def _bagli_hedefler(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCo
             anahtar = (r.tur == GOT_SAYFA21, r.hedef)
             if sayfalar.setdefault(anahtar, s) != s:
                 return BELIRSIZ, f"aynı hedef iki ayrı sayfada (+{r.ofset:#x})"
+            if r.hedef.ad:
+                ad_sayfalari.setdefault((anahtar[0], r.hedef.sinif, r.hedef.ad), set()).add(s)
     belirsiz = ""
     for r in aday.basvurular:
         if r.ofset + 4 > len(ozgun.baytlar):
@@ -936,6 +945,10 @@ def _bagli_hedefler(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCo
         elif r.tur in (SAYFA_ICI12, GOT_SAYFA_ICI12):
             got = r.tur == GOT_SAYFA_ICI12
             s = sayfalar.get((got, r.hedef))
+            if s is None and r.hedef.ad:
+                ortak = ad_sayfalari.get((got, r.hedef.sinif, r.hedef.ad), set())
+                if len(ortak) == 1:
+                    s = next(iter(ortak))
             ic = _sayfa_ici(w)
             if s is None or ic is None:
                 belirsiz = belirsiz or f"sayfa çifti kurulamadı (+{r.ofset:#x})"
@@ -951,7 +964,9 @@ def _bagli_hedefler(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCo
             belirsiz = belirsiz or f"hedef eşlenemedi (+{r.ofset:#x})"
     # sayfa başvurusu olup sayfa içi eşi olmayan hedef denetlenmemiş kalır
     for (got, hedef), _ in sayfalar.items():
-        if not any(r.hedef == hedef and r.tur in (SAYFA_ICI12, GOT_SAYFA_ICI12) for r in aday.basvurular):
+        if not any(r.tur in (SAYFA_ICI12, GOT_SAYFA_ICI12)
+                   and (r.hedef == hedef or (hedef.ad and (r.hedef.sinif, r.hedef.ad) == (hedef.sinif, hedef.ad)))
+                   for r in aday.basvurular):
             belirsiz = belirsiz or "sayfa başvurusunun sayfa içi eşi yok"
     return (BELIRSIZ, belirsiz) if belirsiz else (ES, "")
 
