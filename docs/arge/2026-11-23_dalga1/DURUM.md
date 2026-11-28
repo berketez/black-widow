@@ -396,6 +396,14 @@ Berke (12:3x): "biz devam edelim kaldığımız yerden, aynı anda 3 ajan gönde
 
 | Paket | Ajan | Model | Durum | Not |
 |---|---|---|---|---|
-| GKB | — | Opus | gönderiliyor | sert son 15:30 |
-| GKA | — | Opus | gönderiliyor | sert son 15:30 |
-| GKC | — | Opus | gönderiliyor | sert son 15:30 |
+| GKB | ad7db682edfac6d3f | Opus | çalışıyor (12:34 gönderildi) | sert son 15:30 |
+| GKA | a7ca15b7c981d156c | Opus | çalışıyor (12:34 gönderildi) | sert son 15:30 |
+| GKC | aa0d2c60650ad04b0 | Opus | çalışıyor (12:34 gönderildi) | sert son 15:30 |
+| GKD | — | Mythos | metni hazır (`gonderim/GKD.md`); GK-C main'e girince | A-42: küçük sınamayla başlar (tree, 100 işlev) |
+| CAA | — | Opus | metni hazır (`gonderim/CAA.md`); yer açılınca | yalnız yeni dosya, zincir beklemez |
+
+- 12:34 üç ajan gönderildi; bekçi kuruldu (`bekci_d0.py`, Monitor; 30 dk'da bir yeniden).
+- **GK-0 ve ÇA-0 belgeleri baştan sona okundu; ikisi de kabul edildi (A-43, A-44).** GK-0'a dört çekince: Ç-1 (`komut_eş` yapım gereği yanlış kabulsüz sayılmaz; normalleştirme kuralları sınırlandı), Ç-2 (K2'nin çağrı modeli çağrının bellek etkisini taşımıyor: kör nokta; GK-E'de çağrı sonrası bellek yenilenir), Ç-3 (N1'deki eşdeğer mutantlar K-3 eşiğini doğru denetleyici için bile aşabilir), Ç-4 (bayat `compile_commands.json` `directory` alanı ÇA-D'ye). Berke'ye sorulan kararlar: GK K-2 (cevap gelmeden GK-E gönderilmez), K-3, K-5, K-7, K-8; ÇA K-2 (öneriyle yürür).
+- **Kaynak taraması, ilk tur** (`gerikurma/KAYNAK_TARAMASI.md`): dört yakın akraba okundu (PCodeTrans, D-Helix, Echo, DecGPT). Hattın parçaları tek tek yazında var; okunan dördünde birlikte görülmeyen üç şey "aday fark" diye yazıldı (iddia değil). **Tasarımı değiştiren bulgu B-4:** bayt eşitliğiyle ayıklama C'de eşdeğer mutantların yaklaşık üçte birini yakalıyor (iki yayın, özet düzeyi) → K-3 eşiğinin K2 için ölçüm zemini GK-E'den önce yeniden tanımlanmalı. K1 etkilenmez.
+- Yeni gönderim metinleri: `gonderim/CAA.md` (ÇA-A), `gonderim/GKD.md` (GK-D; Mythos).
+- Ürün ağacı `~/karadul_olcum/urun-e33c0a02` açıldı (altı bağ); S8 tabanı `ANA/s8_taban_e33c0a02/` 12:35'te başladı.
