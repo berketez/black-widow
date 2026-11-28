@@ -556,6 +556,9 @@ _BOLUM_SATIRI = re.compile(r"^Disassembly of section (\S+?):?$")
 def objdump_metni_ayristir(cikti: str, nesne: Nesne | None = None) -> dict[int, str]:
     """objdump ``-d`` çıktısı → adres → ham komut metni (yalnız 4 baytlık sözcükler).
 
+    Ham metin ``<komutun basılan adresi>:<sözcük>\\t<metin>`` biçimindedir: adres,
+    çıplak adres işlenenlerini (dal hedefi) komuta göre bağıl yazmak için saklanır.
+
     ELF nesne dosyasında bölümler aynı adresten başlar: ``nesne`` verilirse
     adresler okuyucunun bölüm tabanına taşınır.
     """
@@ -564,7 +567,7 @@ def objdump_metni_ayristir(cikti: str, nesne: Nesne | None = None) -> dict[int, 
     for satir in cikti.splitlines():
         m = _SATIR.match(satir)
         if m:
-            sonuc[taban + int(m.group(1), 16)] = m.group(2) + "\t" + m.group(3)
+            sonuc[taban + int(m.group(1), 16)] = m.group(1) + ":" + m.group(2) + "\t" + m.group(3)
             continue
         m = _BOLUM_SATIRI.match(satir.strip())
         if m and nesne is not None and nesne.bicim == "elf" and not nesne.bagli:
@@ -670,29 +673,47 @@ def bayt_es(a: IslevGoruntusu, b: IslevGoruntusu) -> Hukum:
         return Hukum(HUKUMSUZ, "desteklenmeyen başvuru türü")
     if durum == BELIRSIZ:
         return Hukum(HUKUMSUZ, neden)
+    if _soguk_parca(a) or _soguk_parca(b):
+        return Hukum(HUKUMSUZ, _SOGUK_PARCA)
+    if disari_dal(a) or disari_dal(b):
+        return Hukum(HUKUMSUZ, _DISARI_DAL)
     return Hukum(GECTI, "bayt eşit")
 
 
 # -- komut_eş
 _YAZMAC = re.compile(r"(?<![\w.#])([xwvbhsdq])(\d{1,2})\b")
 _ADRES = re.compile(r"(?<![\w#.\-])0x[0-9a-f]+\b")
-_HAM_ONEK = re.compile(r"^[0-9a-f]{8}\t")
+_HAM_ONEK = re.compile(r"^(?:([0-9a-f]+):)?[0-9a-f]{8}\t")
 _ACIKLAMA = re.compile(r"<[^>]*>")
 
 
-def komut_ayristir(ham: str, islev_basi: int = 0) -> tuple[str, list[tuple[str, int]]]:
+def komut_ayristir(ham: str, basvurulu: bool = False) -> tuple[str, list[tuple[str, int]]]:
     """Ham objdump metni → (iskelet, yazmaçlar). İskelette yazmaç numarası yoktur.
 
-    Yer bağımlı çıplak adresler (dal hedefi) iskeletten çıkarılır: onların
-    eşitliğini kodlama denetimi verir.
+    Çıplak adres işlenenleri (dal, ``adr``, değişmez yükleme hedefi) komutun kendi
+    adresine göre bağıl yazılır: kodlamadaki değer budur ve iskelette KALIR (dal
+    ofsetinin bitleri yazmaç alanlarıyla çakışır; yalnız kodlama denetimine
+    bırakılamaz). Başvuru kaydı taşıyan komutta (``basvurulu``) adres işleneni
+    anlamsızdır, hedefi başvuru eşlemesi denetler: ``@B``. Komutun adresi
+    bilinmiyorsa adres olduğu gibi kalır (iki ayrı adres eşit sayılmaz).
     """
-    metin = _HAM_ONEK.sub("", ham)
+    onek = _HAM_ONEK.match(ham)
+    pc = int(onek.group(1), 16) if onek and onek.group(1) else None
+    metin = ham[onek.end():] if onek else ham
     metin = metin.split(";")[0]
     metin = _ACIKLAMA.sub("", metin)
     parcalar = metin.split(None, 1)
     ad = parcalar[0] if parcalar else ""
     islenen = parcalar[1] if len(parcalar) > 1 else ""
-    islenen = _ADRES.sub("@", islenen)
+
+    def bagil(m: re.Match[str]) -> str:
+        if basvurulu:
+            return "@B"
+        if pc is None:
+            return m.group(0)
+        return f"@{int(m.group(0), 16) - pc:+#x}"
+
+    islenen = _ADRES.sub(bagil, islenen)
     yazmaclar: list[tuple[str, int]] = []
 
     def yerine(m: re.Match[str]) -> str:
@@ -716,6 +737,44 @@ def cagri_iceriyor(g: IslevGoruntusu) -> bool:
         if (w & 0xFFE0001F) == 0xD4000001:           # svc
             return True
     return False
+
+
+def disari_dal(g: IslevGoruntusu) -> bool:
+    """Başvuru kaydı taşımayan doğrudan dal / çağrı işlevin bayt aralığının dışına çıkıyor mu.
+
+    Böyle bir dalın hedefi (aynı bölümdeki başka işlev, işlevin başka yere konmuş
+    parçası) bayt eşitliğiyle denetlenemez: hüküm ``hükümsüz`` olur.
+    """
+    basvurulu = {r.ofset for r in g.basvurular}
+    n = len(g.baytlar)
+    for i in range(0, n - 3, 4):
+        if i in basvurulu:
+            continue
+        w = int.from_bytes(g.baytlar[i:i + 4], "little")
+        if (w & 0x7C000000) == 0x14000000:                                       # b / bl
+            imm = w & 0x03FFFFFF
+            imm -= (imm & 0x02000000) << 1
+        elif (w & 0xFF000000) == 0x54000000 or (w & 0x7E000000) == 0x34000000:   # b.koşul / cbz / cbnz
+            imm = (w >> 5) & 0x7FFFF
+            imm -= (imm & 0x40000) << 1
+        elif (w & 0x7E000000) == 0x36000000:                                     # tbz / tbnz
+            imm = (w >> 5) & 0x3FFF
+            imm -= (imm & 0x2000) << 1
+        else:
+            continue
+        if not 0 <= i + 4 * imm < n:
+            return True
+    return False
+
+
+_DISARI_DAL = "işlev dışına başvurusuz dal: hedef karşılaştırılamaz"
+_SOGUK_PARCA = "işlevin ayrılmış (soğuk) parçası karşılaştırılmadı"
+
+
+def _soguk_parca(g: IslevGoruntusu) -> bool:
+    """İşlev kendi ayrılmış parçasına (``<ad>.cold…``) dallanıyor mu: o parça ayrıca karşılaştırılmaz."""
+    onek = g.ad + ".cold"
+    return any(r.hedef.ad.startswith(onek) for r in g.basvurular)
 
 
 def _aile(harf: str) -> str:
@@ -742,6 +801,7 @@ def komut_es(a: IslevGoruntusu, b: IslevGoruntusu, kurallar: Iterable[str] = TUM
         return Hukum(GECMEDI, "bayt farklı; çağrı içeren işlevde yazmaç kuralı uygulanmaz")
     ma, da = _maskeli(a, a.basvurular)
     mb, db = _maskeli(b, b.basvurular)
+    basvurulu = {r.ofset for r in a.basvurular}
     ileri: dict[tuple[str, int], int] = {}
     geri: dict[tuple[str, int], int] = {}
     kullanilan: set[str] = set()
@@ -753,8 +813,8 @@ def komut_es(a: IslevGoruntusu, b: IslevGoruntusu, kurallar: Iterable[str] = TUM
             if wa != wb:
                 return Hukum(GECMEDI, f"bayt farklı (+{4 * i:#x}; çözülmemiş sözcük)")
             continue
-        ia, ya = komut_ayristir(ta)
-        ib, yb = komut_ayristir(tb)
+        ia, ya = komut_ayristir(ta, 4 * i in basvurulu)
+        ib, yb = komut_ayristir(tb, 4 * i in basvurulu)
         if ia != ib or len(ya) != len(yb):
             return Hukum(GECMEDI, f"komut farklı (+{4 * i:#x})")
         eslenen: list[tuple[int, int]] = []
@@ -789,6 +849,10 @@ def komut_es(a: IslevGoruntusu, b: IslevGoruntusu, kurallar: Iterable[str] = TUM
         return Hukum(HUKUMSUZ, "desteklenmeyen başvuru türü")
     if durum == BELIRSIZ:
         return Hukum(HUKUMSUZ, neden)
+    if _soguk_parca(a) or _soguk_parca(b):
+        return Hukum(HUKUMSUZ, _SOGUK_PARCA)
+    if disari_dal(a) or disari_dal(b):
+        return Hukum(HUKUMSUZ, _DISARI_DAL)
     if not kullanilan:
         # bayt farkı vardı ama hiçbir yazmaç yeniden adlandırılmadı: kodlama denetimi
         # bunu zaten reddeder; buraya düşmek uygulama hatasıdır.
@@ -993,6 +1057,10 @@ def bayt_es_bagli(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCozu
         return Hukum(HUKUMSUZ, "desteklenmeyen başvuru türü")
     if durum == BELIRSIZ:
         return Hukum(HUKUMSUZ, neden)
+    if _soguk_parca(aday):
+        return Hukum(HUKUMSUZ, _SOGUK_PARCA)
+    if disari_dal(aday):
+        return Hukum(HUKUMSUZ, _DISARI_DAL)
     return Hukum(GECTI, "bayt eşit")
 
 
@@ -1023,5 +1091,5 @@ __all__ = [
     "GECTI", "GECMEDI", "HUKUMSUZ", "DERLEME_PROFILLERI", "TANIMSIZ_DAVRANIS_BAYRAKLARI", "KURAL_TAMSAYI", "KURAL_VEKTOR", "TUM_KURALLAR",
     "Hedef", "Basvuru", "IslevGoruntusu", "Hukum", "Nesne", "BagliCozucu", "BicimHatasi",
     "bayt_es", "komut_es", "bayt_es_bagli", "komut_es_bagli", "hedef_karsilastir",
-    "komut_ayristir", "cagri_iceriyor", "objdump_coz", "objdump_metni_ayristir", "addan_adres",
+    "komut_ayristir", "cagri_iceriyor", "disari_dal", "objdump_coz", "objdump_metni_ayristir", "addan_adres",
 ]

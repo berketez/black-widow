@@ -69,8 +69,26 @@
       "desc": "desteklenmeyen başvuru türü geçti sayılır",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBaytEs::test_desteklenmeyen_basvuru_hukumsuz",
-      "find": "    if da or db:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    return Hukum(GECTI, \"bayt eşit\")",
-      "replace": "    if da and db and False:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    return Hukum(GECTI, \"bayt eşit\")",
+      "find": "    if da or db:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    if _soguk_parca(a) or _soguk_parca(b):\n        return Hukum(HUKUMSUZ, _SOGUK_PARCA)\n    if disari_dal(a) or disari_dal(b):\n        return Hukum(HUKUMSUZ, _DISARI_DAL)\n    return Hukum(GECTI, \"bayt eşit\")",
+      "replace": "    if da and db and False:\n        return Hukum(HUKUMSUZ, \"desteklenmeyen başvuru türü\")\n    if durum == BELIRSIZ:\n        return Hukum(HUKUMSUZ, neden)\n    if _soguk_parca(a) or _soguk_parca(b):\n        return Hukum(HUKUMSUZ, _SOGUK_PARCA)\n    if disari_dal(a) or disari_dal(b):\n        return Hukum(HUKUMSUZ, _DISARI_DAL)\n    return Hukum(GECTI, \"bayt eşit\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_disari_dal",
+      "desc": "işlev dışına başvurusuz dal denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_isleve_disari_basvurusuz_dal_hukumsuz",
+      "find": "        if not 0 <= i + 4 * imm < n:",
+      "replace": "        if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_soguk_parca",
+      "desc": "işlevin ayrılmış (soğuk) parçası denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ayrilmis_soguk_parca_hukumsuz",
+      "find": "    return any(r.hedef.ad.startswith(onek) for r in g.basvurular)",
+      "replace": "    return False",
       "expect": "killed"
     },
     {
@@ -224,6 +242,15 @@
       "test": "tests/test_gk_d_k1.py::TestBagli::test_bilinmeyen_ad_hukumsuz",
       "find": "                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ\n        if hedef.icerik is None or hedef.ic:",
       "replace": "                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return ES\n        if hedef.icerik is None or hedef.ic:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd_dal_hedefi",
+      "desc": "dal hedefi iskeletten çıkarılır (yalnız kodlama denetimine kalır)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestYardimcilar::test_dal_ofseti_yazmac_alanina_denk_gelse_de_gecmez",
+      "find": "        return f\"@{int(m.group(0), 16) - pc:+#x}\"",
+      "replace": "        return \"@\"",
       "expect": "killed"
     },
     {

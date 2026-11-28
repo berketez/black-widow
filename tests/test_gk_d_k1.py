@@ -67,7 +67,9 @@ def goruntu(sozcukler, basvurular=(), metinler=None, ad="_f", adres=0):
     bayt = b"".join(struct.pack("<I", w) for w in sozcukler)
     if metinler is None:
         metinler = [METIN.get(w) for w in sozcukler]
-    komutlar = tuple(None if m is None else f"{w:08x}\t{m}" for w, m in zip(sozcukler, metinler))
+    # objdump_metni_ayristir'ın biçimi: "<komutun adresi>:<sözcük>\t<metin>"
+    komutlar = tuple(None if m is None else f"{adres + 4 * i:x}:{w:08x}\t{m}"
+                     for i, (w, m) in enumerate(zip(sozcukler, metinler)))
     return kk.IslevGoruntusu(ad, bayt, tuple(basvurular), komutlar, adres)
 
 
@@ -191,6 +193,29 @@ class TestBaytEs:
         b = goruntu([BL, RET], [kk.Basvuru(0, kk.DAL26, kk.Hedef(kk.YEREL, "_g", 0, "metin"))])
         assert kk.bayt_es(a, b).hukum == kk.GECMEDI
 
+    def test_isleve_disari_basvurusuz_dal_hukumsuz(self):
+        # b +0x40 (işlev 8 bayt): hedef işlevin dışında ve başvuru kaydı yok → karşılaştırılamaz
+        disari = goruntu([B | 0x10, RET])
+        assert kk.disari_dal(disari)
+        assert kk.bayt_es(disari, disari).hukum == kk.HUKUMSUZ
+        iceri = goruntu([B | 1, RET])
+        assert not kk.disari_dal(iceri) and kk.bayt_es(iceri, iceri).hukum == kk.GECTI
+        # aynı dal başvuru kaydı taşıyorsa hedefi eşlemeyle denetlenir
+        kayitli = goruntu([B | 0x10, RET], [kk.Basvuru(0, kk.DAL26, genel("_g"))])
+        assert not kk.disari_dal(kayitli) and kk.bayt_es(kayitli, kayitli).hukum == kk.GECTI
+        # koşullu dal ve geriye dal
+        assert kk.disari_dal(goruntu([0x54000400, RET]))            # b.eq +0x80
+        assert kk.disari_dal(goruntu([RET, 0x17FFFFF0]))            # b -0x40
+        assert kk.disari_dal(goruntu([0x36000409, RET]))            # tbz w9, #0, +0x80
+        assert not kk.disari_dal(goruntu([0xB4000029, RET]))        # cbz x9, +4
+
+    def test_ayrilmis_soguk_parca_hukumsuz(self):
+        def dallanan(hedef_adi):
+            return goruntu([B, RET], [kk.Basvuru(0, kk.DAL26, kk.Hedef(kk.YEREL, hedef_adi, 0, "metin"))])
+        assert kk.bayt_es(dallanan("_f.cold.1"), dallanan("_f.cold.1")).hukum == kk.HUKUMSUZ
+        assert kk.bayt_es(dallanan("_g"), dallanan("_g")).hukum == kk.GECTI
+        assert kk.bayt_es(dallanan("_f.cold.1"), dallanan("_g")).hukum == kk.GECMEDI
+
     def test_hukumsuz_gecti_degildir(self):
         assert not kk.Hukum(kk.HUKUMSUZ, "x").gecti
         assert not kk.Hukum(kk.GECMEDI, "x").gecti
@@ -291,8 +316,30 @@ class TestYardimcilar:
         iskelet, y = kk.komut_ayristir("b940012a\tldr\tw10, [x9, #0x1b]")
         assert y == [("w", 10), ("x", 9)] and "#0x1b" in iskelet and "10" not in iskelet
 
-    def test_komut_ayristir_dal_hedefi_cikarilir(self):
-        assert kk.komut_ayristir("5400018b\tb.lt\t0x68 <_f+0x48>") == ("b.lt @", [])
+    def test_komut_ayristir_dal_hedefi_komuta_gore_bagil(self):
+        # kodlamadaki değer hedef − komutun adresidir; işlevin nesne içindeki yeri önemsiz
+        assert kk.komut_ayristir("38:5400018b\tb.lt\t0x68 <_f+0x48>") == ("b.lt @+0x30", [])
+        assert kk.komut_ayristir("138:5400018b\tb.lt\t0x168 <_g+0x48>") == ("b.lt @+0x30", [])
+        assert kk.komut_ayristir("70:54fffc61\tb.ne\t0x4c <_f+0x2c>") == ("b.ne @-0x24", [])
+        # başvuru kaydı taşıyan komutta adres işleneni anlamsız: hedefi başvuru eşlemesi denetler
+        assert kk.komut_ayristir("3c:9000000a\tadrp\tx10, 0x0 <ltmp0>", True) == ("adrp x%, @B", [("x", 10)])
+        # komutun adresi bilinmiyorsa adres olduğu gibi kalır (iki farklı adres eşit sayılmaz)
+        assert kk.komut_ayristir("5400018b\tb.lt\t0x68 <_f+0x48>") == ("b.lt 0x68", [])
+
+    def test_dal_ofseti_yazmac_alanina_denk_gelse_de_gecmez(self):
+        # cbz x9, +0x24 ↔ cbz x10, +0x28: dal ofsetinin düşük 5 biti (9 ↔ 10) yazmaç eşlemesiyle
+        # aynı; kodlama denetimi tek başına ayıramaz. Dal hedefi iskelette kalmalı.
+        kuyruk, kuyruk_metni = [RET] * 9, ["ret"] * 9          # dal hedefleri işlevin içinde kalsın
+        a = goruntu([0xB4000129, ADD_X9, *kuyruk], metinler=["cbz\tx9, 0x24 <_f+0x24>", METIN[ADD_X9], *kuyruk_metni])
+        b = goruntu([0xB400014A, ADD_X10, *kuyruk],
+                    metinler=["cbz\tx10, 0x28 <_f+0x28>", METIN[ADD_X10], *kuyruk_metni])
+        assert not kk.disari_dal(a) and not kk.disari_dal(b)
+        assert kk.komut_es(a, b).hukum == kk.GECMEDI
+        # aynı hedef, yalnız yazmaç farklı: geçer (işlevin nesnedeki adresi farklı olsa da)
+        c = goruntu([0xB400012A, ADD_X10, *kuyruk],
+                    metinler=["cbz\tx10, 0x124 <_g+0x24>", METIN[ADD_X10], *kuyruk_metni], adres=0x100)
+        h = kk.komut_es(a, c)
+        assert h.hukum == kk.GECTI and h.kural == (kk.KURAL_TAMSAYI,)
 
     def test_komut_ayristir_negatif_anlik_korunur(self):
         iskelet, y = kk.komut_ayristir("mov\tx9, #-0x24             ; =-36")
@@ -321,7 +368,8 @@ class TestYardimcilar:
         cikti = ("\nt.o:\tfile format mach-o arm64\n\nDisassembly of section __TEXT,__text:\n\n"
                  "0000000000000000 <ltmp0>:\n       0: d10083ff     \tsub\tsp, sp, #0x20\n"
                  "       4: 94000000     \tbl\t0x4 <ltmp0+0x4>\n       8: 1c 00\t.short\t0x001c\n")
-        assert kk.objdump_metni_ayristir(cikti) == {0: "d10083ff\tsub\tsp, sp, #0x20", 4: "94000000\tbl\t0x4 <ltmp0+0x4>"}
+        assert kk.objdump_metni_ayristir(cikti) == {0: "0:d10083ff\tsub\tsp, sp, #0x20",
+                                                    4: "4:94000000\tbl\t0x4 <ltmp0+0x4>"}
 
     def test_wilson(self):
         assert k1_olc.wilson(0, 0) == (0.0, 1.0)
@@ -432,7 +480,8 @@ class TestBagli:
         sozcukler = [ADD_X10, MOV_X0_X10, RET]
         metin = b"".join(struct.pack("<I", w) for w in sozcukler)
         ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", self.TABAN, 12, "metin", False, metin)])
-        komutlar = {self.TABAN + 4 * i: f"{w:08x}\t{METIN[w]}" for i, w in enumerate(sozcukler)}
+        komutlar = {self.TABAN + 4 * i: f"{self.TABAN + 4 * i:x}:{w:08x}\t{METIN[w]}"
+                    for i, w in enumerate(sozcukler)}
         ozgun = ikili.bagli_goruntu(self.TABAN, 12, komutlar)
         aday = goruntu([ADD_X9, MOV_X0_X9, RET])
         cozucu = kk.BagliCozucu(ikili)
@@ -562,7 +611,10 @@ class TestDerleyiciyle:
         g = self._derle(tmp_path, "a", KAYNAK).islevler()["_tablolu"]
         assert len(g.komutlar) == len(g.baytlar) // 4
         for i, ham in enumerate(g.komutlar):
-            assert ham is not None and int(ham[:8], 16) == int.from_bytes(g.baytlar[4 * i:4 * i + 4], "little")
+            assert ham is not None
+            adres, _, kalan = ham.partition(":")
+            assert int(adres, 16) == g.adres + 4 * i
+            assert int(kalan[:8], 16) == int.from_bytes(g.baytlar[4 * i:4 * i + 4], "little")
 
     def test_elf_nesnesi(self, tmp_path):
         govde = "extern int dis(int, const char *);\nint f(int t) { return dis(t, \"merhaba\"); }\nint g(int a) { return a + 1; }\n"
