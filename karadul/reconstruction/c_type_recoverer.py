@@ -1163,6 +1163,733 @@ STRUCT_CANDIDATES_FILENAME = "types_candidates.txt"
 
 
 # ---------------------------------------------------------------------------
+# GK-B: derlenir ``types.h`` metni (enum sabit adları, Ghidra tip gösterimleri)
+# ---------------------------------------------------------------------------
+# Ölçüm (docs/arge/2026-11-19_mythos/gerikurma/GERI_KURMA_TASARIM.md §1.2, §1.4): üretilen
+# ``types.h`` tek başına 159–2 559 hata veriyordu; her ``.c`` dosyası onu içerdiği için hiçbir
+# dosya derlenmiyordu. Hataların kaynağı üreticiydi, bilgi eksikliği değil: enum sabitleri
+# enumlar arası çakışıyor (``VAL_0``) ya da geçersiz (``VAL_-3``); yapı üyelerinde Ghidra'nın
+# tip gösterimi kalıyordu (kategori yolu ``/wchar.h/_union_27``, typedef gösterimi
+# ``typedef __off_t long``, bit alanı ``dword:8(storage:1,bitOffset:0)``, işaretçi boyutu
+# ``char *64``, adsız alan ``(unnamed)``). Buradaki işlevler bilgi UYDURMAZ: tanımı Ghidra'nın
+# tip dökümünde (``static/ghidra_types.json``) olmayan tip ``int`` ile doldurulmaz; üyenin
+# dökümdeki boyutu ``undefinedN`` ile (Ghidra: "N bayt, türü bilinmiyor") korunur ve tip adı
+# "tanımsız tip" yorumuyla yazılır. Enum sabitinin değeri korunur.
+
+_C_IDENTIFIER_FULL = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_C_NON_IDENTIFIER_CHAR = re.compile(r"[^A-Za-z0-9_]")
+# C11 anahtar sözcükleri + types.h'nin makro olarak tanımladığı ``bool``/``true``/``false``.
+_C_RESERVED_WORDS = frozenset("""
+    auto break case char const continue default do double else enum extern float for goto
+    if inline int long register restrict return short signed sizeof static struct switch
+    typedef union unsigned void volatile while _Alignas _Alignof _Atomic _Bool _Complex
+    _Generic _Imaginary _Noreturn _Static_assert _Thread_local bool true false
+""".split())
+# Yalnız bu sözcüklerden oluşan taban tip C'nin kendi tipidir (``unsigned int``, ``long long``).
+_C_SCALAR_WORDS = frozenset(
+    "void char short int long float double signed unsigned _Bool const volatile".split())
+# Ghidra'nın işaretçi yerleşik tipleri (hedefin işaretçi boyutunda; 64 bitlik çıktılar).
+_GHIDRA_POINTER_WORDS = frozenset({"pointer", "pointer64"})
+# Ghidra ``string``: sabit uzunluklu karakter dizisi; uzunluk alanın dökümdeki boyutudur.
+_GHIDRA_STRING_WORDS = frozenset({"string"})
+# Ghidra'nın bazı Mach-O tiplerinde gösterimin başına eklediği sınıf adı.
+_GHIDRA_DATATYPE_PREFIX = re.compile(r"[A-Za-z_][A-Za-z0-9_]*DataType: ")
+_GHIDRA_BITFIELD = re.compile(r"(?P<base>[^:]+):(?P<bits>[0-9]+)\(storage:[0-9]+,bitOffset:[0-9]+\)")
+_GHIDRA_ARRAY_SUFFIX = re.compile(r"\[([0-9]+)\]\Z")
+_GHIDRA_POINTER_SUFFIX = re.compile(r"\*[0-9]*\Z")
+# _write_types_header'ın vtable satırı (eski biçim): ``    ret (*)(params) ad;  /* … */``
+_VTABLE_MEMBER_OLD = re.compile(
+    r"(?P<ind>[ \t]*)(?P<ret>[^(\n]*)\(\*\)\((?P<params>[^()\n]*)\) (?P<name>[A-Za-z_][A-Za-z0-9_]*);(?P<rest>[^\n]*)")
+# Yeni biçim vtable satırı: ``    ret (*ad)(params);  /* … */`` (ad yinelenmesin diye bakılır).
+_VTABLE_MEMBER_NEW = re.compile(
+    r"[ \t]*[^(\n]*\(\*(?P<name>[A-Za-z_][A-Za-z0-9_]*)\)\([^()\n]*\);[^\n]*")
+_RECOVERED_GUARD_LINES = frozenset({
+    "#ifndef RECOVERED_TYPES_H", "#define RECOVERED_TYPES_H", "#endif /* RECOVERED_TYPES_H */",
+})
+# Barındırılan (hosted) sistem başlığı types.h'ye girmez: ana makine SDK'sının tanımları
+# hedefin tipleriyle çakışıyordu (``__mbstate_t``; §1.4 madde 4).
+_HOSTED_INCLUDE = re.compile(r"[ \t]*#[ \t]*include[ \t]*<[^>\n]*>[ \t]*")
+_FORWARD_DECL = re.compile(r"typedef (?P<kind>struct|union) (?P<tag>\S+) (?P<name>\S+);")
+_ENUM_ITEM = re.compile(r"[ \t]*(?P<name>\S+) = (?P<value>-?[0-9]+),?[ \t]*")
+_ENUM_END = re.compile(r"\} (?P<name>\S+);")
+_STRUCT_HEAD = re.compile(r"(?P<kind>struct|union) (?P<name>\S+) \{")
+_STRUCT_MEMBER = re.compile(
+    r"[ \t]*(?P<decl>[^;\n]*);[ \t]*(?P<note>/\* 0x(?P<off>[0-9A-Fa-f]+) \*/[^\n]*)?")
+_STRUCT_SIZE_NOTE = re.compile(r"/\* Size: 0x(?P<hex>[0-9A-Fa-f]+) ")
+_SECTION_COMMENTS = frozenset({
+    "/* Forward declarations */", "/* ---- Enums ---- */", "/* ---- Structs ---- */",
+    "/* ---- VTables ---- */",
+})
+# Ghidra'nın C'de karşılığı olmayan tek boyutu (``undefinedN``'de dizi yazılır).
+_UNDEFINED_SCALAR_SIZES = frozenset({1, 2, 4, 8})
+
+
+def c_identifier(name: str) -> str:
+    """Adı geçerli bir C tanımlayıcısına çevir (``.conflict`` → ``_conflict``, ``-`` → ``M``).
+
+    Eksi işareti ``M`` olur (``VAL_-3`` → ``VAL_M3``: değer bilgisi adda kalır); öbür geçersiz
+    karakter ``_`` olur; rakamla başlayan ada ``_`` öneki gelir. Geçerli ad değişmez.
+    """
+    text = (name or "").replace("-", "M")
+    text = _C_NON_IDENTIFIER_CHAR.sub("_", text)
+    if not text:
+        return "_"
+    if text[0].isdigit():
+        text = "_" + text
+    return text
+
+
+def c_enum_constant_names(
+    enums: list[tuple[str, list[tuple[str, str]]]],
+    reserved: frozenset[str] | set[str] = frozenset(),
+) -> tuple[list[list[tuple[str, str]]], dict[str, int]]:
+    """Enum sabit adlarını geçerli ve dosyada tekil yap; değerler (metin) aynen korunur.
+
+    C'de enum sabitleri tek bir ad alanını paylaşır: iki enumda aynı ad (``VAL_0``) yeniden
+    tanımdır. Kural: (1) geçersiz ad :func:`c_identifier` ile çevrilir; (2) birden çok enumda
+    geçen ya da ``reserved`` içindeki (tip adı) bir ad, geçtiği HER enumda enum adıyla öneklenir
+    (``recovered_enum_002_VAL_0``; hiçbir enum yalın adı sahiplenmez); (3) önekli ad yine
+    çakışırsa ``_2``, ``_3`` … eki. Tek enumda geçen geçerli ad değişmez.
+
+    Dönüş: (enum başına yeni (ad, değer) listesi, sayaç ``{"gecersiz", "cakisan", "ek"}``).
+    """
+    stats = {"gecersiz": 0, "cakisan": 0, "ek": 0}
+    clean: list[list[tuple[str, str, str]]] = []
+    seen: dict[str, int] = {}
+    for _enum_name, items in enums:
+        row = []
+        for raw, value in items:
+            name = raw if _C_IDENTIFIER_FULL.fullmatch(raw or "") else c_identifier(raw)
+            if name != raw:
+                stats["gecersiz"] += 1
+            row.append((raw, name, value))
+            seen[name] = seen.get(name, 0) + 1
+        clean.append(row)
+    used: set[str] = set(reserved)
+    result: list[list[tuple[str, str]]] = []
+    for (enum_name, _items), row in zip(enums, clean):
+        out: list[tuple[str, str]] = []
+        prefix = c_identifier(enum_name)
+        for _raw, name, value in row:
+            final = name
+            if seen[name] > 1 or name in reserved or name in _C_RESERVED_WORDS:
+                final = f"{prefix}_{name}"
+                stats["cakisan"] += 1
+            if final in used:
+                base, n = final, 2
+                while f"{base}_{n}" in used:
+                    n += 1
+                final = f"{base}_{n}"
+                stats["ek"] += 1
+            used.add(final)
+            out.append((final, value))
+        result.append(out)
+    return result, stats
+
+
+@dataclass
+class GhidraTypeRef:
+    """Ghidra'nın tip gösteriminin (dökümdeki ``type`` / ``base_type`` dizgisi) çözümü.
+
+    Attributes:
+        base: Taban tipin C yazımı (kategori yolu atılmış, ad C'ye çevrilmiş).
+        pointers: ``*`` sayısı.
+        dims: Dizi boyutları (dıştan içe).
+        bits: Bit alanı genişliği (yoksa None).
+        stated_typedef: ``typedef A B`` gösteriminde (A, B): Ghidra'nın kendi söylediği
+            typedef (A'nın tabanı B). Yoksa None.
+        raw: Gösterimin ilk satırı (yorum için).
+    """
+
+    base: str
+    pointers: int = 0
+    dims: list[int] = field(default_factory=list)
+    bits: int | None = None
+    stated_typedef: tuple[str, str] | None = None
+    raw: str = ""
+
+
+def _strip_category(name: str) -> str:
+    """``/wchar.h/_union_27`` → ``_union_27`` (Ghidra'nın tip kategorisi yolu)."""
+    return name.rsplit("/", 1)[-1] if name.startswith("/") else name
+
+
+def _c_base_spelling(name: str) -> str:
+    """Taban tip adının C yazımı: C'nin kendi tipi aynen, öbür ad :func:`c_identifier`."""
+    words = name.split()
+    if words and all(w in _C_SCALAR_WORDS for w in words):
+        return " ".join(words)
+    return c_identifier(name)
+
+
+def parse_ghidra_type(raw: str) -> GhidraTypeRef:
+    """Ghidra'nın tip gösterimini (ilk satırı) taban + işaretçi + dizi + bit alanına ayır."""
+    text = (raw or "").split("\n", 1)[0].strip()
+    head = _GHIDRA_DATATYPE_PREFIX.match(text)
+    if head:
+        text = text[head.end():].strip()
+    bits = None
+    bitfield = _GHIDRA_BITFIELD.fullmatch(text)
+    if bitfield:
+        text, bits = bitfield.group("base").strip(), int(bitfield.group("bits"))
+    stated = None
+    if text.startswith("typedef "):
+        alias, _, target = text[len("typedef "):].strip().partition(" ")
+        alias = _strip_category(alias)
+        stated = (c_identifier(alias), target.strip())
+        text = alias
+    dims: list[int] = []
+    while True:
+        m = _GHIDRA_ARRAY_SUFFIX.search(text)
+        if not m:
+            break
+        dims.insert(0, int(m.group(1)))
+        text = text[:m.start()].rstrip()
+    pointers = 0
+    while True:
+        m = _GHIDRA_POINTER_SUFFIX.search(text)
+        if not m:
+            break
+        pointers += 1
+        text = text[:m.start()].rstrip()
+    base = _strip_category(text)
+    if base in _GHIDRA_POINTER_WORDS:
+        base, pointers = "void", pointers + 1
+    return GhidraTypeRef(base=_c_base_spelling(base) if base else "", pointers=pointers,
+                         dims=dims, bits=bits, stated_typedef=stated,
+                         raw=(raw or "").split("\n", 1)[0].strip())
+
+
+def _member_name(raw: str, offset: int, used: set[str], stats: dict[str, int]) -> str:
+    """Üye adı: boş / ``(unnamed)`` → ``field_0x<ofset>``; geçersiz → C'ye çevrilir;
+    yapı içinde yinelenen ad → ``<ad>_0x<ofset>`` (sayılır)."""
+    name = (raw or "").strip()
+    if not name or name == "(unnamed)":
+        name = f"field_0x{offset:02x}"
+        stats["adsiz_uye"] += 1
+    elif not _C_IDENTIFIER_FULL.fullmatch(name):
+        name = c_identifier(name)
+        stats["gecersiz_uye_adi"] += 1
+    if name in _C_RESERVED_WORDS:
+        name += "_"
+        stats["gecersiz_uye_adi"] += 1
+    if name in used:
+        base, n = f"{name}_0x{offset:02x}", 2
+        name = base
+        while name in used:
+            name = f"{base}_{n}"
+            n += 1
+        stats["yinelenen_uye"] += 1
+    used.add(name)
+    return name
+
+
+class _TypesHeaderModel:
+    """CTypeRecoverer'ın ``types.h`` metni + Ghidra tip dökümü → derlenir metin."""
+
+    def __init__(self, ghidra_types: Any, predeclared: frozenset[str]) -> None:
+        self.predeclared = set(predeclared)
+        self.stats: dict[str, int] = {
+            "enum_sabiti_gecersiz": 0, "enum_sabiti_cakisan": 0, "enum_sabiti_ek": 0,
+            "kategori_yolu": 0, "typedef_gosterimi": 0, "bit_alani": 0, "isaretci_boyutu": 0,
+            "adsiz_uye": 0, "gecersiz_uye_adi": 0, "yinelenen_uye": 0,
+            "tanimsiz_tip_uye": 0, "tamamlanmamis_tip_uye": 0, "dokumden_typedef": 0,
+            "gosterimden_typedef": 0, "typedef_zaten_tanimli": 0, "tanimsiz_typedef": 0,
+            "yinelenen_yapi": 0, "birlik": 0, "dokumden_yeniden_yazilan_yapi": 0,
+            "vtable_uyesi": 0, "ghidra_temel_tip_kullanimi": 0, "kapali_tip_ad_cakismasi": 0,
+            "yinelenen_enum_adi": 0, "sira_dongusu": 0,
+        }
+        self.undefined_names: dict[str, int] = {}
+        data = ghidra_types if isinstance(ghidra_types, dict) else {}
+        self.dump_structs: dict[str, list[dict]] = {}
+        for entry in data.get("structures", []) or []:
+            if isinstance(entry, dict) and entry.get("name"):
+                self.dump_structs.setdefault(str(entry["name"]), []).append(entry)
+        self.dump_typedefs = [e for e in (data.get("typedefs", []) or [])
+                              if isinstance(e, dict) and e.get("name")]
+
+    # -- çözüm -------------------------------------------------------------
+    def _note_ref(self, ref: GhidraTypeRef) -> None:
+        raw = ref.raw
+        if raw.startswith("/") or "\n" in raw or " /" in raw:
+            self.stats["kategori_yolu"] += 1
+        if ref.stated_typedef is not None:
+            self.stats["typedef_gosterimi"] += 1
+        if ref.bits is not None:
+            self.stats["bit_alani"] += 1
+        if "*" in raw and any(ch.isdigit() for ch in raw.split("*", 1)[1][:3]):
+            self.stats["isaretci_boyutu"] += 1
+
+
+def repair_types_header(
+    text: str,
+    ghidra_types: Any,
+    predeclared: frozenset[str] | set[str],
+    ghidra_builtin_words: frozenset[str] | set[str] = frozenset(),
+) -> tuple[str, dict[str, Any]]:
+    """CTypeRecoverer'ın ``types.h`` metnini derlenir hâle getir (GK-B).
+
+    Args:
+        text: ``reconstructed/typed/types.h`` metni (bu modülün ``_write_types_header``'ı).
+        ghidra_types: ``static/ghidra_types.json`` içeriği (yoksa None): Ghidra'nın yapıları
+            (alan boyutu ve türü: ``struct`` / ``union``) ve typedef'leri.
+        predeclared: types.h'nin önsözünde zaten tanımlı adlar (``c_project_builder``).
+        ghidra_builtin_words: önsözün tanımladığı Ghidra temel tip adları (sayım için).
+
+    Returns:
+        (metin, sayaçlar). Sayaçlar kalem başına etkilenen tanım sayısıdır; ayrıca
+        ``tanimsiz_tipler`` = {tip adı: kaç üye/typedef}.
+
+    Kurallar: yapılar Ghidra dökümünde varsa dökümden yeniden yazılır (alan boyutu oradadır);
+    yoksa metindeki satır çözülür. Tanımı bilinmeyen tip uydurulmaz (yorum + ``undefinedN``).
+    Tanımlar bağımlılık sırasıyla yazılır (değerle içerilen yapı önce tanımlanır).
+    """
+    model = _TypesHeaderModel(ghidra_types, frozenset(predeclared))
+    builtin = set(ghidra_builtin_words)
+    lines = text.splitlines()
+    prologue: list[str] = []
+    forward: list[tuple[str, str]] = []           # (tür, ad)
+    enums: list[tuple[str, list[tuple[str, str]]]] = []
+    structs: list[dict[str, Any]] = []
+    vtables: list[list[str]] = []
+    i, n = 0, len(lines)
+    pending_comment: list[str] = []
+    while i < n:
+        line = lines[i]
+        stripped = line.strip()
+        if stripped in _RECOVERED_GUARD_LINES or _HOSTED_INCLUDE.fullmatch(line):
+            i += 1
+            continue
+        if stripped in _SECTION_COMMENTS:
+            i += 1
+            continue
+        fwd = _FORWARD_DECL.fullmatch(stripped)
+        if fwd and fwd.group("tag") == fwd.group("name"):
+            forward.append((fwd.group("kind"), fwd.group("name")))
+            i += 1
+            continue
+        if stripped == "typedef enum {":
+            items: list[tuple[str, str]] = []
+            j = i + 1
+            while j < n and not _ENUM_END.fullmatch(lines[j].strip()):
+                m = _ENUM_ITEM.fullmatch(lines[j])
+                if m:
+                    items.append((m.group("name"), m.group("value")))
+                j += 1
+            if j < n:
+                enums.append((_ENUM_END.fullmatch(lines[j].strip()).group("name"), items))
+                i = j + 1
+                continue
+        if stripped.startswith("/* Size: 0x") or (stripped.startswith("/* Sources:")
+                                                  and i + 1 < n and lines[i + 1].strip() == "typedef struct {"):
+            # yapı ya da vtable başlık yorumu
+            j = i
+            comment: list[str] = []
+            while j < n and not lines[j].strip().endswith("*/"):
+                comment.append(lines[j])
+                j += 1
+            if j < n:
+                comment.append(lines[j])
+                j += 1
+            if j < n and lines[j].strip() == "typedef struct {":
+                body = [*comment, lines[j]]
+                j += 1
+                while j < n and not _ENUM_END.fullmatch(lines[j].strip()):
+                    body.append(lines[j])
+                    j += 1
+                if j < n:
+                    body.append(lines[j])
+                    j += 1
+                vtables.append(body)
+                i = j
+                continue
+            head = _STRUCT_HEAD.fullmatch(lines[j].strip()) if j < n else None
+            if head:
+                members: list[str] = []
+                k = j + 1
+                while k < n and lines[k].strip() != "};":
+                    members.append(lines[k])
+                    k += 1
+                size_note = _STRUCT_SIZE_NOTE.search(comment[0]) if comment else None
+                structs.append({
+                    "name": head.group("name"), "kind": head.group("kind"),
+                    "comment": comment, "members": members,
+                    "size": int(size_note.group("hex"), 16) if size_note else None,
+                    "ghidra": any("ghidra_type_recovery" in c for c in comment),
+                })
+                i = k + 1
+                continue
+            pending_comment.extend(comment)
+            i = j
+            continue
+        if stripped:
+            prologue.append(line)
+        i += 1
+    prologue.extend(pending_comment)
+    return _emit_types_header(model, builtin, prologue, forward, enums, structs, vtables)
+
+
+def _emit_types_header(
+    model: _TypesHeaderModel,
+    builtin: set[str],
+    prologue: list[str],
+    forward: list[tuple[str, str]],
+    enums: list[tuple[str, list[tuple[str, str]]]],
+    structs: list[dict[str, Any]],
+    vtables: list[list[str]],
+) -> tuple[str, dict[str, Any]]:
+    st = model.stats
+    declared: set[str] = set(model.predeclared)
+
+    # -- yapılar: yinelenenler atılır, tür dökümden -------------------------
+    seen_structs: set[str] = set()
+    kept: list[dict[str, Any]] = []
+    dropped: list[str] = []
+    for s in structs:
+        cname = c_identifier(s["name"])
+        if cname in seen_structs:
+            st["yinelenen_yapi"] += 1
+            dropped.append(s["name"])
+            continue
+        seen_structs.add(cname)
+        dump = model.dump_structs.get(s["name"])
+        s["dump"] = dump[0] if dump and s["ghidra"] else None
+        kind = s["kind"]
+        if s["dump"] is not None and s["dump"].get("kind") == "union":
+            kind = "union"
+        if kind == "union":
+            st["birlik"] += 1
+        s["kind"] = kind
+        s["cname"] = cname
+        kept.append(s)
+    kinds = {s["cname"]: s["kind"] for s in kept}
+    complete = set(kinds)                          # tanımı yazılacak yapılar
+    for kind, name in forward:                     # tanımı olmayan ileri bildirimler (kapalı)
+        kinds.setdefault(c_identifier(name), kind)
+    for name, entries in model.dump_structs.items():
+        kinds.setdefault(c_identifier(name), entries[0].get("kind") or "struct")
+    # Kapalı (tanımsız) ama Ghidra'nın "yapı" dediği tipler yalnız metinde anılıyorsa bildirilir.
+    tag_names: list[str] = []
+    for name in kinds:
+        if name in model.predeclared or name in _C_RESERVED_WORDS:
+            st["kapali_tip_ad_cakismasi"] += 1
+            continue
+        tag_names.append(name)
+        declared.add(name)
+
+    # -- enumlar ----------------------------------------------------------
+    enum_names: list[str] = []
+    for ename, _items in enums:
+        cname = c_identifier(ename)
+        if cname in declared or cname in enum_names:
+            base, k = cname, 2
+            while f"{base}_{k}" in declared or f"{base}_{k}" in enum_names:
+                k += 1
+            cname = f"{base}_{k}"
+            st["yinelenen_enum_adi"] += 1
+        enum_names.append(cname)
+    declared.update(enum_names)
+    typedef_names = {c_identifier(t["name"]) for t in model.dump_typedefs}
+    renamed, estats = c_enum_constant_names(
+        enums, reserved=frozenset(declared | typedef_names | model.predeclared))
+    st["enum_sabiti_gecersiz"] += estats["gecersiz"]
+    st["enum_sabiti_cakisan"] += estats["cakisan"]
+    st["enum_sabiti_ek"] += estats["ek"]
+    constants = {name for items in renamed for name, _v in items}
+
+    # -- typedef'ler: döküm + üye gösterimlerinin söylediği ---------------
+    typedef_src: list[tuple[str, str, str]] = []   # (ad, taban gösterimi, kaynak)
+    for t in model.dump_typedefs:
+        typedef_src.append((str(t["name"]), str(t.get("base_type", "")), "dokum"))
+    member_refs: dict[int, list[tuple[dict, GhidraTypeRef]]] = {}
+    for idx, s in enumerate(kept):
+        if s["dump"] is None:
+            continue
+        refs = []
+        for fld in s["dump"].get("fields", []) or []:
+            if not isinstance(fld, dict):
+                continue
+            ref = parse_ghidra_type(str(fld.get("type", "")))
+            model._note_ref(ref)
+            refs.append((fld, ref))
+            if ref.stated_typedef is not None:
+                typedef_src.append((ref.stated_typedef[0], ref.stated_typedef[1], "gosterim"))
+        member_refs[idx] = refs
+    typedef_defs: dict[str, GhidraTypeRef] = {}
+    typedef_order: list[str] = []
+    typedef_from: dict[str, str] = {}
+    for name, base_raw, source in typedef_src:
+        cname = c_identifier(name)
+        if cname in typedef_defs:
+            continue
+        if cname in declared or cname in constants or cname in _C_RESERVED_WORDS:
+            if source == "dokum":
+                st["typedef_zaten_tanimli"] += 1
+            continue
+        ref = parse_ghidra_type(base_raw)
+        if not ref.base:
+            continue
+        typedef_defs[cname] = ref
+        typedef_order.append(cname)
+        typedef_from[cname] = source
+
+    def known(base: str) -> bool:
+        words = base.split()
+        return (bool(words) and all(w in _C_SCALAR_WORDS for w in words)) or base in declared \
+            or base in typedef_defs
+
+    # Tabanı bilinmeyen typedef yazılmaz (zincir sabit noktaya kadar çözülür).
+    changed = True
+    while changed:
+        changed = False
+        for name in list(typedef_order):
+            ref = typedef_defs[name]
+            # Kendine dayanan gösterim (`__compar_fn_t` → `__compar_fn_t *`): Ghidra'nın işlev
+            # tanımı; imzası dökümde yok → tanımsız.
+            if ref.base == name or not known(ref.base):
+                typedef_order.remove(name)
+                del typedef_defs[name]
+                st["tanimsiz_typedef"] += 1
+                model.undefined_names[ref.base] = model.undefined_names.get(ref.base, 0) + 1
+                changed = True
+    for name in typedef_order:
+        st["dokumden_typedef" if typedef_from[name] == "dokum" else "gosterimden_typedef"] += 1
+    declared.update(typedef_order)
+
+    def final_struct(base: str, depth: int = 0) -> str | None:
+        """Değerle kullanılan tipin sonunda vardığı yapı adı (typedef zinciri izlenir)."""
+        if base in kinds:
+            return base
+        ref = typedef_defs.get(base)
+        if ref is None or ref.pointers or depth > 32:
+            return None
+        return final_struct(ref.base, depth + 1)
+
+    # -- yapı üyeleri ---------------------------------------------------------
+    deps: dict[str, set[str]] = {}
+    rendered: dict[str, list[str]] = {}
+    for idx, s in enumerate(kept):
+        used: set[str] = set()
+        out: list[str] = []
+        sdeps: set[str] = set()
+        if s["dump"] is not None:
+            st["dokumden_yeniden_yazilan_yapi"] += 1
+            for fld, ref in member_refs.get(idx, []):
+                offset = fld.get("offset", 0) if isinstance(fld.get("offset"), int) else 0
+                size = fld.get("size", 0) if isinstance(fld.get("size"), int) else 0
+                name = _member_name(str(fld.get("name") or ""), offset, used, st)
+                out.append(_render_member(model, ref, name, offset, size, known, kinds, complete,
+                                          final_struct, sdeps, typedef_defs, builtin))
+        else:
+            offsets = []
+            parsed = []
+            for line in s["members"]:
+                m = _STRUCT_MEMBER.fullmatch(line)
+                if not m or not m.group("note"):
+                    parsed.append((None, line))
+                    continue
+                parsed.append((m, line))
+                offsets.append(int(m.group("off"), 16))
+            ordered = sorted(set(offsets))
+            for m, line in parsed:
+                if m is None:
+                    out.append(line)
+                    continue
+                offset = int(m.group("off"), 16)
+                later = [o for o in ordered if o > offset]
+                end = later[0] if later else (s["size"] or 0)
+                size = max(0, end - offset)
+                decl = m.group("decl").strip()
+                tname, _, mname = decl.rpartition(" ")
+                dims = ""
+                bracket = mname.find("[")
+                if bracket >= 0:
+                    mname, dims = mname[:bracket], mname[bracket:]
+                ref = parse_ghidra_type(tname + dims)
+                model._note_ref(ref)
+                name = _member_name(mname, offset, used, st)
+                out.append(_render_member(model, ref, name, offset, size, known, kinds, complete,
+                                          final_struct, sdeps, typedef_defs, builtin,
+                                          note=m.group("note")))
+        sdeps.discard(("S", s["cname"]))
+        deps[("S", s["cname"])] = sdeps
+        rendered[s["cname"]] = out
+
+    # -- sıra: typedef'ler ve yapılar tek kararlı topolojik sırada --------------
+    # Typedef, tabanı typedef ise ondan sonra; değerle yapı dizisiyse yapının tanımından
+    # sonra gelir. Yapı, değerle içerdiği yapıdan ve kullandığı typedef'ten sonra gelir.
+    for name in typedef_order:
+        ref = typedef_defs[name]
+        tdeps: set[tuple[str, str]] = set()
+        if ref.base in typedef_defs and ref.base != name:
+            tdeps.add(("T", ref.base))
+        if not ref.pointers and ref.dims:
+            target = final_struct(ref.base)
+            if target is not None and target in complete:
+                tdeps.add(("S", target))
+        deps[("T", name)] = tdeps
+    nodes: list[tuple[str, str]] = [("T", name) for name in typedef_order]
+    nodes += [("S", s["cname"]) for s in kept]
+    by_name = {s["cname"]: s for s in kept}
+    order: list[tuple[str, str]] = []
+    done: set[tuple[str, str]] = set()
+    remaining = list(nodes)
+    while remaining:
+        progressed = False
+        rest: list[tuple[str, str]] = []
+        for node in remaining:
+            if deps.get(node, set()) <= done:
+                order.append(node)
+                done.add(node)
+                progressed = True
+            else:
+                rest.append(node)
+        remaining = rest
+        if not progressed:
+            st["sira_dongusu"] += len(remaining)
+            order.extend(remaining)
+            break
+
+    # -- yazım ----------------------------------------------------------------
+    st["ghidra_temel_tip_kullanimi"] = model.stats.get("ghidra_temel_tip_kullanimi", 0)
+    lines: list[str] = []
+    lines.extend(prologue)
+    if dropped:
+        lines.append(f"/* duplicate definitions dropped (kept the first): {', '.join(sorted(set(dropped)))} */")
+    if model.undefined_names:
+        names = ", ".join(sorted(model.undefined_names))
+        lines.append("/* tanımsız tip (undefined type): no definition in Ghidra's type dump;")
+        lines.append(f" * members keep their dumped size as undefinedN, not a type claim: {names} */")
+    lines.append("")
+    if tag_names:
+        lines.append("/* Forward declarations */")
+        for name in tag_names:
+            lines.append(f"typedef {kinds[name]} {name} {name};")
+        lines.append("")
+    if enums:
+        lines.append("/* ---- Enums ---- */")
+        lines.append("")
+        for cname, items in zip(enum_names, renamed):
+            lines.append("typedef enum {")
+            for k, (name, value) in enumerate(items):
+                comma = "," if k < len(items) - 1 else ""
+                lines.append(f"    {name} = {value}{comma}")
+            lines.append(f"}} {cname};")
+            lines.append("")
+    if order:
+        lines.append("/* ---- Typedefs (Ghidra type dump; 'stated' = Ghidra's typedef display in a")
+        lines.append(" * member type) and structs, in dependency order ---- */")
+        lines.append("")
+        for kind, name in order:
+            if kind == "T":
+                ref = typedef_defs[name]
+                src = "" if typedef_from[name] == "dokum" else "  /* stated */"
+                lines.append(f"typedef {_declarator(ref.base, ref.pointers, name, ref.dims)};{src}")
+                continue
+            s = by_name[name]
+            lines.append("")
+            lines.extend(s["comment"])
+            lines.append(f"{s['kind']} {s['cname']} {{")
+            lines.extend(rendered[s["cname"]])
+            lines.append("};")
+        lines.append("")
+    if vtables:
+        lines.append("/* ---- VTables ---- */")
+        lines.append("")
+        for body in vtables:
+            vt_used: set[str] = set()
+            for line in body:
+                m = _VTABLE_MEMBER_OLD.fullmatch(line)
+                if m:
+                    st["vtable_uyesi"] += 1
+                    member = _unique_member(m.group("name"), vt_used, st)
+                    line = (f"{m.group('ind')}{m.group('ret').rstrip()} (*{member})"
+                            f"({m.group('params')});{m.group('rest')}")
+                else:
+                    new = _VTABLE_MEMBER_NEW.fullmatch(line)
+                    if new:
+                        member = _unique_member(new.group("name"), vt_used, st)
+                        line = line[:new.start("name")] + member + line[new.end("name"):]
+                lines.append(line)
+            lines.append("")
+    stats: dict[str, Any] = dict(st)
+    stats["tanimsiz_tipler"] = dict(sorted(model.undefined_names.items()))
+    return "\n".join(lines).rstrip() + "\n", stats
+
+
+def _unique_member(name: str, used: set[str], stats: dict[str, int]) -> str:
+    """Aynı yapıda yinelenen üye adına ``_2``, ``_3`` … eki (vtable'da aynı ofset iki kez)."""
+    final, k = name, 2
+    while final in used:
+        final = f"{name}_{k}"
+        k += 1
+    if final != name:
+        stats["yinelenen_uye"] += 1
+    used.add(final)
+    return final
+
+
+def _declarator(base: str, pointers: int, name: str, dims: list[int], bits: int | None = None) -> str:
+    stars = " " + "*" * pointers if pointers else ""
+    arr = "".join(f"[{d}]" for d in dims)
+    width = f" : {bits}" if bits is not None else ""
+    return f"{base}{stars} {name}{arr}{width}"
+
+
+def _render_member(
+    model: _TypesHeaderModel,
+    ref: GhidraTypeRef,
+    name: str,
+    offset: int,
+    size: int,
+    known,
+    kinds: dict[str, str],
+    complete: set[str],
+    final_struct,
+    sdeps: set[str],
+    typedef_defs: dict[str, GhidraTypeRef],
+    builtin: set[str],
+    note: str | None = None,
+) -> str:
+    """Bir yapı üyesinin C satırı. Tanımı bilinmeyen tip uydurulmaz: boyut ``undefinedN``."""
+    st = model.stats
+    tail = note if note else f"/* 0x{offset:02X} */"
+    base, pointers, dims = ref.base, ref.pointers, list(ref.dims)
+    if base in builtin:
+        st["ghidra_temel_tip_kullanimi"] = st.get("ghidra_temel_tip_kullanimi", 0) + 1
+    if not pointers and base in _GHIDRA_STRING_WORDS and size > 0 and not dims:
+        return f"    char {name}[{size}];  {tail} /* Ghidra string */"
+    if known(base):
+        if not pointers:
+            target = final_struct(base)
+            if target is not None:
+                if target not in complete:
+                    st["tamamlanmamis_tip_uye"] += 1
+                    return _opaque_member(name, size, ref.raw, tail, "tamamlanmamış tip (incomplete type)")
+                sdeps.add(("S", target))
+        if base in typedef_defs:
+            sdeps.add(("T", base))
+        return f"    {_declarator(base, pointers, name, dims, ref.bits)};  {tail}"
+    # tanımsız tip
+    shown = base or ref.raw or "?"
+    model.undefined_names[shown] = model.undefined_names.get(shown, 0) + 1
+    st["tanimsiz_tip_uye"] += 1
+    if pointers:
+        return (f"    {_declarator('void', pointers, name, dims)};  {tail}"
+                f" /* tanımsız tip (undefined type): {ref.raw} */")
+    return _opaque_member(name, size, ref.raw, tail, "tanımsız tip (undefined type)")
+
+
+def _opaque_member(name: str, size: int, raw: str, tail: str, why: str) -> str:
+    """Türü yazılamayan üye: dökümdeki boyutu ``undefinedN`` ile korunur (tür iddiası değil)."""
+    if size in _UNDEFINED_SCALAR_SIZES:
+        return f"    undefined{size} {name};  {tail} /* {why}: {raw} */"
+    if size > 0:
+        return f"    undefined1 {name}[{size}];  {tail} /* {why}: {raw} */"
+    return f"    /* {why}, size unknown, member omitted: {raw} {name}; */  {tail}"
+
+
+# ---------------------------------------------------------------------------
 # Ana Sinif
 # ---------------------------------------------------------------------------
 
@@ -3036,17 +3763,24 @@ class CTypeRecoverer:
                 lines.append(f"typedef struct {s.name} {s.name};")
             lines.append("")
 
-        # Enums
+        # Enums. Sabit adları geçerli ve dosyada tekil (GK-B): enumlar arası çakışan ad
+        # (``VAL_0``) ve eksi değerden üretilen geçersiz ad (``VAL_-3``) derlenmiyordu.
         if enums:
             lines.append("/* ---- Enums ---- */")
             lines.append("")
-            for enum in enums:
+            ordered = [
+                (enum.name, [(name, str(val)) for name, val in
+                             sorted(enum.values.items(), key=lambda kv: kv[1])])
+                for enum in enums
+            ]
+            renamed, _stats = c_enum_constant_names(
+                ordered, reserved=frozenset(s.name for s in structs))
+            for (enum_name, _items), items in zip(ordered, renamed):
                 lines.append(f"typedef enum {{")
-                items = sorted(enum.values.items(), key=lambda kv: kv[1])
                 for i, (name, val) in enumerate(items):
                     comma = "," if i < len(items) - 1 else ""
                     lines.append(f"    {name} = {val}{comma}")
-                lines.append(f"}} {enum.name};")
+                lines.append(f"}} {enum_name};")
                 lines.append("")
 
         # Structs
@@ -3063,11 +3797,19 @@ class CTypeRecoverer:
             for vt in vtables:
                 lines.append(f"/* Sources: {', '.join(vt.source_functions[:5])} */")
                 lines.append(f"typedef struct {{")
+                vt_used: set[str] = set()
+                vt_stats = {"yinelenen_uye": 0}
                 for offset, func_name, sig in vt.methods:
-                    lines.append(
-                        f"    {sig} method_0x{offset:02X};"
-                        f"  /* {func_name} */"
-                    )
+                    # İşlev işaretçisi üyesi: ``ret (*ad)(params);`` (GK-B: eski
+                    # ``ret (*)(params) ad;`` biçimi C değildi; aynı ofset iki kez gelebilir).
+                    member = _unique_member(f"method_0x{offset:02X}", vt_used, vt_stats)
+                    m = _VTABLE_MEMBER_OLD.fullmatch(f"    {sig} {member};")
+                    if m:
+                        decl = (f"{m.group('ret').rstrip()} (*{member})"
+                                f"({m.group('params')})")
+                    else:
+                        decl = f"{sig} {member}"
+                    lines.append(f"    {decl};  /* {func_name} */")
                 lines.append(f"}} {vt.name};")
                 lines.append("")
 
