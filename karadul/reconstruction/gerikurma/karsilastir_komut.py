@@ -768,13 +768,20 @@ def disari_dal(g: IslevGoruntusu) -> bool:
 
 
 _DISARI_DAL = "işlev dışına başvurusuz dal: hedef karşılaştırılamaz"
-_SOGUK_PARCA = "işlevin ayrılmış (soğuk) parçası karşılaştırılmadı"
+_SOGUK_PARCA = "işlevin ayrılmış parçası karşılaştırılmadı"
 
 
 def _soguk_parca(g: IslevGoruntusu) -> bool:
-    """İşlev kendi ayrılmış parçasına (``<ad>.cold…``) dallanıyor mu: o parça ayrıca karşılaştırılmaz."""
-    onek = g.ad + ".cold"
-    return any(r.hedef.ad.startswith(onek) for r in g.basvurular)
+    """İşlev, derleyicinin ondan ayırdığı bir parçaya dallanıyor mu.
+
+    Sıcak / soğuk bölme (``<ad>.cold.N``), kısmi satır içine alma (``<ad>.part.N``) ve
+    makine kodu dışarı çıkarma (``OUTLINED_FUNCTION_N``) işlevin kodunun bir kısmını başka
+    simgeye taşır. Çağrı hedefi ad eşitliğiyle "eş" görünür ama taşınan kod
+    karşılaştırılmamıştır: hüküm ``hükümsüz`` olur.
+    """
+    onek = g.ad + "."
+    return any(r.tur == DAL26 and (r.hedef.ad.startswith(onek) or "OUTLINED_FUNCTION" in r.hedef.ad)
+               for r in g.basvurular)
 
 
 def _aile(harf: str) -> str:

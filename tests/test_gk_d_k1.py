@@ -213,7 +213,14 @@ class TestBaytEs:
         def dallanan(hedef_adi):
             return goruntu([B, RET], [kk.Basvuru(0, kk.DAL26, kk.Hedef(kk.YEREL, hedef_adi, 0, "metin"))])
         assert kk.bayt_es(dallanan("_f.cold.1"), dallanan("_f.cold.1")).hukum == kk.HUKUMSUZ
+        assert kk.bayt_es(dallanan("_f.part.0"), dallanan("_f.part.0")).hukum == kk.HUKUMSUZ
+        assert kk.bayt_es(dallanan("_OUTLINED_FUNCTION_3"), dallanan("_OUTLINED_FUNCTION_3")).hukum == kk.HUKUMSUZ
         assert kk.bayt_es(dallanan("_g"), dallanan("_g")).hukum == kk.GECTI
+        assert kk.bayt_es(dallanan("_fx"), dallanan("_fx")).hukum == kk.GECTI
+        # birim içi veri (işlev içi static: ``_f.sayac``) parça değildir
+        veri = kk.Hedef(kk.YEREL, "_f.sayac", 0, "veri", b"\0\0\0\0")
+        g = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, veri)])
+        assert kk.bayt_es(g, g).hukum == kk.GECTI
         assert kk.bayt_es(dallanan("_f.cold.1"), dallanan("_g")).hukum == kk.GECMEDI
 
     def test_hukumsuz_gecti_degildir(self):

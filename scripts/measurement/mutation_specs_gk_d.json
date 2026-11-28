@@ -87,8 +87,8 @@
       "desc": "işlevin ayrılmış (soğuk) parçası denetlenmez",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ayrilmis_soguk_parca_hukumsuz",
-      "find": "    return any(r.hedef.ad.startswith(onek) for r in g.basvurular)",
-      "replace": "    return False",
+      "find": "    return any(r.tur == DAL26 and (r.hedef.ad.startswith(onek) or \"OUTLINED_FUNCTION\" in r.hedef.ad)",
+      "replace": "    return any(False and r.tur == DAL26 and (r.hedef.ad.startswith(onek) or \"OUTLINED_FUNCTION\" in r.hedef.ad)",
       "expect": "killed"
     },
     {
