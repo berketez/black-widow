@@ -119,6 +119,22 @@ Hedef üçlüsünün değiştirdiği sınıflar (S8 havuzu, hata sayısı farkı
 
 Dosya düzeyi hüküm hedef üçlüsüyle çok az değişiyor: ürün kipinde S8'in 8 / 8 çıktısında geçen 0 → 0, B0 0 → 0 (Ollama ürün kipi aşağıda); önsöz kipinde geçen K 9 / 9 çıktıda aynı (877 S8 + 852 Ollama), G'de sort 108 → 107, debian/tmux 1 027 → 1 025, mac/tmux 1 754 → 1 742, cat 39 → 40 (Ollama 1 589 → 1 589); B0'da yalnız mac/tmux 2 522 → 2 521. Ollama önsöz kipinde ana ve hedef bütün sayılarda aynı (hata 470 819 ↔ 470 819).
 
+## Y2 — nesne kipi (B1'in tam tanımı; önsöz kipi, hedef üçlüsü; `GKA/ozet/y2.md`)
+
+| Çıktı | geçen `-fsyntax-only` | geçen `-c` (hata 0) | nesne üretilen | B1 (simgeler tanımlı) | simge tanımlı / beklenen | geçme kümesi aynı |
+|---|---|---|---|---|---|---|
+| debian/cat | 5 | 5 | 5 | 5 | 5 / 5 | evet |
+| debian/sort | 32 | 32 | 32 | 32 | 32 / 32 | evet |
+| debian/tree | 8 | 8 | 8 | 8 | 8 / 8 | evet |
+| debian/htop | 69 | 69 | 69 | 69 | 69 / 69 | evet |
+| debian/sqlite3 | 57 | 57 | 57 | 57 | 57 / 57 | evet |
+| debian/zstd | 164 | 164 | 164 | 164 | 164 / 164 | evet |
+| debian/tmux | 243 | 243 | 243 | 243 | 243 / 243 | evet |
+| mac/tmux | 299 | 299 | 299 | 299 | 299 / 299 | evet |
+| mac/Ollama | 852 | 852 | 852 | 852 | 852 / 852 | evet |
+
+**Y2 tuttu:** 1 729 nesne (ELF aarch64 ve Mach-O arm64 yeniden yerleştirilebilir), hepsi koşu kökünde (`GKA/nesne_onsoz_534e/nesne/`, 6,8 MB); hiçbiri bağlanmadı, çalıştırılmadı, depoya girmedi. Arka uç `-fsyntax-only`'nin geçirdiği hiçbir dosyayı düşürmedi. Süre 5 dk 1 sn (13:36 → 13:41; yük 15,57 → 7,95).
+
 ## Y3 — salt okunur girdi kopyası (kabul sınaması; `GKA/salt_okunur/`)
 
 Gerçek cat çıktısının (`s8_taban_534e252b/debian/coreutils/cat/out/src` + `report.json`) kopyası `chmod -R a-w` ile salt okunur kılındı (gerçek köklerin izinlerine dokunulmadı). Araç kopyada üç kez koştu: ürün kipi (ana + hedef), önsöz + nesne kipi (ana + hedef), çıktı dizini girdinin içinde (beklenen ret). Sonuç: ilk ikisi 0 ile bitti (109 / 109 dosya; nesne kipinde iki üçlüde de 5 nesne, 5 / 5 simge), üçüncüsü 2 ile reddetti; kopyanın 139 dosyasının sha256'sı ve 163 girdinin dosya listesi + izinleri önce = sonra. **Y3 tuttu.**
