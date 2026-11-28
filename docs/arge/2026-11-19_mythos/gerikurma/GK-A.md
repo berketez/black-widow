@@ -2,6 +2,12 @@
 
 Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKA.md`; tanım `GERI_KURMA_TASARIM.md` §8.1; koşullar `ORTAK_D1.md` §8. Sert son 2026-11-28 15:30.
 
+## Özet (14:0x)
+
+- **Bugün derlenen dosya (ürün kipi, `out/src` olduğu gibi): 0.** S8'in 8 çıktısında 7 127 / 7 127 dosyanın 0'ı, Ollama örnekleminde 1 000 / 13 159 dosyanın 0'ı; ana makine üçlüsünde de hedef üçlüsünde de (B0 da 0). §1.2 / §1.3 tablolarıyla fark **0** (190 / 190 hücre; 28 413 / 28 413 dosya kaydı).
+- **H1 tuttu** (birebir yeniden üretim, 9 / 9) · **H2 tuttu** (7 / 7 ELF çıktısında hedef üçlüsünde SDK çakışması 0; ürün ve önsöz kipinde) · **H3 tuttu** (işlev sayısı farkı en çok %0,01; 8 / 8 S8 çıktısında 0) · **H4 tuttu** (13 mutant, 13 öldü). Yan beklentiler Y1 (iki S8 tabanı aynı), Y2 (nesne kipi = sözdizimi kipi, 1 729 / 1 729 simge), Y3 (salt okunur kopyada koşu, önce = sonra) tuttu.
+- Kabul: H1–H4 tuttu; tam takım 11 545 / 28 / 0; araç girdiye yazmadı (Y3 + test). Kapı tam takıma bağlanmadı (sözleşme aşağıda).
+
 ## Ortam
 
 - Dal `worktree-agent-a7ca15b7c981d156c`; `git merge --ff-only main` → `8083d079` (12:35).
@@ -36,7 +42,7 @@ debian/cat (109 dosya), ana makine üçlüsü, yeni araç ↔ GK-0 betiği (bug�
 
 Süre: her koşu 1–4 sn (yük 6,8–7,0). Beklenti tuttu → büyük ölçüme geçildi. Aynı sınamada hedef üçlüsü cat'te: ürün kipinde SDK çakışması 218 → 0 hata, önsöz kipinde 6 → 0; nesne kipinde 5 / 5 dosya nesne verdi, 5 / 5 simge tanımlı (ELF aarch64 yeniden yerleştirilebilir nesne).
 
-## Büyük ölçüm (12:50'de arka planda başladı)
+## Büyük ölçüm (12:47'de arka planda başladı, 13:55'te bitti; 6 / 6 adım çıkış 0)
 
 `GKA/kos_h1.sh`: dondurulmuş kopya `GKA/arac/gk_derlenebilirlik.py` (sha256 depodakiyle aynı: `180069b7…`; mutasyon koşusu depodaki dosyayı değiştirdiğinde ölçüm etkilenmesin diye). Sıra: önsöz 9 çıktı (ana + hedef) → ürün S8 8 çıktı (ana + hedef) → ürün Ollama örneklemi 1 000 (ana + hedef) → nesne kipi önsöz 9 çıktı (hedef) → `s8_taban_ed28e36b` önsöz (ana + hedef) ve ürün (ana). TAHMİN bitiş 14:15–14:30 (yük altında; GK-0'nun ölçümü ürün S8 ≈ 17 dk, Ollama örneklemi ≈ 8 dk sürmüştü, burada iki üçlü).
 
@@ -191,17 +197,43 @@ Bu pakette tam takıma **bağlanmadı** (gönderim hüküm 6; taban GK-B ile de�
 2. Karşılaştır:
    `python scripts/measurement/gk_derlenebilirlik.py karsilastir --taban ~/karadul_olcum/runs/dalga1-2026-11-23/GKA/ozet/gk_taban.json --olcum <kök>/ozet/<ad>.json [--olcum …] [--yalniz '<etiket>|<kip>|<üçlü kipi>|<sozdizimi|nesne>' …] [--rapor <json>]`
 3. Çıkış kodu: **0** geriye gitme yok (tabanda B0 / B1 olan her birim yeni ölçümde aynı ya da üst basamakta) · **1** geriye gitme var (birim adresiyle ve `eski → yeni` basamakla basılır; tabanda B0 / B1 olup yeni ölçümde hiç bulunmayan adres de "kayıp" olarak geriye gitmedir) · **2** kullanım ya da girdi hatası (taban okunamadı; tabandaki bir (çıktı, kip, üçlü) yeni ölçümde yok; derleyici sürümü, temel / tanı bayrakları, ek bayraklar, önsöz metni ya da üçlü tabanınkinden farklı → karşılaştırılamaz) · **3** derleyici yok (hiçbir sayı üretilmez).
-4. Birim anahtarı adrestir (`adr:<onaltılık>`); ÇA dosya adlarını değiştirince taban bozulmaz. Adres satırı olmayan dosya `yol:` anahtarıyla girer (bugün S8'de ve Ollama'da 0 dosya; aşağıda).
+4. Birim anahtarı adrestir (`adr:<onaltılık>`); ÇA dosya adlarını değiştirince taban bozulmaz. Adres satırı olmayan dosya `yol:` anahtarıyla girer (bugün 45 / 45 ölçümde 0 dosya; "Taban dosyası" bölümü).
 5. Kip / üçlü anahtarın parçasıdır: GK-C'nin `-include` önsözüyle yapılan ölçüm (ek bayrak farklı) bu tabana karşı 2 döner; kendi tabanı gerekir.
 
 ## GK-B / GK-C / GK-I ve ana oturum için notlar
 
 - **GK-B (H1 "başlık kaynaklı hata 0", H2 "K ile geçen ≥ önsöz kipi"):** ölçümü bu araçla ve bu tabanla yapın; `--uclu ana --uclu hedef` ikisini yan yana verir. Hedef üçlüsünde (`-ffreestanding`) `types.h`'nin bugün **ana makine SDK'sından kazara** aldığı adlar tanımsız kalıyor: ürün kipinde `proje_basligi:bilinmeyen_tip_adi` S8'de +45 532 hata (mac/tmux +36 260). GK-B'nin kalem 5'i (`types.h` barındırılan başlıkları çekmesin) bu adları kendisi tanımlamazsa hedef üçlüsünde yeni "tanımsız tip" çıkar. Tersine, başlıktaki `gecersiz_bildirim` (−12 861) ve SDK çakışması (başlıkta −10 241, gövdede −27) hedef üçlüsünde zaten kalkıyor.
-- **GK-B için ölçüm tuzağı:** önsöz kipi `-D_TYPES_H_` ile `types.h`'yi devre dışı bırakır; GK-B'nin `types.h` başlık koruması adını değiştirirse önsöz kipi sessizce bozulur (önsöz + yeni `types.h` birlikte girer). Koruma adı `_TYPES_H_` kalmalı ya da araçtaki `TYPES_H_KORUMASI` birlikte güncellenmeli (bu pakette değil; ana oturumun kararı).
+- **GK-B için ölçüm tuzağı:** önsöz kipi `-D_TYPES_H_` ile `types.h`'yi devre dışı bırakır; GK-B'nin `types.h` başlık koruması adını değiştirirse önsöz kipi sessizce bozulur (önsöz + yeni `types.h` birlikte girer). Koruma adı `_TYPES_H_` kalmalı ya da araçtaki `TYPES_H_KORUMASI` birlikte güncellenmeli (bu pakette değil; ana oturumun kararı). 14:0x'te bakıldı (`git show main:…`): main'e giren GK-B (`abcedcfd`) korumayı `_TYPES_H_` olarak tutuyor.
+- **Hedef üçlüsünün iki kaynağı:** GK-B derleme dosyalarına üçlüyü Ghidra program bilgisinden (işlemci, adres genişliği, biçim) yazıyor; bu araç `report.json`'dan çıkarıyor. Bugün ikisi aynı 9 üçlüyü veriyor (7 × `aarch64-unknown-linux-gnu`, 2 × `arm64-apple-macos`; GK-B.md'deki sayımla). İleride ayrışmasınlar diye araç, çıktıda `compile_commands.json` / `Makefile`'daki `--target=` değerini birinci kaynak olarak okuyabilir (GK-B'den sonraki çıktılarda var; bu pakette yazılmadı).
 - **Kapı ve GK-B:** GK-B'den sonra ürün kipinde birimler `yok`'tan B0 / B1'e çıkacak (kapı "ilerleme" sayar, 0 döner); önsöz kipi değişmemeli (`types.h` devre dışı). Kapı 1 dönerse geriye giden adres listesi basılır. Taban GK-B main'e girince yenilenecek (gönderim hüküm 6); yeni taban aynı `taban` komutuyla, eskisi silinmeden.
 - **GK-C:** `-include <önsöz>` ile yapılan ölçüm ek bayrak farkı yüzünden bu tabana karşı 2 döner (koşul farklı); `karsilastir` kendi tabanıyla kullanılmalı. Araçta `--ek-bayrak=-include --ek-bayrak=<yol>` biçimi çalışır (`=` gerekli: değer `-` ile başlıyor). Hedef üçlüsünde `-ffreestanding` kitaplık işlevlerini yerleşik saymadığı için `eksik_bildirim_islev` ana makinedekinden +1 131 fazla (aynı dosyada her işlevde yeniden sayılıyor): GK-C H1'in "§1.3'teki değerin ≤ %10'u" karşılaştırması ana makine üçlüsüyle yapılmalı ya da hedef üçlüsünün kendi tabanıyla.
 - **GK-I (rapor şeması):** `report.json`'da yapılandırılmış mimari alanı yok. Araç biçimi `identify.stats.target_type`'tan, mimariyi evrensel ikilide `static.stats.universal_slice`'tan, öbürlerinde anti-debug özetinin serbest metninden (`(elf/arm64:`) çıkarıyor; bu metin değişirse hedef üçlüsü "hedef bilinmiyor" der (sayı üretmez, uydurmaz). Öneri: `identify.stats.arch` (ya da `target.arch`) alanı.
 - **Hedef üçlüsünün arama yolu:** `--target=aarch64-unknown-linux-gnu` ile clang'ın `#include <…>` yolu clang'ın kendi başlık dizini + `/usr/local/include`'dur (bu makinede orada yalnız `fuse` başlıkları var). `types.h` yalnız `stdint.h` / `stddef.h` / `stdbool.h` istediği için ilk dizinden çözülüyor; yine de tam yalıtım için ileride `-nostdinc -isystem <clang başlık dizini>` düşünülebilir (bu pakette değiştirilmedi: tasarım `--target` + `-ffreestanding` diyor).
 - **Örneklemli ölçüm ve kapı:** Ollama ürün kipi 1 000 dosyalık örneklemdir; dosya adları değişirse (ÇA) örneklem başka dosyaları seçer. Tabanda bu birimlerin hepsi `yok` olduğundan bugün yanlış alarm üretmez; ilk B0 / B1 birim çıktığında örneklem değişimi "kayıp" diye görünür → kapıyı ya tam ölçümle kurun ya da Ollama ürün kipini `--yalniz` ile dışarıda bırakın.
 
-Sıra notu: gönderimdeki sıra "araç + testler + mutasyon → H1". Süre yüzünden H1 koşusu testlerle eşzamanlı başlatıldı; koşu dondurulmuş araçla ve K0'dan sonra. Testler araçta sayıyı değiştiren bir kusur bulursa H1 yeniden koşulur ve burada yazılır.
+Sıra notu: gönderimdeki sıra "araç + testler + mutasyon → H1". Süre yüzünden H1 koşusu testlerle eşzamanlı başlatıldı; koşu dondurulmuş araçla ve K0'dan sonra. Testler (43) ve mutasyon (13 / 13) araçta sayıyı değiştiren bir kusur bulmadı; araç H1 koşusundan sonra değişmedi (depodaki dosyanın sha256'sı ölçümden önce ve sonra `180069b7…`) → H1 yeniden koşulmadı.
+
+## Koşu kökü
+
+- `~/karadul_olcum/runs/dalga1-2026-11-23/GKA/`: **2,1 GB** (`du -sh`, 13:59); `ozet/` 4,3 MB. Disk boş 167 GiB (13:59).
+- `ozet/` altına toplananlar (A-35: kalanı ara üründür): `gk_taban.json`, `gk_taban_ed28e36b.json`; `h1`, `h2`, `h3`, `y1`, `y2` (`.md` + `.json`), `y1_sha256.json`; kapı çıktıları (`kapi_kendisi`, `kapi_ed28`, `kapi_534e_ed28taban`; `.txt` + `.json`); `olcum/` (altı ölçümün ve K0'ın özet JSON / md'leri, künyeler dahil); `betikler/` (`kos_h1.sh`, `kos_salt_okunur.sh`, `kos_kapi_ed28.sh`, `kos_taban.sh` — koşulmadı, yerine komutlar elle verildi —, `yardimci/*.py`, sınama dosyaları `c.c`, `d.c`); `gunluk/` (`kos.log` + adım günlükleri, `mutasyon.log`, `tam_takim.log` + künye, salt okunur sınamanın günlüğü).
+- Ara ürün (silinebilir; ana oturumun kararı): adım dizinlerindeki `dosyalar.jsonl`'ler (≈ 2 GB), `nesne_onsoz_534e/nesne/` (1 729 nesne, 6,8 MB), `salt_okunur/kopya` (cat kopyası), `k0/`, `arac/` (depodaki aracın kopyası).
+
+## Doğrulanmayan / kalan
+
+- Yeni S8 tabanında (`ed28e36b`) **ürün kipi hedef üçlüsü ölçülmedi** (süre önceliği; ana makine üçlüsü ürün + önsöz, hedef üçlüsü önsöz ölçüldü). `gk_taban_ed28e36b.json` bu yüzden 24 ölçüm.
+- Nesne kipi gerçek veride yalnız hedef üçlüsünde (9 çıktı) ve salt okunur cat kopyasında iki üçlüde koşuldu; 9 çıktının ana makine üçlüsü nesne kipi ölçülmedi.
+- H3'teki tek farkın (Ollama, 1 dosya, 1 işlev) nedeni ayrılmadı (TAHMİN: iki ayrıştırıcının dizgi / karakter sabiti işleyişi).
+- Hedef üçlüsünde `types.h`'nin ana makine SDK'sından kazara aldığı adların hangileri olduğu ad ad ayrılmadı (sayısı ölçüldü).
+- Kapı tam takıma bağlanmadı (gönderim hüküm 6; ana oturumun işi, GK-B'den sonra).
+
+## Commit listesi (dal `worktree-agent-a7ca15b7c981d156c`, taban `8083d079`)
+
+- `205e4ef9` Belge: ön kayıt (ölçümden önce)
+- `2a19aef3` Ölçüm: araç (`scripts/measurement/gk_derlenebilirlik.py`)
+- `32b564cf` Test: 43 test + mutasyon tanımı (13 / 13)
+- `3f237552`, `7fa21a7d`, `d520ef0f`, `2f879183`, `0fe9fd85`, `184b1a46`, `b7deb978`, `46812e5a`, `31032e79`, `6e8d6e11` ve bu dosyanın son commit'i: Belge (ilerleme)
+
+Dalda yalnız beş yeni dosya var (`git diff --stat 8083d079..HEAD`): bu dosya, ön kayıt, araç, test, mutasyon tanımı. Ürün kodu (`karadul/`), `config.py` ve arge betiği değişmedi (arge betiğinin sha256'sı `f30a2753…`, GK-0 künyesiyle aynı). Main bu arada ilerledi (GK-B ve GK-C main'de, `fad97f4e`); dal ona birleştirilmedi (kural); dosya kesişimi yok.
+
+## PAKET BİTTİ
