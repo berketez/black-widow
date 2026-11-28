@@ -70,6 +70,8 @@ SAYFA21 = "sayfa21"
 SAYFA_ICI12 = "sayfa_ici12"
 GOT_SAYFA21 = "got_sayfa21"
 GOT_SAYFA_ICI12 = "got_sayfa_ici12"
+TLV_SAYFA21 = "tlv_sayfa21"
+TLV_SAYFA_ICI12 = "tlv_sayfa_ici12"
 MUTLAK = "mutlak"
 DESTEKSIZ = "desteksiz"
 
@@ -80,6 +82,8 @@ BASVURU_MASKESI = {
     SAYFA_ICI12: 0x003FFC00,
     GOT_SAYFA21: 0x60FFFFE0,
     GOT_SAYFA_ICI12: 0x003FFC00,
+    TLV_SAYFA21: 0x60FFFFE0,
+    TLV_SAYFA_ICI12: 0x003FFC00,
 }
 
 # Hedef sınıfları.
@@ -90,7 +94,7 @@ BILINMIYOR = "bilinmiyor"
 
 ES, FARKLI, BELIRSIZ = "eş", "farklı", "belirsiz"
 
-_ICERIK_DERINLIGI = 3
+_ICERIK_DERINLIGI = 4
 
 
 class BicimHatasi(ValueError):
@@ -183,6 +187,8 @@ class Nesne:
         self.dolayli: list[int] = []      # Mach-O dolaylı simge çizelgesi
         self.yuva_adlari: dict[int, str] = {}   # GOT / PLT yuvası adresi → içe aktarılan ad
         self.adres_farki = 0              # Ghidra adresi − dosyadaki sanal adres
+        self._hedef_onbellegi: dict[tuple, Hedef] = {}
+        self._sinirlar: dict[str, tuple[int, int, int]] | None = None
         if len(veri) >= 4 and struct.unpack_from("<I", veri, 0)[0] == 0xFEEDFACF:
             self._macho()
         elif veri[:4] == b"\x7fELF":
@@ -201,7 +207,8 @@ class Nesne:
         return cls(Path(yol).read_bytes(), str(yol))
 
     # -- Mach-O
-    _MACHO_TUR = {0: MUTLAK, 2: DAL26, 3: SAYFA21, 4: SAYFA_ICI12, 5: GOT_SAYFA21, 6: GOT_SAYFA_ICI12}
+    _MACHO_TUR = {0: MUTLAK, 2: DAL26, 3: SAYFA21, 4: SAYFA_ICI12, 5: GOT_SAYFA21, 6: GOT_SAYFA_ICI12,
+                  8: TLV_SAYFA21, 9: TLV_SAYFA_ICI12}
     _MACHO_BOLUM = {1: "sifir", 2: "dizgi", 3: "sabit4", 4: "sabit8", 14: "sabit16",
                     6: "isaretci", 7: "isaretci", 8: "saplama"}
 
@@ -443,6 +450,20 @@ class Nesne:
         return bytes(govde), tuple(ic), eksik
 
     def hedef_kur(self, simge_no: int | None, ek: int, derinlik: int = _ICERIK_DERINLIGI) -> Hedef:
+        anahtar = (simge_no, ek, derinlik)
+        if anahtar not in self._hedef_onbellegi:
+            self._hedef_onbellegi[anahtar] = self._hedef_kur(simge_no, ek, derinlik)
+        return self._hedef_onbellegi[anahtar]
+
+    def _metin_ici(self, bolum: int, adres: int) -> Hedef:
+        """Metin bölümündeki özel etiket (atlama çizelgesi, işlev içi etiket) → (kapsayan işlev, ofset)."""
+        for ad, (bi, bas, son) in self.islev_sinirlari().items():
+            if bi == bolum and bas <= adres < son:
+                genel = any(s.ad == ad and s.genel for s in self.simgeler if s.bolum == bolum and s.adres == bas)
+                return Hedef(ADLI_GENEL if genel else YEREL, ad, adres - bas, "" if genel else "metin")
+        return Hedef(BILINMIYOR, eksik=True)
+
+    def _hedef_kur(self, simge_no: int | None, ek: int, derinlik: int) -> Hedef:
         if simge_no is None:
             # simgesiz (bölüm numaralı) kayıt: ``ek`` nesne içi mutlak adrestir
             bolum = self.bolum_bul(ek)
@@ -458,7 +479,7 @@ class Nesne:
         b = self.bolumler[s.bolum]
         if b.tur == "metin":
             if s.ozel:
-                return Hedef(BILINMIYOR, s.ad, ek, "metin", eksik=True)
+                return self._metin_ici(s.bolum, s.adres + ek)
             return Hedef(YEREL, s.ad, ek, "metin")
         icerik, ic, eksik = self._icerik(s.bolum, s.adres + ek, derinlik)
         if self.bicim == "elf" and s.ozel and b.tur in ("veri", "sifir"):
@@ -469,6 +490,11 @@ class Nesne:
 
     def islev_sinirlari(self) -> dict[str, tuple[int, int, int]]:
         """ad → (bölüm dizini, başlangıç adresi, bitiş adresi); yalnız nesne dosyası."""
+        if self._sinirlar is None:
+            self._sinirlar = self._islev_sinirlari()
+        return self._sinirlar
+
+    def _islev_sinirlari(self) -> dict[str, tuple[int, int, int]]:
         sonuc: dict[str, tuple[int, int, int]] = {}
         for bi, b in enumerate(self.bolumler):
             if b.tur != "metin":
