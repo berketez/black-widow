@@ -15,8 +15,8 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/CAA.md`; tanım `cikti/CIKTI_AG
 |---|---|---|---|
 | 1 | Ön kayıt (`on_kayit_CA_A.md`) | yazıldı | `385c8e98` |
 | 2 | Çekirdek `karadul/reconstruction/cikti_agaci.py` + testler + mutasyon | bitti | `d06e4248` |
-| 3 | `scripts/measurement/agac_olc.py` + küçük sınama + Ollama + kalanlar | bitti | betik `26300cd2`; sonuçlar (bu commit) |
-| 4 | Tam takım | koşuyor (19:21'de başladı; TAHMİN 12–15 dk, yük altında) | |
+| 3 | `scripts/measurement/agac_olc.py` + küçük sınama + Ollama + kalanlar | bitti | betik `26300cd2`; sonuçlar `8f40e461` |
+| 4 | Tam takım | bitti: 11 680 geçti / 28 atlandı / 0 kaldı | (bu commit) |
 
 ## Kalem 2 — çekirdek (19:05)
 
@@ -30,7 +30,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/CAA.md`; tanım `cikti/CIKTI_AG
 
 **Kurucunun adları (bilinçli kopya, testle kilitli):** `main`, `thunks_and_stubs[_partN]`, `import_thunks` ve taşınabilir karakter kümesi `c_project_builder.py`'nin özel sabitleri (`_ENTRY_FILE_STEM`, `_MERGED_FILE_STEM`, `_RESERVED_FILE_STEM_RE`, `_THUNK_DIR`, `_UNSAFE_FILENAME_RE`). Çekirdek kurucuyu içe aktarmıyor: ÇA-C'de kurucu bu modülü içe aktaracak, ters yönde içe aktarma döngü kurar (kurucu modül yüklenirken sabitler henüz tanımlı olmaz). `TestSaflik::test_kurucu_sabitleriyle_esit` eşitliği kilitliyor; tek tanıma indirmek (kurucu sabitleri çekirdekten alır) ÇA-C'nin kalemi. Denetlendi: çekirdeğin içe aktardığı zincir kurucuyu yüklemiyor (`karadul.reconstruction.c_project_builder` `sys.modules`'ta yok).
 
-**Belgenin belirsiz noktalarında uygulanan okuma** (hepsi gerçek çıktılarda 0 örnekli dallar; ön kayıt §4):
+**Belgenin belirsiz noktalarında uygulanan okuma** (ön kayıt §4; 2–5 gerçek çıktılarda 0 örnekli, 1 Ollama'da 2 kez tetiklendi: kalem 3):
 
 1. Kurucunun adı (`main`, `thunks_and_stubs[_partN]`; harf duyarsız) her dizinde yasak; ek `_<adres>`, dönüşüm adı `kurucu_adi`; çakışma grup / üye sayısına girmez.
 2. Dizin harf çakışması: aynı üst dizindeki harfle çakışan kardeşlerden bugünkü ağaçta da olan (yerinde kalan dosyanın dizini ya da öneki) eksiz kalır, öbürleri ek alır; yoksa yazımca ilk gelen eksiz. Ek: `-` + dizinin `src/`'den yolunun (özgün yazımla) sha1'inin ilk 4 hanesi. Böylece adsız fonksiyonun yolu iki düzende aynı kalır (§3.0).
@@ -43,6 +43,8 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/CAA.md`; tanım `cikti/CIKTI_AG
 **Gerçek ikilide ölçülmeyen, yalnız yapay girdiyle sınanan dallar** (gönderim hükmü 7): ObjC kategorisi (`cat-`), dizin adı harf çakışması (ve bugünkü dizinin önceliği), 200 karakterlik yol sınırı (ve dizinin tek başına aştığı durum), Windows'un ayrılmış adları (dizin parçası ve gövde), kurucunun kendi adları (Go `main.main` gerçek girdide tetiklenebilir: kalem 3'te ölçülecek).
 
 **Mutasyon:** `scripts/measurement/mutation_specs_ca_a.json`, 18 mutant, **18 / 18 öldü** (19:03; eşik sınırı, etiket kümesi, tanımlayıcı koşulu, gövde sınırı, derleyici ad alanı, sınıf dizinsiz kol, K-8, yerinde kalan dosyayla çakışma, harf duyarsızlık, kurucu adı, yol sınırı, dizin harf eki, bugünkü dizin önceliği, adres sırası, önek düşürme, Windows adı, nokta kırpma, kategori öneki). Mutasyondan sonra `git diff` temiz (çekirdek henüz izlenmediği için araç baytları bellekten geri yazdı; her mutantın `find` metni dosyada tam bir kez yeniden bulundu, testler 59 / 59).
+
+**Sonradan (`26300cd2`, kalem 3 ile):** çekirdeğe iki saf köken kaydı uyarlayıcısı (`c_namer_kaydi`, `karar_kaydi`; ÇA-B'nin girdisi) ve ölçüm betiğinin testleri eklendi: **66 test** (+3 uyarlayıcı, +4 `agac_olc.py`: yapay koşu kökünde sayım + koşu köküne yazılmadığı (her dosyanın baytı ve mtime'ı aynı), karıştırma, kıyas, eksik kök). Mutasyon tanımı 22 mutanta çıktı (+2 uyarlayıcı, +2 ölçüm betiği): **22 / 22 öldü**. Yol kuralının kodu değişmedi (dizin dosyalarının sha256'sı iki koşuda aynı).
 
 ## Kalem 3 — ölçüm
 
@@ -105,3 +107,35 @@ Komutlar `CAA/kos.sh` (kayıtlı); çıktılar `CAA/ozet/`: `agac_olc[_sinifsiz]
 - Yol kaynağı (Ollama kabul): `go_paket` 10 452, `objc_sinif` 150, `kume` 2 550, `taslak` 535, `giris` 1. Sınıf: kendi 1 256, bağımlılık 594, standart 8 536, bilinmiyor 66. Dönüşüm: dizin karakteri 447, çakışma eki 232, kısaltma 68, kurucu adı 2.
 
 **Gerçek ikilide ölçülmeyen dallar** (yalnız birim testiyle; gönderim hükmü 7): ObjC kategorisi (`cat-`; üç ObjC çıktısında kategorili kayıt 0), dizin adı harf çakışması, 200 karakterlik yol sınırı, Windows'un ayrılmış adları. Kurucunun kendi adı dalı artık gerçek girdide ölçüldü (Ollama 2).
+
+## ÇA-B için notlar (çekirdeğin girdi sözleşmesi)
+
+Çekirdeği kurucuya bağlayacak paket (ÇA-B dizin dosyasını `kume` düzeninde, ÇA-C `ad` düzenini) şunları vermeli:
+
+1. **`kume_yollari: dict[int, str]`** — her birimin adresi (`// Address:` başlığındaki değer, tamsayı) → proje köküne göre bugünkü yolu (`src/subsystem_<küme>/<gövde>.c`). Her fonksiyon tam bir kez; birleşik dosyadakilerin yolu aynı. Giriş birimleri tam olarak `src/main.c`, Ghidra thunk'ları `src/import_thunks/…` altında olmalı (çekirdek bu iki dalı yoldan tanır). Kurucuda kaynağı yerleşim defteri (`_BuildLedger` / `_check_placement`'ın gördüğü yerleşim).
+2. **`kayitlar: dict[int, AdKaydi]`** — `out/naming_map.json`'dan DEĞİL köken kaydından (kurucu ad haritasından önce koşar; §1.3). Tarif (`scripts/measurement/agac_olc.py` `koken_kayitlari`; yedi girdide ad haritasıyla aynı uygun küme ve aynı yollar):
+   - c_namer: `reconstructed/src/naming_map.json`, sonra `src_iter<N>/naming_map.json` (N sayısal sırayla; sonraki kazanır). `global[anahtar] = yeni_ad` satırlarından anahtarı `FUN_` / `DAT_` / `sub_` / `thunk_` ile başlayan ve `yeni_ad != anahtar` olanlar → `c_namer_kaydi(yeni_ad, <aynı dizindeki naming_provenance.json>["global"][anahtar])`. Adres yalnız `FUN_<hex>` anahtarından.
+   - Üst veri: aynı köken kayıtlarının ve `reconstructed/name_merger_provenance*.json`'ın `name_merger.decisions[anahtar]` kararları → `karar_kaydi(anahtar, karar)` (yalnız `label = üst veriden` ve `applied_name` dolu, anahtardan farklı). Adres kararın `adres` alanından (yoksa `FUN_` anahtarından).
+   - Aynı adrese iki kayıt düşerse anahtarın sözlük sırasında sonuncusu (yedi girdide böyle adres 0).
+   - Alan adları: `AdKaydi.ad` ← `applied_name` / `global` değeri; `etiket` ← `label` (`provenance_label`); `guven` ← `confidence` (`provenance_confidence`); `kaynak` ← `ust_veri_kanali` (c_namer'da `c_namer`); `kanal` ← `provenance_channel`; `ozgun_ad` ← `ozgun_ad`.
+   - **Dikkat:** `output_formatter._separate_candidates`'in "kodda uygulanmış mı" denetimi bu tarifte yok. Yedi girdide fark çıkmadı; ama kurucu `reconstructed/annotated`'ı okuyor: uygun bir adın o birimin kodunda gerçekten bulunduğunu (dosya adı = koddaki fonksiyon adı) ÇA-B'nin denetlemesi önerilir.
+3. **`ana_modul`** — `ana_modul_bul(static/go_functions.json["buildinfo"])`; Go değilse `None`.
+4. İsteğe bağlı: `birimler` (adres → ham dökümdeki birim anahtarı; kurucunun `_unit_keys`'i; verilmezse dizinde `birim: null`), `go_ek` (adres → `{"kaynak_dosya", "satir"}`; `go_functions.json` `giris` / `dosya` / `baslangic_satiri`).
+5. Çağrı: `dizin_kur(kume_yollari, kayitlar, ana_modul, program=…, duzen="kume")` + `dizin_metni(…)` (bayt kararlı metin). `duzen="ad"` ÇA-C'nin.
+6. **Tek tanım kalemi (ÇA-C):** kurucunun `_ENTRY_FILE_STEM`, `_MERGED_FILE_STEM`, `_THUNK_DIR`, `_RESERVED_FILE_STEM_RE`, `_UNSAFE_FILENAME_RE` sabitleri çekirdekte de var (döngüsel içe aktarmayı önlemek için kopya; `TestSaflik::test_kurucu_sabitleriyle_esit` kilitliyor). Kurucu çekirdeği içe aktarmaya başlayınca bu sabitleri çekirdekten almalı.
+7. **Karar bekleyen okumalar** (çekirdekte uygulandı; ÇA-C / ana oturum onaylamalı): kurucunun adına inen gövde her dizinde adres eki alır (Ollama'da 2 dosya: `main` paketinin ve `runtime` paketinin `main` işlevi); dizin harf çakışmasında bugünkü dizin eksiz kalır; yol sınırı çakışma ekinden sonra ölçülür. Dizin dosyasında `kume` = kümenin dizini (`subsystem_<küme>`), `grup` kökü `.`, ek alan `guven`. Ollama kabul dizin dosyası 8,3 MB (`indent=1`).
+
+## Kalem 4 — tam takım (19:20:46–19:33:02)
+
+`PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`, worktree kökünden, ORTAK_D1 §6'nın geçici bağlarıyla (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` ×3, `sigs_macos_system.json`, `scripts/node_modules`; commit'lenmedi, koşudan sonra kaldırıldı). **11 680 geçti / 28 atlandı / 0 kaldı** (152 seçilmedi; 732,8 sn; yük altında: `uptime` başta 9,87 / 6,80 / 5,53, sonda 5,65 / 7,05 / 6,94). Taban (`DURUM.md`, birleşik main `e1f8d2c4`): 11 614 / 28 / 0; fark +66 = bu paketin testleri (`tests/test_ca_a_yol.py`). Atlanan sayısı aynı. Çıktı `CAA/tam_takim.txt`.
+
+Eski mutasyon tanımları: bu paket var olan hiçbir dosyaya dokunmadı (dalın tabana göre farkı yalnız altı yeni dosya), bakan eski tanım yok.
+
+## Kapanış
+
+- **Koşu kökü** `~/karadul_olcum/runs/dalga1-2026-11-23/CAA/`, **92 MB** (`ozet/` 91 MB; ağırlığı yedi dizin dosyası × dört kol: Ollama'nınki 8,3 MB). Ürün koşusu yok; silinecek çalışma alanı yok. Dizin dosyaları ad taşır: depoya girmez.
+- **Ön kayıt** `385c8e98`. §1'in bütün sayıları, §3'ün bütün ek beklentileri, H-ek-1, H-ek-2 ve köken kıyası tuttu; **tutmayan tek beklenti** §4 madde 1'in sayısı (`kurucu_adi` 1 beklendi, 2 ölçüldü; fark kuralda).
+- **Doğrulanmayan / ölçülmeyen:** ObjC kategorisi, dizin adı harf çakışması, 200 karakterlik yol sınırı ve Windows'un ayrılmış adları gerçek ikilide ölçülmedi (yalnız birim testi). Windows'ta açılma sınanmadı (K-14). Dizinlerin doğruluğu (fonksiyon gerçekten o pakette mi; K-2'nin sınıf düzeyi) ölçülmedi: ÇA-C / ÇA-H'nin kalemi. Gerçek dosya yazımı yok (çekirdek yol hesaplar). Köken kıyası `_separate_candidates` denetimini içermiyor (ÇA-B notu 2). Ağaçta adresi olmayan 5 uygun kaydın nedeni incelenmedi.
+- **Commit'ler:** `385c8e98` ön kayıt; `d06e4248` çekirdek + 59 test + 18 mutant; `26300cd2` ölçüm betiği + köken uyarlayıcıları + 66 test + 22 mutant; `8f40e461` ölçüm sonuçları; son commit bu kalem.
+
+## PAKET BİTTİ
