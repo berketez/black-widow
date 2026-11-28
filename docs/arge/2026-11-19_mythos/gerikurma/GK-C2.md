@@ -31,3 +31,9 @@
 ### Kalem 4 — S0 küçük sınama (debian/cat, dört kol; 19:07:58–19:08:03)
 
 `GKC2/ozet/gkc2_kiyas_s0_cat.md`. **TUTTU:** K0 geçen 5 = GK-B, başlık (types.h) hatası 0, dosya başına `hata_K` GK-B'nin kaydıyla eşit; K0i dosya dosya = K0; K1'in önsöz kümesi özeti GK-C'ninkine eşit; K1 34 ≥ 5; K2 **41** ≥ 5. K1 = 34 = GK-C'nin önsöz kipindeki bildirimli sayısı. `tip_eksik` çağrı çifti 66 → 0. Önsözde 4 hata (2 birim × `main`'in Ghidra imzası: "must return int", "argument array"; GK-C'nin bildiği GK-G kalemi). Büyük ölçüme geçildi.
+
+### Ara bulgu — çakışma sayımında betik hatası (19:13; commit `6dd34ea4`)
+
+- S8'in ilk koşusunda (19:08:39–19:12:35) mac/tmux K1'de 85 "sessiz çakışma" çıktı (75'i `err`). Neden betikte: atlaması kapalı ikinci önsözün veri adları boş işlev kümesiyle kuruluyordu; `evren_kur` Mach-O `_ad` simgesinin iki adayından biri işlev adıysa ikisini de dışlıyor, boş kümeyle dışlamıyordu. Ön kayıt §2'nin tanımı ("aynı evrenle, yalnız iki atlama kapalı") böyle değildi: uygulama tanıma çekildi, tanım değişmedi.
+- Etki yalnız çakışma sayımında: derlenen önsözler ve clang sonuçları aynı (ikinci önsöz ölçülmez). İlk koşunun K1 / K2 kayıtları `GKC2/olcum_cakisma_hatali/`'ya taşındı (silinmedi); K1 / K2 S8'de yeniden koşuldu.
+- Test (yapay projede `_yerel` işlev + simge, birimde yerel değişken `yerel`): eski satırla kırmızı, yenisiyle yeşil. Yeni mutant `gkc2_ham_veri_islevsiz`; mutasyon 16 / 16.
