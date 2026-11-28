@@ -100,3 +100,26 @@ Görev metni: `docs/arge/2026-11-23_dalga1/gonderim/GKC.md`; teknik tanım `GERI
 6. Birimin kendi tanımı da bildiriliyor (ileri başvuru için); rapor sayılarında bu dahil.
 7. Dizi döndüren işlev (`undefined1 [16] f(…)`): tanım C'de geçersiz, kopyası önsözde her çağıran birimde 2 ileti doğuruyor (Ollama 26 888, S8 76). K sayısını değiştirmez (çağıran zaten derlenmiyor), ama hata sayımını şişirir. GK-M ya da GK-G bu tanımları "geçersiz tanım" diye ayrı saymalı (bu pakette kural ön kayıtta dondurulduğu için değiştirilmedi).
 8. E1: kalem 4 biçimiyle geçen dosyaların bir kısmı (S8 44, Ollama 44) tipi bilinmeyen veriyi dizin ya da değer olarak kullanıyor. Rapor sütunu B1'i bunlardan ayırmalı; yoksa "derleniyor" sayısı anlamı denetlenmemiş geçişleri içerir.
+
+### Tam takım (13:14 – 13:25)
+
+- Önce ORTAK_D1 §6'daki geçici bağlar kuruldu (`vendor`, `sigs`, `signatures_homebrew*.json`, `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules` → ana ağaç); commit'lenmedi, bitince kaldırıldı (`git status` temiz).
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`: **11 538 geçti / 28 atlandı / 0 kaldı** (152 seçilmedi; 670 sn, yük altında: `uptime` 13:14 4,95 / 6,82 / 8,10; 13:25 5,79 / 5,92 / 6,88). Taban 11 502 / 28 / 0 + bu paketin 36 testi = 11 538: beklenenle aynı.
+
+### Kabul (tasarım §8.3: "H1, H4 tutar; H2, H3 yazılır; ürün davranışı değişmez")
+
+- **H1 TUTMADI (0 / 9) → tasarımın kabul ölçütü karşılanmadı.** Eşik değiştirilmedi. Kalan eksik bildirimin çoğu bu paketin kuralları gereği bilerek yazılmayan bildirim (bilgisiz taslak imzası; önsöz kipinde tanımsız tip; p-code ve AArch64 iç işlevleri). Bunları yazmanın tek yolu kaynak eklemek: GK-B'nin onarılmış `types.h`'si (`tip_eksik`), kitaplık başlıklarından imza tablosu (`imza_bilinmiyor`; ayrı ön kayıtla), GK-G (p-code / iç işlevler). Uydurmayla H1'i tutturmak bu paketin başarısızlığı olurdu; yapılmadı.
+- H4 tuttu (9 / 9). H2 yazıldı (0 / 9 tuttu). H3 yazıldı (yeni `tip_celiskisi_bildirim` 0; başka sınıflarda doğan hatalar ayrıştırıldı).
+- Ürün davranışı değişmedi: `karadul/reconstruction/gerikurma/` ürünün hiçbir yerinden içe aktarılmıyor (`grep`: kendi dosyaları dışında 0 eşleşme); başka ürün dosyasına dokunulmadı.
+- Tutmayan ön kayıt beklentileri silinmedi: H1 büyüklük TAHMİNİ (8 / 9 çıktıda düşük; "sayım çifti üst sınırdır" cümlesi yanlıştı, alt sınırmış), "önsözde doğan hata TAHMİN 0" (S8 98, Ollama 26 893).
+
+### Kalan ve doğrulanmayan
+
+- Ürün kipinde (GK-B'nin `types.h`'siyle) ölçülmedi: GK-B main'e girince bilinen tip kümesi o başlıktan kurulup aynı ölçüm yinelenmeli (`tip_eksik` çağrıları S8'de 2 177, Ollama'da 145).
+- Kalem 4 biçiminin seçenekleri (`extern undefined1 AD;`, eksik yapı tipi) ölçülmedi; hüküm gereği yalnız kalem 4 biçimi kullanıldı.
+- "Tipi bilinmeyen veriye atfedilen hata" yaklaşık bir atıftır (iletide `undefined1[]` ya da simge adı, ya da satırda simge + sınıf eksik bildirim değil); elle doğrulanmadı.
+- `cagri_tip` ayrışımı dosya başına ilk 400 hata kaydından (kesik liste); sınıf toplamları kesilmemiş sayımdan.
+- debian/tmux'taki çağıran ↔ tanım ad tutarsızlığı adayı (121 birim, tek ad) denetlenmedi; ad hattına bildirilir.
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKC/`: 328 MB (`du -sh`, 13:25); özet `GKC/ozet/` (kıyas JSON / MD, envanter, belirlenimcilik, künyeler, `kos.sh`, `kos.log`, yük künyeleri). Önsöz dosyaları (20 287 başlık) ve `dosyalar.jsonl`'ler ara üründür; üçüncü taraf adı içerdikleri için depoya girmez.
+
+## PAKET BİTTİ
