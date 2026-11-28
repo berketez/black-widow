@@ -213,7 +213,7 @@
       "desc": "saplamanın bağlı olduğu ad karşılaştırılmaz",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBagli::test_ice_aktarilan_ad_saplamadan_eslenir",
-      "find": "            if yuva is not None:\n                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI\n            return BELIRSIZ",
+      "find": "            if yuva is not None:\n                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ",
       "replace": "            if yuva is not None:\n                return ES\n            return BELIRSIZ",
       "expect": "killed"
     },
@@ -222,8 +222,8 @@
       "desc": "bağlı ikilide eşlenemeyen ad eş sayılır",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBagli::test_bilinmeyen_ad_hukumsuz",
-      "find": "                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI\n            return BELIRSIZ\n        if hedef.icerik is None or hedef.ic:",
-      "replace": "                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI\n            return ES\n        if hedef.icerik is None or hedef.ic:",
+      "find": "                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ\n        if hedef.icerik is None or hedef.ic:",
+      "replace": "                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return ES\n        if hedef.icerik is None or hedef.ic:",
       "expect": "killed"
     },
     {

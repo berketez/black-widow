@@ -822,6 +822,14 @@ class BagliCozucu:
     def _ciplak(self, ad: str) -> str:
         return ad[len(self.onek):] if self.onek and ad.startswith(self.onek) else ad
 
+    def _yuva_es(self, yuva: str, ad: str) -> bool:
+        """Yuvanın bağlı olduğu simge adayın C adıyla aynı mı.
+
+        Mach-O'da simge = önek + C adı; Ghidra içe aktarılan adı kimi zaman simge
+        adıyla (``_printf``), kimi zaman C adıyla (``printf``) yazar: ikisi de kabul.
+        """
+        return yuva == ad or yuva == self.onek + ad
+
     def yuva_adi(self, adres: int) -> str | None:
         """Saplama ya da GOT yuvası adresinin bağlı olduğu içe aktarılan ad."""
         ad = self.ozgun.yuva_adlari.get(adres)
@@ -857,14 +865,14 @@ class BagliCozucu:
                 # GOT üstünden yükleme: yuva aynı ada bağlı olmalı
                 if yuva is None:
                     return BELIRSIZ
-                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI
+                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI
             beklenen = addan_adres(ad)
             if beklenen is None:
                 beklenen = self.ad_adresi.get(ad)
             if beklenen is not None:
                 return ES if beklenen - self.fark + hedef.ek == adres else FARKLI
             if yuva is not None:
-                return ES if self._ciplak(yuva) == ad and hedef.ek == 0 else FARKLI
+                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI
             return BELIRSIZ
         if hedef.icerik is None or hedef.ic:
             return BELIRSIZ

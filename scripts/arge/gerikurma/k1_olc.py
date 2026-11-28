@@ -16,8 +16,14 @@ from __future__ import annotations
 
 import argparse
 import collections
+import concurrent.futures
+import hashlib
+import importlib.util
 import json
 import math
+import os
+import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -228,6 +234,187 @@ def cift(a: argparse.Namespace) -> None:
     print(f"kabul edilen N1 / N2 kaydı: {len(kabul_listesi)}; süre {sonuc['sure_sn']} sn; çıktı {a.cikti}")
 
 
+# ---------------------------------------------------------------- A kümesi (gerçek aday)
+_ISLEV_BASLIGI = re.compile(
+    r"^// Function:\s*(\S+)\s*\n// Address:\s*([0-9a-fA-F]+)\s*\n// Size:\s*(\d+) bytes", re.M)
+ELF_EK_BAYRAKLARI = ("-ffreestanding", "-mbranch-protection=standard")
+
+
+def _kova(komut: int) -> str:
+    return "≤8" if komut <= 8 else ("9–32" if komut <= 32 else ">32")
+
+
+def _betik_yukle(ad: str):
+    yol = Path(__file__).resolve().parent / f"{ad}.py"
+    spec = importlib.util.spec_from_file_location(f"gkd_{ad}", yol)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def aday_koku(etiket: str, dizin: Path, cikti: Path, O, CK) -> dict:
+    """Bir S8 çıktısı: birimleri GK-C önsözüyle beş düzeyde derle, her işlevi özgün ikiliyle karşılaştır."""
+    t0 = time.time()
+    proje, statik = O.proje_bul(dizin)
+    birimler = O.birimleri_oku(proje)
+    onsozler = O.onsozleri_uret(birimler, O.evren_yukle(proje, statik, birimler))
+    ham = [p for p in (statik.parent / "raw").iterdir() if p.is_file() and p.suffix != ".json"]
+    if len(ham) != 1:
+        raise SystemExit(f"tek özgün ikili beklenirdi: {statik.parent / 'raw'}")
+    ozgun = kk.Nesne.oku(ham[0])
+    macho = ozgun.bicim == "macho"
+    uclu = "arm64-apple-macos" if macho else "aarch64-unknown-linux-gnu"
+    onek = "_" if macho else ""
+    ek = [] if macho else list(ELF_EK_BAYRAKLARI)
+    kok = cikti / etiket.replace("/", "__")
+    (kok / "onsoz").mkdir(parents=True, exist_ok=True)
+    gk0 = kok / "gk0_onsoz.h"
+    gk0.write_text(O.D.ONSOZ_METNI, encoding="utf-8")
+    basliklar = {k: [(m.group(1), int(m.group(2), 16), int(m.group(3))) for m in _ISLEV_BASLIGI.finditer(v)]
+                 for k, v in birimler.items()}
+    ad_adresi: dict[str, int] = {}
+    cakisan: set[str] = set()
+    for liste in basliklar.values():
+        for ad, adres, _ in liste:
+            if ad_adresi.setdefault(ad, adres) != adres:
+                cakisan.add(ad)
+    for ad in cakisan:
+        del ad_adresi[ad]
+    cozucu = kk.BagliCozucu(ozgun, ad_adresi, simge_oneki=onek)
+    ozgun_komut = kk.objdump_coz(ham[0], ozgun)
+
+    def tek(anahtar: str) -> list[dict]:
+        o = onsozler[anahtar]
+        ad = hashlib.sha1(anahtar.encode()).hexdigest()[:20]
+        onsoz = kok / "onsoz" / f"{ad}.h"
+        onsoz.write_text(o.metin, encoding="utf-8")
+        nesneler: dict[str, Path] = {}
+        for p in DERLEME_PROFILLERI:
+            hedef = kok / "obj" / p.lstrip("-") / f"{ad}.o"
+            hedef.parent.mkdir(parents=True, exist_ok=True)
+            komut = [*CK.korumali(CK.KOK), CK.CLANG, "-c", "-std=c11", f"--target={uclu}", p,
+                     *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI, *ek, f"-I{proje / 'include'}", f"-D{O.D.TYPES_H_KORUMASI}",
+                     "-include", str(gk0), "-include", str(onsoz), "-o", str(hedef), str(proje / anahtar)]
+            s = subprocess.run(komut, cwd=str(kok), stdin=subprocess.DEVNULL, capture_output=True, check=False,
+                               env=dict(os.environ, TMPDIR=str(CK.KOK / "tmp"), LC_ALL="C"))
+            if s.returncode != 0 or not hedef.is_file():
+                break
+            nesneler[p] = hedef
+        derlendi = len(nesneler) == len(DERLEME_PROFILLERI)
+        kayitlar = []
+        okunan = {p: kk.Nesne.oku(y) for p, y in nesneler.items()} if derlendi else {}
+        metin: dict[str, dict[int, str]] = {}
+        for islev, adres, boyut in basliklar[anahtar]:
+            kayit = {"cikti": etiket, "dosya": anahtar, "islev": islev, "adres": f"{adres:x}", "boyut": boyut,
+                     "kova": _kova(boyut // 4), "derlenebilen": derlendi, "yapay_bildirim": bool(o.veri_kullanimi)}
+            if derlendi:
+                og = ozgun.bagli_goruntu(adres - cozucu.fark, boyut, ozgun_komut)
+                hukum: dict[str, dict[str, kk.Hukum]] = {"bayt_eş": {}, "komut_eş": {}}
+                got = False
+                for p in DERLEME_PROFILLERI:
+                    ag = okunan[p].islev(onek + islev)
+                    if og is None or ag is None:
+                        h = kk.Hukum(kk.HUKUMSUZ, "özgün baytlar okunamadı" if og is None else "aday simgesi yok")
+                        hukum["bayt_eş"][p] = hukum["komut_eş"][p] = h
+                        continue
+                    got = got or any(r.tur in (kk.GOT_SAYFA21, kk.GOT_SAYFA_ICI12) for r in ag.basvurular)
+                    hb = kk.bayt_es_bagli(ag, og, cozucu)
+                    hk = hb
+                    if hb.hukum == kk.GECMEDI and hb.neden == "bayt farklı" and not kk.cagri_iceriyor(ag):
+                        if p not in metin:
+                            metin[p] = kk.objdump_coz(nesneler[p], okunan[p])
+                        hk = kk.komut_es_bagli(okunan[p].islev(onek + islev, metin[p]), og, cozucu)
+                    hukum["bayt_eş"][p], hukum["komut_eş"][p] = hb, hk
+                for tur, h in hukum.items():
+                    gecen = [p for p in DERLEME_PROFILLERI if h[p].gecti]
+                    if gecen:
+                        sonuc, neden = kk.GECTI, ""
+                    elif any(x.hukum == kk.HUKUMSUZ for x in h.values()):
+                        sonuc = kk.HUKUMSUZ
+                        neden = next(x.neden for x in h.values() if x.hukum == kk.HUKUMSUZ).split(" (+")[0]
+                    else:
+                        sonuc = kk.GECMEDI
+                        neden = collections.Counter(x.neden.split(" (+")[0] for x in h.values()).most_common(1)[0][0]
+                    kayit[tur] = {"hukum": sonuc, "neden": neden, "gecen_profil": gecen,
+                                  "kural": sorted({k for x in h.values() for k in x.kural})}
+                kayit["got_basvurusu"] = got
+            kayitlar.append(kayit)
+        return kayitlar
+
+    kayitlar: list[dict] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as havuz:
+        for parca in havuz.map(tek, sorted(birimler)):
+            kayitlar.extend(parca)
+    (kok / "islevler.jsonl").write_text("".join(json.dumps(k, ensure_ascii=False) + "\n" for k in kayitlar),
+                                        encoding="utf-8")
+    return {"cikti": etiket, "bicim": ozgun.bicim, "uclu": uclu, "birim": len(birimler),
+            "ozgun_sha256": hashlib.sha256(ham[0].read_bytes()).hexdigest(),
+            "sure_sn": round(time.time() - t0, 1), **aday_ozeti(kayitlar)}
+
+
+def aday_ozeti(kayitlar: list[dict]) -> dict:
+    der = [k for k in kayitlar if k["derlenebilen"]]
+    ozet: dict = {"islev": len(kayitlar), "derlenebilen": len(der),
+                  "derlenebilen_yapay_bildirimli": sum(1 for k in der if k["yapay_bildirim"])}
+    for tur in ("bayt_eş", "komut_eş"):
+        say = collections.Counter(k[tur]["hukum"] for k in der)
+        gecen = [k for k in der if k[tur]["hukum"] == kk.GECTI]
+        ozet[tur] = {
+            **{h: say.get(h, 0) for h in (kk.GECTI, kk.GECMEDI, kk.HUKUMSUZ)},
+            "gecti_derlenebilene": oran(len(gecen), len(der)), "gecti_butun_islevlere": oran(len(gecen), len(kayitlar)),
+            "gecti_yapay_bildirimli": sum(1 for k in gecen if k["yapay_bildirim"]),
+            "gecti_yapay_bildirimsiz": sum(1 for k in gecen if not k["yapay_bildirim"]),
+            "kova": {b: {"derlenebilen": sum(1 for k in der if k["kova"] == b),
+                         "gecti": sum(1 for k in gecen if k["kova"] == b)} for b in ("≤8", "9–32", ">32")},
+            "neden": dict(collections.Counter(f'{k[tur]["hukum"]}: {k[tur]["neden"]}' for k in der
+                                              if k[tur]["hukum"] != kk.GECTI).most_common(12)),
+            "gecen_profil": dict(collections.Counter(p for k in gecen for p in k[tur]["gecen_profil"])),
+            "tek_profil_kumesi": dict(collections.Counter(
+                "+".join(k[tur]["gecen_profil"]) for k in gecen).most_common(8)),
+            "kural_devrede": dict(collections.Counter(x for k in gecen for x in k[tur]["kural"])),
+        }
+    gecmeyen = [k for k in der if k["komut_eş"]["hukum"] != kk.GECTI]
+    ozet["gecmeyen"] = {
+        "sayi": len(gecmeyen), "kova": dict(collections.Counter(k["kova"] for k in gecmeyen)),
+        "bayt": sum(k["boyut"] for k in gecmeyen), "got_basvurulu": sum(1 for k in gecmeyen if k.get("got_basvurusu")),
+    }
+    ozet["derlenebilen_bayt"] = sum(k["boyut"] for k in der)
+    ozet["gecen_bayt"] = sum(k["boyut"] for k in der if k["komut_eş"]["hukum"] == kk.GECTI)
+    return ozet
+
+
+def aday(a: argparse.Namespace) -> None:
+    O = _betik_yukle("onsoz_olc")
+    CK = _betik_yukle("cift_kumesi")
+    cikti = Path(a.cikti)
+    cikti.mkdir(parents=True, exist_ok=True)
+    (CK.KOK / "tmp").mkdir(parents=True, exist_ok=True)
+    ozetler = []
+    for k in a.kok:
+        etiket, _, yol = k.partition("=")
+        ozetler.append(aday_koku(etiket, Path(yol), cikti, O, CK))
+        o = ozetler[-1]
+        print(f"{etiket:16s} işlev {o['islev']:5d} derlenebilen {o['derlenebilen']:4d} "
+              f"bayt_eş {o['bayt_eş'][kk.GECTI]:4d} komut_eş {o['komut_eş'][kk.GECTI]:4d} "
+              f"geçmedi {o['komut_eş'][kk.GECMEDI]:4d} hükümsüz {o['komut_eş'][kk.HUKUMSUZ]:4d}  {o['sure_sn']} sn",
+              flush=True)
+    hepsi = []
+    for o in ozetler:
+        yol = cikti / o["cikti"].replace("/", "__") / "islevler.jsonl"
+        hepsi.append((o["cikti"], [json.loads(s) for s in yol.read_text(encoding="utf-8").splitlines()]))
+    gruplar = {"mac": [k for e, ks in hepsi if e.startswith("mac/") for k in ks],
+               "debian": [k for e, ks in hepsi if e.startswith("debian/") for k in ks]}
+    sonuc = {"profiller": list(DERLEME_PROFILLERI), "td_bayraklari": list(kk.TANIMSIZ_DAVRANIS_BAYRAKLARI),
+             "elf_ek_bayraklari": list(ELF_EK_BAYRAKLARI), "cikti": ozetler,
+             "grup": {g: aday_ozeti(ks) for g, ks in gruplar.items() if ks},
+             "uptime": subprocess.run(["/usr/bin/uptime"], capture_output=True, text=True).stdout.strip()}
+    (cikti / "a_kumesi.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    for g, o in sonuc["grup"].items():
+        print(g, json.dumps({k: o[k] for k in ("islev", "derlenebilen", "bayt_eş", "komut_eş", "gecmeyen")},
+                            ensure_ascii=False))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -235,6 +422,10 @@ def main() -> None:
     c.add_argument("--kume", action="append", required=True)
     c.add_argument("--cikti", required=True)
     c.set_defaults(islem=cift)
+    d = alt.add_parser("aday")
+    d.add_argument("--kok", action="append", required=True, help="etiket=S8 çıktı dizini (ör. mac/tmux=…/mac/tmux)")
+    d.add_argument("--cikti", required=True)
+    d.set_defaults(islem=aday)
     a = ap.parse_args()
     a.islem(a)
 
