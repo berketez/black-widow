@@ -41,5 +41,8 @@
 
 ### Kalem 5 — S8 ölçümü bitti; Ollama başlıyor (19:18)
 
-- S8 sonuçları aşağıdaki "Sonuç" bölümünde (kıyas `GKC2/ozet/gkc2_kiyas_s8_v2.md`).
-- **Şu an bekleniyor:** Ollama, dört kol (`kos.sh ollama mac/Ollama`), TAHMİN bitiş 19:40 (kol başına ≈ 4–5 dk; yük altında).
+- Kıyas `GKC2/ozet/gkc2_kiyas_s8_v2.md` / `.json`. Süre (yük altında; süre hükmü yok): S8'in 7 çıktısı dört kolda 19:08:39–19:12:35, K1 / K2 yeniden koşusu 19:15:17–19:17:23; `uptime` yük 3,5 → 9,2.
+- **S8 (8 çıktı), ürün kipinde geçen dosya K0 → K1 → K2: 877 → 1 631 → 1 705 / 7 127 (%12,3 → %22,9 → %23,9).** İşlev düzeyi "dosyası geçen işlev" aynı sayılar / 10 316 (%8,5 → %15,8 → %16,5); "gövdesi temiz işlev" 1 880 → 2 720 → 2 794. Hata K 79 013 → 52 642 → 50 370; types.h'de hata 0 / 0 / 0; önsözde hata K1 98, K2 104.
+- Çıktı başına K2: cat 41, sort 93, tree 19, htop 142, sqlite3 80, zstd 350, debian/tmux 418, mac/tmux 562.
+- K1 = GK-C'nin önsöz kipindeki sayılar, 8 / 8 çıktıda yalnız sayı değil geçen dosya kümesi de aynı (`kesif/k1_kume_gkc.py` → `ozet/k1_kume_gkc.json`); E1 de aynı (1 535 / 52 / 44).
+- **Şu an bekleniyor:** Ollama, dört kol (`kos.sh ollama mac/Ollama`, 19:18:03'te başladı), TAHMİN bitiş 19:50 (ürün kipinde her dosya 3 032 satırlık başlığı ayrıştırıyor; kol başına TAHMİN 6–8 dk; yük altında). Aynı anda H6 (belirlenimcilik, clang'sız) 9 çıktıda koşuyor.
