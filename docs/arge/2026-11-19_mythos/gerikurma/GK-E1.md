@@ -108,3 +108,71 @@ sha256: `oykun.py` `64a09744…96bc7e`, `yerlestir.py` `420bc83b…274935`, `k2_
 | (5) süreç başlatan tek şey derleyici ve Ghidra | `test_a46_5_surec_baslatan_yok`: motor, yerleştirici ve ölçüm betiğinde `subprocess` / `multiprocessing` / `pty` içe aktarımı ve `system` / `popen` / `Popen` / `fork` kullanımı **0**; `test_a46_jvm_urun_yoluyla`: JVM'i `_ensure_pyghidra_started` başlatır; `test_ayni_derleme_fark_yok_ve_belirlenimci`: öykünme sırasında `subprocess.run` / `Popen` yamalıyken çift hükme bağlanır | geçti |
 
 Not: yerleştiricinin içe aktardığı `karsilastir_komut.py` `objdump` için `subprocess` içerir (`objdump_coz`); motor o yolu çağırmaz (`goruntu(..., komutlar=None)`), çalışma anı testi bunu da sınar. Testlerin kendisi `clang -c` çağırır (derleyici).
+
+## Sıra 6c — 100 işlev: sonuç (11:10:50 – 11:24:35; `GKE1/ozet/kucuk100.json`; 823,9 sn; `uptime` 11:10 yük 4,12 / 4,67 / 5,57; 11:14'ten sonra tam takım aynı anda koştu: yük altında)
+
+Kod commit `5650cf75` (sha256'lar yukarıda). 1 280 çift.
+
+| Küme | çift | `fark_var` | `fark_var_arayuz` | `fark_yok` | `hükümsüz` |
+|---|---|---|---|---|---|
+| P(c) | 500 | **0** | **0** | 430 | 70 |
+| P(a) | 400 | 57 | 13 | 260 | 70 |
+| P(b) | 200 | 74 | 55 | 35 | 36 |
+| N1 | 180 | 73 | 23 | 51 | 33 |
+
+### Dört sayı
+
+1. **Çift başına süre:** ortanca **0,47 sn**, %95'lik **1,53 sn**, en çok 7,92 sn (yük altında; JVM açılışı hariç).
+2. **`hükümsüz` payı:** **209 / 1 280 = %16,3** (Wilson %95: %14,4 – %18,5). Nedenler (çift): işlevden ayrılmış parça 115 (10 işlev, hepsi `tree.c`: `-O1` ve üstünde `OUTLINED_FUNCTION_*` / `.cold.*`), bütçe: adım 50 (7 işlev), küme dışı komut 44 (SIMD 31, `fcvt` 11, "diğer" 2). Süre ve sayfa bütçesi hiç aşılmadı.
+3. **P(a)'da yanlış ret (`fark_var` + `fark_var_arayuz`) / `hükümsüz` olmayan:** **70 / 330 = %21,2** (%17,1 – %25,9); yalnız `fark_var` 57 / 330 = %17,3. Düzey çiftine göre çok ayrışıyor: **−O0 ↔ −O1 52 / 85 = %61,2**; −O1 ↔ −O2, −O2 ↔ −Os, −O2 ↔ −O3 toplam **18 / 245 = %7,3** (%4,7 – %11,3).
+4. **N1'de `fark_var` payı:** hücre **73 / 180 = %40,6** (%33,7 – %47,9); `hükümsüz` olmayan hücrelerde 73 / 147 = %49,7; `fark_var` + `fark_var_arayuz` 96 / 147 = %65,3; `fark_yok` 51 / 147 = %34,7. Mutant düzeyinde (iki hücreden en az birinde): `fark_var` 37 / 90 = %41,1, yalnız arayüz 12, `fark_yok` 25 / 90 = %27,8, `hükümsüz` 16.
+
+### P(c) (aynı derleme)
+
+0 / 430 fark (Wilson üst %0,9); 100 işlevin 80'inde beş düzeyin hepsi `fark_yok`, 20'sinde en az bir `hükümsüz` (3'ünde hepsi). Motor bu kümede belirlenimci ve kendiyle tutarlı.
+
+### Yanlış retlerin neden dökümü (GK-E2'nin girdisi; çift başına sınıf, bir çiftte birden çok sınıf olabilir)
+
+| Sınıf | P(a) | P(b) | Not |
+|---|---|---|---|
+| a: kitaplık / dış çağrı farkı | 33 | 30 | çoğu −O0 ↔ −O1 (27): `fprintf ↔ fwrite` 7, `___strcpy_chk ↔ strcpy` 4 (−O0'da güçlendirme yok), `fprintf ↔ fputc` 3, `___snprintf_chk ↔ snprintf` 2; derleyicinin kitaplık çağrısı dönüştürmesi ve `_FORTIFY_SOURCE` |
+| a: tuzak farkı | 11 | 26 | incelenen iki örnek: geçersiz `_Bool` değeri (tembel bellek tipsiz) ve satır içine alınmış birim içi işlevin boş işaretçiyle yürümesi |
+| a: kuyruk çağrısı ↔ çağrı | 10 | 9 | aynı hedef; bir taraf `b`, öbürü `bl` + `ret` |
+| b: argüman yazmacı (x) | 12 | 45 | çağrılanın kullanmadığı argüman yazmacında kalan çöp (imza bilinmiyor; G-3) |
+| c: çerçeve dışı yazma farkı | 3 | 9 | incelenmedi |
+| d: void dönüş (x0 / v0 çöp) | 1 | 9 | G-3 (dönüş genişliği) |
+| d: x1 (dönüş yazmacı değil) | 0 | 8 | G-3 |
+| d: x0 üst 32 bit | 1 | 2 | G-3 |
+| d: dönüş değeri farkı (x0 alt 32 bit) | 2 | 2 | incelenmedi |
+
+Betiğin sınıflaması kaba: "satır içine alma (birim içi işlev)" sınıfı hiç tetiklenmedi, çünkü ad farkı karşılaştırması satır içine alınan çağrının **yokluğunu** değil ilk farklı olayı görüyor; satır içine alma "kitaplık / dış çağrı farkı" ve "tuzak farkı" içine dağılmış durumda (elle incelenen örnek). Sınıfların büyüklükleri bu yüzden TAHMİN düzeyinde okunmalı.
+
+### N1 işleç başına (hücre: `fark_var` / `fark_var_arayuz` / `fark_yok` / `hükümsüz`)
+
+| İşleç | hücre | `fark_var` | arayüz | `fark_yok` | `hükümsüz` | mutant düzeyi (`fark_var` / arayüz / `fark_yok` / `hükümsüz`) |
+|---|---|---|---|---|---|---|
+| `kosul_degil` | 44 | 32 | 2 | 4 | 6 | 16 / 1 / 2 / 3 |
+| `karsilastirma` | 38 | 14 | 4 | 14 | 6 | 7 / 2 / 7 / 3 |
+| `atama_silme` | 34 | 13 | 1 | 11 | 9 | 7 / 1 / 5 / 4 |
+| `sabit` | 32 | 6 | 8 | 10 | 8 | 3 / 4 / 5 / 4 |
+| `sinir` | 12 | 6 | 0 | 6 | 0 | 3 / 0 / 3 / 0 |
+| `arguman_sirasi` | 12 | 0 | 8 | 4 | 0 | 0 / 4 / 2 / 0 |
+| `isaret_genislik` | 8 | 2 | 0 | 2 | 4 | 1 / 0 / 1 / 2 |
+
+`fark_yok` hücrelerinin ne kadarının eşdeğer mutant, ne kadarının girdi kapsamı (mutasyon satırına hiç ulaşılmaması) ya da G-1 / G-2 açığı olduğu **ölçülmedi**: E1 kapsam kaydı tutmuyor. 10 işlevlik koşudaki dört `fark_yok` mutantın dördünde mutasyon satırı kaynakta bayraklara bağlı derin bir dalın içinde (`html.c:203`, `filter.c:181`, `json.c:91`, `file.c:47`); ulaşılıp ulaşılmadığı bilinmiyor.
+
+### Güvenilir kümenin dışladığı işlevler
+
+100 işlevden 5'i (en az bir çiftte): SIMD 4 işlev (`file.c:_newent`, `file.c:_search`, `tree.c:_getinfo`, `tree.c:_prot`; `movi` / `dup` türü sıfırlama ve kopyalama), `tree.c:_psize` kayan noktada `fcvt d0, s0` (duyarlık dönüşümü; −O1 ve üstü) ve −O0'da `scvtf s1, s1` (SIMD skaler biçimi; "diğer" diye sayıldı). Ayrılmış parça (10 işlev) ve adım bütçesi (7 işlev: `_json_indent`, `_xml_indent`, `_json_printinfo`, `_xml_printinfo`, `_xml_close`, `_file_getfulltree`, `_freefiletree`; döngü sınırı ya da bağlı liste tembel bellekten rastgele geliyor) küme dışı değil, ayrı nedenlerdir.
+
+### Ön kayıtlı beklentilerin hükmü (`GK-E1_on_kayit.md` §4)
+
+| No | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| H1 | ortanca 0,3–3 sn; %95 2–30 sn | 0,47 sn; 1,53 sn | ortanca **tuttu**; %95 **tutmadı** (beklenenden hızlı) |
+| H2 | `hükümsüz` %15–%50; en büyük neden SIMD, ikincisi bütçe | %16,3; en büyük neden ayrılmış parça (115), sonra bütçe (50), SIMD üçüncü (31) | oran **tuttu**; neden sırası **tutmadı** |
+| H3 | P(c) fark 0 | 0 / 430 | **tuttu** |
+| H4 | P(a) yanlış ret %50–%90; `fark_var` %10–%40 | %21,2; `fark_var` %17,3 | yanlış ret **tutmadı** (beklenenden az; −O0 ↔ −O1'de %61,2, öbür düzey çiftlerinde %7,3); `fark_var` **tuttu** |
+| H5 | P(b) yanlış ret %70–%95 | %78,7 | **tuttu** |
+| H6 | N1 `fark_var` %20–%50 (hücre); `fark_var` + arayüz %40–%75; `fark_yok` %10–%40 | %40,6 (bütün hücreler) / %49,7 (`hükümsüz` olmayan); %65,3; %34,7 | **tuttu** (üçü de) |
+| H7 | iki koşu birebir | 10 işlevde iki koşu birebir (`3fc67daf…`); 100 işlevde ikinci koşu aşağıda | 10 işlevde **tuttu** |
