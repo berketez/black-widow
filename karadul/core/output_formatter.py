@@ -618,7 +618,8 @@ class OutputFormatter:
             language_trees = {
                 lang: {"dosya": len(files[lang]), "dizin": len(dirs[lang])}
                 for lang in languages if lang in files}
-        return {"section": section, "language_trees": language_trees}
+        return {"section": section, "language_trees": language_trees,
+                "go_sinif_dizini": index.get("go_sinif_dizini") is True}
 
     # ------------------------------------------------------------------
     # JS source formatting
@@ -1516,9 +1517,14 @@ class OutputFormatter:
         ])
         trees = output_tree.get("language_trees") or {}
         if trees:
+            # Dizin kuralı tasarım §3.1–§3.3: Go'da dizinin ``go_sinif_dizini`` alanı doğruysa önce
+            # paket sınıfı (K-2), sonra paket yolu; ObjC'de kategori sınıf dizininin altında.
+            go_class = ("package class, then the Go package path"
+                        if output_tree.get("go_sinif_dizini") else "Go package path")
             descriptions = {
-                tree_rules.DIL_GO: "Go: directory = Go package path, file = function",
-                tree_rules.DIL_OBJC: "Objective-C: directory = class, file = method",
+                tree_rules.DIL_GO: f"Go: directory = {go_class}; file = function",
+                tree_rules.DIL_OBJC: "Objective-C: directory = class (a category in "
+                                     f"`{tree_rules.KATEGORI_ONEKI}<category>/`), file = method",
                 tree_rules.DIL_SWIFT: "Swift: directory = module",
             }
             src_name = index_path.split("/")[0]

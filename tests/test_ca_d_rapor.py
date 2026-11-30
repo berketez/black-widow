@@ -242,10 +242,14 @@ class TestDususVeDilAgaci:
         assert agac["section"]["sayim"]["birlesik_dosyadan_cikan"] == 0
         assert "yolu_degisen" not in agac["section"]["sayim"]   # seçilmeyen alan rapora girmez
         satirlar = OutputFormatter._output_tree_readme_lines(agac)
-        assert "- `src/src/go/` — Go: directory = Go package path, file = function: " \
-               "3 files in 2 directories" in satirlar
-        assert "- `src/src/objc/` — Objective-C: directory = class, file = method: " \
-               "1 files in 1 directories" in satirlar
+        # dizinde go_sinif_dizini yok: sınıf düzeyi anılmaz
+        assert "- `src/src/go/` — Go: directory = Go package path; " \
+               "file = function: 3 files in 2 directories" in satirlar
+        sinifli = OutputFormatter._output_tree_readme_lines({**agac, "go_sinif_dizini": True})
+        assert "- `src/src/go/` — Go: directory = package class, then the Go package path; " \
+               "file = function: 3 files in 2 directories" in sinifli
+        assert "- `src/src/objc/` — Objective-C: directory = class (a category in " \
+               "`cat-<category>/`), file = method: 1 files in 1 directories" in satirlar
         assert not any("swift" in s for s in satirlar)
 
     def test_kume_duzeninde_dil_agaci_yazilmaz(self, tmp_path):
