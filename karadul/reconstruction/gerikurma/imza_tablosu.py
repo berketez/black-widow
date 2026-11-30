@@ -1,0 +1,249 @@
+"""GK-KT: kitaplık imza tablosu — ilk dilim (derleyici çalışma zamanı ve libc ailesi).
+
+Gönderim: ``docs/arge/2026-11-23_dalga1/gonderim/GKKT.md``; ön kayıt
+``docs/arge/2026-11-19_mythos/gerikurma/GK-KT_on_kayit.md``.
+
+Ne için
+-------
+Birim önsözü (``bildirim.py``) içe aktarılan bir işlevin imzasını Ghidra bilmiyorsa
+bildirim yazmıyor (``imza_bilinmiyor``). Bu modül, imzası **yayımlanmış bir belgede
+yazılı** olan işlevler için o bildirimin kaynağıdır. Tablo bir OLGU tablosudur:
+
+* her kayıt C adı → dönüş tipi, parametre tipleri (adsız), değişken argümanlı mı,
+  dönmez mi, ``kaynak`` (belge ve bölüm adı) ve ``dogrulama``;
+* ``dogrulama == "sdk"``: ad bu makinedeki macOS SDK başlıklarında bildiriliyor ve
+  tablodaki bildirim o başlıktan sonra yeniden yazıldığında ``clang -fsyntax-only``
+  hatasız geçiyor (uyumsuz yeniden bildirim C'de derleme hatasıdır); sınama
+  ``tests/test_gk_kt_imza_tablosu.py``'de;
+* ``dogrulama == "belge"``: ad SDK'da yok (glibc'ye özgü ya da SDK'nın C kipinde
+  bildirmediği); imza belgeden yazıldı, makine denetimi ölçümde Ghidra'nın başka
+  ikililerde bildiği imzayla ve çağrı noktalarının argüman sayısıyla yapılır.
+
+İmzasından emin olunmayan ad tabloya girmez. Kitaplığa özel API'ler (sqlite3, libevent,
+ncurses, zlib …) bu dilimin kapsamı dışındadır.
+
+Yazım kuralları
+---------------
+* Parametre tipleri adsız yazılır; üst düzey niteleyiciler (``restrict``) yazılmaz: işlev
+  tipini değiştirmez (C11 6.7.6.3/15).
+* Dönmez işlev bildirimi ``_Noreturn`` ile başlar; ``DONMEYEN_ADLAR`` bu kayıtların
+  kümesidir.
+* Tablo C adıyla anahtarlıdır. Mach-O'da içe aktarılan ad simge biçimindedir
+  (``___stack_chk_fail`` = C adı ``__stack_chk_fail``): arama, biçim Mach-O ise baştaki
+  tek ``_``'yi atar. Biçim dökümden okunur (``bicim_oku``), addan tahmin edilmez.
+  Bildirim koddaki adla yazılır; simgeye bağlama (``__asm__`` etiketi) bu modülün işi
+  değildir (GK-H).
+* Bildirimin andığı tip adları (``FILE``, ``size_t``, ``va_list`` …) önsözün bilinen tip
+  kümesinden geçer; kümede yoksa bildirim yazılmaz (``tip_eksik``). Yalnız yapı
+  etiketleri (``struct passwd``) için, kümede yoksa, derleyicinin kabul ettiği en az
+  bildirim olan tamamlanmamış yapı bildirimi (``struct passwd;``) bildirimin önüne yazılır
+  ve sayılır (``eksik_etiketler``).
+
+Bu modül SAF'tır: dosya okumaz, süreç başlatmaz. Ürünün hiçbir yerinden çağrılmaz
+(bağlama GK-M'in işi).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Iterable, Mapping
+
+# ---------------------------------------------------------------------------
+# Aileler, doğrulama türleri, biçimler
+# ---------------------------------------------------------------------------
+AILE_CALISMA_ZAMANI = "calisma_zamani"   # (a) derleyici / bağlayıcı çalışma zamanı
+AILE_GLIBC_CHK = "glibc_chk"             # (b) denetimli işlevler (`__*_chk`)
+AILE_GLIBC_ISOC = "glibc_isoc"           # (b) C99 / C23 takma adları (`__isoc99_*`, `__isoc23_*`)
+AILE_ISO_POSIX = "iso_posix"             # (c) ISO C ve POSIX (yoklama listesi + dönmez işlevler)
+AILE_BSD = "bsd"                         # (d) BSD ekleri
+AILE_GETTEXT = "gettext"                 # (e) ileti çevirisi
+
+TABLO_AILELERI = (AILE_CALISMA_ZAMANI, AILE_GLIBC_CHK, AILE_GLIBC_ISOC, AILE_ISO_POSIX, AILE_BSD,
+                  AILE_GETTEXT)
+
+DOGRULAMA_SDK = "sdk"
+DOGRULAMA_BELGE = "belge"
+
+BICIM_MACHO = "macho"
+BICIM_ELF = "elf"
+
+#: Bildirimin önüne tamamlanmamış yapı bildirimi yazılabilen tip biçimi.
+_ETIKET_RE = re.compile(r"\b(struct|union)\s+([A-Za-z_]\w*)")
+_AD_RE = re.compile(r"[A-Za-z_]\w*")
+
+#: Tip adı sayılmayan C sözcükleri.
+_C_SOZCUKLERI = frozenset({
+    "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "_Bool",
+    "const", "volatile", "restrict", "struct", "union", "enum",
+})
+
+
+@dataclass(frozen=True)
+class Kayit:
+    """Tablonun bir satırı (olgu)."""
+
+    ad: str                          # C adı
+    donus: str                       # dönüş tipi
+    parametreler: tuple[str, ...]    # sabit parametre tipleri (adsız); `(void)` → ()
+    degisken: bool                   # `...`
+    donmez: bool                     # belgeli sözleşme: işlev dönmez
+    aile: str
+    kaynak: str                      # yayımlanmış belge ve bölüm / sayfa adı
+    dogrulama: str                   # DOGRULAMA_SDK | DOGRULAMA_BELGE
+    temel: str | None = None         # takma ad ise temel işlev (imzası bundan türer)
+
+    @property
+    def parametre_sayisi(self) -> int:
+        return len(self.parametreler)
+
+
+def _k(ad: str, donus: str, parametreler: Iterable[str], aile: str, kaynak: str,
+       dogrulama: str, *, degisken: bool = False, donmez: bool = False,
+       temel: str | None = None) -> Kayit:
+    return Kayit(ad=ad, donus=donus, parametreler=tuple(parametreler), degisken=degisken,
+                 donmez=donmez, aile=aile, kaynak=kaynak, dogrulama=dogrulama, temel=temel)
+
+
+_S, _B = DOGRULAMA_SDK, DOGRULAMA_BELGE
+_LSB = "LSB Core 5.0, Interfaces for libc, Interface Definitions for libc"
+_LSB_CHK = _LSB + " (`__*_chk`: temel işlev gibi işler, taşma denetimi ekler; `destlen` / `slen` hedef boyu, `flag` denetim düzeyi)"
+_LSB_CHK_TURETME = ("türetme: LSB Core 5.0 `__*_chk` kuralı (temel işlevin parametreleri + sonda "
+                    "`size_t destlen`), LSB'de tek tek yazılı değil")
+_LSB_ISOC = "LSB Core 5.0, Interfaces for libc (`__isoc99_*`: temel işlevle aynı imza, ISO C99 anlamı)"
+_ISOC23 = ("glibc 2.38 NEWS (`__isoc23_*`: temel işlevle aynı imza, C23 anlamı; adlandırma "
+           "LSB'nin `__isoc99_*` kuralıyla aynı)")
+_POSIX = "POSIX.1-2017 (IEEE Std 1003.1-2017), System Interfaces"
+_ISO = "ISO/IEC 9899:2011"
+_BSD_ERR = "BSD libc kılavuzu err(3) (4.4BSD)"
+_GETTEXT = "LSB Core 5.0, Interfaces for libc; GNU gettext kılavuzu §11.2.1 (gettext / dgettext / dcgettext)"
+
+_KAYITLAR: tuple[Kayit, ...] = (
+    # (a) derleyici / bağlayıcı çalışma zamanı
+    _k("__stack_chk_fail", "void", (), AILE_CALISMA_ZAMANI,
+       _LSB + ": __stack_chk_fail (yığın taşması bildirimi; dönmez)", _B, donmez=True),
+    _k("__libc_start_main", "int",
+       ("int (*)(int, char **, char **)", "int", "char **", "void (*)(void)", "void (*)(void)",
+        "void (*)(void)", "void *"), AILE_CALISMA_ZAMANI,
+       _LSB + ": __libc_start_main (`init` parametresinin tipi glibc 2.34+ kaynağında `main`'inkiyle "
+       "aynı yazılıyor; sayı ve sıra aynı)", _B),
+    _k("__cxa_finalize", "void", ("void *",), AILE_CALISMA_ZAMANI,
+       "Itanium C++ ABI §3.3.5.3 (DSO Object Destruction API): __cxa_finalize", _B),
+    _k("__cxa_atexit", "int", ("void (*)(void *)", "void *", "void *"), AILE_CALISMA_ZAMANI,
+       "Itanium C++ ABI §3.3.5.3 (DSO Object Destruction API): __cxa_atexit", _B),
+    _k("__assert_fail", "void", ("const char *", "const char *", "unsigned int", "const char *"),
+       AILE_CALISMA_ZAMANI, _LSB + ": __assert_fail (dönmez)", _B, donmez=True),
+    _k("__assert_rtn", "void", ("const char *", "const char *", "int", "const char *"),
+       AILE_CALISMA_ZAMANI, "Apple Libc assert(3) / macOS SDK assert.h: __assert_rtn (dönmez)", _S,
+       donmez=True),
+    _k("__errno_location", "int *", (), AILE_CALISMA_ZAMANI, _LSB + ": __errno_location", _B),
+    _k("__error", "int *", (), AILE_CALISMA_ZAMANI, "Apple Libc errno(2) / macOS SDK sys/errno.h: __error", _S),
+    _k("__ctype_b_loc", "const unsigned short **", (), AILE_CALISMA_ZAMANI, _LSB + ": __ctype_b_loc", _B),
+    _k("__ctype_tolower_loc", "const int32_t **", (), AILE_CALISMA_ZAMANI, _LSB + ": __ctype_tolower_loc", _B),
+    _k("__ctype_toupper_loc", "const int32_t **", (), AILE_CALISMA_ZAMANI, _LSB + ": __ctype_toupper_loc", _B),
+)
+
+#: C adı → kayıt (salt okunur).
+TABLO: Mapping[str, Kayit] = MappingProxyType({k.ad: k for k in _KAYITLAR})
+assert len(TABLO) == len(_KAYITLAR), "tabloda yinelenen ad"
+
+#: Belgeli sözleşmesi "dönmez" olan kayıtların C adları (K1 / K2 kullanacak; bağlama bu pakette yok).
+DONMEYEN_ADLAR: frozenset[str] = frozenset(k.ad for k in _KAYITLAR if k.donmez)
+
+
+# ---------------------------------------------------------------------------
+# Biçim ve ad
+# ---------------------------------------------------------------------------
+def bicim_oku(calistirilabilir_bicim: str | None) -> str | None:
+    """Ghidra'nın ``program_info.executable_format`` değerinden biçim (bilinmiyorsa None)."""
+    s = str(calistirilabilir_bicim or "")
+    if "Mach-O" in s:
+        return BICIM_MACHO
+    if "(ELF)" in s or s.startswith("Executable and Linking Format"):
+        return BICIM_ELF
+    return None
+
+
+def c_adi(ad: str, bicim: str | None) -> str | None:
+    """Koddaki (simge biçimli) addan C adı; Mach-O'da baştaki tek ``_`` atılır.
+
+    Mach-O'da ``_`` ile başlamayan içe aktarılan ad C simgesi değildir (None). Biçim
+    bilinmiyorsa ad olduğu gibi döner (ELF'te simge adı = C adı).
+    """
+    if bicim == BICIM_MACHO:
+        return ad[1:] if ad.startswith("_") and len(ad) > 1 else None
+    return ad
+
+
+def ara(ad: str, bicim: str | None) -> Kayit | None:
+    c = c_adi(ad, bicim)
+    return None if c is None else TABLO.get(c)
+
+
+# ---------------------------------------------------------------------------
+# Bildirim metni
+# ---------------------------------------------------------------------------
+def bildirim_metni(kayit: Kayit, yazim_adi: str | None = None) -> str:
+    """Kaydın C bildirimi (``;`` dahil); ``yazim_adi`` koddaki ad (Mach-O: simge biçimi)."""
+    ad = yazim_adi or kayit.ad
+    parametreler = list(kayit.parametreler) or ["void"]
+    if kayit.degisken:
+        if not kayit.parametreler:
+            raise ValueError(f"değişken argümanlı işlevin sabit parametresi yok: {kayit.ad}")
+        parametreler.append("...")
+    donus = kayit.donus
+    ayirici = "" if donus.endswith("*") else " "
+    on = "_Noreturn " if kayit.donmez else ""
+    return f"{on}{donus}{ayirici}{ad}({', '.join(parametreler)});"
+
+
+def tip_adlari(kayit: Kayit) -> tuple[str, ...]:
+    """Bildirimin andığı tip adları: typedef adları ve ``struct X`` / ``union X`` etiketleri."""
+    adlar: set[str] = set()
+    for parca in (kayit.donus, *kayit.parametreler):
+        etiketli = {m.group(2) for m in _ETIKET_RE.finditer(parca)}
+        adlar |= {f"{m.group(1)} {m.group(2)}" for m in _ETIKET_RE.finditer(parca)}
+        for t in _AD_RE.findall(parca):
+            if t not in _C_SOZCUKLERI and t not in etiketli:
+                adlar.add(t)
+    return tuple(sorted(adlar))
+
+
+@dataclass(frozen=True)
+class TabloCevabi:
+    """``Arayici``'nın bir ad için cevabı (``bildirim.evren_kur``'un bağlanma noktası okur)."""
+
+    kayit: Kayit
+    satir: str | None                 # yazılacak bildirim (tamamlanmamış etiket bildirimleri dahil)
+    tip_eksik: tuple[str, ...]        # kümede olmayan typedef adları (doluysa satır None)
+    eksik_etiketler: tuple[str, ...]  # bildirimin önüne tamamlanmamış bildirimi yazılan etiketler
+
+
+def cevap(kayit: Kayit, yazim_adi: str, bilinen_tipler: Iterable[str]) -> TabloCevabi:
+    tipler = frozenset(bilinen_tipler)
+    etiketler, eksik = [], []
+    for t in tip_adlari(kayit):
+        if t in tipler:
+            continue
+        (etiketler if " " in t else eksik).append(t)
+    if eksik:
+        return TabloCevabi(kayit=kayit, satir=None, tip_eksik=tuple(eksik), eksik_etiketler=())
+    on = "".join(f"{t}; " for t in etiketler)
+    return TabloCevabi(kayit=kayit, satir=on + bildirim_metni(kayit, yazim_adi), tip_eksik=(),
+                       eksik_etiketler=tuple(etiketler))
+
+
+class Arayici:
+    """Biçime bağlı arama: ``(koddaki ad, bilinen tipler) → TabloCevabi | None``.
+
+    ``bildirim.evren_kur(..., imza_tablosu=Arayici(bicim))`` biçiminde verilir.
+    """
+
+    def __init__(self, bicim: str | None) -> None:
+        self.bicim = bicim
+
+    def __call__(self, ad: str, bilinen_tipler: Iterable[str]) -> TabloCevabi | None:
+        kayit = ara(ad, self.bicim)
+        if kayit is None:
+            return None
+        return cevap(kayit, ad, bilinen_tipler)
