@@ -1,0 +1,176 @@
+{
+ "_comment": "GK-E2 ürün yolu (karadul/reconstruction/gerikurma/{goruntu,yerlestir,oykun}.py) mutasyon koruması: zincirli düzeltme, ELF .rela, bölüm sınıfı, saplama girişi, çözülemeyen yuva, İ-3 ham ad, GOT yuvası, tek yer / kopya, kuyruk çağrısı kuralı, koşul değeri, kapsam, görüntü verisi devir 0, kopya hükümsüzlüğü, salt okunur görüntü. replace uzunluğu find'dan farklı (.pyc tuzağı). Gerçek ikili isteyen testler ölçüm kökü yoksa atlanır (mutant yaşar); öykünücülü testler için KARADUL_OYKUN_TESTI=1 gerekir. Koşum: KARADUL_OYKUN_TESTI=1 PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_e2.json",
+ "mutants": [
+  {
+   "id": "gke2_zincir_taban",
+   "desc": "Mach-O 64_OFFSET hedefine görüntü tabanı eklenmez",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_zincir_coz_yeniden_konumlama_ve_baglama",
+   "find": "                    if fmt == DYLD_CHAINED_PTR_64_OFFSET:\n                        hedef += taban",
+   "replace": "                    if fmt == DYLD_CHAINED_PTR_64_OFFSET:\n                        hedef += 0  # bozuk",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_zincir_adim",
+   "desc": "zincir adımı 4 yerine 8 bayt",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_zincir_coz_yeniden_konumlama_ve_baglama",
+   "find": "                adres += 4 * sonraki",
+   "replace": "                adres += 8 * sonraki  # bozuk",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_zincir_bicim",
+   "desc": "desteklenmeyen işaretçi biçimi 64 bit sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_zincir_coz_desteklenmeyen_bicim_sayfayi_cozulemeyen_yapar",
+   "find": "        if fmt not in (DYLD_CHAINED_PTR_64, DYLD_CHAINED_PTR_64_OFFSET):",
+   "replace": "        if fmt not in (1, DYLD_CHAINED_PTR_64, DYLD_CHAINED_PTR_64_OFFSET):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_elf_tanimli",
+   "desc": "ELF: ikilide tanımlı simge içe aktarılan ad sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_elf_rela_coz_turleri",
+   "find": "            if shndx != 0:\n                duz[r_ofset] = Duzeltme(deger=deger + ek)",
+   "replace": "            if shndx == 12345:\n                duz[r_ofset] = Duzeltme(deger=deger + ek)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_elf_tls",
+   "desc": "ELF: bilinmeyen tür (TLS / IRELATIVE) RELATIVE sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_elf_rela_coz_turleri",
+   "find": "        if tur == R_RELATIVE:",
+   "replace": "        if tur in (R_RELATIVE, 1032, 1030):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_sinif_data_const",
+   "desc": "__DATA_CONST yazılabilir veri sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_tmux_goruntu_zincirli_duzeltmeler_eksiksiz",
+   "find": "        if not b.yazilabilir or kesim == \"__DATA_CONST\" or bolum in MACHO_SALT_OKUNUR_BOLUM:",
+   "replace": "        if not b.yazilabilir:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_saplama_giris",
+   "desc": "saplama girişi süzülmez (ara sözcük giriş sayılır)",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_cat_elf_rela_uygulanir",
+   "find": "                if not ((w0 & 0x9F000000) == 0x90000000\n",
+   "replace": "                if False and not ((w0 & 0x9F000000) == 0x90000000\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_cozulemeyen_ortusme",
+   "desc": "çözülemeyen yuvayla kısmi örtüşme görülmez",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_cozulemeyen_yuva_hukumsuz_olur",
+   "find": "        return any(a in self.cozulemeyen for a in range(adres - 7, adres + n))",
+   "replace": "        return any(a in self.cozulemeyen for a in range(adres, adres + n))",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_i3_ciplak",
+   "desc": "İ-3: içe aktarılan ad öneksiz biçimiyle de eşlenir",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_cozucu_ice_aktarilan_ham_simge_esitligi",
+   "find": "        if ad in self._yapay:                    # İ-3: ham simge eşitliği",
+   "replace": "        if ad[1:] in self._yapay:\n            ad = ad[1:]\n        if ad in self._yapay:  # bozuk",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_got_ozgun",
+   "desc": "GOT erişimi özgünün yuvasına bağlanmaz",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_cozucu_ice_aktarilan_ham_simge_esitligi",
+   "find": "        if ad is not None and ad in self.goruntu.got:",
+   "replace": "        if False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_sabit_tek",
+   "desc": "birden çok yerde geçen içerik ilk yere çözülür",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_cozucu_degismez_veri_tek_yer_ya_da_kopya",
+   "find": "        if len(yerler) == 1:",
+   "replace": "        if len(yerler) in (1, 2, 3):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_kuyruk_yazma",
+   "desc": "kuyruk kuralı aradaki çerçeve dışı yazmaya bakmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_kuyruk_cagri_kurali_dar",
+   "find": "    return not cagri.olaylar[i + 1].yazmalar and _cagri_donusu_mu(cagri)",
+   "replace": "    return _cagri_donusu_mu(cagri)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_kuyruk_donus",
+   "desc": "kuyruk kuralı dönüş değerine bakmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_kuyruk_cagri_kurali_dar",
+   "find": "    return not cagri.olaylar[i + 1].yazmalar and _cagri_donusu_mu(cagri)",
+   "replace": "    return not cagri.olaylar[i + 1].yazmalar",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_kosul_degeri",
+   "desc": "koşul kodunda Z ve C yer değiştirir",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_kosullu_tur_ve_kosul_degeri",
+   "find": "    taban = (z, c, n, v, c and not z, n == v, n == v and not z, True)[kosul >> 1]",
+   "replace": "    taban = (c, z, n, v, c and not z, n == v, n == v and not z, True)[kosul >> 1]  # bozuk",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_kapsam_iki_yon",
+   "desc": "tek yönü görülen dal iki yönlü sayılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_kapsam_ozeti",
+   "find": "    iki = sum(1 for a in kosullu if len(yonler.get(a, ())) == 2)",
+   "replace": "    iki = sum(1 for a in kosullu if len(yonler.get(a, ())) in (1, 2))",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_veri_devir0",
+   "desc": "yazılabilir görüntü verisi devir 0'da ilk değer değil",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_urun_goruntu_verisi_devir0_ilk_deger_cagridan_sonra_tembel",
+   "find": "            elif s == G.VERI and self.devir == 0:",
+   "replace": "            elif s == G.VERI and self.devir == 99:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_kopya_hukumsuz",
+   "desc": "kopya işaretçisi gözlenebilire ulaşınca hükümsüz yapılmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_urun_dizgi_tek_yer_ve_kopya_hukumsuz",
+   "find": "            if kosu.kopya and son != HUKUMSUZ:",
+   "replace": "            if False and kosu.kopya:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_cozulemeyen_okuma",
+   "desc": "çözülemeyen yuvadan okuma hükümsüz yapılmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_urun_cozulemeyen_yuvadan_okuma_hukumsuz",
+   "find": "        if self.goruntu.hukumsuz_mu(adres, boyut):\n            self.asim",
+   "replace": "        if False:\n            self.asim",
+   "expect": "killed"
+  },
+  {
+   "id": "gke2_salt_okunur_goruntu",
+   "desc": "salt okunur görüntüye yazma tuzak değil",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e2_urun_yolu.py::test_urun_salt_okunur_goruntuye_yazma_tuzak",
+   "find": "        if s in (KOD, SABIT, G.KOD, G.SABIT):",
+   "replace": "        if s in (KOD, SABIT, G.KOD):",
+   "expect": "killed"
+  }
+ ]
+}
