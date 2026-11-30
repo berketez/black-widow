@@ -186,6 +186,32 @@ def indeks_denetle(proje: Path, functions_total: int | None) -> dict[str, Any]:
     }
 
 
+def bicimleyici_kiyasi(anahtar: str, proje: Path) -> dict[str, Any]:
+    """``ad_kodda_yok`` adresleri ↔ girdinin ``out/naming_map.json``'ında biçimleyicinin
+    ``candidates`` / ``not_in_code`` dediği adresler (bilgi; biçimleyici kodu proje genelinde,
+    dizin birim başına denetler)."""
+    from karadul.reconstruction import cikti_agaci as ca
+
+    yol = proje / INDEKS_DOSYASI
+    harita = girdi_koku(anahtar) / "out" / "naming_map.json"
+    if not yol.is_file() or not harita.is_file():
+        return {"bicimleyici_kiyasi": "ölçülmedi"}
+    dizin = json.loads(yol.read_text(encoding="utf-8"))
+    bizim = {int(k["adres"], 16) for k in dizin["fonksiyonlar"] if k.get("ad_yazilmadi")}
+    adaylar = json.loads(harita.read_text(encoding="utf-8")).get("candidates") or {}
+    kodda_yok: set[int] = set()
+    for anahtar_, kayit in adaylar.items():
+        if not isinstance(kayit, dict) or kayit.get("reason") != "not_in_code":
+            continue
+        adres = ca.adres_coz(kayit.get("address"))
+        if adres is None and anahtar_.startswith("FUN_"):
+            adres = ca.adres_coz(anahtar_)
+        if adres is not None:
+            kodda_yok.add(adres)
+    return {"ad_kodda_yok_bicimleyicide_de_not_in_code": len(bizim & kodda_yok),
+            "ad_kodda_yok_bicimleyicide_baska": sorted(f"{a:x}" for a in bizim - kodda_yok)[:10]}
+
+
 def kiyas(kok: Path, taban: str, sonra: str, ikinci: str | None,
           anahtarlar: list[str]) -> list[dict[str, Any]]:
     sonuclar = []
@@ -210,6 +236,7 @@ def kiyas(kok: Path, taban: str, sonra: str, ikinci: str | None,
             "named_files": sonuc_s.get("named_files"),
         }
         kayit.update(indeks_denetle(s, sonuc_s.get("functions_total")))
+        kayit.update(bicimleyici_kiyasi(an, s))
         if ikinci:
             i = kok / ikinci / dilim(an) / "proje" / INDEKS_DOSYASI
             kayit["h3_ikinci_sha256"] = (hashlib.sha256(i.read_bytes()).hexdigest()
