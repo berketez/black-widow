@@ -1,0 +1,36 @@
+--- a/tests/test_hz1_olcum_kancasi.py
++++ b/tests/test_hz1_olcum_kancasi.py
+@@ -98,6 +98,7 @@
+     "ghidra.decompile": 4.0,
+     "ghidra.types": 0.75,
+     "ghidra.xref": 5.0,
++    "ghidra.data": 0.125,
+     "ghidra.pcode": 1.5,
+     "ghidra.cfg": 6.0,
+     "ghidra.function_id": 0.875,
+@@ -199,6 +200,10 @@
+         "total_structures": 0, "total_enums": 0, "total_typedefs": 0}))
+     monkeypatch.setattr(GhidraHeadless, "_extract_xrefs", adim("ghidra.xref", {"statistics": {
+         "total_functions": 0, "total_strings_with_xrefs": 0, "total_globals_with_xrefs": 0}}))
++    # GK-VT1: veri simgesi tip dökümü (``data.json`` → ``static/ghidra_data.json``).
++    monkeypatch.setattr(GhidraHeadless, "_extract_data", adim("ghidra.data", {
++        "sema": "karadul-ghidra-data/1", "program": "sahte", "durum": "tamam", "kayit_sayisi": 0,
++        "kume_sayilari": {}, "tur_sayilari": {}, "kayitlar": []}))
+     monkeypatch.setattr(GhidraHeadless, "_extract_pcode_stats_only", adim("ghidra.pcode", {
+         "total_functions": 0, "mode": "stats_only"}))
+     monkeypatch.setattr(GhidraHeadless, "_write_pcode_jsonl", adim("ghidra.pcode",
+@@ -257,12 +262,12 @@
+     # ghidra_output'a yazılan dosyalar eskisiyle aynı küme; hiçbirinde süre alanı yok
+     assert set(kaydedilen) == {
+         "functions.json", "strings.json", "call_graph.json", "decompiled.json", "types.json",
+-        "xrefs.json", "pcode.json", "cfg.json", "function_id.json", "bsim_matches.json",
++        "xrefs.json", "data.json", "pcode.json", "cfg.json", "function_id.json", "bsim_matches.json",
+         "bsim_shadow.json", "combined_results.json"}
+     metin = json.dumps(kaydedilen)
+     assert "adim_sureleri" not in metin and "decompile_parcalari" not in metin
+     assert set(sonuc["scripts_output"]) == {
+-        "functions", "strings", "call_graph", "decompiled", "types", "xrefs", "pcode", "cfg",
++        "functions", "strings", "call_graph", "decompiled", "types", "xrefs", "data", "pcode", "cfg",
+         "function_id", "bsim", "combined_results"}
+ 
+ 

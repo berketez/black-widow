@@ -46,6 +46,7 @@ ADIM_CALL_GRAPH = "ghidra.call_graph"
 ADIM_DECOMPILE = "ghidra.decompile"
 ADIM_TYPES = "ghidra.types"
 ADIM_XREF = "ghidra.xref"
+ADIM_DATA = "ghidra.data"  # GK-VT1: veri simgesi tip dökümü (static/ghidra_data.json)
 ADIM_PCODE = "ghidra.pcode"
 ADIM_CFG = "ghidra.cfg"
 ADIM_FUNCTION_ID = "ghidra.function_id"
@@ -56,7 +57,7 @@ ADIM_KAPATMA = "ghidra.kapatma"
 GHIDRA_ADIMLARI: tuple[str, ...] = (
     ADIM_JVM, ADIM_ICE_AKTARMA, ADIM_OTOMATIK_ANALIZ, ADIM_GDT, ADIM_PDB,
     ADIM_FUNCTIONS, ADIM_STRINGS, ADIM_CALL_GRAPH, ADIM_DECOMPILE, ADIM_TYPES, ADIM_XREF,
-    ADIM_PCODE, ADIM_CFG, ADIM_FUNCTION_ID, ADIM_BSIM_INGEST, ADIM_BSIM_QUERY, ADIM_COMBINED,
+    ADIM_DATA, ADIM_PCODE, ADIM_CFG, ADIM_FUNCTION_ID, ADIM_BSIM_INGEST, ADIM_BSIM_QUERY, ADIM_COMBINED,
     ADIM_KAPATMA,
 )
 # HZ-1: köprü sonucundan ``static/ghidra_status.json``'a aynen geçen süre alanları
@@ -533,6 +534,187 @@ def caller_sort_key(entry: dict) -> tuple:
         str(entry.get("name", "") or ""),
         _address_sort_key(str(entry.get("call_site", "") or "")),
     )
+
+
+# ---------------------------------------------------------------------------
+# GK-VT1: veri simgesi tip dökümü (``static/ghidra_data.json``; gönderim GKVT1.md, A-41)
+# ---------------------------------------------------------------------------
+# Geri kurulan kod veri simgelerine (``DAT_…``, ``PTR_…``, adlı genel değişkenler) başvuruyor ama
+# öbür dökümlerin hiçbiri bu simgelerin TİPİNİ taşımıyor. Bu döküm Ghidra'nın veritabanındaki
+# bilgiyi olduğu gibi yazar; bilinmeyen tip ``tanimsiz``, çıkarılamayan alan yazılmaz (uydurma
+# yok). Sınıflama ve kayıt kurma aşağıdaki saf işlevlerdedir (Ghidra'sız sınanır); Ghidra
+# uyarlayıcısı ``GhidraHeadless._extract_data``.
+VERI_DOKUMU_SEMASI = "karadul-ghidra-data/1"
+VERI_DURUM_TAMAM = "tamam"
+VERI_DURUM_KESILDI = "kesildi"
+VERI_TURLERI: tuple[str, ...] = (
+    "temel", "isaretci", "dizi", "yapi", "birlik", "enum", "dizgi", "tanimsiz",
+    "islev_isaretcisi", "diger",
+)
+#: Gönderim hükmü 1'in kümeleri: (a) tanımlı veri öğesi, (b) koddan başvurulan tanımsız adres,
+#: (c) içe aktarılan veri simgesi.
+VERI_KUMELERI: tuple[str, ...] = ("tanimli", "basvurulan_tanimsiz", "ice_aktarilan")
+TANIMSIZ_TIP = "undefined"  # Ghidra'nın tanımsız bayt gösterimi
+_VERI_ALAN_SIRASI: tuple[str, ...] = (
+    "ad", "adres", "boyut", "tip", "tip_yolu", "tur", "oge_tipi", "oge_sayisi", "gosterilen_tip",
+    "blok", "yazilabilir", "ilklenmis", "basvuru_sayisi", "erisim_genislikleri", "kume",
+)
+_ERISIM_YONLERI: tuple[str, ...] = ("okuma", "yazma")
+_TYPEDEF_DERINLIGI = 32  # typedef zinciri çevrim korunması
+
+
+def _ghidra_veri_siniflari() -> Any:
+    """GK-VT1: ``veri_tipi_betimi`` / ``_extract_data``'nın kullandığı Ghidra sınıfları (JVM içinde)."""
+    from ghidra.program.model.data import (
+        AbstractFloatDataType, AbstractIntegerDataType, AbstractStringDataType, Array,
+        BooleanDataType, Enum, FunctionDefinition, Pointer, Structure, TypeDef, Undefined, Union,
+        WideChar16DataType, WideChar32DataType, WideCharDataType,
+    )
+    from ghidra.program.model.pcode import PcodeOp
+    from ghidra.program.model.symbol import SymbolType, SymbolUtilities
+    import types as _types
+
+    return _types.SimpleNamespace(
+        Pointer=Pointer, Array=Array, Structure=Structure, Union=Union, Enum=Enum,
+        TypeDef=TypeDef, FunctionDefinition=FunctionDefinition,
+        AbstractStringDataType=AbstractStringDataType,
+        temel=(AbstractIntegerDataType, AbstractFloatDataType, BooleanDataType,
+               WideCharDataType, WideChar16DataType, WideChar32DataType),
+        tanimsiz_mi=lambda dt: bool(Undefined.isUndefined(dt)),
+        dinamik_ad=lambda program, addr: SymbolUtilities.getDynamicName(program, addr),
+        veri_simgesi_mi=lambda sym: sym.getSymbolType() == SymbolType.LABEL,
+        LOAD=int(PcodeOp.LOAD), STORE=int(PcodeOp.STORE),
+    )
+
+
+def _typedef_coz(dt: Any, s: Any) -> Any:
+    n = 0
+    while dt is not None and isinstance(dt, s.TypeDef) and n < _TYPEDEF_DERINLIGI:
+        dt = dt.getBaseDataType()
+        n += 1
+    return dt
+
+
+def veri_tipi_betimi(dt: Any, s: Any) -> dict[str, Any]:
+    """GK-VT1: Ghidra veri tipinin döküm alanları (``tip``, ``tip_yolu``, ``tur`` + türe özgü).
+
+    ``s``: sınıf ad alanı (``_ghidra_veri_siniflari``; sınamada sahte sınıflar). Typedef taban
+    tipine göre sınıflanır, ``tip`` typedef'in adını korur. Gösterilen tipi bilinmeyen genel
+    işaretçide ``gosterilen_tip`` yazılmaz. ``dt`` yoksa (tanımsız adres) ``tip`` = ``undefined``.
+    """
+    if dt is None:
+        return {"tip": TANIMSIZ_TIP, "tur": "tanimsiz"}
+    out: dict[str, Any] = {"tip": str(dt.getDisplayName()), "tip_yolu": str(dt.getCategoryPath())}
+    taban = _typedef_coz(dt, s)
+    if taban is None or s.tanimsiz_mi(taban):
+        out["tur"] = "tanimsiz"
+    elif isinstance(taban, s.Pointer):
+        hedef = taban.getDataType()
+        hedef_taban = _typedef_coz(hedef, s)
+        out["tur"] = ("islev_isaretcisi" if isinstance(hedef_taban, s.FunctionDefinition)
+                      else "isaretci")
+        if hedef is not None:
+            out["gosterilen_tip"] = str(hedef.getDisplayName())
+    elif isinstance(taban, s.Array):
+        out["tur"] = "dizi"
+        oge = taban.getDataType()
+        if oge is not None:
+            out["oge_tipi"] = str(oge.getDisplayName())
+        out["oge_sayisi"] = int(taban.getNumElements())
+    elif isinstance(taban, s.Union):  # birlik yapıdan önce: ikisi de bileşik
+        out["tur"] = "birlik"
+    elif isinstance(taban, s.Structure):
+        out["tur"] = "yapi"
+    elif isinstance(taban, s.Enum):
+        out["tur"] = "enum"
+    elif isinstance(taban, s.AbstractStringDataType):
+        out["tur"] = "dizgi"
+    elif isinstance(taban, s.temel):
+        out["tur"] = "temel"
+    else:
+        out["tur"] = "diger"
+    return out
+
+
+def erisim_ozeti(erisimler: Any) -> dict[str, dict[str, int]] | None:
+    """GK-VT1: ``(yön, bayt)`` çiftlerinden ``{"okuma": {"4": n}, "yazma": {…}}``; boşsa ``None``."""
+    sayim: dict[str, dict[int, int]] = {}
+    for yon, genislik in erisimler:
+        if yon not in _ERISIM_YONLERI or not isinstance(genislik, int) or genislik <= 0:
+            continue
+        d = sayim.setdefault(yon, {})
+        d[genislik] = d.get(genislik, 0) + 1
+    if not sayim:
+        return None
+    return {y: {str(g): sayim[y][g] for g in sorted(sayim[y])}
+            for y in _ERISIM_YONLERI if y in sayim}
+
+
+def veri_kaydi(*, ad: str, adres: str, betim: dict[str, Any], boyut: Any,
+               blok: dict[str, Any], basvuru_sayisi: int, kume: str,
+               erisim: dict[str, dict[str, int]] | None = None) -> dict[str, Any]:
+    """GK-VT1: tek döküm kaydı, alanlar ``_VERI_ALAN_SIRASI``'nda; erişim yalnız ``tanimsiz``'da."""
+    if kume not in VERI_KUMELERI:
+        raise ValueError("bilinmeyen veri kümesi: %r" % (kume,))
+    if betim.get("tur") not in VERI_TURLERI:
+        raise ValueError("bilinmeyen veri türü: %r" % (betim.get("tur"),))
+    ham: dict[str, Any] = {
+        "ad": str(ad), "adres": str(adres),
+        "boyut": int(boyut) if isinstance(boyut, int) and boyut > 0 else None,
+        **betim, **blok, "basvuru_sayisi": int(basvuru_sayisi), "kume": kume,
+    }
+    if betim["tur"] == "tanimsiz" and erisim:
+        ham["erisim_genislikleri"] = erisim
+    return {a: ham[a] for a in _VERI_ALAN_SIRASI if a in ham}
+
+
+def veri_dokumu(program_adi: str, kayitlar: list[dict[str, Any]],
+                kesinti: dict[str, Any] | None = None) -> dict[str, Any]:
+    """GK-VT1: dökümün tamamı (şema ``karadul-ghidra-data/1``).
+
+    Kayıtlar adres sırasında (``_address_sort_key``: alan, ofset), eşitlikte ada göre.
+    ``kesinti`` (``_AdimDenetcisi.kismi_alanlari()``) doluysa döküm ``durum: kesildi`` olur ve
+    kayıt listesi BOŞ yazılır (yarım liste "tam" sanılmasın); ``islenen`` / ``toplam`` / ``neden``
+    taşınır.
+    """
+    out: dict[str, Any] = {"sema": VERI_DOKUMU_SEMASI, "program": str(program_adi)}
+    if kesinti:
+        out.update({"durum": VERI_DURUM_KESILDI, "kayit_sayisi": 0,
+                    "kume_sayilari": {k: 0 for k in VERI_KUMELERI},
+                    "tur_sayilari": {t: 0 for t in VERI_TURLERI}, "kayitlar": []})
+        for alan in ("islenen", "toplam", "neden"):
+            if alan in kesinti:
+                out[alan] = kesinti[alan]
+        return out
+    sirali = sorted(kayitlar, key=lambda k: (_address_sort_key(k["adres"]), k["ad"]))
+    kume = {k: 0 for k in VERI_KUMELERI}
+    tur = {t: 0 for t in VERI_TURLERI}
+    for k in sirali:
+        kume[k["kume"]] += 1
+        tur[k["tur"]] += 1
+    out.update({"durum": VERI_DURUM_TAMAM, "kayit_sayisi": len(sirali), "kume_sayilari": kume,
+                "tur_sayilari": tur, "kayitlar": sirali})
+    return out
+
+
+def _komut_erisimi(ins: Any, s: Any) -> list[tuple[str, int]]:
+    """GK-VT1: başvuran komutun p-code'undaki ``LOAD`` / ``STORE`` genişlikleri.
+
+    Komutta tek veri (akış olmayan) bellek başvurusu yoksa genişlik o başvuruya bağlanamaz:
+    boş liste (uydurma yok). Komutta ``LOAD`` / ``STORE`` yoksa (adres alma) yine boş.
+    """
+    bellek = [r for r in ins.getReferencesFrom()
+              if r.isMemoryReference() and not r.getReferenceType().isFlow()]
+    if len(bellek) != 1:
+        return []
+    out: list[tuple[str, int]] = []
+    for op in ins.getPcode():
+        kod = int(op.getOpcode())
+        if kod == s.LOAD:
+            out.append(("okuma", int(op.getOutput().getSize())))
+        elif kod == s.STORE:
+            out.append(("yazma", int(op.getInput(2).getSize())))
+    return out
 
 
 _DIZGI_DEGIL = object()  # HZ-4a: "bu adreste dizgi verisi yok" (değer None da olabildiği için ayrı)
@@ -1124,6 +1306,23 @@ class GhidraHeadless:
                     _step_failed("xrefs", exc)
                 basvuru_tablosu = None  # HZ-4a: tablo xref'ten sonra gerekmez (bellek)
                 saat.bitti(ADIM_XREF)
+
+                # GK-VT1: veri simgesi tip dökümü. Yalnız yeni dosya yazar (``data.json`` →
+                # ``static/ghidra_data.json``); öbür dökümler değişmez. Hata verirse dosya
+                # yazılmaz (``scripts_output``'a da girmez), hata ``step_errors["data"]``'da,
+                # analiz sürer. Bütçe dolarsa ``durum: kesildi`` ve boş kayıt listesi.
+                saat.basla(ADIM_DATA)
+                try:
+                    den = _denetci(ADIM_DATA)
+                    veri_dokumu_ = self._extract_data(program, denetci=den)
+                    self._save_output(output_dir, "data.json", veri_dokumu_)
+                    scripts_output["data"] = veri_dokumu_
+                    log_lines.append("Veri dökümü: %d kayıt (%s)" % (
+                        veri_dokumu_["kayit_sayisi"], veri_dokumu_["durum"]))
+                    _butce_doldu("data", den)
+                except Exception as exc:
+                    _step_failed("data", exc)
+                saat.bitti(ADIM_DATA)
 
                 # 8. P-Code (v1.5: decompile icinde toplandiysa JSONL yaz)
                 saat.basla(ADIM_PCODE)
@@ -2786,6 +2985,130 @@ class GhidraHeadless:
         if denetci is not None:
             out.update(denetci.kismi_alanlari())
         return out
+
+    @staticmethod
+    def _extract_data(program, denetci: _AdimDenetcisi | None = None,
+                      siniflar: Any = None) -> dict[str, Any]:
+        """GK-VT1: veri simgesi tip dökümü (şema ``karadul-ghidra-data/1``).
+
+        Tek geçiş, üç bölüm (kayıt başına simge tablosu ya da başvuru taraması yok):
+
+        (a) ``Listing.getDefinedData(True)``: her tanımlı veri öğesi (tip, boyut Ghidra'dan).
+        (b) ``ReferenceManager.getReferenceDestinationIterator(bellek, True)``: her başvuru hedefi
+            bir kez. Tanımlı verinin başındaysa (a) kaydının ``basvuru_sayisi`` dolar; komut, ya
+            da tanımlı verinin içi ise atlanır; kalan ve koddan (akış olmayan) başvurulan adres
+            ``tanimsiz`` kayıt olur, erişim genişlikleri başvuran komutların p-code'undan.
+        (c) ``SymbolTable.getExternalSymbols()``: işlev olmayan dış simgeler (``ice_aktarilan``).
+
+        Ad = adresin birincil simgesi; simge yoksa Ghidra'nın dinamik adı (decompile çıktısının
+        kullandığı ad). ``basvuru_sayisi`` yalnız komutlardan gelen, akış olmayan başvurular.
+        Bütçe (``denetci``) her birimde denetlenir; dolarsa ``veri_dokumu(..., kesinti)``.
+        """
+        s = siniflar if siniflar is not None else _ghidra_veri_siniflari()
+        listing = program.getListing()
+        memory = program.getMemory()
+        ref_mgr = program.getReferenceManager()
+        symtab = program.getSymbolTable()
+        program_adi = str(program.getName())
+
+        def ad_bul(addr: Any) -> str:
+            sym = symtab.getPrimarySymbol(addr)
+            if sym is not None:
+                return str(sym.getName())
+            return str(s.dinamik_ad(program, addr))
+
+        def blok_bul(addr: Any) -> dict[str, Any]:
+            b = memory.getBlock(addr)
+            if b is None:
+                return {}
+            return {"blok": str(b.getName()), "yazilabilir": bool(b.isWrite()),
+                    "ilklenmis": bool(b.isInitialized())}
+
+        def kod_basvurulari(addr: Any) -> list:
+            """``addr``'a komutlardan gelen akış olmayan başvurular: [(başvuru, komut)]."""
+            out = []
+            for ref in ref_mgr.getReferencesTo(addr):
+                if ref.getReferenceType().isFlow():
+                    continue
+                ins = listing.getInstructionAt(ref.getFromAddress())
+                if ins is not None:
+                    out.append((ref, ins))
+            return out
+
+        islenen = 0
+
+        def kesildi() -> dict[str, Any]:
+            return veri_dokumu(program_adi, [], denetci.kismi_alanlari())
+
+        # (a) tanımlı veri öğeleri
+        tanimli: dict[str, dict[str, Any]] = {}
+        it = listing.getDefinedData(True)
+        while it.hasNext():
+            if denetci is not None and denetci.denetle(islenen):
+                return kesildi()
+            islenen += 1
+            data = it.next()
+            addr = data.getAddress()
+            tanimli[str(addr)] = {
+                "ad": ad_bul(addr), "adres": str(addr),
+                "betim": veri_tipi_betimi(data.getDataType(), s),
+                "boyut": int(data.getLength()), "blok": blok_bul(addr), "basvuru": 0,
+            }
+
+        # (b) başvuru hedefleri (tek geçiş)
+        tanimsiz: list[dict[str, Any]] = []
+        hedefler = ref_mgr.getReferenceDestinationIterator(memory, True)
+        while hedefler.hasNext():
+            if denetci is not None and denetci.denetle(islenen):
+                return kesildi()
+            islenen += 1
+            addr = hedefler.next()
+            a = str(addr)
+            kayit = tanimli.get(a)
+            if kayit is not None:
+                kayit["basvuru"] = len(kod_basvurulari(addr))
+                continue
+            if listing.getInstructionContaining(addr) is not None:
+                continue  # kod
+            if listing.getDefinedDataContaining(addr) is not None:
+                continue  # tanımlı verinin içi (kaydı başındaki öğe)
+            kod = kod_basvurulari(addr)
+            if not kod:
+                continue  # yalnız veriden ya da akışla başvurulan: (b) kümesi dışında
+            erisim: list[tuple[str, int]] = []
+            for _ref, ins in kod:
+                erisim.extend(_komut_erisimi(ins, s))
+            tanimsiz.append(veri_kaydi(
+                ad=ad_bul(addr), adres=a, betim=veri_tipi_betimi(None, s), boyut=None,
+                blok=blok_bul(addr), basvuru_sayisi=len(kod), kume="basvurulan_tanimsiz",
+                erisim=erisim_ozeti(erisim)))
+
+        # (c) içe aktarılan veri simgeleri
+        ice: list[dict[str, Any]] = []
+        ext_mgr = program.getExternalManager()
+        disler = symtab.getExternalSymbols()
+        while disler.hasNext():
+            if denetci is not None and denetci.denetle(islenen):
+                return kesildi()
+            islenen += 1
+            sym = disler.next()
+            if not s.veri_simgesi_mi(sym):
+                continue
+            addr = sym.getAddress()
+            loc = ext_mgr.getExternalLocation(sym)
+            dt = loc.getDataType() if loc is not None else None
+            boyut = int(dt.getLength()) if dt is not None else None
+            ice.append(veri_kaydi(
+                ad=str(sym.getName()), adres=str(addr), betim=veri_tipi_betimi(dt, s),
+                boyut=boyut, blok={"blok": "EXTERNAL"},
+                basvuru_sayisi=len(kod_basvurulari(addr)), kume="ice_aktarilan"))
+
+        kayitlar = [
+            veri_kaydi(ad=k["ad"], adres=k["adres"], betim=k["betim"], boyut=k["boyut"],
+                       blok=k["blok"], basvuru_sayisi=k["basvuru"], kume="tanimli")
+            for k in tanimli.values()
+        ]
+        return veri_dokumu(program_adi, kayitlar + tanimsiz + ice)
 
     @staticmethod
     def _extract_pcode(program, denetci: _AdimDenetcisi | None = None) -> dict[str, Any]:
