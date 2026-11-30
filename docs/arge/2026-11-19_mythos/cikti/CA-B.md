@@ -16,9 +16,9 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/CAB.md`; tanım `cikti/CIKTI_AG
 | 2a | Okuyucu: `cikti_agaci.koken_kayitlari_kur` (saf) + `c_project_builder._read_name_records` (dosya okuma) | bitti | `1e8aa80f` (çekirdek), `3a9b2806` (kurucu) |
 | 2b | Dizin yazımı (`_build_function_index`), `_check_placement` dizin denetimi, iki sayaç | bitti | `3a9b2806` |
 | 2c | Testler (`tests/test_ca_b_dizin.py`, 23) + ölçüm betiği (`scripts/measurement/dizin_olc.py`) + CA-A saflık testi yaması | bitti | `e5930fda` |
-| 3 | Küçük sınama (cat) | bitti: H1 / H2 / H4 tuttu; H5 TAHMİN'i TUTMADI (2; neden ayrıldı, aşağıda) | (bu commit) |
-| 4 | 8 + Ollama (H1–H5) | sürüyor | |
-| 5 | Mutasyon | | |
+| 3 | Küçük sınama (cat) | bitti: H1 / H2 / H4 tuttu; H5 TAHMİN'i TUTMADI (2; neden ayrıldı, aşağıda) | `cdb307bd` |
+| 4 | 8 + Ollama (H1–H5) + okuyucu kıyası + ÇA-A'nın öbür beş girdisi | bitti: H1–H4 9 / 9 tuttu; H5 TUTMADI (S8'de 14, hepsi `doğrulanmadı`; uygun etiketli 0); H-ek-1 14 / 14 kök fark 0 | (bu commit) |
+| 5 | Mutasyon | bitti: 14 / 14 öldü; eski tanımlar aşağıda | (bu commit) |
 | 6 | Tam takım | | |
 
 ## Taban yeniden oynatması (kod değişmeden önce; 10:34)
@@ -40,3 +40,54 @@ Yöntem notu: iki kol da AYNI çalışma yoluna (`CAB/oynat/<anahtar>/proje`) ku
 **`ad_kodda_yok` = 2'nin nedeni (ayrıldı):** iki kayıt da c_namer'ın `doğrulanmadı` etiketli, `on_ad:elf_onyuk` kanallı adı: `00103340` → `_start` (birimin kodundaki tanım `entry`, `src/main.c`) ve `0010340c` → `__do_global_dtors_aux` (koddaki tanım `_FINI_0`). Ghidra bu iki işleve decompile anında ad vermiş; c_namer'ın `FUN_<adres>` anahtarlı kaydı koda hiç uygulanmamış. Ürünün biçimleyicisi de aynı iki kaydı `out/naming_map.json` `candidates`'e `not_in_code` gerekçesiyle koyuyor. Yani denetim doğru çalışıyor; ön kayıttaki TAHMİN uygun olmayan (eşik altı / `doğrulanmadı`) kayıtları hesaba katmamıştı (ÇA-A'nın köken kıyası yalnız uygun kümeyi karşılaştırmıştı). Uygun etiketli kayıtlarda `ad_kodda_yok` 0. Beklenti silinmedi.
 
 **Büyük ölçüme geçme kararı:** H1–H4'ün küçük sınaması tuttu; H5'in sapması kuraldan değil tahminden ve nedeni ölçümle gösterildi (biçimleyiciyle aynı iki adres). Büyük ölçüm H5'i sayı olarak ölçecek; ek olarak her girdide `ad_kodda_yok` adresleri biçimleyicinin `not_in_code` adresleriyle karşılaştırılıyor (`dizin_olc.py` `bicimleyici_kiyasi`).
+
+## Kalem 4 — tam ölçüm (10:42–10:46; ölçülen kod `e5930fda`; yük altında: `uptime` 9,34 → 10,62)
+
+Komutlar: `dizin_olc.py oynat --kol sonra` (`PYTHONHASHSEED=0`), `oynat --kol sonra2` (`PYTHONHASHSEED=12345`), `kiyas --taban taban --sonra sonra --ikinci sonra2`. Çıktı `CAB/ozet/kiyas.json` (+ `.log`), `oynat_sonra*.json`. Kurulum süresi (yük altında): Ollama 21,0 sn (taban 14,9 sn), S8'in sekizi toplam ≈ 16 sn. Süre hükmü yok.
+
+| Girdi | H1 değişen / yalnız-sonra | işlev (dizin) = `functions_total` | `dosya: null` | diskte yok / başlık tutmuyor | H3 (tohum 0 ↔ 12345) | H4 yolu farklı adres / sayım farkı | `ad_kodda_yok` (uygun) | biçimleyicide de `not_in_code` | dizin baytı | `project_named_files` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| debian/cat | 0 / `function_index.json` | 296 = 296 | 0 | 0 / 0 | eşit | 0 / yok | 2 (0) | 2 / 2 | 90 377 | 6 |
+| debian/sort | 0 / aynı | 625 = 625 | 0 | 0 / 0 | eşit | 0 / yok | 2 (0) | 2 / 2 | 189 011 | 6 |
+| debian/tree | 0 / aynı | 250 = 250 | 0 | 0 / 0 | eşit | 0 / yok | 2 (0) | 2 / 2 | 73 933 | 4 |
+| debian/sqlite3 | 0 / aynı | 1 144 = 1 144 | 0 | 0 / 0 | eşit | 0 / yok | 2 (0) | 2 / 2 | 347 805 | 4 |
+| debian/htop | 0 / aynı | 1 148 = 1 148 | 0 | 0 / 0 | eşit | 0 / yok | 1 (0) | 1 / 1 | 349 661 | 369 |
+| debian/tmux | 0 / aynı | 2 588 = 2 588 | 0 | 0 / 0 | eşit | 0 / yok | 3 (0) | 3 / 3 | 789 415 | 4 |
+| debian/zstd | 0 / aynı | 1 444 = 1 444 | 0 | 0 / 0 | eşit | 0 / yok | 2 (0) | 2 / 2 | 438 555 | 10 |
+| mac/tmux | 0 / aynı | 2 821 = 2 821 | 0 | 0 / 0 | eşit | 0 / yok | 0 (0) | — | 873 657 | 1 |
+| mac/Ollama (kabul) | 0 / aynı | 13 688 = 13 688 | 5 (`agacta_adres_basligi_yok`) | 0 / 0 | eşit | 0 / yok | 0 (0) | — | 8 159 935 | 1 015 |
+
+- **H1 tuttu (9 / 9):** taban ile sonra arasında `function_index.json` dışında değişen dosya 0, yalnız tabanda dosya 0; yalnız sonrada tam olarak `function_index.json`. Karşılaştırılan dosya sayısı (taban) cat 137 … Ollama 13 253 (bütün proje ağacı: kaynak, başlık, derleme dosyaları, `.vscode`, `.clangd`, `README.md`, `analysis/`).
+- **H2 tuttu (9 / 9):** `sayim.fonksiyon` = `dosya` dolu kayıt sayısı = `functions_total`; her kaydın dosyası diskte, o adresin `// Address:` başlığını taşıyor; tekrarlanan adres 0; liste adres sırasında.
+- **H3 tuttu (9 / 9):** iki koşuda (tohum 0 ve 12345) dizin dosyası sha256 eşit.
+- **H4 tuttu (9 / 9):** `agac_olc.agac_oku` (ağaçtaki adres başlıklarından) ile dizinin adres → `dosya` eşlemesi adres adres aynı; `sayim`'ın fonksiyon / dosya / dizin / adı addan gelen / birleşik / en uzun yol alanları çekirdeğin `agac_sayimi`'yle aynı. Ollama kabul: işlev 13 688, dosya 13 157, dizin 86, adı addan gelen 1 015, en uzun yol 126 (ÇA-A tablosunun "bugün" sütunuyla aynı).
+- **H5 TUTMADI** (TAHMİN 0): S8'in sekiz çıktısında toplam 14 (cat 2, sort 2, tree 2, sqlite3 2, htop 1, debian/tmux 3, zstd 2, mac/tmux 0), Ollama 0. On dördünün de etiketi `doğrulanmadı` (uygun etiketli `ad_kodda_yok` 0 / 9); on dördü de ürün biçimleyicisinin `out/naming_map.json` `candidates`'inde `not_in_code` (14 / 14; biçimleyicide başka gerekçeli 0). Neden küçük sınamada yazılı: Ghidra'nın decompile anında adlandırdığı işlevlere (`entry`, `_FINI_0` …) c_namer'ın `FUN_` anahtarlı `on_ad:elf_onyuk` kaydı koda uygulanmamış.
+- **H-ek-2 tuttu:** `dosya: null` Ollama kabul 5 (`agacta_adres_basligi_yok`), S8 0; tembel kip kaydı 0 (girdilerin hiçbirinde `static/tembel_durum.json` yok; dal yalnız birim testiyle sınandı).
+- **H-ek-3 (bilgi):** dizin Ollama kabul 8 159 935 bayt (TAHMİN 6–10 MB içinde), S8 çıktıları 73 933 – 873 657 bayt (< 2 MB).
+- Adressiz birim 0, aynı adresli ikinci birim 0 (dokuz girdide).
+- `files_written` / `project_files` her girdide tam 1 arttı (cat 137 → 138 … Ollama 13 253 → 13 254); ön kayıtta yazılı.
+
+### Okuyucu kıyası (H-ek-1; 10:44)
+
+`dizin_olc.py okuyucu`: ürün okuyucusu (`c_project_builder._read_name_records`) ile `agac_olc.koken_kayitlari` 14 koşu kökünde (ÇA-A'nın yedisi + S8'in öbür yedisi; zstd ve Ollama kabul iki listede ortak) adres başına karşılaştırıldı: **farklı adres 0 / 14** (kayıt sayıları: Ollama kabul 10 644, `ollama_ba_kapali` 10 643, terminal-notifier üst veri açık 32, PUV5 0, Rectangle 310, tmux PUV5 236 … ; `ozet/okuyucu.json`).
+
+### ÇA-A'nın öbür beş girdisi (H5'in "yedi girdi" kısmı; 10:46)
+
+`ek_kos.sh`: `oynat --kol ek` + `denetle` (taban kıyası yok; H2 / H4 / H5). `ollama_ba_kapali`'de `annotated` yok: girdi `commented` (GK-B notu 6 ile aynı). Beşinde de kurulum başarılı; dizinde işlev = `functions_total` (13 554, 394, 394, 3 091, 2 821); diskte yok / başlık tutmuyor 0; H4 farkı 0; `ad_kodda_yok` 0; `dosya: null` `ollama_ba_kapali` 5. Yani ÇA-A'nın yedi girdisinde `ad_kodda_yok`: zstd 2 (`doğrulanmadı`), öbür altısı 0. `ozet/denetle_ek.json`.
+
+## Kalem 5 — mutasyon (10:47)
+
+`scripts/measurement/mutation_specs_ca_b.json`, 14 mutant, **14 / 14 öldü**: kodda-uygulanmış denetimi, adres yazımı, yolun defterden alınması, `src_iter` sayısal sırası, birleştirici kararları, dizin değişmezinin üç dalı (eksik, yanlış dosya, tekrar), `build`'in dizini denetime vermesi, tembel kipte decompile edilmiş satır, adım sayacı, çekirdek birleştiricinin üç kuralı (sonraki kazanır, yer tutucu satır, kararın adres alanı). İlk yazımda tembel mutantı mevcut testte sağ kalırdı (decompile edilmiş satır bir sonraki satırla eziliyordu): teste gövdesi ağaçta olmayan decompile edilmiş satır eklendi.
+
+**Eski tanımlar** (kurucuya, adıma ya da çekirdeğe bakan; `ozet/mutant_<ad>.log`):
+
+| Tanım | Sonuç |
+|---|---|
+| `mutation_specs_ca_a.json` | 22 / 22 öldü |
+| `mutation_specs_gk_b.json` | 16 / 16 öldü |
+| `mutation_specs_p18.json` | 13 / 13 öldü |
+| `mutation_specs_project_builder.json` | 37 öldü, 2 HATA: `pb_defter_harf_katlama` bu paketin değişikliğiyle bayatladı (`_BuildLedger.write`'a `encoding` girdi) → `find` / `replace` metni güncellendi, yeniden koşuldu (aşağıda); `pb_baslik_dugum_sirasi` GK-B'den beri bayat (hedefi P18'de kalktı; GK-B notu), dokunulmadı |
+| `mutation_specs_ps1.json` | 34 / 34 öldü |
+| `mutation_specs_yerlesim.json` | 69 / 69 öldü |
+
+`pb_defter_harf_katlama` düzeltilmiş metinle yeniden: **1 / 1 öldü**. Mutasyonlardan sonra ürün dosyalarında `git diff` temiz (yalnız bu paketin commit'lenmemiş belge / test / tanım değişiklikleri).

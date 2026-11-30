@@ -48,6 +48,9 @@ INDEKS_DOSYASI = "function_index.json"
 
 
 def girdi_koku(anahtar: str) -> Path:
+    """``ad=<koşu kökü>`` biçiminde verilen ek girdi (ÇA-A'nın öbür girdileri) ya da S8 / Ollama."""
+    if "=" in anahtar:
+        return Path(anahtar.partition("=")[2]).expanduser()
     return OLLAMA if anahtar == OLLAMA_ANAHTAR else S8 / anahtar
 
 
@@ -61,7 +64,15 @@ def calisma_alani(anahtar: str) -> Path:
 
 
 def dilim(anahtar: str) -> str:
-    return anahtar.replace("/", "__")
+    return anahtar.partition("=")[0].replace("/", "__")
+
+
+def girdi_dizini(ws: Path) -> Path:
+    """Kurucunun girdisi: ``annotated``; blok açıklaması kapalı koşuda ``commented`` (GK-B notu 6)."""
+    rec = ws / "reconstructed"
+    if (rec / "annotated").is_dir() and any((rec / "annotated").rglob("*.c")):
+        return rec / "annotated"
+    return rec / "commented"
 
 
 class SaltOkurAlan:
@@ -89,9 +100,9 @@ def oynat(kok: Path, kol: str, anahtarlar: list[str]) -> list[dict[str, Any]]:
     sonuclar = []
     for an in anahtarlar:
         ws = calisma_alani(an)
-        girdi = ws / "reconstructed" / "annotated"
+        girdi = girdi_dizini(ws)
         if not any(girdi.rglob("*.c")):
-            raise SystemExit(f"{an}: reconstructed/annotated boş")
+            raise SystemExit(f"{an}: {girdi} boş")
         is_yolu = kok / "oynat" / dilim(an) / "proje"
         hedef = kok / kol / dilim(an) / "proje"
         for p in (is_yolu, hedef):
@@ -104,6 +115,7 @@ def oynat(kok: Path, kol: str, anahtarlar: list[str]) -> list[dict[str, Any]]:
         os.rename(is_yolu, hedef)
         kayit = {"anahtar": an, "kol": kol, "karadul": karadul.__file__,
                  "pythonhashseed": os.environ.get("PYTHONHASHSEED"), "basari": r.success,
+                 "girdi": str(girdi.relative_to(ws)),
                  "files_written": r.files_written, "functions_total": r.functions_total,
                  "functions_placed": r.functions_placed, "hata": r.errors[:5], "sn": sure,
                  "index_functions": getattr(r, "index_functions", None),
@@ -288,6 +300,9 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--sonra", required=True)
     k.add_argument("--ikinci", default=None)
     k.add_argument("anahtar", nargs="*")
+    d = alt.add_parser("denetle", help="tek kolda dizin denetimi (H2, H4, H5; taban kıyası yok)")
+    d.add_argument("--kol", required=True)
+    d.add_argument("anahtar", nargs="+")
     r = alt.add_parser("okuyucu")
     r.add_argument("--kosu", action="append", required=True, metavar="AD=KÖK")
     args = ap.parse_args(argv)
@@ -300,6 +315,16 @@ def main(argv: list[str] | None = None) -> int:
     elif args.komut == "kiyas":
         sonuc = kiyas(kok, args.taban, args.sonra, args.ikinci,
                       list(args.anahtar) or list(TUM_ANAHTAR))
+    elif args.komut == "denetle":
+        sonuc = []
+        for an in args.anahtar:
+            proje = kok / args.kol / dilim(an) / "proje"
+            s = json.loads((proje.parent / "sonuc.json").read_text(encoding="utf-8"))
+            kayit = {"anahtar": an, "girdi": s.get("girdi"), "basari": s["basari"]}
+            kayit.update(indeks_denetle(proje, s.get("functions_total")))
+            kayit.update(bicimleyici_kiyasi(an, proje))
+            print(json.dumps({k: v for k, v in kayit.items() if k != "sayim"}, ensure_ascii=False))
+            sonuc.append(kayit)
     else:
         sonuc = okuyucu(args.kosu)
     if args.ozet is not None:
