@@ -18,8 +18,12 @@ Kollar (üçü de ürün kipi: projenin ``types.h``'si ETKİN, GK-0 önsözü YO
 * ``K1``: + GK-C birim önsözü; bilinen tip kümesi GK-C'deki gibi (önsöz kipinin kümesi).
 * ``K2``: + birim önsözü; bilinen tip kümesi o çıktının ``types.h``'sinden
   (``karadul.reconstruction.gerikurma.tip_kumesi``).
+* ``K3`` (GK-KT): K2 + kitaplık imza tablosu (``karadul.reconstruction.gerikurma.imza_tablosu``):
+  Ghidra'nın imzasını bilmediği taslakta belgeli tablo kaydı varsa bildirim tablodan yazılır.
+  Biçim (Mach-O / ELF) dökümden okunur (``ghidra_combined_results.json``). Ön kayıt
+  ``docs/arge/2026-11-19_mythos/gerikurma/GK-KT_on_kayit.md``.
 
-K1 / K2'de dosya başına bayraklar ``-include <proje>/include/types.h -include <önsöz>``:
+K1 / K2 / K3'te dosya başına bayraklar ``-include <proje>/include/types.h -include <önsöz>``:
 önsöz bildirimleri ``types.h``'nin tiplerini anar, başlık önce gelmelidir; ``.c``
 dosyasının kendi ``#include "types.h"`` satırı başlık korumasıyla boşa düşer.
 
@@ -55,6 +59,7 @@ if str(DEPO) not in sys.path:
     sys.path.insert(0, str(DEPO))
 
 from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
+from karadul.reconstruction.gerikurma import imza_tablosu as I  # noqa: E402
 from karadul.reconstruction.gerikurma import tip_kumesi as T  # noqa: E402
 
 _OO_YOLU = DEPO / "scripts" / "arge" / "gerikurma" / "onsoz_olc.py"
@@ -64,8 +69,10 @@ assert _spec.loader is not None
 _spec.loader.exec_module(OO)
 D = OO.D   # derlenebilirlik.py (onsoz_olc'nin yüklediği nesne; ham tanı sarmalayıcısı kurulu)
 
-OLCUM_KOLLARI = ("K0", "K0i", "K1", "K2")
-ONSOZLU_KOLLAR = ("K1", "K2")
+OLCUM_KOLLARI = ("K0", "K0i", "K1", "K2", "K3")
+ONSOZLU_KOLLAR = ("K1", "K2", "K3")
+#: Önsözünde imza tablosu açık olan kollar (GK-KT).
+TABLOLU_KOLLAR = ("K3",)
 EN_COK_IS = D.ONTANIM_IS   # eşzamanlı clang üst sınırı (ORTAK_D1 §9: 4; GK-0 öntanımıyla aynı)
 
 #: Girdi kökleri (gönderim hüküm 1; ORTAK_D1 §9): etiket → (proje, özgün çalışma alanı kökü).
@@ -135,6 +142,7 @@ def _kunye(args: argparse.Namespace) -> dict:
         "betik_sha256": _sha(Path(__file__).read_bytes()),
         "tip_kumesi_sha256": _sha(Path(T.__file__).read_bytes()),
         "bildirim_sha256": _sha(Path(B.__file__).read_bytes()),
+        "imza_tablosu_sha256": _sha(Path(I.__file__).read_bytes()),
         "onsoz_olc_sha256": _sha(_OO_YOLU.read_bytes()),
         "olcum_araci": str(DEPO / "scripts" / "arge" / "gerikurma" / "derlenebilirlik.py"),
         "olcum_araci_sha256": _sha((DEPO / "scripts" / "arge" / "gerikurma" / "derlenebilirlik.py").read_bytes()),
@@ -279,10 +287,19 @@ def _dokumler(g: Girdi) -> tuple[list, list]:
             semboller.get("symbols", []) if isinstance(semboller, dict) else semboller)
 
 
+def bicim(g: Girdi) -> str | None:
+    """Çıktının biçimi (Mach-O / ELF), Ghidra'nın program bilgisinden (addan tahmin edilmez)."""
+    yol = g.statik / "ghidra_combined_results.json"
+    if not yol.is_file():
+        return None
+    bilgi = _json(yol).get("program_info") or {}
+    return I.bicim_oku(bilgi.get("executable_format"))
+
+
 def bilinen_tipler(kol: str, g: Girdi) -> frozenset[str]:
     if kol == "K1":
         return OO.onsoz_kipi_tipleri()
-    if kol == "K2":
+    if kol in ("K2", "K3"):
         return T.tip_kumesi((g.proje / "include" / "types.h").read_text(encoding="utf-8", errors="replace"))
     raise ValueError(kol)
 
@@ -297,7 +314,8 @@ class Uretim:
 def uret(kol: str, g: Girdi, birimler: dict[str, str]) -> Uretim:
     islevler, semboller = _dokumler(g)
     tipler = bilinen_tipler(kol, g)
-    evren = B.evren_kur(birimler, islevler, semboller, tipler)
+    tablo = I.Arayici(bicim(g)) if kol in TABLOLU_KOLLAR else None
+    evren = B.evren_kur(birimler, islevler, semboller, tipler, imza_tablosu=tablo)
     # Sessiz çakışma: bildirim.py tip kümesindeki adı bildirmez (`birim_onsozu`) ve veri
     # simgesi saymaz (`evren_kur`). Aynı kararlarla, yalnız bu iki atlama kapalıyken ne
     # yazılacağını görmek için ikinci bir önsöz üretilir (ölçülmez; yalnız sayılır).
@@ -361,6 +379,50 @@ def tip_eksik_adlari(u: Uretim) -> collections.Counter:
             if neden == B.NEDEN_TIP_EKSIK and ad in cagri:
                 c.update(u.evren.islevler[ad].tip_eksik)
     return c
+
+
+def tablo_ozeti(u: Uretim, bicim_: str | None) -> dict:
+    """GK-KT (K3): tablodan yazılan / tablo yüzünden ``tip_eksik`` kalan / hâlâ ``imza_bilinmiyor`` olan
+    ÇAĞRI çiftleri (birim × ad), aile başına; tamamlanmamış etiket bildirimi sayısı."""
+    kapanan: collections.Counter = collections.Counter()
+    kapanan_ad: collections.Counter = collections.Counter()
+    tip_eksik_aile: collections.Counter = collections.Counter()
+    tip_eksik_tip: collections.Counter = collections.Counter()
+    etiket: collections.Counter = collections.Counter()
+    kalan: collections.Counter = collections.Counter()
+    etiketli_bildirim = 0
+    for o in u.onsozler.values():
+        cagri = set(o.cagrilan_adlar)
+        for b in o.bildirimler:
+            if b.kaynak != B.KAYNAK_IMZA_TABLOSU:
+                continue
+            k = I.ara(b.ad, bicim_)
+            c = I.cevap(k, b.ad, u.evren.bilinen_tipler)
+            if c.eksik_etiketler:
+                etiketli_bildirim += 1
+                etiket.update(c.eksik_etiketler)
+            if b.ad in cagri:
+                kapanan[k.aile] += 1
+                kapanan_ad[k.ad] += 1
+        for ad, neden in o.yazilmayan:
+            if ad not in cagri:
+                continue
+            karar = u.evren.islevler.get(ad)
+            if neden == B.NEDEN_TIP_EKSIK and karar is not None and karar.kaynak == B.KAYNAK_IMZA_TABLOSU:
+                tip_eksik_aile[I.ara(ad, bicim_).aile] += 1
+                tip_eksik_tip.update(karar.tip_eksik)
+            elif neden == B.NEDEN_IMZA_BILINMIYOR:
+                kalan[ad] += 1
+    return {
+        "bicim": bicim_,
+        "kapanan_cift_aile": dict(sorted(kapanan.items())),
+        "kapanan_cift_ad": dict(kapanan_ad.most_common()),
+        "tip_eksik_cift_aile": dict(sorted(tip_eksik_aile.items())),
+        "tip_eksik_tip": dict(tip_eksik_tip.most_common()),
+        "eksik_etiketli_bildirim": etiketli_bildirim,
+        "eksik_etiket": dict(etiket.most_common()),
+        "imza_bilinmiyor_kalan_ad": dict(kalan.most_common()),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -442,6 +504,8 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
         ozet["tip_eksik_adlari"] = dict(tip_eksik_adlari(u).most_common())
         ozet["evren_karar"] = dict(collections.Counter(
             f"{k.kaynak or '-'}|{k.neden or 'yazilir'}" for k in u.evren.islevler.values()))
+        if kol in TABLOLU_KOLLAR:
+            ozet["tablo"] = tablo_ozeti(u, bicim(g))
     (kok_cikti / "ozet.json").write_text(json.dumps(ozet, ensure_ascii=False, indent=1), encoding="utf-8")
     return ozet
 
@@ -476,6 +540,7 @@ def komut_belirlenimci(args: argparse.Namespace) -> int:
                 "tip_kumesi": _sha(json.dumps(tk.tipler, sort_keys=True).encode("utf-8")),
                 "K1": OO.onsoz_kume_ozeti(uret("K1", g, birimler).onsozler),
                 "K2": OO.onsoz_kume_ozeti(uret("K2", g, birimler).onsozler),
+                "K3": OO.onsoz_kume_ozeti(uret("K3", g, birimler).onsozler),
             })
         sonuc[g.etiket] = {"birinci": ozler[0], "ikinci": ozler[1], "esit": ozler[0] == ozler[1]}
         print(g.etiket, sonuc[g.etiket]["esit"], flush=True)
@@ -625,8 +690,29 @@ def kiyas(olcum: Path, gkb: Path, gkc: Path) -> dict:
                        "K2_tip_eksik_cagri": x["K2"]["yazilmayan_cagrilan"].get(B.NEDEN_TIP_EKSIK, 0),
                        "gkc_tip_eksik_cagri": ((gc.get("E2") or {}).get("yazilmayan_cagrilan") or {}).get(B.NEDEN_TIP_EKSIK)}
         x["H4"] = {k: len(x[k]["gerileme"]) for k in ONSOZLU_KOLLAR if k in x}
+        if "K2" in x and "K3" in x:
+            x["KT"] = kt_kiyas(kol["K2"], kol["K3"], x, ozet["K3"])
         sonuc.append(x)
     return {"ciktilar": sonuc}
+
+
+def kt_kiyas(k2: list[dict], k3: list[dict], x: dict, ozet_k3: dict) -> dict:
+    """GK-KT: K2 → K3 (imza tablosu) — H1 çağrı çifti, H2 geçen, geriye gitme, sınıf farkı (H3)."""
+    y2, y3 = x["K2"]["yazilmayan_cagrilan"], x["K3"]["yazilmayan_cagrilan"]
+    s2 = collections.Counter(x["K2"]["sinif_tam"])
+    s3 = collections.Counter(x["K3"]["sinif_tam"])
+    fark = {a: s3.get(a, 0) - s2.get(a, 0) for a in sorted(set(s2) | set(s3)) if s3.get(a, 0) != s2.get(a, 0)}
+    return {
+        "imza_bilinmiyor": [y2.get(B.NEDEN_IMZA_BILINMIYOR, 0), y3.get(B.NEDEN_IMZA_BILINMIYOR, 0)],
+        "tip_eksik": [y2.get(B.NEDEN_TIP_EKSIK, 0), y3.get(B.NEDEN_TIP_EKSIK, 0)],
+        "gecen_K": [x["olcu"]["K2"]["gecen_K"], x["olcu"]["K3"]["gecen_K"]],
+        "hata_K": [x["olcu"]["K2"]["hata_K"], x["olcu"]["K3"]["hata_K"]],
+        "hata_onsoz": [x["olcu"]["K2"]["hata_onsoz"], x["olcu"]["K3"]["hata_onsoz"]],
+        "gerileme_K2_K3": _gerileme(k2, k3),
+        "yeni_gecen_K2_K3": len(_gecen(k3) - _gecen(k2)),
+        "sinif_farki": fark,
+        "tablo": ozet_k3.get("tablo"),
+    }
 
 
 def _y(n) -> str:
@@ -725,6 +811,30 @@ def kiyas_md(r: dict) -> str:
                     f"{_y(yz.get('imza_bilinmiyor', 0))} / {_y(yz.get('tip_eksik', 0))} / {_y(yz.get('celiski', 0))} / "
                     f"{_y(yz.get('nitelikli_ad', 0))} / {_y(yz.get('pcode_isleci', 0))} / {_y(yz.get('kaynak_yok', 0))} | "
                     f"{_y(x[k]['tipi_bilinmeyen_veriye_atfedilen_hata'])} |")
+    kt = [x for x in c if "KT" in x]
+    if kt:
+        out.append("\n## GK-KT: K2 → K3 (imza tablosu)\n")
+        out.append("| Çıktı | `imza_bilinmiyor` çağrı K2 → K3 | `tip_eksik` çağrı K2 → K3 | geçen K2 → K3 | "
+                   "hata K2 → K3 | önsözde hata K2 → K3 | K2'de geçip K3'te düşen | tablodan kapanan çift (aile) |")
+        out.append("|---|---|---|---|---|---|---|---|")
+
+        def kt_satir(et, xs):
+            def t(alan, i):
+                return sum(x["KT"][alan][i] for x in xs)
+            aile: collections.Counter = collections.Counter()
+            for x in xs:
+                aile.update((x["KT"].get("tablo") or {}).get("kapanan_cift_aile", {}))
+            out.append(f"| {et} | {_y(t('imza_bilinmiyor', 0))} → **{_y(t('imza_bilinmiyor', 1))}** | "
+                       f"{_y(t('tip_eksik', 0))} → {_y(t('tip_eksik', 1))} | {_y(t('gecen_K', 0))} → "
+                       f"**{_y(t('gecen_K', 1))}** | {_y(t('hata_K', 0))} → {_y(t('hata_K', 1))} | "
+                       f"{_y(t('hata_onsoz', 0))} → {_y(t('hata_onsoz', 1))} | "
+                       f"{_y(sum(len(x['KT']['gerileme_K2_K3']) for x in xs))} | "
+                       f"{json.dumps(dict(sorted(aile.items())), ensure_ascii=False)} |")
+        for x in kt:
+            kt_satir(x["etiket"], [x])
+        s8kt = [x for x in kt if x["etiket"] in S8_ETIKETLERI]
+        if len(s8kt) > 1:
+            kt_satir("**S8 toplam**", s8kt)
     for ad, xs in (("S8 havuzu", s8), (OLLAMA, [x for x in c if x["etiket"] == OLLAMA])):
         if not xs or not all("K2" in x for x in xs):
             continue
