@@ -185,3 +185,4 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | Paket (11:3x'ten sonra) | Yazabileceği dosyalar |
 |---|---|
 | GK-VT1 | `karadul/ghidra/headless.py` (yalnız yeni veri dökümü adımı ve bağlandığı yer), yeni `tests/test_gk_vt1_veri_dokumu.py`, `scripts/measurement/mutation_specs_gk_vt1.json`, `scripts/arge/gerikurma/veri_dokumu_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-VT1*.md`. Ghidra kuyruğuna girer (S8 ürün koşuları) |
+| GK-D4 | `karadul/reconstruction/gerikurma/karsilastir_komut.py` (yalnız sonlandırıcı kuralı ve saplama taraması), `tests/test_gk_d_k1.py`, `scripts/measurement/mutation_specs_gk_d.json`, yeni `docs/arge/2026-11-19_mythos/gerikurma/GK-D4*.md` |
