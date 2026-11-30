@@ -585,6 +585,24 @@
       "find": "        if h.hukum == HUKUMSUZ and hukumsuz is None:",
       "replace": "        if h.hukum == HUKUMSUZ:\n            return Hukum(HUKUMSUZ, h.neden)",
       "expect": "killed"
+    },
+    {
+      "id": "gkd4_saplama_ara",
+      "desc": "GK-D4 kalem 4: adrp ile ldr arasında sayfa yazmacına dokunan komut yok sayılır (arm64e add)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Saplama::test_arm64e_saplamasi_cozulmez",
+      "find": "            elif sayfa is not None and sayfa_yazmaci in (w & 0x1F, (w >> 5) & 0x1F):",
+      "replace": "            elif False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_saplama_rn",
+      "desc": "GK-D4 kalem 4: ara komutta yalnız Rd denetlenir (geri yazmalı adresleme kaçar)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Saplama::test_sayfa_yazmacina_dokunan_ara_komut",
+      "find": "sayfa_yazmaci in (w & 0x1F, (w >> 5) & 0x1F):",
+      "replace": "sayfa_yazmaci == (w & 0x1F):",
+      "expect": "killed"
     }
   ]
 }

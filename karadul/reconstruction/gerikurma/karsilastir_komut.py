@@ -1088,6 +1088,8 @@ class BagliCozucu:
             return None
         # saplamayı çöz: adrp x16 + ldr x17 / x16, [x16, #ofset] → yuva. Tarama ilk dalda
         # (br / blr / ret ailesi) durur; ldr'nin tabanı adrp'nin hedef yazmacı olmalı (İ-8).
+        # adrp ile ldr arasında sayfa yazmacına dokunan komut (arm64e: add x17, x17, #ofset)
+        # varsa yuva sayfa + ofsetten okunamaz: None (GK-D4).
         sayfa = sayfa_yazmaci = None
         for k in range(4):
             ham = self.ozgun.bayt_oku(adres + 4 * k, 4)
@@ -1106,6 +1108,10 @@ class BagliCozucu:
                 if (w >> 5) & 0x1F != sayfa_yazmaci:
                     return None
                 return self.ozgun.yuva_adlari.get(sayfa + ((w >> 10) & 0xFFF) * 8)
+            elif sayfa is not None and sayfa_yazmaci in (w & 0x1F, (w >> 5) & 0x1F):
+                # Rd [4:0] ya da Rn [9:5] sayfa yazmacı: yazan (add, sub, mov, ldr) ya da geri
+                # yazmalı adresleme olabilir; ihtiyatla çözülmez (yalnız güvenli yön: None)
+                return None
         return None
 
     def esle(self, hedef: Hedef, adres: int, got: bool = False) -> str:

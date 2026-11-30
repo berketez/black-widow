@@ -1153,3 +1153,42 @@ class TestGKD3Yazilabilirlik:
         if "__DATA_CONST" not in kesimler:
             pytest.skip("bağlayıcı __DATA_CONST üretmedi")
         assert kesimler["__DATA_CONST"] is True         # ilk koruma rw: adla değil korumayla
+
+
+# ---------------------------------------------------------------- GK-D4
+class TestGKD4Saplama:
+    """GK-D4 kalem 4: arm64e saplaması (``adrp`` + ``add`` + ``ldr``) çözülmez; ``add`` yok sayılıp
+    sayfanın ilk yuvası okunmaz."""
+
+    ADRP_X17 = 0xD0000031                                    # adrp x17, 0x100008000
+    ADD_X17_8 = 0x91002231                                   # add x17, x17, #0x8
+    LDR_X16_X17 = 0xF9400230                                 # ldr x16, [x17]
+    BRAA = 0xD71F0A11                                        # braa x16, x17
+
+    @staticmethod
+    def _cozucu(sozcukler):
+        saplama = b"".join(struct.pack("<I", w) for w in sozcukler)
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__auth_stubs", 0x100002000, len(saplama), "saplama", False, saplama),
+                              kk.Bolum("__DATA_CONST,__auth_got", 0x100008000, 0x10, "isaretci", False,
+                                       bytes(0x10))],
+                             yuvalar={0x100008000: "_exit", 0x100008008: "_abort"})
+        return kk.BagliCozucu(ikili)
+
+    def test_arm64e_saplamasi_cozulmez(self):
+        # GK-D3'ün taraması add'i yok sayıp sayfa + 0'ı okurdu: "_exit" (yanlış ad)
+        c = self._cozucu([self.ADRP_X17, self.ADD_X17_8, self.LDR_X16_X17, self.BRAA])
+        assert c.yuva_adi(0x100002000) is None
+        assert c.esle(genel("_exit"), 0x100002000) == kk.BELIRSIZ
+        assert c.esle(genel("_abort"), 0x100002000) == kk.BELIRSIZ
+
+    @pytest.mark.parametrize("ara", [0xD1002231, 0xAA0103F1, 0xB9400011, 0xF8408E3F])
+    def test_sayfa_yazmacina_dokunan_ara_komut(self, ara):
+        # sub x17, x17, #8; mov x17, x1; ldr w17, [x0]; ldr xzr, [x17, #8]! (geri yazmalı)
+        assert self._cozucu([self.ADRP_X17, ara, self.LDR_X16_X17, self.BRAA]).yuva_adi(0x100002000) is None
+
+    def test_baska_yazmaca_dokunan_ara_komut_engellemez(self):
+        # add x9, x0, x1 sayfa yazmacına dokunmuyor: düz saplama gibi çözülür (ldr x16, [x17, #8])
+        c = self._cozucu([self.ADRP_X17, ADD_X9, 0xF9400630, self.BRAA])
+        assert c.yuva_adi(0x100002000) == "_abort"
+        c = self._cozucu([self.ADRP_X17, 0xF9400630, self.BRAA])
+        assert c.yuva_adi(0x100002000) == "_abort"
