@@ -157,3 +157,20 @@ Eski mutasyon tanım dosyalarında (`scripts/measurement/mutation_specs_*.json`)
 | GK-C2 | `karadul/reconstruction/gerikurma/tip_kumesi.py`, `scripts/arge/gerikurma/urun_onsoz_olc.py`, `tests/test_gk_c2_tip_kumesi.py`, `scripts/measurement/mutation_specs_gk_c2.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-C2*.md` |
 
 Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__init__,bildirim}.py`, `scripts/arge/gerikurma/{derlenebilirlik,onsoz_olc}.py`, `scripts/measurement/gk_derlenebilirlik.py`, `karadul/reconstruction/{c_project_builder,c_type_recoverer}.py`, `karadul/config.py`.
+
+
+## 10. 30 Kasım eki (2026-11-30'da gönderilen paketler)
+
+§9'daki "taban", "bu dilim", "Ghidra kuyruğu", "yük" ve "disk" satırlarının yerine bunlar geçerlidir; §9'un "girdiler" satırı, §7'nin A-42 kuralı ve eski mutasyon tanımları kuralı, §6'nın eksik çalışma verisi bağları aynen.
+
+- **Taban:** main, kısa hash'i gönderim iletisinde (origin/main `98462fd7` + bugünün belge commit'leri). Ürün kodu ve testler `00e5eb5e`'deki gibi: tam takım 11 788 geçti / 28 atlandı / 0 kaldı (672 sn, yük altında). 28 Kasım'da main'e girenler: GK-B, GK-C, GK-A, ÇA-A, GK-C2, GK-D. Worktree'n başka bir commit'ten açıldıysa işe başlamadan `git merge --ff-only <hash>` ile tabana gel; olmuyorsa DUR ve bildir.
+- **Yeni kararlar:** A-45 (K1'in tek kanıtı `bayt_eş`; `komut_eş` kapalı), **A-46 (Berke, 30 Kasım: P-code öykünmesi "hedef ikili çalıştırılmaz" kuralının dışında, beş koşulla)**. K1'in bağımsız incelemesi: `docs/arge/2026-11-19_mythos/gerikurma/K1_INCELEME.md` (üç yanlış kabul yolu gösterildi; K1 etiket yazmıyor).
+- **Bu dilim, aynı anda en çok 4 ajan** (Berke, 30 Kasım). Paketler ve dosya kümeleri aşağıdaki tabloda; tabloya gün içinde satır eklenir (kendi satırın gönderim iletisinde de yazılıdır). Kümeler ayrıktır.
+- **Ghidra kuyruğu:** yalnız gönderim metni açıkça söylüyorsa girilir. Sarmalayıcı sıra tutmuyor: uzun tek koşun 10 dakikadan fazla başlayamazsa ilerleme dosyana yaz ve bekle.
+- **Yük:** ajanlar birlikte derliyor; her uzun ölçümün süresini ve `uptime` künyesini yaz ("yük altında"). Eşzamanlı clang / derleme işi ajan başına en çok 4.
+- **Disk:** boş alan 10:05'te 173,7 GB (kullanılan 793,7 GB). 10 GB'ı aşacak veri üretmeden önce dur ve bildir.
+- **Dönmeden önce:** ilerleme dosyasının son satırı `## PAKET BİTTİ`; arka planda bıraktığın her süreç kapalı (kendi kabuğunun alt süreçlerini `pgrep -P` ile denetle).
+
+| Paket | Yazabileceği dosyalar (tam liste gönderim metninde) |
+|---|---|
+| GK-D3 | `karadul/reconstruction/gerikurma/karsilastir_komut.py`, `tests/test_gk_d_k1.py`, `scripts/measurement/mutation_specs_gk_d.json`, `scripts/arge/gerikurma/k1_olc.py`, yeni `docs/arge/2026-11-19_mythos/gerikurma/GK-D3*.md` |
