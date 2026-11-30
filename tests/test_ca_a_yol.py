@@ -575,8 +575,9 @@ class TestSaflik:
         # ÇA-B (2026-11-30): çekirdeği yalnız proje kurucusu çağırır (function_index.json);
         # başka hiçbir ürün dosyası çağırmaz. ÇA-C: ``config.py`` çekirdeği içe aktarmaz ama
         # bayrağın adını (``cikti_agaci_duzeni``) ve belge atfını taşır; orada yalnız içe
-        # aktarma yasaktır.
-        izinli = {"cikti_agaci.py", "c_project_builder.py"}
+        # aktarma yasaktır. ÇA-D: biçimleyici dizin dosyasını okurken şema / düzen / dil dizini
+        # sabitlerini çekirdekten alır (yol türetmez, çekirdeğin işlevlerini çağırmaz).
+        izinli = {"cikti_agaci.py", "c_project_builder.py", "output_formatter.py"}
         for yol in (KOK / "karadul").rglob("*.py"):
             if yol.name in izinli:
                 continue
