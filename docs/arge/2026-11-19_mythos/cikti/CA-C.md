@@ -20,8 +20,8 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/CAC.md`; tanım `cikti/CIKTI_AG
 | 4c | `config.py` yaması | bitti (`git apply --check` geçiyor; uygulanmadı) | `a68dc489` |
 | 5 | Küçük sınama (cat, terminal-notifier) | bitti: tuttu | (belge commit'i) |
 | 6 | Bütün girdiler (H1–H5, H-ek-1, H-ek-2) | bitti: 14 / 14 girdide hepsi tuttu | (belge commit'i) |
-| 7 | Mutasyon | sürüyor (ÇA-C 15 / 15 öldü) | |
-| 8 | Tam takım | yapılmadı | |
+| 7 | Mutasyon (ÇA-C + yedi eski tanım) | bitti: ÇA-C 15 / 15; eski tanımlarda dört bayat metin düzeltildi, hepsi öldü | `8142b68b`, `8dd5f805` |
+| 8 | Tam takım | bitti: 11 923 geçti / 28 atlandı / 0 kaldı | (bu commit) |
 
 Kalem 3 ile 4 tek commit'te: ikisi de `build`'in aynı bölümünü (yazımdan önce `kume` yolları → `ad` planı → yazım) değiştiriyor; ayrı commit ancak etkileşimli parçalı stage ile olurdu (bu ortamda yok).
 
@@ -73,6 +73,42 @@ Komut `ozet/tam_kos.sh`: `oynat --kol kume` (öntanım, tohum 0), `oynat --kol a
 
 **Ölçülmeyen:** sınıf dizini doğruluğu (tasarım §9.3'ün son cümlesi; docker-compose'un sembollü kopyası ve kayıtlı çalışma alanı bu pakette yok, sınama ikilisi; hüküm ÇA-H'de); ObjC kategorisi, dizin adı harf çakışması, yol sınırı ve Windows adları gerçek girdide yine 0 örnekli (yalnız çekirdeğin birim testleri); düşüş gerçek girdide tetiklenmedi (yalnız birim testi; H6); `config.py` yaması uygulanmış hâlde tam takım koşulmadı (yama uygulanmadı, A-19).
 
+## Kalem 7 — mutasyon (11:48–11:52)
+
+`scripts/measurement/mutation_specs_ca_c.json`, 15 mutant, **15 / 15 öldü** (`ozet/mutant_ca_c.log`): bayrağın öntanımı, bilinmeyen değerin sessiz geçmesi, `ad` planına `kume` yollarının verilmemesi, çekilen birimin birleşik dosyada da kalması, taşınanın yazılmaması, `dusus_nedeni`'nin yazılmaması, çekirdeğin göremediği çakışmanın denetlenmemesi, taşınabilir küme denetiminin yalnız baştan yapılması, başlık adında `__`, başlık adı çakışma eki, boş küme dizininin açılması, README'nin "Layout" bölümü, haritanın dizinden üretilmesi, `functions_merged` sayacı, tek tanım. Mutasyondan sonra ürün dosyalarında `git diff` temiz.
+
+**Eski tanımlar** (kurucuya ya da çekirdeğe bakan; ORTAK_D1 §6; `ozet/mutant_<ad>.log`, `ozet/mutant_kos.sh`):
+
+| Tanım | Sonuç |
+|---|---|
+| `mutation_specs_ca_a.json` | 22 / 22 öldü |
+| `mutation_specs_ca_b.json` | 13 öldü, 1 HATA: `cab_yol_defterden` bu paketle bayatladı (`placed[-1]` → `path`); find metni düzeltildi → 1 / 1 öldü |
+| `mutation_specs_gk_b.json` | 16 / 16 öldü |
+| `mutation_specs_p18.json` | 13 / 13 öldü |
+| `mutation_specs_project_builder.json` | 38 öldü, 1 HATA: `pb_defter_birlesik_birimler` bu paketle bayatladı (`tuple(part)` → `tuple(kept)`) → 1 / 1 öldü. `pb_baslik_dugum_sirasi` (GK-B'den beri bayat; gönderim bunu da istedi) bu koşudan önce düzeltildi ve öldü: özgün hedefi (başlık bildiriminin çağrı grafı düğümünden kurulması) P18'de kalktı, başlıkta düğüm sırasına bağlı satır yok; düğüm sırasının başlığa kalan tek etkisi bildirimin hangi küme başlığına gireceği (aynı adlı düğümlerin birleşimi). Yeni metin: `func_subsystem[name] = subsys` → `func_subsystem.setdefault(name, subsys)` (son gelen yerine ilk gelen; aynı test öldürüyor). `pb_dugum_sirasi` döngü sırasını, bu mutant birleşim kuralını bozuyor |
+| `mutation_specs_ps1.json` | 34 / 34 öldü |
+| `mutation_specs_yerlesim.json` | 68 öldü, 1 HATA: `yr_harita_eski_bicimde` bu paketle bayatladı (`if by_address:` → `elif by_address:`) → 1 / 1 öldü |
+
+Düzeltilen dördün yeniden koşusu `ozet/mutant_duzeltilen.log` (4 / 4 öldü). Yalnız `find` / `replace` metni değişti (kimlik, açıklama, test aynı).
+
+## Ön kaydın hükümleri (`428deacd`)
+
+| No | Hüküm |
+|---|---|
+| Kabul cümlesi (§9.3) | tuttu: yeniden oynatmada (Ollama kabul, terminal-notifier, Rectangle, tmux, zstd + öbür dokuzu) `ad` dizini öngörüyle birebir, ihlal 0, içerik özeti eşit, bayrak kapalıyken ağaç ÇA-B'ninkiyle bayt eşit. Son cümle (docker-compose'da sınıf dizini doğruluğu) **ölçülmedi** |
+| H1 | tuttu (14 / 14) |
+| H2 | tuttu (14 / 14; Ollama kabul 290 / 1 485 / 11 469 / 13 157 / 115 / 232 / 68 / 180) |
+| H2-b | tuttu (14 / 14) |
+| H3 | tuttu (14 / 14; istisna listesi boş) |
+| H4 | tuttu (14 / 14) |
+| H5 | tuttu (14 / 14; 0) |
+| H6 | tuttu: `TestDusus` iki test — (a) çekirdek `ad` düzeninde hata verince (yapay hata) ağaç `kume` ağacıyla dizin dışında bayt eşit, dizin `duzen: "kume"` + `dusus_nedeni: "ad_plani_kurulamadi:RuntimeError…"`, hata listesinde satır, kurulum başarılı; (b) gerçek girdi: adressiz birimin dosyası (`src/subsystem_misc/kesin_ad.c`) ile addan türemiş yol çakışıyor (çekirdek adressiz birimi göremez) → `ValueError` → `kume`, adressiz birimin dosyası yerinde. Bilinmeyen bayrak değeri ayrıca (`TestBayrak`) |
+| H7 | tuttu: mutant 15 ≥ 8, 15 / 15 öldü; `test_p18_cikti_agaci.py`, `test_c_project_builder_saglamlik.py`, `test_ca_b_dizin.py` değişmeden geçiyor; `test_ca_a_yol.py`'de yalnız `test_kurucu_sabitleriyle_esit` değişti |
+| H-ek-1 | tuttu (7 / 7) |
+| H-ek-2 | tuttu (14 / 14) |
+
+Tutmayan beklenti yok.
+
 ## Uygulama (ne yazıldı, nerede)
 
 - **Tek tanım (hüküm 8):** `c_project_builder.py` çekirdeği modül başında içe aktarıyor (`from karadul.reconstruction import cikti_agaci as _ca`); `_ENTRY_FILE_STEM`, `_MERGED_FILE_STEM`, `_RESERVED_FILE_STEM_RE`, `_THUNK_DIR`, `_THUNK_FILE_STEM`, `_UNSAFE_FILENAME_RE` çekirdeğin nesnelerinin kendisi (`_ca.GIRIS_GOVDESI` …). Çekirdek kurucuyu içe aktarmıyor (alt süreçte `sys.modules` denetimi). İçe aktarma zinciri sınandı: kurucu, `gerikurma.bildirim`, `pipeline.steps`, `output_formatter` ayrı ayrı yükleniyor. `test_kurucu_sabitleriyle_esit` artık kimlik (`is`) ve "kurucu kaynağında yeniden tanım yok" denetliyor. Çekirdekteki "Tek tanıma indirmek ÇA-C'nin kalemi" yorumu güncellendi; yol kuralı değişmedi.
@@ -106,3 +142,23 @@ Komut `ozet/tam_kos.sh`: `oynat --kol kume` (öntanım, tohum 0), `oynat --kol a
 4. Birleşik dosyalar: ölçülen 14 girdide uygun adlı işlev birleşik dosyadan çıkmadı; çıksaydı birleşik dosyanın içeriği değişirdi (yalnız o dosya; birim düzeyindeki içerik aynı kalır). Birleşik dosyalardaki yeniden tanım (K-10 g) bu pakette ele alınmadı.
 
 **Hüküm 6 (çakışma eki):** ek çekirdekteki gibi sayısal adresin baş sıfırsız onaltılık yazımıdır (`_<adres:x>`); dizin dosyasındaki `adres` alanı `// Address:` başlığındaki yazımdır (ELF'te baş sıfırlı, `00103340`). İkisi metin olarak eşit olmak zorunda değildir; eşleme sayısal değerledir. Çekirdeğin kuralı ve ÇA-A'nın ölçülmüş sayıları değişmedi. Aynı cümle `_build_function_index`'in belgesinde (dizin şemasının kurucu tarafındaki notu) yazılı.
+
+## Kalem 8 — tam takım (11:53:12–12:04:35)
+
+`ozet/tam_takim.sh`: `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`, worktree kökünden, ORTAK_D1 §6'nın geçici bağlarıyla (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` ×3, `sigs_macos_system.json`, `scripts/node_modules`; commit'lenmedi, koşudan sonra kaldırıldı, kaldırıldığı denetlendi). Ölçülen commit `8dd5f805` (ürün kodu ve testler; sonrası yalnız belge). `config.py` yaması uygulanmadan.
+
+**11 923 geçti / 28 atlandı / 0 kaldı** (152 seçilmedi; 681,4 sn; yük altında: `uptime` başta 6,52 / 6,08 / 6,32, sonda 7,96 / 8,45 / 7,54). **Taban: beklenen** 11 905 / 28 / 0 (birleşik main'in tam takımı `DURUM.md`'ye henüz yazılmamıştı; ORTAK_D1 §10 11:2x güncellemesinin beklenen sayısı: 11 788 + ÇA-B 25 + GK-D3 66 + GK-KT 26). Fark +18 = bu paketin yeni testleri (`tests/test_ca_c_ad_duzeni.py`); `test_ca_a_yol.py`'nin test sayısı değişmedi (bir test değişti). Günlük `ozet/tam_takim.log`.
+
+## Kapanış
+
+- **İlk satır:** bayrak kapalıyken taban (ÇA-B) koluna göre değişen dosya **0** (14 / 14 girdi, `function_index.json` dahil); `ad` kolunda Ollama kabul dizin **290** / en kalabalık dizin **1 485** (`go/standart/runtime`) / adı addan gelen dosya **11 469 / 13 157** — çekirdeğin öngörüsü 290 / 1 485 / 11 469 / 13 157 (adres adres yolu farklı 0).
+- **Ön kayıt** `428deacd`: H1–H7, H2-b, H-ek-1, H-ek-2 tuttu; tutmayan yok. Kabul cümlesinin docker-compose kısmı ölçülmedi.
+- **Yolu değişen işlev (`kume` → `ad`):** cat 0, sort 0, tree 0, sqlite3 0, htop 0, debian/tmux 96, zstd 0, mac/tmux 148, Ollama kabul 10 602, `ollama_ba_kapali` 10 602, terminal-notifier (üst veri açık) 32, terminal-notifier (PUV5) 0, Rectangle 306, tmux (PUV5) 148.
+- **Birleşik dosyadan çıkan:** 14 girdide 0. **İçerik özeti istisnası:** yok (14 / 14 eşit).
+- **Düşüş:** iki birim testiyle gösterildi (yapay çekirdek hatası; çekirdeğin göremediği gerçek çakışma); gerçek girdide tetiklenmedi.
+- **Derleme dosyaları (hüküm 12):** üreticilere dokunulmadı; `Makefile` / `CMakeLists.txt` iki düzende bayt eşit, `compile_commands.json` yeni yolları listeliyor (14 / 14).
+- **Ölçülmeyen / doğrulanmayan:** sınıf dizini doğruluğu (docker-compose; ÇA-H); ObjC kategorisi, dizin harf çakışması, yol sınırı, Windows adları gerçek girdide 0 örnekli; düşüşün gerçek girdide tetiklenmesi; yamalı `config.py` ile tam takım (yama uygulanmadı); kurulum süresine etki (tek ölçüm, yük altında; hüküm yok); Ollama'daki 5 dosyasız uygun kaydın nedeni (ÇA-A'dan beri incelenmedi).
+- **Koşu kökü** `~/karadul_olcum/runs/dalga1-2026-11-23/CAC/`, **1,6 GB** (`taban/` 392 MB, `kume/` 392 MB, `ad/` 395 MB, `ad2/` 395 MB ara üründür, A-35; `ozet/` 63 MB: kıyas / sayım JSON'ları, günlükler, yardımcı betikler, çekirdeğin öngördüğü 14 dizin `ozet/agac/indeks/`, ürünün 14 + 14 dizini `ozet/indeks_ad/`, `ozet/indeks_kume/`; `yama/` 192 KB yamanın kaynak kopyaları). Dizin dosyaları ad taşır: depoya girmez.
+- **Commit'ler:** `428deacd` ön kayıt; `a44ca5d6` tek tanım; `da2f1575` `ad` düzeni (bayrak, `kume` yolları, yerleşim, başlık, harita / README, düşüş; `dizin_olc --duzen`); `06e0de2c` başlık koruma makrosu; `3cf0cc6e` testler; `a68dc489` `config.py` yaması; `a98cf692` ölçüm belgesi; `8142b68b` mutasyon tanımı; `8dd5f805` eski tanımların bayat metni; son commit bu kalem.
+
+## PAKET BİTTİ
