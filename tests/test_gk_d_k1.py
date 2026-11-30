@@ -968,6 +968,20 @@ class TestGKD3Sonlandirici:
         h = kk.bayt_es(f, f)
         assert h.hukum == kk.HUKUMSUZ and h.neden.endswith("işlev sonlandırıcıyla bitmiyor")
 
+    def test_hukumsuz_parca_sonraki_parcanin_farkini_gizlemez(self):
+        # iki parça: birincisi çağrıyla bitiyor (hükümsüz), ikincisi iki tarafta farklı → geçmedi
+        # (İ-5'ten önce geçmedi olan çift geçmedi kalır; bilgi kaybı yok)
+        def islev(ikinci):
+            p1 = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, genel("_abort"))], ad="_f.cold.1")
+            p2 = goruntu([ikinci, RET], ad="_f.cold.2")
+            h1, h2 = kk.Hedef(kk.YEREL, "_f.cold.1", 0, "metin"), kk.Hedef(kk.YEREL, "_f.cold.2", 0, "metin")
+            ana = goruntu([B, B, RET], [kk.Basvuru(0, kk.DAL26, h1), kk.Basvuru(4, kk.DAL26, h2)])
+            return kk.IslevGoruntusu(ana.ad, ana.baytlar, ana.basvurular, ana.komutlar, 0, ((0, p1), (4, p2)))
+        h = kk.bayt_es(islev(ADD_X9), islev(ADD_X10))
+        assert h.hukum == kk.GECMEDI and h.neden.startswith("ayrılmış parça farklı (+0x4)")
+        h = kk.bayt_es(islev(ADD_X9), islev(ADD_X9))
+        assert h.hukum == kk.HUKUMSUZ and h.neden.endswith("işlev sonlandırıcıyla bitmiyor")
+
     def test_bagli_kipte_de(self):
         sozcukler = [ADD_X9, BL]
         metin = b"".join(struct.pack("<I", w) for w in sozcukler)

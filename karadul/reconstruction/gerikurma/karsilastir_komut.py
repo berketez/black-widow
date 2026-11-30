@@ -941,13 +941,16 @@ def _parcalari_karsilastir(a: IslevGoruntusu, b: IslevGoruntusu) -> Hukum | None
     pa, pb = dict(a.parcalar), dict(b.parcalar)
     if oa != ob or set(pa) != oa or set(pb) != ob:
         return Hukum(HUKUMSUZ, _SOGUK_PARCA)
+    # bir parçanın ``hükümsüz``lüğü sonraki parçanın farkını gizlemez: önce bütün parçalarda ``geçmedi``
+    # aranır (GK-D3: İ-5'le sonlandırıcısız parça çoğaldı; bugün ``geçmedi`` olan çift ``geçmedi`` kalır)
+    hukumsuz = None
     for ofset in sorted(oa):
         h = bayt_es(pa[ofset], pb[ofset])
         if h.hukum == GECMEDI:
             return Hukum(GECMEDI, f"ayrılmış parça farklı (+{ofset:#x}): {h.neden}")
-        if h.hukum == HUKUMSUZ:
-            return Hukum(HUKUMSUZ, f"ayrılmış parça hükümsüz: {h.neden}")
-    return None
+        if h.hukum == HUKUMSUZ and hukumsuz is None:
+            hukumsuz = Hukum(HUKUMSUZ, f"ayrılmış parça hükümsüz: {h.neden}")
+    return hukumsuz
 
 
 def _aile(harf: str) -> str:

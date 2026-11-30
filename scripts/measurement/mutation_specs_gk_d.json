@@ -258,8 +258,8 @@
       "desc": "yazılabilir bölümdeki içerik sabit sayılır",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBagli::test_yazilabilir_bolumdeki_icerik_hukumsuz",
-      "find": "if bi < 0 or self.ozgun.bolumler[bi].yazilabilir or self.ozgun.bolumler[bi].tur == \"sifir\":",
-      "replace": "if bi < 0 or self.ozgun.bolumler[bi].tur == \"sifir\":",
+      "find": "bi < 0 or self.ozgun.bolumler[bi].yazilabilir or self.ozgun.bolumler[bi].tur == \"sifir\":",
+      "replace": "bi < 0 or self.ozgun.bolumler[bi].tur == \"sifir\":",
       "expect": "killed"
     },
     {
@@ -267,7 +267,7 @@
       "desc": "saplamanın bağlı olduğu ad karşılaştırılmaz",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBagli::test_ice_aktarilan_ad_saplamadan_eslenir",
-      "find": "            if yuva is not None:\n                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ",
+      "find": "            if yuva is not None:\n                return ES if self._yuva_es(yuva, hedef.ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ",
       "replace": "            if yuva is not None:\n                return ES\n            return BELIRSIZ",
       "expect": "killed"
     },
@@ -276,8 +276,8 @@
       "desc": "bağlı ikilide eşlenemeyen ad eş sayılır",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBagli::test_bilinmeyen_ad_hukumsuz",
-      "find": "                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ\n        if hedef.icerik is None or hedef.ic:",
-      "replace": "                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return ES\n        if hedef.icerik is None or hedef.ic:",
+      "find": "                return ES if self._yuva_es(yuva, hedef.ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ\n        if hedef.icerik is None or hedef.ic:",
+      "replace": "                return ES if self._yuva_es(yuva, hedef.ad) and hedef.ek == 0 else FARKLI\n            return ES\n        if hedef.icerik is None or hedef.ic:",
       "expect": "killed"
     },
     {
@@ -575,6 +575,15 @@
       "test": "tests/test_gk_d_k1.py::TestGKD3Yazilabilirlik::test_macho_bagli_ikilide_ilk_koruma",
       "find": "                        yaz = bool(ilk_koruma & 2)       # bağlı ikilide kesimin ilk koruması (İ-9)",
       "replace": "                        yaz = kesim in (\"__DATA\", \"__DATA_DIRTY\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i5_parca_sirasi",
+      "desc": "İ-5 ek: hükümsüz parça sonraki parçanın farkını gizler (geçmedi → hükümsüz bilgi kaybı)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Sonlandirici::test_hukumsuz_parca_sonraki_parcanin_farkini_gizlemez",
+      "find": "        if h.hukum == HUKUMSUZ and hukumsuz is None:",
+      "replace": "        if h.hukum == HUKUMSUZ:\n            return Hukum(HUKUMSUZ, h.neden)",
       "expect": "killed"
     }
   ]
