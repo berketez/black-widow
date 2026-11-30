@@ -60,6 +60,8 @@ GKAS0_CIKTILARI = {  # etiket -> (S8 alt dizini, ham dizin adı)
     "debian/tree": ("debian/tree/tree", "tree"),
 }
 GKAS0_KOLLARI = ("T", "I1", "I2")
+EK_KOLLAR = ("I1b",)  # ön kayıtta yok: ikinci işleme + geçiş 3
+HAM_DOSYASI = {"T": "T_I1.json", "I1": "T_I1.json", "I2": "I2.json", "I1b": "I1b.json"}
 ARG_SAYISI = ("too few arguments", "too many arguments")
 INT_CONV = "-Wint-conversion"
 
@@ -88,6 +90,9 @@ def kol_verisi(ham_dizin: Path, kol: str) -> tuple[dict, dict]:
     if kol == "I1":
         h = _json(ham_dizin / "T_I1.json")
         return h["gecis_2"], h["islevler_2"]
+    if kol == "I1b":  # ek kol (ön kayıtta yok): ikinci işleme + geçiş 3
+        h = _json(ham_dizin / "I1b.json")
+        return h["gecis_3"], h["islevler_3"]
     h = _json(ham_dizin / "I2.json")
     return h["gecis_1"], h["islevler_1"]
 
@@ -261,7 +266,7 @@ def komut_dosya_fark(args) -> int:
     for etiket in args.etiket:
         t = _dosyalar("T", etiket, args.thunk_birimi)
         r: dict = {}
-        for kol in ("I1", "I2"):
+        for kol in [k for k in ("I1", "I2", "I1b") if _koku(args.thunk_birimi, "olcum").joinpath(k).is_dir()]:
             x = _dosyalar(kol, etiket, args.thunk_birimi)
             gt = {d for d, k in t.items() if k.get("durum") == "tamam" and k["hata_K"] == 0}
             gx = {d for d, k in x.items() if k.get("durum") == "tamam" and k["hata_K"] == 0}
@@ -318,14 +323,36 @@ def komut_islev(args) -> int:
     sonuc = {}
     for etiket in args.etiket:
         _, ad = GKAS0_CIKTILARI[etiket]
-        kol = {k: kol_verisi(KOK / "ham" / ad, k)[0] for k in GKAS0_KOLLARI
-               if (KOK / "ham" / ad / ("I2.json" if k == "I2" else "T_I1.json")).exists()}
+        kol = {k: kol_verisi(KOK / "ham" / ad, k)[0] for k in GKAS0_KOLLARI + EK_KOLLAR
+               if (KOK / "ham" / ad / HAM_DOSYASI[k]).exists()}
         r = {}
-        for b in ("I1", "I2"):
+        for b in ("I1", "I2", "I1b"):
             if b in kol:
                 r[f"T_{b}"] = islev_farki(kol["T"], kol[b])
         h = _json(KOK / "ham" / ad / "T_I1.json")
         r["isle"] = {"sayim": h["isle"]["sayim"], "hata": len(h["isle"]["hatalar"])}
+        # İşlenen imza (veritabanı, işlemeden sonra) ↔ geçiş 2'nin tanımı (decompiler prototipi):
+        # önsözdeki "çelişki"nin kaynağı (ölçümden sonra eklendi; ön kayıtta yok).
+        db2 = {f["address"]: f for f in h["islevler_2"]["functions"]}
+        say = collections.Counter()
+        for a in h["isle"]["islenen"]:
+            hf = (h["gecis_2"].get(a) or {}).get("hf") or {}
+            f = db2.get(a)
+            if not hf or f is None:
+                say["eksik_kayit"] += 1
+                continue
+            say["islenen"] += 1
+            if hf["param_n"] != f["param_count"]:
+                say["sayi_farkli"] += 1
+            elif [str(p["type"]) for p in f["parameters"]] != hf["params"]:
+                say["yalniz_param_tipi_farkli"] += 1
+            if hf["ret"] != f["return_type"]:
+                say["donus_tipi_farkli"] += 1
+            if (hf["param_n"] == f["param_count"]
+                    and [str(p["type"]) for p in f["parameters"]] == hf["params"]
+                    and hf["ret"] == f["return_type"]):
+                say["ayni"] += 1
+        r["isle_db_gecis2"] = dict(say)
         r["sureler"] = {"T_I1": h["sureler"], "T_I1_uptime": [h["uptime_basta"], h["uptime_sonda"]]}
         if "I2" in kol:
             h2 = _json(KOK / "ham" / ad / "I2.json")
@@ -481,6 +508,10 @@ def komut_dogruluk(args) -> int:
     kollar = {"T": (h["gecis_1"], h["islevler_1"]), "I1": (h["gecis_2"], h["islevler_2"])}
     if h2:
         kollar["I2"] = (h2["gecis_1"], h2["islevler_1"])
+    h1b_yol = KOK / "ham" / "tree_kendi" / "I1b.json"
+    if h1b_yol.exists():  # ek kol (ön kayıtta yok)
+        h1b = _json(h1b_yol)
+        kollar["I1b"] = (h1b["gecis_3"], h1b["islevler_3"])
     cagri: dict = {}
     cagri_kayit: dict = {}
     for kol, (gecis, islevler) in kollar.items():
@@ -629,7 +660,7 @@ def main() -> int:
         p.add_argument("--etiket", nargs="+", default=list(GKAS0_CIKTILARI), choices=list(GKAS0_CIKTILARI))
         p.add_argument("--ad", default="tum")
         if ad == "olc":
-            p.add_argument("--kol", nargs="+", default=list(GKAS0_KOLLARI), choices=GKAS0_KOLLARI)
+            p.add_argument("--kol", nargs="+", default=list(GKAS0_KOLLARI), choices=GKAS0_KOLLARI + EK_KOLLAR)
             p.add_argument("--is", dest="is_sayisi", type=int, default=4)
         if ad in ("olc", "dosya_fark"):
             p.add_argument("--thunk-birimi", action="store_true",

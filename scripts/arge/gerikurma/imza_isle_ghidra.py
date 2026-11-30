@@ -22,6 +22,8 @@ Kollar
   bağımsızdır, T ile aynıdır.
 * ``I2``: "Decompiler Parameter ID" çözümleyicisi açık (seçenekleri öntanımlı) analiz →
   tek decompile geçişi.
+* ``I1b`` (ek kol; ön kayıtta yok): ``T_I1`` + geçiş 2'nin prototipleri aynı kuralla bir kez
+  daha işlenir → geçiş 3. İşlenen imza ile tanımın tip farkını (önsözdeki "çelişki") ölçer.
 
 Hiçbir hedef ikili çalıştırılmaz: yalnız Ghidra'nın durağan çözümlemesi ve decompile.
 
@@ -47,7 +49,7 @@ if str(DEPO) not in sys.path:
 from karadul.config import Config  # noqa: E402
 from karadul.ghidra import headless as H  # noqa: E402
 
-GHIDRA_KOLLARI = ("T_I1", "I2")
+GHIDRA_KOLLARI = ("T_I1", "I2", "I1b")
 PARAM_ID_ADI = "Decompiler Parameter ID"
 YAPISTIRICI_BLOKLAR = ("EXTERNAL", ".plt", "__stub_helper")
 
@@ -244,18 +246,29 @@ def main() -> int:
         if config.binary_reconstruction.ghidra_data_type_archives:
             raise SystemExit("GDT ayarı dolu: ürünle aynı açılış için betiğe eklenmeli")
         sonuc["islevler_1"] = gh._extract_functions(program)
-        g1, hfler, s1 = _decompile_gecisi(program, func_timeout, hf_sakla=(args.kol == "T_I1"))
+        isleyen = args.kol in ("T_I1", "I1b")
+        g1, hfler, s1 = _decompile_gecisi(program, func_timeout, hf_sakla=isleyen)
         sureler["decompile_1"] = s1
         sonuc["gecis_1"] = g1
-        if args.kol == "T_I1":
+        if isleyen:
             isle = _imzalari_isle(program, hfler)
             sureler["isle"] = isle["sure_sn"]
             sonuc["isle"] = isle
             hfler.clear()
             sonuc["islevler_2"] = gh._extract_functions(program)
-            g2, _, s2 = _decompile_gecisi(program, func_timeout, hf_sakla=False)
+            g2, hfler, s2 = _decompile_gecisi(program, func_timeout, hf_sakla=(args.kol == "I1b"))
             sureler["decompile_2"] = s2
             sonuc["gecis_2"] = g2
+        if args.kol == "I1b":
+            # Ek kol (ön kayıtta yok): geçiş 2'nin prototipleri bir kez daha işlenir, geçiş 3.
+            isle2 = _imzalari_isle(program, hfler)
+            sureler["isle_2"] = isle2["sure_sn"]
+            sonuc["isle_2"] = isle2
+            hfler.clear()
+            sonuc["islevler_3"] = gh._extract_functions(program)
+            g3, _, s3 = _decompile_gecisi(program, func_timeout, hf_sakla=False)
+            sureler["decompile_3"] = s3
+            sonuc["gecis_3"] = g3
         # Proje kaydedilmeden kapanır (pyghidra open_program çıkışı kaydeder; yoklama yalnız
         # çıktıyı kullanır).
     sonuc["sureler"] = sureler
