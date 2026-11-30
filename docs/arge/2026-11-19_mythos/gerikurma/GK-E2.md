@@ -70,7 +70,7 @@ Aday derlemesi (12:03; `GKE2/derle_k2.json`): örneklemin 200 birimi K2 profiliy
 - Süre / çift: mac ortanca 0,22 sn (%95 0,56), Debian 0,18 sn (%95 0,71; en çok 1,43); toplam 53,1 ve 51,3 sn (yük altında: 5,2 / 6,8 / 7,1).
 - Çözüm yolları (başvuru): mac adres taşıyan ad 77, ad haritası 58, değişmez veri tek yer 6; Debian adres taşıyan ad 119, içe aktarılan ad (ham eşitlik) 70, değişmez veri tek yer 39, ad haritası 9, kopya 3. **mac'te içe aktarılan ad yolu hiç kullanılmadı:** çıktının `import_thunks` birimleri içe aktarılan işlevleri saplama adresiyle başlık olarak yazıyor (`___assert_rtn` → `1000a74a0`), ad haritası onları saplamaya çözüyor (K1'in `BagliCozucu.esle`'siyle aynı sıra: ad haritası yuvadan önce). İ-3'ün ham eşitlik kolu mac'te bu örneklemde yalnız bir `hükümsüz` üretti.
 - **`fark_yok`'larda kapsam** (özgün taraf; aday tarafı yakın): mac komut ortanca 0,93 (çeyrekler 0,50 / 1,0; 34 / 75 tam; en az 0,06), iki yönlü koşullu ortanca 0,60 (23 / 69 tam); Debian komut ortanca 1,0 (çeyrekler 0,56 / 1,0; 18 / 34 tam), iki yönlü ortanca 0,40 (7 / 22 tam). İki grupta toplam 25 `fark_yok` çiftinde komut kapsamı < 0,5: bu satırlar zayıf kanıttır (G-8 kapısı yok; yalnız kayıt).
-- `fark_var_arayuz` (40): kanal d çoğunlukla `x1` (dönüş yazmacı olmayan; 15), `x0` üst / tam (7), `v0` (2); kanal b çağrılanın kullanmadığı argüman yazmacı (17). G-3 (arayüzün özgün ikiliden çıkarılması) bu sınıfın hedefi; bu pakette yok.
+- `fark_var_arayuz` (40): kanal d (23): yalnız `x1` 14, yalnız `x0` 4, `x0` + `x1` 3, `v0` 2; kanal b çağrılanın kullanmadığı argüman yazmacı (17). G-3 (arayüzün özgün ikiliden çıkarılması) bu sınıfın hedefi; bu pakette yok.
 
 ### `fark_var`'ların sınıflaması (32 çiftin hepsi; 13'ü elle incelendi)
 
