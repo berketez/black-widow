@@ -13,14 +13,15 @@ iki tarafta ortaktır ve adı anahtar alır. Değişmez veri içeriğe göre ana
 içerik iki tarafta aynı adrese düşer (işaretçiler eşit olur); içerik farklıysa adres de
 farklıdır.
 
-Hedef çözücü bir arayüzdür (``HedefCozucu``): ürün yolu (nesne ↔ bağlı ikili) sonraki
-dilimde özgün ikilinin adreslerini veren ayrı bir çözücüyle aynı yerleştiriciyi kullanır.
+Hedef çözücü bir arayüzdür (``HedefCozucu``): ürün yolu (nesne ↔ bağlı ikili; GK-E2)
+özgün ikilinin adreslerini veren ``UrunCozucu`` ile aynı yerleştiriciyi kullanır.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Protocol
 
+from karadul.reconstruction.gerikurma import goruntu as G
 from karadul.reconstruction.gerikurma import karsilastir_komut as kk
 
 # ---------------------------------------------------------------- bellek düzeni (tek yer)
@@ -128,6 +129,11 @@ class Yerlesim:
     taban: int
     baytlar: bytes = b""
     hukumsuz: str = ""                       # dolu: yerleştirilemedi (nedeniyle)
+    # GK-E2 ürün yolu: özgün taraf (bağlı ikilideki işlev). Gövdenin dışına çıkan doğrudan dal,
+    # hedef ``kuyruk_hedefleri``nde (adayın da başvurduğu çağrılan girişleri) ise kuyruk çağrısı
+    # olayıdır; değilse yürütme özgün görüntüde sürer (soğuk parça, paylaşılan kuyruk).
+    ozgun: bool = False
+    kuyruk_hedefleri: frozenset = frozenset()
 
     @property
     def son(self) -> int:
@@ -285,3 +291,151 @@ def yerlestir(nesne: kk.Nesne, islev: str, taban: int, cozucu: HedefCozucu) -> Y
     except _Hata as e:
         return Yerlesim(islev, taban, hukumsuz=str(e))
     return Yerlesim(islev, taban, bytes(b))
+
+
+# ---------------------------------------------------------------- ürün yolu (GK-E2): aday ↔ özgün ikili
+def aday_tabani(goruntu: G.Goruntu) -> int:
+    """Adayın yükleme adresi: özgün görüntünün hemen ardı (dal ±128 MB ve sayfa ±4 GB menzilinde)."""
+    return (goruntu.son + 0xFFFF) // 0x10000 * 0x10000 + 0x10000
+
+
+class UrunCozucu:
+    """Ürün yolu: adayın başvurularını özgün bağlı ikilinin adreslerine çözer (iki tarafta ortak).
+
+    * Program işlevi / veri simgesi: adres taşıyan ad (``FUN_…``, ``DAT_…``; ``kk.addan_adres``) ya
+      da çıktının ad haritası (``ad_adresi``; çakışan ad haritadan önceden düşer) → özgün adres.
+    * İçe aktarılan ad: özgün ikilinin yuvasına; İ-3 gereği HAM simge eşitliğiyle (Mach-O'da önekli
+      ad). İşlev → özgünün saplaması, GOT üstünden erişim → özgünün GOT yuvası (içeriği adın ortak
+      yapay adresi), veri → yapay adres. Eşlenemeyen ad → ``hükümsüz: içe aktarılan ad eşlenemedi``.
+    * Adayın kendi değişmez verisi: özgün görüntüde aynı içerikle TEK yerde varsa o adres; yoksa
+      ya da birden çok yerdeyse ayrılan bölgeye konur ve bölge ``kopyalar``a yazılır (öykünücü o
+      işaretçi bir gözlenebilire ulaşırsa çifti ``hükümsüz`` yapar).
+    """
+
+    def __init__(self, goruntu: G.Goruntu, ad_adresi: dict[str, int] | None = None, simge_oneki: str = ""):
+        self.goruntu = goruntu
+        self.ad_haritasi = dict(ad_adresi or {})
+        self.onek = simge_oneki
+        adlar = sorted(goruntu.ice_adlar)
+        self._yapay: dict[str, int] = {}
+        for i, ad in enumerate(adlar):
+            adres = DIS_TABANI + i * DIS_ADIMI
+            if adres >= DIS_SINIRI:
+                break
+            self._yapay[ad] = adres
+        self._yapay_ad = {a: ad for ad, a in self._yapay.items()}
+        goruntu.baglan(self._yapay)
+        self._yerel: dict[str, int] = {}
+        self._sabit: dict[tuple, int] = {}
+        self._sabit_icerik: list[tuple[int, bytes]] = []
+        self._got: dict[int, int] = {}
+        self._sabit_ucu = SABIT_TABANI
+        self.kopyalar: list[tuple[int, int]] = []
+        self.cagrilan_girisleri: set[int] = set()
+        self.cozum: dict[str, int] = {}             # sayım: hangi yol kaç başvuruyu çözdü
+
+    def _say(self, yol: str) -> None:
+        self.cozum[yol] = self.cozum.get(yol, 0) + 1
+
+    def _ciplak(self, ad: str) -> str:
+        return ad[len(self.onek):] if self.onek and ad.startswith(self.onek) else ad
+
+    def dis_adres(self, ad: str) -> int | None:
+        c = self._ciplak(ad)
+        adres = kk.addan_adres(c)
+        yol = "adres taşıyan ad"
+        if adres is None:
+            adres = self.ad_haritasi.get(c)
+            yol = "ad haritası"
+        if adres is not None:
+            sinif = self.goruntu.sinif(adres)
+            if sinif is None:
+                raise _Hata("program adresi özgün görüntüde yok")
+            if sinif == G.KOD:
+                self.cagrilan_girisleri.add(adres)
+            self._say(yol)
+            return adres
+        if ad in self._yapay:                    # İ-3: ham simge eşitliği
+            s = self.goruntu.saplama_adres.get(ad)
+            self._say("içe aktarılan ad")
+            if s is not None:
+                self.cagrilan_girisleri.add(s)
+                return s
+            return self._yapay[ad]
+        raise _Hata("içe aktarılan ad eşlenemedi")
+
+    def yerel_veri_adresi(self, ad: str) -> int | None:
+        if ad not in self._yerel:
+            adres = YEREL_VERI_TABANI + len(self._yerel) * DIS_ADIMI
+            if adres >= YEREL_VERI_SINIRI:
+                return None
+            self._yerel[ad] = adres
+        return self._yerel[ad]
+
+    def sabit_adres(self, anahtar: tuple, icerik: bytes) -> int | None:
+        tam = (anahtar, icerik)
+        if tam in self._sabit:
+            return self._sabit[tam]
+        bolum = anahtar[-1] if anahtar else ""
+        hiza = int(bolum[5:]) if isinstance(bolum, str) and bolum.startswith("sabit") and bolum[5:].isdigit() else 1
+        yerler = self.goruntu.bul(icerik, hiza)
+        if len(yerler) == 1:
+            self._sabit[tam] = yerler[0]
+            self._say("değişmez veri: özgünde tek yer")
+            return yerler[0]
+        adres = self._sabit_ucu
+        son = adres + max(len(icerik), 1)
+        if son > SABIT_SINIRI:
+            return None
+        self._sabit[tam] = adres
+        self._sabit_icerik.append((adres, icerik))
+        self.kopyalar.append((adres, son))
+        self._sabit_ucu = (son + HIZA - 1) // HIZA * HIZA + HIZA
+        self._say("değişmez veri: kopya (" + ("özgünde yok" if not yerler else "özgünde birden çok") + ")")
+        return adres
+
+    def got_yuvasi(self, hedef_adresi: int) -> int | None:
+        ad = self.goruntu.saplama.get(hedef_adresi) or self._yapay_ad.get(hedef_adresi)
+        if ad is not None and ad in self.goruntu.got:
+            return self.goruntu.got[ad]          # özgünün kendi GOT yuvası
+        if hedef_adresi not in self._got:
+            adres = GOT_TABANI + 8 * len(self._got)
+            if adres + 8 > GOT_SINIRI:
+                return None
+            self._got[hedef_adresi] = adres
+        return self._got[hedef_adresi]
+
+    def ad_adresi(self, ad: str) -> int | None:
+        """İçe aktarılan adın yapay adresi (yenilenmeyen dış adlar için)."""
+        return self._yapay.get(ad)
+
+    def ad_bul(self, adres: int) -> str | None:
+        ad = self.goruntu.saplama.get(adres)
+        if ad is not None:
+            return ad
+        if DIS_TABANI <= adres < DIS_SINIRI:
+            taban = DIS_TABANI + (adres - DIS_TABANI) // DIS_ADIMI * DIS_ADIMI
+            ad = self._yapay_ad.get(taban)
+            if ad is not None:
+                return ad if adres == taban else f"{ad}+{adres - taban:#x}"
+        return None
+
+    def sabit_bolgeler(self) -> list[tuple[int, bytes]]:
+        got = [(yuva, hedef.to_bytes(8, "little")) for hedef, yuva in self._got.items()]
+        return list(self._sabit_icerik) + got
+
+    def kopya_mi(self, deger: int) -> bool:
+        return any(a <= deger < b for a, b in self.kopyalar)
+
+
+def ozgun_yerlesim(cozucu: UrunCozucu, adres: int, boyut: int, ad: str = "") -> Yerlesim:
+    """Özgün taraf: bağlı ikilideki [adres, adres + boyut) (Ghidra'nın adres + boyutu)."""
+    ad = ad or f"{adres:x}"
+    if boyut <= 0 or boyut % 4:
+        return Yerlesim(ad, adres, hukumsuz="özgün işlev boş ya da hizasız")
+    if cozucu.goruntu.sinif(adres) != G.KOD:
+        return Yerlesim(ad, adres, hukumsuz="özgün adres metin bölümünde değil")
+    b = cozucu.goruntu.baytlar(adres, boyut)
+    if b is None:
+        return Yerlesim(ad, adres, hukumsuz="özgün baytlar okunamadı")
+    return Yerlesim(ad, adres, b, ozgun=True, kuyruk_hedefleri=frozenset(cozucu.cagrilan_girisleri))
