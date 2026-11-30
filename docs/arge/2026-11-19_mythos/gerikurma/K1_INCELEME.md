@@ -95,3 +95,27 @@ Bayt eşitliği şu koşullar altında "aynı davranış" demektir; hiçbiri bug
 ```
 
 Derleme: `clang -c -O2 -std=c11 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks` + `--target=arm64-apple-macos` ya da `--target=aarch64-unknown-linux-gnu -ffreestanding -mbranch-protection=standard`; özgün taraf `-dynamiclib` ile bağlanır. Hiçbiri çalıştırılmaz.
+
+## Sonuç: GK-D3 (2026-11-30; main `d594a21f`; karşılaştırıcı sha256 `8b7c656d…`)
+
+Onarım paketi GK-D3 dokuz kalemi (İ-1 … İ-9) kapattı; ana oturumca bağımsız doğrulandı (`ANA/dogrulama/gkd3/`, `GKD/ana_dogrulama_gkd3/`):
+
+| Denetim | Sonuç |
+|---|---|
+| Astra'nın özgün sekiz nesnesi (ajanın testlerinden bağımsız; `/tmp/codex-28364-…-deneme`) | 8 / 8 `geçmedi`; aynı nesne kendisiyle `geçti` |
+| `tests/test_gk_d_k1.py` | 149 geçti (83 → 149) |
+| Mutasyon (`mutation_specs_gk_d.json`) | 65 / 65 öldü (34 eski + 31 yeni) |
+| Sınama kümesi (sqlite3, redis) | N1 0 / 740, N2 0 / 218; P(c) 1 895 / 2 200 |
+| Geliştirme kümesi (tree, libzstd) | N1 0 / 707, N2 0 / 142; P(c) 1 510 / 1 655 |
+| Ek küme (kör noktasız) | N1 0 / 1 098, N2 0 / 283; P(c) 2 364 / 2 755 |
+| A kümesi (10 316 kayıt, önceki koşuyla işlev işlev) | mac 254 → 253, Debian 184 → 184; değişen tek işlev mac/tmux `FUN_1000a3da8` (`_bzero` çağıranı; İ-3); **yeni `geçti` 0** |
+
+**Bedel:** "işlev sonlandırıcıyla bitmeli" kuralı (İ-5) aynı derlemenin çiftlerinde `geçti`'yi düşürüyor: sınama 297 / 2 200 (%13,5), geliştirme 145 / 1 655 (%8,8), ek 383 / 2 755 (%13,9). Hepsi dönmez bir çağrıyla biten işlev ya da soğuk parça. A kümesinde etkisi 0 (bugün geçen işlevlerin hepsi `ret` ya da `b` ile bitiyor). Kural gevşetilmedi.
+
+**Açık kalanlar (küçük ek paket; etiketten önce):**
+
+1. İ-5 için "belgeli dönmez hedef" kabulü: son komut `bl` ise ve hedefi GK-KT'nin `DONMEYEN_ADLAR` kümesindeki bir içe aktarımsa işlev sonlandırıcıyla bitmiş sayılır. Yeni bir kabul kuralıdır: ayrı ön kayıt ve N1 ölçümü ister.
+2. arm64e saplamaları (`adrp` + `add` + `ldr`): saplama çözücüsü aradaki `add`'i hesaba katmıyor (GK-D3'ün okurken gördüğü yol). Mach-O'da saplama adı önce dolaylı simge çizelgesinden geldiği için bugün tetiklenmiyor; çözücü, `adrp` ile `ldr` arasında sayfa yazmacını değiştiren komut görürse `None` dönmeli.
+3. İ-10 (`komut_eş`): kapalı; açılırsa önce kapatılır.
+
+**Karar (A-48):** K1'in inceleme kapısı geçildi. `bayt_eş` kanıtı, yukarıdaki beş varsayım "kanıtın koşulları" olarak etikete yazılmak kaydıyla etiket yazabilir; etiketin kendisi GK-I'nin şemasıyla gelir (bugün hiçbir çıktıya etiket yazan kod yok).
