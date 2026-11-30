@@ -1,0 +1,158 @@
+{
+  "_comment": "GK-E1 K2 öykünme motoru (karadul/reconstruction/gerikurma/{oykun,yerlestir}.py) mutasyon koruması: olay ayrımı, tuzak, bütçe, kanal sınıflaması, küme dışı komut, belirlenimcilik, yerleştirme. Her mutant bir kuralı bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Öykünücülü testlere bakan mutantlar için KARADUL_OYKUN_TESTI=1 gerekir (yoksa test atlanır ve mutant yaşar). Koşum: KARADUL_OYKUN_TESTI=1 PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_e1.json",
+  "mutants": [
+    {
+      "id": "gke1_olay_bl",
+      "desc": "bl kodlaması tanınmaz (olay ayrımı)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_olay_ayrimi",
+      "find": "    if (w & 0xFC000000) == 0x94000000:\n        return OLAY_BL",
+      "replace": "    if (w & 0xFC000000) == 0x95000000:\n        return OLAY_BL  # bozuk",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_olay_svc",
+      "desc": "svc sistem çağrısı sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_olay_ayrimi",
+      "find": "    if (w & 0xFFE0001C) == 0xD4000000 and w & 3:",
+      "replace": "    if (w & 0xFFE0001C) == 0xD4000000 and w & 4 == 4:",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_motor_svc_yurutulur",
+      "desc": "motor svc'yi yürütmeden durmaz (A-46 3)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_a46_3_svc_yurutulmez",
+      "find": "                if s == SISTEM_CAGRISI:",
+      "replace": "                if s == SISTEM_CAGRISI + \"_yok\":",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_motor_bl_yurutulur",
+      "desc": "motor bl'yi olay saymaz, yürütür (A-46 3)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_a46_3_cagri_olay_yurutulmez",
+      "find": "                if s in (OLAY_BL, OLAY_BLR):",
+      "replace": "                if s in (OLAY_BLR,):",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_tuzak_bos_sayfa",
+      "desc": "boş sayfa sınırı küçülür (tuzak kaçar)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_tuzak_bos_sayfa_ve_eslenmemis",
+      "find": "    if adres < Y.BOS_SAYFA_SINIRI:",
+      "replace": "    if adres < 0x10:",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_tuzak_salt_okunur",
+      "desc": "koda yazma tuzak değil",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_tuzak_bos_sayfa_ve_eslenmemis",
+      "find": "        if s in (KOD, SABIT):\n            self.tuzak = \"salt_okunur:yazma\"",
+      "replace": "        if s in (SABIT,):\n            self.tuzak = \"salt_okunur:yazma\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_butce_sayfa",
+      "desc": "sayfa bütçesi gevşer",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_butce_sayfa",
+      "find": "        if len(self.sayfalar) > SAYFA_BUTCESI:",
+      "replace": "        if len(self.sayfalar) > SAYFA_BUTCESI * 2:",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_butce_adim",
+      "desc": "adım bütçesi denetlenmez (A-46 4)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_a46_4_butce_adim",
+      "find": "                if g.adim >= ADIM_BUTCESI:",
+      "replace": "                if g.adim >= ADIM_BUTCESI * 100000:",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_kanal_e_arayuz",
+      "desc": "korunan yazmaç farkı kesin kanal sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_hukum_birikimi",
+      "find": "KESIN_KANALLAR = frozenset(\"ace\")",
+      "replace": "KESIN_KANALLAR = frozenset(\"ac\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_kanal_d_kesin",
+      "desc": "dönüş yazmacı farkı kesin kanal sayılır",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_hukum_birikimi",
+      "find": "KESIN_KANALLAR = frozenset(\"ace\")",
+      "replace": "KESIN_KANALLAR = frozenset(\"acde\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_kume_fmax",
+      "desc": "fmax güvenilir kümeye sızar (çarpma maskesi gevşer)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_guvenilir_kume_disinda",
+      "find": "    *_fp(\"kayan: çarpma\", 0x1E200800),",
+      "replace": "    *_fp(\"kayan: çarpma\", 0x1E200800, 0xFF208C00),",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_motor_kume_disi",
+      "desc": "motor küme dışı komutu (SIMD dışında) yürütür (G-7, S6)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_s_ciftleri",
+      "find": "                if s.startswith(\"dışarıda:\"):",
+      "replace": "                if s.startswith(\"dışarıda:SIMD\"):",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_belirlenimci_tohum",
+      "desc": "girdi tohumu saate bağlanır (belirlenimsiz)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_uretec_belirlenimci_ve_ortusme",
+      "find": "        t = _h(tohum, \"girdi\", i)",
+      "replace": "        t = _h(tohum, \"girdi\", i, time.time_ns())",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_ortusme",
+      "desc": "örtüşen işaretçi bölgeyi kaçırır (G-6)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_uretec_belirlenimci_ve_ortusme",
+      "find": "            x[b] = x[a] + kayma",
+      "replace": "            x[b] = x[a] + kayma + 0x1000",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_tembel_yenilenmez",
+      "desc": "çağrıdan sonra çerçeve dışı bellek bilinmiyor olmaz (Ç-2)",
+      "module": "karadul/reconstruction/gerikurma/oykun.py",
+      "test": "tests/test_gk_e1_oykun.py::test_tembel_bellek_cagri_sonrasi_yenilenir_cerceve_dokunulmaz",
+      "find": "        self.dis_yazilan = {}                        # çerçeve dışı bellek \"bilinmiyor\"",
+      "replace": "        pass  # bozuk",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_yer_dal26",
+      "desc": "dal ofseti 25 bitle kesilir",
+      "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+      "test": "tests/test_gk_e1_yerlestir.py::test_dal26_elle",
+      "find": "    return (w & 0xFC000000) | ((fark >> 2) & 0x03FFFFFF)",
+      "replace": "    return (w & 0xFC000000) | ((fark >> 2) & 0x01FFFFFF)",
+      "expect": "killed"
+    },
+    {
+      "id": "gke1_yer_parca",
+      "desc": "işlevden ayrılmış parça hükümsüz verilmez",
+      "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+      "test": "tests/test_gk_e1_yerlestir.py::test_hukumsuz_ayrilmis_parca_ve_desteksiz",
+      "find": "    if any(r.tur == kk.DAL26 and kk.parca_adi_mi(islev, r.hedef.ad) and r.hedef.ad != islev",
+      "replace": "    if any(False and kk.parca_adi_mi(islev, r.hedef.ad) and r.hedef.ad != islev",
+      "expect": "killed"
+    }
+  ]
+}
