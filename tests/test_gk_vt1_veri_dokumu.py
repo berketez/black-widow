@@ -26,6 +26,7 @@ from karadul.ghidra.headless import (
     VERI_TURLERI,
     GhidraHeadless,
     _AdimDenetcisi,
+    decompile_adi,
     erisim_ozeti,
     veri_dokumu,
     veri_kaydi,
@@ -214,6 +215,19 @@ def test_kayit_alan_sirasi_ve_erisim_yalniz_tanimsizda() -> None:
     k3 = veri_kaydi(ad="y", adres="00104030", betim=veri_tipi_betimi(None, S), boyut=0, blok={},
                     basvuru_sayisi=0, kume="tanimli")
     assert k3["boyut"] is None and "blok" not in k3 and "erisim_genislikleri" not in k3
+
+
+def test_ad_decompile_yazimi_ozgun_ad_ayri_alanda() -> None:
+    assert decompile_adi("PTR_s_Multi-call_invocation_00120040") == \
+        "PTR_s_Multi_call_invocation_00120040"
+    assert decompile_adi("PTR_s_.archive_0016e470") == "PTR_s__archive_0016e470"
+    assert decompile_adi("DAT_00104010") == "DAT_00104010"
+    k = veri_kaydi(ad="s_a-b_00102000", adres="00102000", betim={"tip": "string", "tur": "dizgi"},
+                   boyut=4, blok={}, basvuru_sayisi=1, kume="tanimli")
+    assert k["ad"] == "s_a_b_00102000" and k["ghidra_adi"] == "s_a-b_00102000"
+    assert list(k)[:3] == ["ad", "ghidra_adi", "adres"]
+    assert "ghidra_adi" not in veri_kaydi(ad="stderr", adres="1", betim={"tip": "t", "tur": "temel"},
+                                          boyut=8, blok={}, basvuru_sayisi=0, kume="tanimli")
 
 
 def test_kayit_bilinmeyen_tur_ve_kume_reddedilir() -> None:

@@ -556,11 +556,21 @@ VERI_TURLERI: tuple[str, ...] = (
 VERI_KUMELERI: tuple[str, ...] = ("tanimli", "basvurulan_tanimsiz", "ice_aktarilan")
 TANIMSIZ_TIP = "undefined"  # Ghidra'nın tanımsız bayt gösterimi
 _VERI_ALAN_SIRASI: tuple[str, ...] = (
-    "ad", "adres", "boyut", "tip", "tip_yolu", "tur", "oge_tipi", "oge_sayisi", "gosterilen_tip",
+    "ad", "ghidra_adi", "adres", "boyut", "tip", "tip_yolu", "tur", "oge_tipi", "oge_sayisi", "gosterilen_tip",
     "blok", "yazilabilir", "ilklenmis", "basvuru_sayisi", "erisim_genislikleri", "kume",
 )
 _ERISIM_YONLERI: tuple[str, ...] = ("okuma", "yazma")
 _TYPEDEF_DERINLIGI = 32  # typedef zinciri çevrim korunması
+# Decompile çıktısı simge adını C belirtecine çevirir: veritabanındaki `PTR_s_Multi-call_…`
+# çıktıda `PTR_s_Multi_call_…`, `PTR_s_.archive_…` çıktıda `PTR_s__archive_…` (2026-11-30, S8
+# taban çıktısı). Kural: belirteç dışı her karakter `_`. Dökümün `ad`'ı çıktıdaki yazımdır
+# (gönderim hükmü 2); farklıysa veritabanındaki ad `ghidra_adi`'nda.
+_BELIRTEC_DISI = re.compile(r"[^A-Za-z0-9_]")
+
+
+def decompile_adi(ghidra_adi: str) -> str:
+    """GK-VT1: Ghidra simge adının decompile çıktısındaki yazımı (belirteç dışı karakter → ``_``)."""
+    return _BELIRTEC_DISI.sub("_", ghidra_adi)
 
 
 def _ghidra_veri_siniflari() -> Any:
@@ -653,16 +663,23 @@ def erisim_ozeti(erisimler: Any) -> dict[str, dict[str, int]] | None:
 def veri_kaydi(*, ad: str, adres: str, betim: dict[str, Any], boyut: Any,
                blok: dict[str, Any], basvuru_sayisi: int, kume: str,
                erisim: dict[str, dict[str, int]] | None = None) -> dict[str, Any]:
-    """GK-VT1: tek döküm kaydı, alanlar ``_VERI_ALAN_SIRASI``'nda; erişim yalnız ``tanimsiz``'da."""
+    """GK-VT1: tek döküm kaydı, alanlar ``_VERI_ALAN_SIRASI``'nda; erişim yalnız ``tanimsiz``'da.
+
+    ``ad`` Ghidra'nın simge adıdır; kayda decompile yazımı (``decompile_adi``) girer, farklıysa
+    özgün ad ``ghidra_adi``'nda.
+    """
     if kume not in VERI_KUMELERI:
         raise ValueError("bilinmeyen veri kümesi: %r" % (kume,))
     if betim.get("tur") not in VERI_TURLERI:
         raise ValueError("bilinmeyen veri türü: %r" % (betim.get("tur"),))
+    c_adi = decompile_adi(str(ad))
     ham: dict[str, Any] = {
-        "ad": str(ad), "adres": str(adres),
+        "ad": c_adi, "adres": str(adres),
         "boyut": int(boyut) if isinstance(boyut, int) and boyut > 0 else None,
         **betim, **blok, "basvuru_sayisi": int(basvuru_sayisi), "kume": kume,
     }
+    if c_adi != str(ad):
+        ham["ghidra_adi"] = str(ad)
     if betim["tur"] == "tanimsiz" and erisim:
         ham["erisim_genislikleri"] = erisim
     return {a: ham[a] for a in _VERI_ALAN_SIRASI if a in ham}
