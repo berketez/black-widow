@@ -745,6 +745,8 @@ def bayt_es(a: IslevGoruntusu, b: IslevGoruntusu) -> Hukum:
         return parca
     if a.okunmayan_basvuru or b.okunmayan_basvuru:
         return Hukum(HUKUMSUZ, _OKUNMAYAN)
+    if not sonlandiriciyla_biter(a) or not sonlandiriciyla_biter(b):
+        return Hukum(HUKUMSUZ, _SONLANDIRICISIZ)
     if disari_dal(a) or disari_dal(b):
         return Hukum(HUKUMSUZ, _DISARI_DAL)
     return Hukum(GECTI, "bayt eşit")
@@ -838,6 +840,30 @@ def disari_dal(g: IslevGoruntusu) -> bool:
 
 
 _DISARI_DAL = "işlev dışına başvurusuz dal: hedef karşılaştırılamaz"
+_SONLANDIRICISIZ = "işlev sonlandırıcıyla bitmiyor"
+
+
+def sonlandirici_mi(w: int) -> bool:
+    """Sözcük, akışı sıradaki koda düşürmeyen bir komut mu (İ-5).
+
+    ``ret`` ailesi, koşulsuz ``b``, ``br`` ailesi, ``brk``, ``udf``. Çağrı (``bl``, ``blr``) ve
+    koşullu dal sonlandırıcı DEĞİLDİR: dönen (ya da dönmez sanılan) çağrıdan sonra akış
+    sıradaki koda düşer ve o kod karşılaştırılmaz.
+    """
+    return ((w & 0xFFFFFC1F) == 0xD65F0000              # ret Xn
+            or w in (0xD65F0BFF, 0xD65F0FFF)             # retaa / retab
+            or (w & 0xFFFFFC1F) == 0xD61F0000            # br Xn
+            or (w & 0xFFFFF81F) == 0xD61F081F            # braaz / brabz Xn
+            or (w & 0xFFFFF800) == 0xD71F0800            # braa / brab Xn, Xm
+            or (w & 0xFC000000) == 0x14000000            # b imm26
+            or (w & 0xFFE0001F) == 0xD4200000            # brk #imm16
+            or (w & 0xFFFF0000) == 0x00000000)           # udf #imm16
+
+
+def sonlandiriciyla_biter(g: IslevGoruntusu) -> bool:
+    """İşlevin son sözcüğü sonlandırıcı mı (İ-5)."""
+    n = len(g.baytlar)
+    return n >= 4 and n % 4 == 0 and sonlandirici_mi(int.from_bytes(g.baytlar[n - 4:], "little"))
 _SOGUK_PARCA = "işlevin ayrılmış parçası karşılaştırılmadı"
 _OKUNMAYAN = "okunmayan başvuru biçimi"
 
@@ -1175,6 +1201,8 @@ def bayt_es_bagli(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCozu
         return Hukum(HUKUMSUZ, _SOGUK_PARCA)
     if aday.okunmayan_basvuru or ozgun.okunmayan_basvuru:
         return Hukum(HUKUMSUZ, _OKUNMAYAN)
+    if not sonlandiriciyla_biter(aday) or not sonlandiriciyla_biter(ozgun):
+        return Hukum(HUKUMSUZ, _SONLANDIRICISIZ)
     if disari_dal(aday):
         return Hukum(HUKUMSUZ, _DISARI_DAL)
     return Hukum(GECTI, "bayt eşit")

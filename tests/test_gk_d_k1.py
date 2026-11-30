@@ -652,7 +652,9 @@ int f(int a) {
         b = self._derle(tmp_path, "b", self.SOGUK).islevler(coz=False)["_f"]
         c = self._derle(tmp_path, "c", self.SOGUK.replace("t + 5)", "t + 6)")).islevler(coz=False)["_f"]
         assert len(a.parcalar) == 1 and a.parcalar[0][1].ad == "_f.cold.1"
-        assert kk.bayt_es(a, b).hukum == kk.GECTI
+        # GK-D3 İ-5: soğuk parça dönmez çağrıyla (``bl _hata``) bitiyor → aynı derleme de ``hükümsüz``
+        h = kk.bayt_es(a, b)
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "ayrılmış parça hükümsüz: işlev sonlandırıcıyla bitmiyor"
         assert a.baytlar == c.baytlar and a.parcalar[0][1].baytlar != c.parcalar[0][1].baytlar
         h = kk.bayt_es(a, c)
         assert h.hukum == kk.GECMEDI and h.neden.startswith("ayrılmış parça farklı")
@@ -930,3 +932,48 @@ class TestGKD3OkunmayanBasvuru:
         _elf_bolum_turu_degistir(o, ".rela.text", tur)
         g = kk.Nesne.oku(o).islev("f")
         assert g.okunmayan_basvuru and kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+
+NOP = 0xD503201F
+
+
+class TestGKD3Sonlandirici:
+    """İ-5: işlev (ve her ayrılmış parçası) sonlandırıcıyla bitmeli; iki kipte de."""
+
+    @pytest.mark.parametrize("son", [RET, 0xD65F0BFF, 0xD65F0FFF, 0xD61F0200, 0xD61F0A1F, 0xD71F0A11,
+                                     B | 0x7, 0x17FFFFFF, 0xD4200020, 0x00000000, 0x0000BEEF])
+    def test_sonlandiricilar_gecer(self, son):
+        # ret, retaa, retab, br x16, braaz x16, braa x16 x17, b +0x1c, b -4, brk #1, udf #0, udf #0xbeef
+        assert kk.sonlandirici_mi(son)
+        g = goruntu([ADD_X9, son])
+        assert kk.bayt_es(g, g).hukum == kk.GECTI or kk.disari_dal(g)
+
+    @pytest.mark.parametrize("son", [BL, 0x94000010, 0xD63F0200, 0xD73F0A11, NOP, ADD_X9, 0x54000040,
+                                     0xB4000049, 0x36000049, 0xD4000001, 0x00010000])
+    def test_sonlandirici_olmayanlar_hukumsuz(self, son):
+        # bl, bl +0x40, blr x16, blraa x16 x17, nop, add, b.eq, cbz, tbz, svc #0, (udf değil)
+        assert not kk.sonlandirici_mi(son)
+        g = goruntu([ADD_X9, RET, son])
+        h = kk.bayt_es(g, g)
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"
+
+    def test_cagriyla_biten_islev_ve_parca(self):
+        cagri = [kk.Basvuru(4, kk.DAL26, genel("_abort"))]
+        g = goruntu([ADD_X9, BL], cagri)
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+        parca = goruntu([ADD_X9, BL], cagri, ad="_f.cold.1")
+        hedef = kk.Hedef(kk.YEREL, "_f.cold.1", 0, "metin")
+        ana = goruntu([B, RET], [kk.Basvuru(0, kk.DAL26, hedef)])
+        f = kk.IslevGoruntusu(ana.ad, ana.baytlar, ana.basvurular, ana.komutlar, 0, ((0, parca),))
+        h = kk.bayt_es(f, f)
+        assert h.hukum == kk.HUKUMSUZ and h.neden.endswith("işlev sonlandırıcıyla bitmiyor")
+
+    def test_bagli_kipte_de(self):
+        sozcukler = [ADD_X9, BL]
+        metin = b"".join(struct.pack("<I", w) for w in sozcukler)
+        taban = TestBagli.TABAN
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", taban, 8, "metin", False, metin)])
+        ozgun = ikili.bagli_goruntu(taban, 8)
+        aday = goruntu([ADD_X9, BL | 0x10], [kk.Basvuru(4, kk.DAL26, genel("_FUN_100001004"))])
+        h = kk.bayt_es_bagli(aday, ozgun, kk.BagliCozucu(ikili))
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"

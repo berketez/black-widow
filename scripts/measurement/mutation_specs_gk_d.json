@@ -423,6 +423,42 @@
       "find": "        if not b.icerir(adres) or b.okunmayan_basvuru:",
       "replace": "        if not b.icerir(adres):",
       "expect": "killed"
+    },
+    {
+      "id": "gkd3_i5_bayt_es",
+      "desc": "İ-5: nesne ↔ nesne kipinde sonlandırıcı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Sonlandirici::test_cagriyla_biten_islev_ve_parca",
+      "find": "    if not sonlandiriciyla_biter(a) or not sonlandiriciyla_biter(b):\n",
+      "replace": "    if False:\n",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i5_bagli",
+      "desc": "İ-5: bağlı kipte sonlandırıcı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Sonlandirici::test_bagli_kipte_de",
+      "find": "    if not sonlandiriciyla_biter(aday) or not sonlandiriciyla_biter(ozgun):\n",
+      "replace": "    if False:\n",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i5_bl",
+      "desc": "İ-5: bl (çağrı) koşulsuz b gibi sonlandırıcı sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Sonlandirici::test_sonlandirici_olmayanlar_hukumsuz",
+      "find": "            or (w & 0xFC000000) == 0x14000000            # b imm26",
+      "replace": "            or (w & 0x7C000000) == 0x14000000  # b imm26",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i5_blr",
+      "desc": "İ-5: blraa (çağrı) braa gibi sonlandırıcı sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Sonlandirici::test_sonlandirici_olmayanlar_hukumsuz",
+      "find": "            or (w & 0xFFFFF800) == 0xD71F0800            # braa / brab Xn, Xm",
+      "replace": "            or (w & 0xFFDFF800) == 0xD71F0800  # braa / brab Xn, Xm",
+      "expect": "killed"
     }
   ]
 }
