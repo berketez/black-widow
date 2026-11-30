@@ -580,7 +580,7 @@ class _Kosu:
                              if a is not None]
         self.devir = 0
         self.cerceve: dict[int, int] = {}       # birimin çerçeveye yazdığı baytlar
-        self.tembel: dict[int, int] = {}        # bu devirde birimin çerçeve dışına yazdığı baytlar
+        self.dis_yazilan: dict[int, int] = {}        # bu devirde birimin çerçeve dışına yazdığı baytlar
         self.kesit: dict[int, int] = {}         # önceki olaydan beri çerçeve dışı yazmalar
         self.sayfalar: set[int] = set()
         self.tuzak = ""
@@ -607,7 +607,7 @@ class _Kosu:
         if s in (KOD, SABIT):
             return
         self._sayfa(adres)
-        kaynak = self.cerceve if s == CERCEVE else self.tembel
+        kaynak = self.cerceve if s == CERCEVE else self.dis_yazilan
         if all(adres + k in kaynak for k in range(boyut)):
             return
         b = bytearray(boyut)
@@ -633,7 +633,7 @@ class _Kosu:
             if s == CERCEVE:
                 self.cerceve[adres + k] = deger[k]
             else:
-                self.tembel[adres + k] = deger[k]
+                self.dis_yazilan[adres + k] = deger[k]
                 self.kesit[adres + k] = deger[k]
 
     def kesit_al(self) -> tuple[tuple[int, int], ...]:
@@ -643,7 +643,7 @@ class _Kosu:
 
     def cagri_sonrasi(self) -> None:
         self.devir += 1
-        self.tembel = {}                        # çerçeve dışı bellek "bilinmiyor"
+        self.dis_yazilan = {}                        # çerçeve dışı bellek "bilinmiyor"
 
 
 class Oykunucu:
