@@ -197,3 +197,8 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 - Bugün main'e girenler (hepsi ana oturumca doğrulandı ya da doğrulanıyor): ÇA-B, GK-D3, GK-KT, GK-AS0, GK-E1, ÇA-C (+ `config.py` alanı `cikti_agaci_duzeni`), GK-D4, GK-VT1 (yeni döküm adımı `ghidra.data` → `static/ghidra_data.json`; öntanımda açık). Köprünün adım listesini sabitleyen üç test dosyası güncellendi.
 - Silinen eski koşu kökleri (artık YOK; gönderim metinlerinde adı geçerse kullanma, bildir): `dalga1-2026-11-23/{HZ7a,OK1,HZ4a,P16e,HZ2,BA2,PUV6a,OL1,PUV6c,GK0,BA1}` (yalnız `ozet/` ve kökteki küçük dosyalar duruyor), `runs/{onarim-2026-11-19,onarim-2026-11-18,urun-yeni2-f30ac9a,urun-yeni-93a2956,arge-2026-11-19,gosteri-2026-11-19}`.
 
+| Paket (12:3x'ten sonra) | Yazabileceği dosyalar |
+|---|---|
+| GK-AS1 | (yukarıdaki satır; 12:29'da gönderildi) |
+| ÇA-D | `karadul/reconstruction/output_formatter.py` (README, ağaç dökümü, kopyalama sonrası yol düzeltmesi), `karadul/reconstruction/report_generator.py` + rapor şablonları (yeni bölüm), yeni `tests/test_ca_d_rapor.py`, `scripts/measurement/{mutation_specs_ca_d.json,rapor_agac_olc.py}`, `docs/arge/2026-11-19_mythos/cikti/{CA-D,on_kayit_CA_D}.md` |
+
