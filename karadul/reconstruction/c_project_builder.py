@@ -406,6 +406,103 @@ _PROGRAM_INFO_JSON_CANDIDATES = (
 _PLACEMENT_REPORT_NAME = "placement.json"
 _PLACEMENT_REPORT_SCHEMA = "karadul-placement/1"
 
+# ÇA-B: adres <-> dosya dizini (proje kökünde; şema `cikti_agaci.SEMA`, tasarım §6).
+FUNCTION_INDEX_NAME = "function_index.json"
+# Dizine yazılacak ad o birimin kodundaki işlev tanımının adı değilse ad yazılmaz (ÇA-B hükmü 4).
+INDEX_NAME_NOT_IN_CODE = "ad_kodda_yok"
+# ÖL-10 tembel kip (OL10_TASARIM §4.1): `static/tembel_durum.json` + sıra dosyası (JSON Lines;
+# satır `{"a": adres, "b": basamak, "s": sınıf, "d": durum}`). Decompile edilmemiş işlev dizinde
+# `dosya: null`, `neden` = sıra dosyasındaki `d` (`ertelendi:secilmedi` …).
+_LAZY_STATE_FILE = "tembel_durum.json"
+_LAZY_QUEUE_FIELD = "sira_dosyasi"
+_LAZY_QUEUE_DEFAULT = "tembel_sira.jsonl"
+_LAZY_ADDRESS_FIELD = "a"
+_LAZY_STATUS_FIELD = "d"
+_LAZY_DECOMPILED = "decompile_edildi"
+_GO_FUNCTIONS_JSON = "go_functions.json"
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _read_name_records(reconstructed: Path) -> dict[int, Any]:
+    """Köken kaydından adres -> `cikti_agaci.AdKaydi` (ÇA-B; tasarım §1.3, CA-A notu 2).
+
+    Ad haritasından (`out/naming_map.json`) DEĞİL: kurucu ondan önce koşar. Okunan, sırayla:
+    c_namer katmanları `reconstructed/src/naming_map.json`, `src_iter<N>/naming_map.json` (N
+    sayısal sırayla) `global` bölümü + kardeş `naming_provenance.json` `global` kaydı; birleştirici
+    kararları aynı köken kayıtlarının ve `reconstructed/name_merger_provenance*.json`'ın
+    `name_merger.decisions` bölümü. Kural `cikti_agaci.koken_kayitlari_kur`'da (saf).
+    """
+    from karadul.core.naming_labels import NAMING_PROVENANCE_FILE, PROVENANCE_GLOBAL
+    from karadul.reconstruction import cikti_agaci as ca
+
+    harita_adi = "naming_map.json"
+    yineleme_oneki = "src_iter"
+    maps = [reconstructed / "src" / harita_adi] if (reconstructed / "src" / harita_adi).is_file() else []
+    iterations = sorted(
+        (p for p in reconstructed.glob(f"{yineleme_oneki}*") if (p / harita_adi).is_file()),
+        key=lambda p: (int(p.name[len(yineleme_oneki):])
+                       if p.name[len(yineleme_oneki):].isdigit() else -1),
+    )
+    maps += [p / harita_adi for p in iterations]
+
+    def section(data: Any, *keys: str) -> Any:
+        for key in keys:
+            data = data.get(key) if isinstance(data, dict) else None
+        return data
+
+    layers = [
+        (section(_read_json(m), PROVENANCE_GLOBAL),
+         section(_read_json(m.parent / NAMING_PROVENANCE_FILE), PROVENANCE_GLOBAL))
+        for m in maps
+    ]
+    decision_paths = [m.parent / NAMING_PROVENANCE_FILE for m in maps]
+    decision_paths += sorted(reconstructed.glob("name_merger_provenance*.json"))
+    decisions = [section(_read_json(p), ca.KOKEN_BIRLESTIRICI, ca.KOKEN_KARARLAR)
+                 for p in decision_paths]
+    return ca.koken_kayitlari_kur(layers, decisions)
+
+
+def _read_lazy_states(static_dir: Path | None) -> dict[int, str]:
+    """Tembel kipte decompile edilmemiş işlevler: adres -> durum (`ertelendi:…`, `basarisiz`).
+
+    `static/tembel_durum.json` yoksa (kip kapalı) boş sözlük: dizin bu kayıtları hiç yazmaz.
+    """
+    from karadul.reconstruction.cikti_agaci import adres_coz
+
+    if static_dir is None:
+        return {}
+    state = _read_json(static_dir / _LAZY_STATE_FILE)
+    if not isinstance(state, dict):
+        return {}
+    queue_name = state.get(_LAZY_QUEUE_FIELD)
+    queue = static_dir / (queue_name if isinstance(queue_name, str) and queue_name
+                          else _LAZY_QUEUE_DEFAULT)
+    out: dict[int, str] = {}
+    try:
+        lines = queue.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        status = row.get(_LAZY_STATUS_FIELD)
+        raw = row.get(_LAZY_ADDRESS_FIELD)
+        address = raw if isinstance(raw, int) and not isinstance(raw, bool) else adres_coz(raw)
+        if address is None or not isinstance(status, str) or status == _LAZY_DECOMPILED:
+            continue
+        out[address] = status
+    return out
+
 
 @dataclass(frozen=True)
 class MemoryBlock:
@@ -675,6 +772,10 @@ class CProjectBuildResult:
     # Ghidra'nın thunk işaretlediği birimler (`src/import_thunks/`); Ghidra fonksiyon
     # listesi okunamadıysa None (bilinmiyor; 0 yazılmaz).
     thunks_separated: int | None = None
+    # ÇA-B: `function_index.json`'da dosyası olan işlev sayısı ve adı addan gelen dosya sayısı
+    # (dizinin `sayim.fonksiyon` / `sayim.adi_addan_gelen_dosya`); dizin yazılamadıysa None.
+    index_functions: int | None = None
+    named_files: int | None = None
 
 
 class _BuildLedger:
@@ -694,11 +795,15 @@ class _BuildLedger:
         # birim anahtarı -> yazıldığı göreli yollar
         self.placements: dict[str, list[str]] = defaultdict(list)
 
-    def write(self, path: Path, text: str, units: tuple[str, ...] = ()) -> None:
-        """Dosyayı yaz; `units` bu dosyaya konan fonksiyonların anahtarlarıdır."""
+    def write(self, path: Path, text: str, units: tuple[str, ...] = (),
+              encoding: str | None = None) -> None:
+        """Dosyayı yaz; `units` bu dosyaya konan fonksiyonların anahtarlarıdır.
+
+        `encoding` verilmezse eski davranış (yerel öntanım); dizin dosyası UTF-8 ister (ÇA-B).
+        """
         rel = path.relative_to(self.root).as_posix()
         key = rel.casefold()
-        path.write_text(text)
+        path.write_text(text, encoding=encoding)
         self.files[key] = rel
         if units:
             self.file_units[key].append(units)
@@ -998,11 +1103,30 @@ class CProjectBuilder:
         )
         ledger.write(output_dir / "README.md", readme)
 
+        # -- 7b. function_index.json (ÇA-B; K-7: her düzende) ------------------
+        # Adres -> dosya dizini, yerleşim defterinden. Ağaçtaki hiçbir dosya değişmez;
+        # dizin yazılamazsa ağaç yine durur, neden hata listesine yazılır.
+        index: dict[str, Any] | None = None
+        try:
+            index = self._build_function_index(
+                file_contents, ledger, workspace, program_name,
+            )
+            from karadul.reconstruction.cikti_agaci import dizin_metni
+            ledger.write(
+                output_dir / FUNCTION_INDEX_NAME, dizin_metni(index), encoding="utf-8",
+            )
+        except Exception as exc:  # noqa: BLE001 - dizin hatası ağacı düşürmez, kayda geçer
+            logger.error("function_index.json yazılamadı: %s", exc)
+            errors.append(f"{FUNCTION_INDEX_NAME} yazılamadı: {type(exc).__name__}: {exc}")
+            index = None
+
         # -- 8. Değişmez denetimi --------------------------------------------
         # Girdideki her fonksiyon çıktıda tam bir kez yer almalı. İhlal sessiz
-        # kalmaz: hata listesine yazılır ve kurulum başarısız sayılır.
+        # kalmaz: hata listesine yazılır ve kurulum başarısız sayılır. Dizin dosyası
+        # yazıldıysa o da denetlenir: adresli her birim dizinde tam bir kez, yerleştiği
+        # dosyayla.
         missing, duplicated, invariant_errors = self._check_placement(
-            file_contents, ledger, src_dir,
+            file_contents, ledger, src_dir, index,
         )
         for message in invariant_errors:
             logger.error("C project build: %s", message)
@@ -1031,6 +1155,10 @@ class CProjectBuilder:
                 placement.fallback_reason if placement is not None else ""
             ),
             thunks_separated=len(thunk_stems) if thunk_addresses is not None else None,
+            index_functions=index["sayim"]["fonksiyon"] if index is not None else None,
+            named_files=(
+                index["sayim"]["adi_addan_gelen_dosya"] if index is not None else None
+            ),
         )
 
     # ------------------------------------------------------------------
@@ -1418,8 +1546,123 @@ class CProjectBuilder:
 
         return assigned
 
+    @staticmethod
+    def _header_address_text(content: str) -> str | None:
+        """Birimin `// Address:` başlığındaki yazım: küçük harf, `0x`'siz (K-10 d)."""
+        match = _ADDRESS_HEADER_RE.search(content)
+        if match is None:
+            return None
+        text = match.group(1).lower()
+        return text[2:] if text.startswith("0x") else text
+
+    def _build_function_index(
+        self, file_contents: dict[str, str], ledger: _BuildLedger, workspace,
+        program_name: str,
+    ) -> dict[str, Any]:
+        """`function_index.json` (ÇA-B; tasarım §6, `kume` düzeni) yerleşim defterinden.
+
+        - Her adresli birim: yolu defterin yazdığı dosya (birleşik dosyadakiler aynı yol);
+          `birim` ham dökümdeki birim anahtarı; `adres` başlıktaki yazım.
+        - Ad kaydı köken kaydından (`_read_name_records`); Go ana modülü ve kaynak dosyası
+          `static/go_functions.json`'dan. Yol türetme / şema `cikti_agaci.dizin_kur`'da.
+        - Kodda uygulanmış mı (hükmü 4): kaydın adı o birimin kodunda tanımlanan işlevin adı
+          değilse ad dizine YAZILMAZ; kayıt `ad_yazilmadi: ad_kodda_yok` alır ve sayılır.
+        - Tembel kipte decompile edilmemiş işlev `dosya: null` + `neden` (ÖL-10 durumu).
+        - Adressiz birim dizine giremez (anahtar adres): `sayim.adressiz_birim`; aynı adresi
+          taşıyan ikinci birim de giremez: `sayim.ayni_adresli_birim`.
+        """
+        from karadul.analyzers.ustveri.go_pclntab import ana_modul_bul
+        from karadul.reconstruction import cikti_agaci as ca
+
+        kume_yollari: dict[int, str] = {}
+        units_by_address: dict[int, str] = {}
+        header_text: dict[int, str] = {}
+        unaddressed = same_address = 0
+        for key in sorted(file_contents):
+            address = self._unit_address(file_contents[key])
+            if address is None:
+                unaddressed += 1
+                continue
+            placed = ledger.placements.get(key)
+            if not placed:
+                continue   # yerleşmeyen birim: `_check_placement` eksik diye yazar
+            if address in kume_yollari:
+                same_address += 1
+                continue
+            kume_yollari[address] = placed[-1]
+            units_by_address[address] = key
+            header_text[address] = self._header_address_text(file_contents[key]) or f"{address:x}"
+
+        stage = getattr(workspace, "get_stage_dir", None) if workspace is not None else None
+        reconstructed = stage("reconstructed") if stage else None
+        static_dir = stage("static") if stage else None
+        # Yalnız gerçek dizin okunur (çalışma alanı yoksa / yol değilse kayıt yok, uydurulmaz).
+        reconstructed = reconstructed if isinstance(reconstructed, Path) else None
+        static_dir = static_dir if isinstance(static_dir, Path) else None
+        records = _read_name_records(reconstructed) if reconstructed is not None else {}
+
+        not_in_code: set[int] = set()
+        not_in_code_eligible = 0
+        for address in sorted(records):
+            key = units_by_address.get(address)
+            if key is None:
+                continue   # birimi yok: dizin `dosya: null` yazar (kod denetlenemez)
+            defined = {name for name, _sig in definition_signatures(file_contents[key])}
+            if records[address].ad not in defined:
+                not_in_code.add(address)
+                not_in_code_eligible += int(ca.uygun(records[address]))
+        records = {a: r for a, r in records.items() if a not in not_in_code}
+
+        go = _read_json(static_dir / _GO_FUNCTIONS_JSON) if static_dir is not None else None
+        main_module = ana_modul_bul(go.get("buildinfo")) if isinstance(go, dict) else None
+        go_extra: dict[int, dict[str, Any]] = {}
+        for fn in (go.get("fonksiyonlar") or []) if isinstance(go, dict) else []:
+            address = ca.adres_coz(fn.get("giris")) if isinstance(fn, dict) else None
+            if address is not None:
+                go_extra[address] = {"kaynak_dosya": fn.get("dosya"),
+                                     "satir": fn.get("baslangic_satiri")}
+
+        index = ca.dizin_kur(
+            kume_yollari, records, main_module, program=program_name, duzen=ca.DUZEN_KUME,
+            birimler=units_by_address, go_ek=go_extra,
+        )
+        entries: list[tuple[int, dict[str, Any]]] = []
+        present: set[int] = set()
+        for entry in index["fonksiyonlar"]:
+            address = int(entry["adres"], 16)
+            present.add(address)
+            if address in header_text:
+                entry["adres"] = header_text[address]
+            if address in not_in_code:
+                entry["ad_yazilmadi"] = INDEX_NAME_NOT_IN_CODE
+            entries.append((address, entry))
+        lazy = 0
+        for address, status in sorted(_read_lazy_states(static_dir).items()):
+            if address in kume_yollari:
+                continue   # gövdesi ağaçta: decompile edilmiş
+            if address in present:
+                for _a, entry in entries:
+                    if _a == address and entry.get("dosya") is None:
+                        entry["neden"] = status
+                lazy += 1
+                continue
+            entries.append((address, {"adres": f"{address:x}", "birim": None, "dosya": None,
+                                      "neden": status}))
+            lazy += 1
+        entries.sort(key=lambda item: item[0])
+        index["fonksiyonlar"] = [entry for _a, entry in entries]
+        index["sayim"].update({
+            INDEX_NAME_NOT_IN_CODE: len(not_in_code),
+            f"{INDEX_NAME_NOT_IN_CODE}_uygun": not_in_code_eligible,
+            "tembel_dosyasiz": lazy,
+            "adressiz_birim": unaddressed,
+            "ayni_adresli_birim": same_address,
+        })
+        return index
+
     def _check_placement(
         self, units: dict[str, str], ledger: _BuildLedger, src_dir: Path,
+        index: dict[str, Any] | None = None,
     ) -> tuple[list[str], list[str], list[str]]:
         """Değişmezi denetle: her birim çıktıda tam bir kez yer alır.
 
@@ -1427,6 +1670,11 @@ class CProjectBuilder:
         yazıldı); disk varlığı verir (dosya yerinde mi, içerik içinde mi).
         `src/` altında bu kurulumun yazmadığı kaynak dosya da ihlaldir: aynı
         fonksiyon eski bir kurulumdan kalan dosyada ikinci kez durabilir.
+
+        `index` (ÇA-B, `function_index.json`) verilirse: adresli ve yerleşmiş her birim dizinde
+        tam bir kez ve yerleştiği dosyayla yer alır; dizindeki her `dosya` bu kurulumun yazdığı
+        bir kaynak dosyadır. Adressiz birim ve aynı adresi taşıyan ikinci birim dizine giremez
+        (dizinde sayılır; ihlal değildir).
 
         Returns:
             (eksik birimler, birden çok yerleşen birimler, hata iletileri)
@@ -1479,7 +1727,50 @@ class CProjectBuilder:
                 "Değişmez ihlali: src/ altında bu kurulumun yazmadığı %d kaynak "
                 "dosya var (%s)" % (len(stray), examples(stray))
             )
+        if index is not None:
+            messages.extend(self._check_function_index(units, ledger, index, examples))
         return missing, duplicated, messages
+
+    def _check_function_index(
+        self, units: dict[str, str], ledger: _BuildLedger, index: dict[str, Any], examples,
+    ) -> list[str]:
+        """`_check_placement`'ın dizin kısmı: adresli ve yerleşmiş her birim dizinde tam bir kez."""
+        by_address: dict[int, list[str | None]] = defaultdict(list)
+        for entry in index.get("fonksiyonlar") or []:
+            try:
+                address = int(str(entry.get("adres")), 16)
+            except ValueError:
+                address = None
+            if address is not None:
+                by_address[address].append(entry.get("dosya"))
+        written = set(ledger.files)
+        expected: dict[int, str] = {}
+        for key in sorted(units):
+            address = self._unit_address(units[key])
+            placed = ledger.placements.get(key)
+            if address is None or not placed or address in expected:
+                continue
+            expected[address] = placed[-1]
+        absent = sorted(f"{a:x}" for a in expected if not by_address.get(a))
+        repeated = sorted(f"{a:x}" for a, paths in by_address.items() if len(paths) > 1)
+        wrong = sorted(f"{a:x}" for a, path in expected.items()
+                       if len(by_address.get(a, ())) == 1 and by_address[a][0] != path)
+        foreign = sorted(
+            f"{a:x}" for a, paths in by_address.items() for p in paths
+            if p is not None and (a not in expected or p.casefold() not in written)
+        )
+        messages: list[str] = []
+        for names, what in (
+            (absent, "dizin dosyasında yok"),
+            (repeated, "dizin dosyasında birden çok kez var"),
+            (wrong, "dizin dosyasında yerleştiği dosyadan başka bir dosyayla"),
+            (foreign, "dizin dosyasında bu kurulumun yerleştirmediği bir dosyayla"),
+        ):
+            if names:
+                messages.append(
+                    "Değişmez ihlali: %d adres %s (%s)" % (len(names), what, examples(names))
+                )
+        return messages
 
     # ------------------------------------------------------------------
     # Call graph yukleme

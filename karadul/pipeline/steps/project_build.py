@@ -24,6 +24,10 @@ _BUILD_COUNTERS = {
     "functions_placed": "project_functions_placed",
     "functions_missing": "project_functions_missing",
     "functions_duplicated": "project_functions_duplicated",
+    # ÇA-B: ``function_index.json``'da dosyası olan işlev ve adı addan gelen dosya sayısı
+    # (dizin yazılamadıysa kurucu None verir: sayaç yazılmaz).
+    "index_functions": "project_index_functions",
+    "named_files": "project_named_files",
 }
 
 
