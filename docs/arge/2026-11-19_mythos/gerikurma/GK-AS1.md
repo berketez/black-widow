@@ -6,14 +6,14 @@
 
 | Sıra | Kalem | Durum |
 |---|---|---|
-| 0 | Taban K0 (S8, bayraklar kapalı, köprüye dokunulmadan) | 12:33'te başladı (`s8_K0/`) |
+| 0 | Taban K0 (S8, bayraklar kapalı, köprüye dokunulmadan) | bitti 12:33–12:45, 8 / 8 çıkış 0 (`s8_K0/`) |
 | 1 | Köprüyü oku; kayıt yapısı ve bağlanma noktası | bitti (aşağıda) |
-| 2 | Ön kayıt | bu commit |
-| 3 | Karar işlevi + testler + benzetimin yeniden üretimi | — |
-| 4 | Kayıt çıkarma + işleme + ikinci işleme (köprüye bağlama) | — |
-| 5 | Tablo kolu | — |
-| 6 | Küçük sınama (`cat`, dört kol; H1, H2) | — |
-| 7 | S8 (hüküm 7 a, c, d, e) | — |
+| 2 | Ön kayıt | bitti, `78c21dbb` |
+| 3 | Karar işlevi + testler + benzetimin yeniden üretimi | bitti, `73db2611` (benzetim TUTTU, aşağıda) |
+| 4 | Kayıt çıkarma + işleme + ikinci işleme (köprüye bağlama) | bitti, `c4563493` (kalem 5 ile aynı commit: ikisi aynı yeni dosyada) |
+| 5 | Tablo kolu | bitti, `c4563493` |
+| 6 | Küçük sınama (`cat`, dört kol; H1, H2) | bitti 12:46–12:52 (aşağıda): H1 ve H2 tuttu → S8'e geçildi |
+| 7 | S8 (hüküm 7 a, c, d, e) | koşuyor: E → K1 → H → E+T, tek kuyruk zinciri (`kos_s8_hepsi.sh`), 12:52'de başladı; TAHMİN bitiş 13:45 |
 | 8 | Doğruluk (hüküm 7 b) | — |
 | 9 | Mutasyon | — |
 | 10 | Tam takım | — |
@@ -26,3 +26,41 @@
 - **Bayrak okuma:** `getattr(config.analysis, "imza_isleme", "kapali")`, `getattr(config.analysis, "imza_tablosu_ghidra", False)`; `config.py`'ye yama (`yamalar/GKAS1__config.py.patch`). Bayrak kapalıyken köprüde tek fark iki `getattr` okumasıdır; adım listesi (`GHIDRA_ADIMLARI`) değişmez, yeni adım adı yalnız bayrak açıkken `adim_sureleri`'ne girer.
 - **İşlev kaydı (HighFunction tutulmaz):** adres, işlenebilirlik (thunk / dış / yapıştırıcı blok / imza kaynağı), decompile durumu (tamam / hata / zaman aşımı), prototip: çağrı düzeni adı (Ghidra'nın `getPrototypeModelForCommit` kuralıyla), değişken argüman, parametre başına (ad, tip, depolama), dönüş tipi ve depolaması; doğrudan çağrı başına (hedef adres, argüman sayısı, dönüş yazmacı okundu mu). Tip ve depolama Java nesnesi olarak tutulur (küçük; `HighFunction`'a başvurmaz); karar işlevine yalnız sayılar gider.
 - **İşleme:** Ghidra'nın `HighFunctionDBUtil.commitParamsToDatabase`'inin (Ghidra 12.1.2 kaynağından okundu) aynısı, kayıttan: `updateFunction(model, dönüş, parametreler, DYNAMIC_STORAGE_ALL_PARAMS, True, ANALYSIS)`; depolama decompiler'ınkini tutmazsa `CUSTOM_STORAGE` ile yeniden; değişken argüman bayrağı. Dönüş işlenmeyecekse işlevin var olan dönüşü korunur (`NO_COMMIT`'in karşılığı).
+
+## Kalem 3 — karar işlevi ve benzetimin yeniden üretimi
+
+- `karadul/ghidra/imza_karari.py` (saf): `IslevOzeti` (adres, geçiş 1 parametre sayısı, değişken argüman, `void` dönüş, işlenebilirlik nedeni, doğrudan çağrılar) → `Karar` (işle / genişlet / işlenmez, sayı, dönüş işlenir mi, neden). Politikalar `hepsi` ve `kanit`; bayrak açıkken öntanım `kanit`. Politika `analysis.imza_isleme_politikasi` alanından (yamada; bilinmeyen değer hata).
+- **`void` engeli iki politikada da uygulanır** (tasarım §3.1 "zorunlu"). Bu yüzden `hepsi`, GK-AS0'ın İ1'inden tek noktada ayrılır: `void` dönüşlü ve dönüşü okunan işlevde dönüş işlenmez.
+- **Benzetim TUTTU** (`imza_isleme_olc.py benzetim`; ürünün karar işleviyle, GK-AS0'ın kendi tree kayıtlarında, 260 çağrı noktası / 56 çağrılan; `ozet/benzetim_tree_kendi.json`): T 233 / 0 / 0 / 39; `hepsi` 244 / 14 / 25 / 0; `kanit` **253 / 5 / 25 / 0** (doğru / bozulan / düzelen / tutarsız kalan). Ön tasarımın tablosuyla birebir. `kanit`'in kararları bu veride: 251 çağrı noktası "işle" kararlı çağrılana, 9'u "genişlet" kararlı çağrılana gidiyor; "işlenmez" 0.
+- Test: `tests/test_gk_as1_imza_karari.py` 37 (politika, işlenebilirlik, `kanit`'in dört dalı, değişken argüman, `void` engeli, sıra bağımsızlığı, sayım, benzetim küçük veri + GK-AS0 verisi varsa ön tasarımın sayıları).
+
+## Kalem 6 — küçük sınama (`debian/coreutils/cat`; 12:46–12:52, yük altında: `uptime` 12:32 2,65 / 3,86 / 5,76)
+
+| | K1 (kapalı) | E (`kanit`) | H (`hepsi`) | E+T |
+|---|---|---|---|---|
+| dosya / geçen (K2 zinciri, katı) | 109 / 41 | 109 / 41 | 109 / 41 | 109 / **43** |
+| argüman sayısı hatalı dosya (hata) | 26 (45) | **13** (20) | **1** (1) | 13 (20) |
+| `-Wint-conversion` dosyası | 38 | 36 | 29 | 37 |
+| K1'de geçip kolda düşen / kolda yeni geçen | — | 6 / 6 | 6 / 6 | 6 / 8 |
+| işlenen (genişletilen) / tutarsız / `void` engeli | — | 104 (5) / 2 / 8 | 106 (0) / — / 8 | 104 (5) / 2 / 8 |
+| geçişin süresi / Ghidra adımları (oran) | — | 1,83 / 11,25 sn (1,16) | 1,84 / 12,46 (1,15) | 1,71 / 12,05 (1,14) |
+| JVM bellek (geçiş sonlarında, MB) | — | 315 / 166 | 183 / 309 | 324 / 235 |
+
+- **H1 (cat): TUTTU.** K0 (köprüye dokunulmadan) ↔ K1 (bağlandıktan sonra, bayraklar kapalı): 322 dosya (`static/ghidra_*.json`, `symbols.json`, `ghidra_output/*.json`, `decompiled/*.c`), fark 0; ad haritası eşit (`ozet/esitlik_H1_cat.json`).
+- **H2 (cat): TUTTU.** E ↔ E (ikinci koşu): 324 dosya fark 0, ad haritası eşit; geçişin kendi raporu yalnız süre / bellek alanlarında farklı (`RAPOR_HARIC`). Geçiş 2 paralel ↔ seri (`ES` kolu): fark 0. "İşlenmedi" (zaman aşımı) 0, seri yeniden deneme 0.
+- E'de kalan 13 argüman hatalı dosyanın 6'sı tek "tutarsız" işleve (çağıranlar 0, 1, 3 argümanla çağırıyor; `kanit` bilerek işlemiyor), 1'i içe aktarılan `error`'a (`hepsi` ile aynı). H bunları tanımın sayısına zorluyor (1 dosya kalıyor) ama doğruluğu düşürüyor (aşağıda).
+- K1'de geçip E'de düşen 6 dosyanın 6'sı `cagri_tip` (tamsayı → işaretçi argüman): ikinci işleme parametreyi işaretçi tipine kilitliyor, çağıran `undefined8` geçiriyor. H'de aynı 6 dosya `eksik_bildirim_islev`'e düşüyor (önsözde "çelişki"; H'de 106 işlevin tipleri). Ayrıntı S8'de.
+- Tablo kolu (cat, ELF): 63 dış işlev; tabloda 17; uygulanan 10, tip yöneticisinde olmayan tip yüzünden uygulanmayan 7 (`size_t` 4, `void (*)(void)` 3, `FILE *` 2, …; tip uydurulmadı); "dönmez" konan 4 (`__stack_chk_fail`, `_exit`, `abort`, `exit`; hepsi Ghidra'nın kendi listesinde de var).
+- **A-42 kararı:** H1, H2 tuttu; argüman hatası E'de −%50,0 (sınırda), H'de −%96. 8 ikiliye geçildi.
+
+## Kalem 8a — doğruluk, kendi derlediğimiz tree (Mach-O / clang `-O2`; GK-AS0'ın `tree_simgesiz` + `.dSYM`'i; ürün kipinde, 12:50–12:52)
+
+Tanım = ham decompile'daki tanım satırının parametre sayısı; çağrı noktası = GK-AS0'ın kuralı (`cagri_noktalari`), çağrılan DWARF'ta kaynak işlevi ve değişken argümanlı değil (`ozet/dogruluk_tree_kendi.json`).
+
+| | tanım doğru / fazla / eksik (111) | çağrı noktası doğru / fazla / eksik (260) | K'ya göre çağrı doğru → yanlış | yanlış → doğru | tanım yanlış → doğru |
+|---|---|---|---|---|---|
+| K | 86 / 3 / 22 | 233 / 2 / 25 | — | — | — |
+| E | **89** / 3 / 19 | **253** / 7 / 0 | **5** | 25 | 3 |
+| H | 86 / 3 / 22 | 244 / 7 / 9 | **14** | 25 | 0 |
+
+Benzetim ürün kipinde de tuttu: E 253 / 5 / 25, H 244 / 14 / 25. E'nin genişletmesi 3 tanımı doğruya çekti, hiçbirini bozmadı.

@@ -209,7 +209,21 @@ def _esit_mi(a: Path, b: Path, haric) -> bool:
         ja, jb = json.loads(ba), json.loads(bb)
     except ValueError:
         return False
+    if "imza_isleme" in a.name:   # geçişin kendi raporu: süre / bellek / kip alanları hariç
+        return _rapor_temiz(ja) == _rapor_temiz(jb)
     return haric(ja) == haric(jb)
+
+
+#: İmza raporunda koşudan koşuya değişen (ölçüm) alanları; eşitlikte dışarıda.
+RAPOR_HARIC = ("sure_sn", "bellek_mb", "gecis_2_seri")
+
+
+def _rapor_temiz(j):
+    if isinstance(j, dict):
+        return {k: _rapor_temiz(v) for k, v in j.items() if k not in RAPOR_HARIC}
+    if isinstance(j, list):
+        return [_rapor_temiz(v) for v in j]
+    return j
 
 
 def esitlik(kok_a: Path, kok_b: Path, anahtar: str, s8e) -> dict:
@@ -402,6 +416,176 @@ def komut_sayim(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# dogruluk (hüküm 7 b)
+# ---------------------------------------------------------------------------
+_YK: list = []
+
+
+def _yokla():
+    """GK-AS0'ın ``imza_isle_yokla.py``'si (DWARF okuyucu, çağrı noktası kuralı; değiştirilmez)."""
+    if not _YK:
+        _YK.append(_modul("imza_isle_yokla_gkas1",
+                          DEPO / "scripts" / "arge" / "gerikurma" / "imza_isle_yokla.py"))
+    return _YK[0]
+
+
+def tanim_param_n(c: str) -> int | None:
+    """Decompile metnindeki tanım satırının parametre sayısı (``(void)`` → 0; ``...`` sayılmaz)."""
+    i = c.find("\n{")
+    bas = c[:i] if i >= 0 else c
+    j = bas.rfind(")")
+    if j < 0:
+        return None
+    derinlik, k = 0, j
+    while k >= 0:
+        if bas[k] == ")":
+            derinlik += 1
+        elif bas[k] == "(":
+            derinlik -= 1
+            if derinlik == 0:
+                break
+        k -= 1
+    ic = bas[k + 1:j].strip()
+    if ic in ("", "void"):
+        return 0
+    parcalar, d, cur = [], 0, ""
+    for ch in ic:
+        if ch in "([":
+            d += 1
+        elif ch in ")]":
+            d -= 1
+        if ch == "," and d == 0:
+            parcalar.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    parcalar.append(cur.strip())
+    return sum(1 for p in parcalar if p and p != "...")
+
+
+def _govde(metin: str) -> str:
+    """Ürün .c dosyasından başlık yorumları ve sondaki çözümleme dökümü atılmış C metni."""
+    satirlar = metin.split("\n")
+    i = 0
+    while i < len(satirlar) and (satirlar[i].startswith("//") or not satirlar[i].strip()):
+        i += 1
+    c = "\n".join(satirlar[i:])
+    k = c.find("\n\n// --- DISASSEMBLY")
+    return c[:k] if k >= 0 else c
+
+
+def kol_verisi(statik: Path) -> tuple[dict, dict]:
+    """(adres → {ad, tanim_n, c}, ad → [adres]) — ham decompile dökümünden."""
+    fonk = _json(statik / "ghidra_functions.json")["functions"]
+    ad_adres = collections.defaultdict(list)
+    for f in fonk:
+        ad_adres[f["name"]].append(f["address"])
+    islev = {}
+    for p in sorted((statik / "ghidra_output" / "decompiled").glob("*.c")):
+        metin = p.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"^// Address:\s+(\S+)", metin, re.M)
+        if not m:
+            continue
+        c = _govde(metin)
+        islev[m.group(1)] = {"tanim_n": tanim_param_n(c), "c": c}
+    return islev, ad_adres
+
+
+def _derleyici_simgeleri(dosya: Path, ofset: int) -> set[int]:
+    """ELF simge tablosunda adı ``.`` içeren işlevler (GCC klonları: ``.part`` / ``.constprop`` …)."""
+    import subprocess
+
+    out = subprocess.run(["/usr/bin/nm", "-n", str(dosya)], capture_output=True, text=True).stdout
+    s = set()
+    for satir in out.splitlines():
+        p = satir.split()
+        if len(p) == 3 and p[1] in "tT" and "." in p[2]:
+            s.add(int(p[0], 16) + ofset)
+    return s
+
+
+def dogruluk(gercek_dosya: Path, kollar: dict[str, Path], elf: bool) -> dict:
+    Y = _yokla()
+    gercek_ham = Y.dwarf_islevleri(gercek_dosya)
+    k_islev, _ = kol_verisi(kollar["K"])
+    adresler = {int(a, 16) for a in k_islev}
+    # Ofset: Ghidra'nın ELF PIE taban adresi (0x100000) ya da 0; çok eşleşen seçilir.
+    ofset = max((0, 0x100000), key=lambda o: sum(1 for a in gercek_ham if a + o in adresler))
+    gercek = {a + ofset: g for a, g in gercek_ham.items()}
+    if elf:
+        for a in _derleyici_simgeleri(gercek_dosya, ofset):
+            if a in gercek:
+                gercek[a] = {**gercek[a], "derleyici_uretimi": True}
+
+    def sinif(b, g):
+        return "dogru" if b == g else ("fazla" if b > g else "eksik")
+
+    sonuc: dict = {"ofset": hex(ofset), "dwarf_kodlu": len(gercek), "kollar": {}}
+    kayitlar: dict[str, dict] = {}
+    for kol, statik in kollar.items():
+        islev, ad_adres = kol_verisi(statik)
+        tanim = collections.Counter()
+        tanim_k: dict[str, str] = {}
+        for adres, x in islev.items():
+            g = gercek.get(int(adres, 16))
+            if g is None or g["derleyici_uretimi"] or g["varargs"] or x["tanim_n"] is None:
+                continue
+            s = sinif(x["tanim_n"], g["param_n"])
+            tanim[s] += 1
+            tanim_k[adres] = s
+        cagri = collections.Counter()
+        atlanan = collections.Counter()
+        kayit = {}
+        sira = collections.Counter()
+        for adres in sorted(islev):
+            for ad, argc in Y.cagri_noktalari(islev[adres]["c"]):
+                hedefler = ad_adres.get(ad)
+                if not hedefler or len(hedefler) != 1:
+                    atlanan["ad_islev_degil_ya_da_tekil_degil"] += 1
+                    continue
+                g = gercek.get(int(hedefler[0], 16))
+                if g is None:
+                    atlanan["cagrilanin_dwarf_kaydi_yok"] += 1
+                    continue
+                if g["varargs"] or g["derleyici_uretimi"]:
+                    atlanan["cagrilan_varargs_ya_da_uretim"] += 1
+                    continue
+                s = sinif(argc, g["param_n"])
+                cagri[s] += 1
+                anahtar = (adres, hedefler[0], sira[(kol, adres, hedefler[0])])
+                sira[(kol, adres, hedefler[0])] += 1
+                kayit[anahtar] = s
+        kayitlar[kol] = {"cagri": kayit, "tanim": tanim_k}
+        t = lambda c: {"dogru": c["dogru"], "fazla": c["fazla"], "eksik": c["eksik"],  # noqa: E731
+                       "olculen": sum(c.values())}
+        sonuc["kollar"][kol] = {"tanim": t(tanim), "cagri_noktasi": t(cagri), "atlanan": dict(atlanan)}
+    for kol in [k for k in kollar if k != "K"]:
+        for duzey in ("cagri", "tanim"):
+            a, b = kayitlar["K"][duzey], kayitlar[kol][duzey]
+            ortak = set(a) & set(b)
+            sonuc["kollar"][kol][f"{duzey}_K_karsi"] = {
+                "ortak": len(ortak), "yalniz_K": len(set(a) - set(b)), "yalniz_kol": len(set(b) - set(a)),
+                "dogru_to_yanlis": sum(1 for x in ortak if a[x] == "dogru" and b[x] != "dogru"),
+                "yanlis_to_dogru": sum(1 for x in ortak if a[x] != "dogru" and b[x] == "dogru"),
+            }
+    return sonuc
+
+
+def komut_dogruluk(args) -> int:
+    kollar = {}
+    for k in args.kol:
+        ad, yol = k.split("=", 1)
+        st = sorted(Path(yol).glob("ws/workspaces/*/*/static"))
+        if len(st) != 1:
+            raise SystemExit(f"{yol}: tek çalışma alanı yok")
+        kollar[ad] = st[0]
+    s = dogruluk(args.gercek, kollar, args.elf)
+    _yaz(KOK / "ozet" / f"dogruluk_{args.ad}.json", s)
+    print(json.dumps(s, ensure_ascii=False, indent=1))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -424,6 +608,11 @@ def main() -> int:
         p.add_argument("--kok", required=True, type=Path)
         p.add_argument("--ad", required=True)
         p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("dogruluk")
+    p.add_argument("--gercek", required=True, type=Path, help="dSYM ya da ELF .debug dosyası")
+    p.add_argument("--kol", action="append", required=True, help="AD=<ikili koşu dizini>; ilki K")
+    p.add_argument("--ad", required=True)
+    p.add_argument("--elf", action="store_true")
     p = alt.add_parser("dosya_fark")
     p.add_argument("--a", required=True)
     p.add_argument("--b", required=True)
@@ -433,7 +622,7 @@ def main() -> int:
         args.geri = args.geri[1:]
     return {"benzetim": komut_benzetim, "kos": komut_kos, "baslat": komut_baslat,
             "esitlik": komut_esitlik, "derle": komut_derle, "sayim": komut_sayim,
-            "dosya_fark": komut_dosya_fark}[args.komut](args)
+            "dosya_fark": komut_dosya_fark, "dogruluk": komut_dogruluk}[args.komut](args)
 
 
 if __name__ == "__main__":
