@@ -24,7 +24,7 @@
    "desc": "birleşik dosyada ilk yazış yerine yanlış yol (birimin ilk dosyası değil kökü)",
    "module": "karadul/reconstruction/c_project_builder.py",
    "test": "tests/test_ca_b_dizin.py::TestDizinYazimi::test_her_birim_tam_bir_kez_dosyasi_diskte_ve_basligi_tutuyor",
-   "find": "            kume_yollari[address] = placed[-1]",
+   "find": "            kume_yollari[address] = path",
    "replace": "            kume_yollari[address] = \"src/\" + key + \".c\"",
    "expect": "killed"
   },

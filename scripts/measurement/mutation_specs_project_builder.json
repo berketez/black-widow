@@ -158,8 +158,8 @@
    "desc": "Birleşik dosyanın ilk fonksiyonu deftere yazılmaz",
    "module": "karadul/reconstruction/c_project_builder.py",
    "test": "tests/test_c_project_builder_saglamlik.py::test_birlesik_dosya_fonksiyon_sinirindan_bolunur",
-   "find": "                tuple(part),",
-   "replace": "                tuple(part[1:]),"
+   "find": "                tuple(kept),",
+   "replace": "                tuple(kept[1:]),"
   },
   {
    "id": "pb_defter_harf_katlama",
@@ -310,8 +310,8 @@
    "desc": "Aynı adlı düğümlerde başlık dosyasındaki adres JSON sırasına kalır",
    "module": "karadul/reconstruction/c_project_builder.py",
    "test": "tests/test_c_project_builder_saglamlik.py::test_ayni_adli_dugumlerde_girdi_sirasindan_bagimsiz",
-   "find": "        for addr, node in sorted(nodes.items(), key=lambda item: item[0]):",
-   "replace": "        for addr, node in nodes.items():"
+   "find": "            func_subsystem[name] = subsys\n",
+   "replace": "            func_subsystem.setdefault(name, subsys)\n"
   }
  ]
 }

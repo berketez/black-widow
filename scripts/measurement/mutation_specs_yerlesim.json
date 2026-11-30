@@ -286,8 +286,8 @@
    "desc": "Adres yerleşiminde subsystem_map.md eski biçimde yazılır",
    "module": "karadul/reconstruction/c_project_builder.py",
    "test": "tests/test_yerlesim_adres.py::test_readme_ve_harita_yontemi_anlatir_iddia_etmez",
-   "find": "        if by_address:\n            smap = self._build_address_map(placement, nodes)",
-   "replace": "        if False:\n            smap = self._build_address_map(placement, nodes)"
+   "find": "        elif by_address:\n            smap = self._build_address_map(placement, nodes)",
+   "replace": "        elif False:\n            smap = self._build_address_map(placement, nodes)"
   },
   {
    "id": "yr_readme_eski_dizin_anlatimi",
