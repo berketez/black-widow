@@ -1,6 +1,6 @@
 # GK-E ön tasarımı — K2 (öykünme) neyi, hangi zeminde, hangi birimle ölçer
 
-**Tarih:** 2026-11-30 (ana oturum). **Durum:** TASLAK v1 — Onuncu Adam turundan önce. **Dayanak:** A-46 (Berke: öykünme beş koşulla serbest), A-43 Ç-2 / Ç-3, A-45, `KAYNAK_TARAMASI.md` B-2 / B-4, `GK-D.md` "GK-E için notlar", `K1_INCELEME.md`. **Kapsam:** `DURUM.md` "28 Kasım kapanışı"nın 1 numaralı işi (GK-E'den önce iki tasarım sorusu). Bu belgedeki hiçbir oran ölçülmedi; hepsi GK-E'nin ön kayıtlı ölçümüdür.
+**Tarih:** 2026-11-30 (ana oturum). **Durum:** v1 + Onuncu Adam turu (2026-11-30) → **A-47 ile bağlandı**; v1'in §1.3 eşik formülü ve §2.2–§3 kuralları aşağıdaki "§9 Onuncu Adam sonrası" bölümüyle DEĞİŞTİ (v1 metni kayıt için duruyor). **Dayanak:** A-46 (Berke: öykünme beş koşulla serbest), A-43 Ç-2 / Ç-3, A-45, `KAYNAK_TARAMASI.md` B-2 / B-4, `GK-D.md` "GK-E için notlar", `K1_INCELEME.md`. **Kapsam:** `DURUM.md` "28 Kasım kapanışı"nın 1 numaralı işi (GK-E'den önce iki tasarım sorusu). Bu belgedeki hiçbir oran ölçülmedi; hepsi GK-E'nin ön kayıtlı ölçümüdür.
 
 ## 0. Berke için (sade anlatım)
 
@@ -116,4 +116,48 @@ Olasılık hükmü (ana oturum): **bilinmiyor** — Ghidra'nın yorumlayıcısı
 
 ## 8. Karar durumu
 
-Onuncu Adam turundan sonra kesinleşir ve `KARARLAR.md`'ye A-47 olarak girer; GK-E'nin gönderim metni ondan sonra yazılır.
+A-47 (`KARARLAR.md`): K2 şimdilik damga yazmaz. Bağlayıcı metin §9'dur.
+
+## 9. Onuncu Adam sonrası (bağlayıcı; v1'in önüne geçer)
+
+Tur: Astra `xhigh`, iki çağrı, ikisi de bitti; ajan codex'in dışında üç senaryo ekledi (S4–S6) ve S6'yı Ghidra'nın tanım dosyasından doğruladı; ana oturum S6'yı ayrıca doğruladı (`ghidra_12.1.2_PUBLIC/Ghidra/Processors/AARCH64/data/languages/AARCH64neon.sinc`: `fmax` ve `fmaxnm` gövdeleri aynı; gerçek işlemcide NaN ve ±0'da ayrışırlar).
+
+### 9.1 Hüküm
+
+1. **K2 damga yazmaz.** Çıktıları: `fark_var` (karşı örnek girdiyle; kesin ret), `fark_yok` (kanıt satırı), `hükümsüz`. "Sınanmış" damgası, gözlem modelinden bağımsız bir zeminde ölçüm yapılana kadar kapalıdır (§9.4).
+2. v1'in iki katmanlı adlandırması (§1.2) durur; eşik formülü (§1.3) **yürürlükte değildir**: yeniden yazılacak (§9.3).
+3. v1 §2.3'teki "arayüz sınırı" savı yanlıştı: çağrılanın dönüş genişliği hatası çağıranın sınamasında görünmez (çağrı dönüşü iki tarafa aynı yapay değer olarak verilir). Arayüz, adayın bildiriminden alınamaz.
+
+### 9.2 Gözlem ve çağrı modelinde zorunlu değişiklikler
+
+| No | Değişiklik | Kapattığı senaryo |
+|---|---|---|
+| G-1 | Her çağrı olayında, çağrılanın **okuyabildiği** bellek de karşılaştırılır: argüman yazmaçlarının gösterdiği çerçeve nesnesinin içeriği, giden yığın argüman alanı, `x8`'in gösterdiği sonuç alanı. Çerçeve nesnesinin sınırı adayın derleme bilgisinden (hata ayıklama kaydı) alınır; alınamıyorsa `hükümsüz` | S1, S3 |
+| G-2 | Çağrı sonrası yenileme yalnız dışarı verilmiş **nesnenin** baytlarını yeniler; "çerçeve tepesine kadar" kuralı kalktı | S2 |
+| G-3 | Çağrılanın argüman yazmaçları ve işlevin dönüş genişliği **özgün ikiliden** çıkar: çağrılanın girişte tanımlamadan okuduğu yazmaçlar; çağıranların çağrıdan sonra `x0` / `x1` / `v0`'ı okuyup okumadığı. İçe aktarılan işlevde belgeli imza tablosu (GK-KT). Hiçbiri yoksa `x0`–`x7`, `v0`–`v7` ve tam `x0` / `x1` / `v0` karşılaştırılır | S3 |
+| G-4 | Korunan yazmaçlara `x29` ve `d8`–`d15` eklenir | — |
+| G-5 | **Tuzak gözlenebilir olaydır:** boş sayfa ve eşlenmemiş adres erişimi iz üstünde son olaydır; tembel bellek yalnız üretecin ayırdığı bölgelerde ve özgün görüntüde geçerlidir | S4 |
+| G-6 | Üreteç **örtüşen** işaretçi girdileri de üretir (iki işaretçi argümanı aynı ya da kesişen bölge) | S5 |
+| G-7 | **Güvenilir komut kümesi:** P-code anlamı gerçek işlemciyle sınanmamış komut ailesi (ilk sürümde: kayan nokta en büyük / en küçük ve yuvarlama ailesi, SIMD, atomik ve özel erişimli yükleme / saklama, bellek bariyeri, sistem komutları) iki taraftan birinde varsa `hükümsüz`. Küme ön kayıtta listelenir; genişletmek ayrı ölçüm ister | S6 |
+| G-8 | Kapsam kapısı koşullu seçim komutlarını (`csel`, `csinc`, `cset`, `ccmp`, `fcsel` …) dal sayar: iki sonuç da görülmeli. Karşılaştırmalarda eşitlik ve ±1 kapsamı, döngüde 0 / 1 / çok yineleme raporlanır | dalsız tuzaklar |
+
+### 9.3 İstatistik (eşik yeniden yazılırken uyulacaklar)
+
+Tek taraflı %95 (ön kayıtta yazılı); işlev boyu kovası başına ayrı eşik; R yalnız **tanıklı** ret (karşı örnek, değişmemiş kaynağın ikinci derlemesine karşı fark vermiyor); ispatı makinece doğrulanmamış "eşdeğer" gerekçesi kaçan sayılır; yabancı ve yapım gereği kümelerin her derecesinde en az 268 örnek (0 / n'nin tek taraflı üst sınırı ≤ 0,01 olsun diye); hem kaçırma oranı hem "kabul edilenler içinde yanlış payı" raporlanır. Taban oran uyarısı etikete yazılır: mutantlardaki oran ürün adaylarına taşınmaz (decompiler hataları ve model onarımları başka dağılımdır; onarım döngüsü K2'ye karşı seçer).
+
+### 9.4 Bağımsız zemin (Berke'nin kararı; A-47 c)
+
+| Aday | Ne verir | Engel |
+|---|---|---|
+| (i) Kendi derlediğimiz açık kaynak programların test takımını korumalı kabukta çalıştırmak (yalnız ölçüm) | Testin öldürdüğü mutant = öykünücüden ve gözlem modelinden bağımsız tanık; mutasyon sınamasının olağan yolu | A-23'e istisna |
+| (ii) Kaynak / ara gösterim düzeyinde ispat aracı (CBMC, alive2) | Belirsiz mutantların "eşdeğer mi" etiketini makinece verir | paket kurma izni; döngüler sınırlı açılır |
+| (iii) İkinci saf yorumlayıcıyla çapraz denetim | SLEIGH sadakatini sınar | A-46 Ghidra için yazıldı; yeni karar |
+
+### 9.5 GK-E'nin dilimleri
+
+| Dilim | İş | Durum |
+|---|---|---|
+| **GK-E1** | Öykünme motoru (yükleme, başvuru çözme, olay modeli, tuzak, bütçe), G-4 / G-5 / G-7 ve "tam yazmaç" gözlemi; küçük sınama (tree, 100 işlev: P(c), P(a), N1) + S1–S6 yapay çiftleri; A-46 sınamaları | gönderim `GKE1.md` |
+| GK-E2 | G-1 / G-2 (çerçeve nesnesi) ve G-3 (özgün ikiliden arayüz) | E1'in yanlış ret dökümünden sonra |
+| GK-E3 | Üreteç (G-6), kapsam kapısı (G-8), tanıklı zemin | E2'den sonra |
+| GK-E4 | Tam ölçüm ve yeniden yazılmış eşik | bağımsız zemin kararından sonra |
