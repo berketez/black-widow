@@ -229,6 +229,26 @@ _KAYITLAR: tuple[Kayit, ...] = (
     _k("_Exit", "void", ("int",), AILE_ISO_POSIX, _ISO + " §7.22.4.5: _Exit (dönmez)", _S, donmez=True),
     _k("longjmp", "void", ("jmp_buf", "int"), AILE_ISO_POSIX, _ISO + " §7.13.2.1: longjmp (dönmez)", _S,
        donmez=True),
+
+    # (d) BSD ekleri
+    _k("err", "void", ("int", "const char *"), AILE_BSD, _BSD_ERR + ": err (dönmez)", _S, degisken=True,
+       donmez=True),
+    _k("errx", "void", ("int", "const char *"), AILE_BSD, _BSD_ERR + ": errx (dönmez)", _S, degisken=True,
+       donmez=True),
+    _k("verr", "void", ("int", "const char *", "va_list"), AILE_BSD, _BSD_ERR + ": verr (dönmez)", _S,
+       donmez=True),
+    _k("verrx", "void", ("int", "const char *", "va_list"), AILE_BSD, _BSD_ERR + ": verrx (dönmez)", _S,
+       donmez=True),
+    _k("warn", "void", ("const char *",), AILE_BSD, _BSD_ERR + ": warn", _S, degisken=True),
+    _k("warnx", "void", ("const char *",), AILE_BSD, _BSD_ERR + ": warnx", _S, degisken=True),
+    _k("vwarn", "void", ("const char *", "va_list"), AILE_BSD, _BSD_ERR + ": vwarn", _S),
+    _k("vwarnx", "void", ("const char *", "va_list"), AILE_BSD, _BSD_ERR + ": vwarnx", _S),
+    _k("strlcpy", "size_t", ("char *", "const char *", "size_t"), AILE_BSD,
+       "BSD libc kılavuzu strlcpy(3) (OpenBSD 2.4); POSIX.1-2024", _S),
+    _k("strlcat", "size_t", ("char *", "const char *", "size_t"), AILE_BSD,
+       "BSD libc kılavuzu strlcat(3) (OpenBSD 2.4); POSIX.1-2024", _S),
+    _k("strtonum", "long long", ("const char *", "long long", "long long", "const char **"), AILE_BSD,
+       "BSD libc kılavuzu strtonum(3) (OpenBSD 3.6)", _S),
 )
 
 #: C adı → kayıt (salt okunur).
