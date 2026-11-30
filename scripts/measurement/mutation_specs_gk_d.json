@@ -522,6 +522,33 @@
       "find": "            if adres & ~0xFFF != s:",
       "replace": "            if False:",
       "expect": "killed"
+    },
+    {
+      "id": "gkd3_i8_ek",
+      "desc": "İ-8: ELF GLOB_DAT / JUMP_SLOT eki atılır, ekli yuva adlandırılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Yuva::test_elf_ekli_yuva_adlandirilmaz",
+      "find": "            if ek != 0:\n                continue                             # ekli yuva",
+      "replace": "            if False:\n                continue  # ekli yuva",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i8_br",
+      "desc": "İ-8: saplama taraması br'den sonra da sürer",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Yuva::test_saplama_taramasi",
+      "find": "            if (w & 0xFE000000) == 0xD6000000:       # koşulsuz dal (yazmaç): saplama bitti",
+      "replace": "            if False:  # koşulsuz dal (yazmaç): saplama bitti",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i8_taban",
+      "desc": "İ-8: saplamadaki ldr'nin tabanı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Yuva::test_saplama_taramasi",
+      "find": "                if (w >> 5) & 0x1F != sayfa_yazmaci:",
+      "replace": "                if False:",
+      "expect": "killed"
     }
   ]
 }

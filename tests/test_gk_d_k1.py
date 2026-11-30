@@ -1059,3 +1059,37 @@ class TestGKD3SayfaCifti:
         ikili, ozgun = self._ikili([0xF0000008, 0xF9400100 | (0x300 << 10), RET])
         h = kk.bayt_es_bagli(goruntu([ADRP_X8, 0xF9400100, RET], basv), ozgun, kk.BagliCozucu(ikili))
         assert h.hukum == kk.HUKUMSUZ and h.neden.startswith("sayfa çifti tutarsız")
+
+
+class TestGKD3Yuva:
+    """İ-8: ELF GLOB_DAT / JUMP_SLOT eki sıfır değilse yuva adlandırılmaz; saplama taraması ilk br'de durur."""
+
+    def test_elf_ekli_yuva_adlandirilmaz(self):
+        dizgi = b"\0puts\0exit\0".ljust(16, b"\0")
+        simgeler = bytes(24) + struct.pack("<IBBHQQ", 1, 0x12, 0, 0, 0, 0) + struct.pack("<IBBHQQ", 6, 0x12, 0, 0, 0, 0)
+        rela = (struct.pack("<QQq", 0x1000, (1 << 32) | 1026, 0) + struct.pack("<QQq", 0x1008, (2 << 32) | 1025, 8)
+                + struct.pack("<QQq", 0x1010, (2 << 32) | 1025, 0))
+        n = _sahte_nesne([], bicim="elf")
+        n.veri = dizgi + simgeler + rela
+        basliklar = [(0, 3, 2, 0, 0, 16, 0, 0, 1, 0), (0, 11, 2, 0, 16, 72, 0, 1, 8, 24),
+                     (0, 4, 2, 0, 88, 72, 1, 0, 8, 24)]
+        n._elf_yuvalar(basliklar, basliklar[2])
+        assert n.yuva_adlari == {0x1000: "puts", 0x1010: "exit"}
+
+    @staticmethod
+    def _cozucu(sozcukler):
+        saplama = b"".join(struct.pack("<I", w) for w in sozcukler)
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__stubs", 0x100002000, len(saplama), "saplama", False, saplama),
+                              kk.Bolum("__DATA_CONST,__got", 0x100008000, 0x10, "isaretci", False, bytes(0x10))],
+                             yuvalar={0x100008008: "_puts"})
+        return kk.BagliCozucu(ikili)
+
+    def test_saplama_taramasi(self):
+        adrp_x16 = 0xD0000030                               # adrp x16, 0x100008000
+        ldr_x16_x16 = 0xF9400610                            # ldr x16, [x16, #0x8]
+        br_x16 = 0xD61F0200
+        assert self._cozucu([adrp_x16, ldr_x16_x16, br_x16]).yuva_adi(0x100002000) == "_puts"
+        # ldr'nin tabanı adrp'nin yazmacı değil (x17)
+        assert self._cozucu([adrp_x16, 0xF9400630, br_x16]).yuva_adi(0x100002000) is None
+        # br'den sonra gelen ldr saplamanın parçası değil
+        assert self._cozucu([adrp_x16, br_x16, ldr_x16_x16]).yuva_adi(0x100002000) is None

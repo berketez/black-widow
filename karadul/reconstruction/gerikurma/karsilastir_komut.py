@@ -398,9 +398,11 @@ class Nesne:
             return
         dizgi = basliklar[sim[6]][4]
         for j in range(b[5] // 24):
-            r_ofset, bilgi, _ = struct.unpack_from("<QQq", v, b[4] + 24 * j)
+            r_ofset, bilgi, ek = struct.unpack_from("<QQq", v, b[4] + 24 * j)
             if bilgi & 0xFFFFFFFF not in (1025, 1026):
                 continue
+            if ek != 0:
+                continue                             # ekli yuva simgenin kendisini göstermez: adlandırılmaz (İ-8)
             ad, = struct.unpack_from("<I", v, sim[4] + 24 * (bilgi >> 32))
             self.yuva_adlari[r_ofset] = _metin(v, dizgi + ad)
 
@@ -1068,19 +1070,25 @@ class BagliCozucu:
         bi = self.ozgun.bolum_bul(adres)
         if bi < 0 or self.ozgun.bolumler[bi].tur != "saplama":
             return None
-        # saplamayı çöz: adrp x16 + ldr x17 / x16, [x16, #ofset] → yuva
-        sayfa = None
+        # saplamayı çöz: adrp x16 + ldr x17 / x16, [x16, #ofset] → yuva. Tarama ilk dalda
+        # (br / blr / ret ailesi) durur; ldr'nin tabanı adrp'nin hedef yazmacı olmalı (İ-8).
+        sayfa = sayfa_yazmaci = None
         for k in range(4):
             ham = self.ozgun.bayt_oku(adres + 4 * k, 4)
             if ham is None:
                 return None
             w = int.from_bytes(ham, "little")
+            if (w & 0xFE000000) == 0xD6000000:       # koşulsuz dal (yazmaç): saplama bitti
+                return None
             if (w & 0x9F000000) == 0x90000000:
                 imm = ((w >> 5) & 0x7FFFF) << 2 | (w >> 29) & 3
                 if imm & 0x100000:
                     imm -= 0x200000
                 sayfa = ((adres + 4 * k) & ~0xFFF) + (imm << 12)
+                sayfa_yazmaci = w & 0x1F
             elif sayfa is not None and (w & 0xFFC00000) == 0xF9400000:
+                if (w >> 5) & 0x1F != sayfa_yazmaci:
+                    return None
                 return self.ozgun.yuva_adlari.get(sayfa + ((w >> 10) & 0xFFF) * 8)
         return None
 
