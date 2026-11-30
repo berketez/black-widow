@@ -31,4 +31,20 @@
 - **T = taban: 296 / 296 işlevin C gövdesi S8 tabanının ham decompile dökümüyle (`ANA/s8_taban_534e252b/debian/coreutils/cat/ws/…/static/ghidra_output/decompiled/*.c`, başlık ve çözümleme dökümü atılarak) bayt bayt aynı;** yalnız tabanda 0, yalnız T'de 0, decompile hatası 0 (`ozet/taban_esitlik_cat.json`). Seri decompile ile ürünün paralel decompile'ı aynı gövdeyi veriyor.
 - Kendi derlediğimiz tree hazırlandı (`GKAS0/tree_derleme/`: kaynak kopyası, `-O2 -g` nesneleri, `tree_simgeli`, `tree_simgesiz` (`/usr/bin/strip -o`), `tree_simgeli.dSYM`; çalıştırma izni kaldırıldı; hiçbiri çalıştırılmadı; derleme uyarısı 0).
 
+### Kalem 2 — ön kayıt (11:15; commit `3556b384`, ölçümden önce)
+
+`GK-AS0_on_kayit.md`: kollar, ölçüm zinciri, hüküm 5'in iki düzeyi, H1–H8 TAHMİN aralıkları. İ1'in `cat` ham verisi T ile aynı Ghidra oturumunda üretilmişti; ön kayıttan önce yalnız sayaçlarına bakıldı (ön kayıtta yazılı).
+
+### Kalem 3–4 — Ghidra koşuları (11:14–11:16, kuyruk `GKAS0`, sırayla, hepsi çıkış 0)
+
+`cat:I2`, `tree:T_I1`, `tree:I2`, `tree_kendi:T_I1`, `tree_kendi:I2`. T = taban `debian/tree`'de de: **250 / 250 gövde aynı** (`ozet/taban_esitlik_tum.json`). İ2'de "Decompiler Parameter ID" seçeneği programda var, önce kapalı, sonra açık; çözümleyici koştu (cat 3,25 sn, tree 3,69 sn; `analyzer_times`).
+
+### Kalem 3–4 — clang zinciri ve işlev farkları (11:16–11:20)
+
+İlk `olc` koşusu geçersizdi: betik GK-0 önsözünü `olcum/gk0_onsoz.h`'ye yazmış, `koku_olc` ise `olcum/<kol>/gk0_onsoz.h`'yi arıyordu: her dosyada tek hata "file not found" (`olcum_hatali_onsoz_yolu/`'na taşındı, silinmedi). Düzeltildi; betik artık önişlemci "dosya yok" hatasında durur. Yeniden koşu iki kez aynı sayıları verdi (önsöz küme özetleri aynı).
+
+Ek sayaçlar ölçümden sonra eklendi (ön kayıtta yoktu, tanımları değiştirmez): önsözde yazılmayan çağrı çifti nedenleri, `eksik_bildirim_islev` taşıyan dosya, T'ye göre geriye giden / yeni geçen dosyalar (`dosya_fark`).
+
+(sonuç tablosu "Sonuç" bölümünde)
+
 (sonraki kalemler aşağıya eklenir)
