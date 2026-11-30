@@ -1,0 +1,15 @@
+# GK-D3 — K1 karşılaştırıcısının sertleştirilmesi (ilerleme)
+
+Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKD3.md`. Taban main `0616c7da` (dal `worktree-agent-a895b685f8aa9eb01`). Ön kayıt: `GK-D3_on_kayit.md`. Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/GKD3/` (+ A kümesi çıktısı `GKD/gkd3_aday/`).
+
+## Durum
+
+| Adım | Durum |
+|---|---|
+| 0. Sekiz durum kırmızı test + ön kayıt | bitti (10:40; 8 / 8 bugünkü kodla `geçti`) |
+| 1–9. Kalemler | sürüyor |
+| Küçük sınama | — |
+| Dondurulmuş kümeler (H2) | — |
+| A kümesi (H3) | — |
+| Mutasyon (H4) | — |
+| Tam takım (H5) | — |

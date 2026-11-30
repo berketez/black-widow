@@ -690,3 +690,84 @@ int f(int a) {
         ia, ib, ic = (cift_kumesi.parmak_izi(Path(n.yol)) for n in (a, b, c))
         assert ia == ib and set(ia) == set(a.islevler(coz=False))
         assert ia["_dizgili"] != ic["_dizgili"] and ia["_yaprak"] == ic["_yaprak"]
+
+
+# ---------------------------------------------------------------- GK-D3: bağımsız incelemenin sekiz durumu
+# K1_INCELEME.md "Yeniden üretme kaynakları": davranışı farklı iki işlev; GK-D3'ten önce sekizi de ``geçti`` alıyordu.
+# Yalnız ``clang -c`` ve ``-dynamiclib`` bağlama; hiçbir çıktı çalıştırılmaz.
+INCELEME_ORTAK = ("-O2", "-std=c11", "-fwrapv", "-fno-strict-aliasing", "-fno-delete-null-pointer-checks")
+INCELEME_ELF = ("--target=aarch64-unknown-linux-gnu", "-ffreestanding", "-mbranch-protection=standard")
+INCELEME_MACHO = ("--target=arm64-apple-macos",)
+INCELEME_KAYNAK = {
+    "a": "static const int tab[4] = {1, 2, 3, 4};\nconst int *f(void) { return &tab[2]; }\n"
+         "const char *s(void) { return \"abcdef\" + 2; }\n",
+    "b": "static const int tab[4] = {9, 9, 3, 4};\nconst int *f(void) { return &tab[2]; }\n"
+         "const char *s(void) { return \"XYcdef\" + 2; }\n",
+    "wa": "typedef unsigned short char16;\nconst int *w(void) { return (const int *)L\"AB\"; }\n"
+          "const char16 *u(void) { return (const char16 *)u\"AB\"; }\n",
+    "wb": "typedef unsigned short char16;\nconst int *w(void) { return (const int *)L\"AC\"; }\n"
+          "const char16 *u(void) { return (const char16 *)u\"AC\"; }\n",
+    "ea": "_Noreturn void exit(int);\nint tolower(int);\nvoid g(void) { exit(3); }\n"
+          "int t(int c) { return tolower(c); }\n",
+    "eb": "_Noreturn void _exit(int);\nint _tolower(int);\nvoid g(void) { _exit(3); }\n"
+          "int t(int c) { return _tolower(c); }\n",
+}
+INCELEME_DURUMLARI = ("İ-1 nesne/macho _f", "İ-1 nesne/macho _s", "İ-1 nesne/elf s", "İ-2 nesne/elf w",
+                      "İ-2 nesne/elf u", "İ-1 bağlı/macho _s", "İ-3 bağlı/macho _g", "İ-3 bağlı/macho _t")
+
+
+def _inceleme_derle(dizin: Path, ad: str, bayraklar, cikti: str, bagla=False) -> Path:
+    c = dizin / f"{ad}.c"
+    c.write_text(INCELEME_KAYNAK[ad])
+    o = dizin / cikti
+    komut = [str(CLANG), *bayraklar, *INCELEME_ORTAK, "-o", str(o), str(c)]
+    komut.insert(1, "-dynamiclib" if bagla else "-c")
+    subprocess.run(komut, check=True, stdin=subprocess.DEVNULL, capture_output=True, cwd=str(dizin))
+    return o
+
+
+def _bagli_islev(ikili: kk.Nesne, aday: kk.IslevGoruntusu, ad: str):
+    adres = next(s.adres for s in ikili.simgeler if s.ad == ad and s.bolum >= 0)
+    return ikili.bagli_goruntu(adres, len(aday.baytlar))
+
+
+@pytest.fixture(scope="module")
+def inceleme(tmp_path_factory):
+    """Sekiz durumun hükmü: ad → Hukum (bugünkü karşılaştırıcıyla)."""
+    if not CLANG.is_file():
+        pytest.skip("clang yok")
+    d = tmp_path_factory.mktemp("k1_inceleme")
+    sonuc = {}
+    try:
+        am = kk.Nesne.oku(_inceleme_derle(d, "a", INCELEME_MACHO, "a-macho.o"))
+        bm = kk.Nesne.oku(_inceleme_derle(d, "b", INCELEME_MACHO, "b-macho.o"))
+        ae = kk.Nesne.oku(_inceleme_derle(d, "a", INCELEME_ELF, "a-elf.o"))
+        be = kk.Nesne.oku(_inceleme_derle(d, "b", INCELEME_ELF, "b-elf.o"))
+        wa = kk.Nesne.oku(_inceleme_derle(d, "wa", INCELEME_ELF, "wa-elf.o"))
+        wb = kk.Nesne.oku(_inceleme_derle(d, "wb", INCELEME_ELF, "wb-elf.o"))
+        oa = kk.Nesne.oku(_inceleme_derle(d, "a", INCELEME_MACHO, "ozgun_a.dylib", bagla=True))
+        oe = kk.Nesne.oku(_inceleme_derle(d, "ea", INCELEME_MACHO, "ozgun_e.dylib", bagla=True))
+        eb = kk.Nesne.oku(_inceleme_derle(d, "eb", INCELEME_MACHO, "eb-macho.o"))
+    except subprocess.CalledProcessError as e:
+        pytest.skip(f"derleme / bağlama olmadı: {e.stderr[-200:]!r}")
+    sonuc["İ-1 nesne/macho _f"] = kk.bayt_es(am.islev("_f"), bm.islev("_f"))
+    sonuc["İ-1 nesne/macho _s"] = kk.bayt_es(am.islev("_s"), bm.islev("_s"))
+    sonuc["İ-1 nesne/elf s"] = kk.bayt_es(ae.islev("s"), be.islev("s"))
+    sonuc["İ-2 nesne/elf w"] = kk.bayt_es(wa.islev("w"), wb.islev("w"))
+    sonuc["İ-2 nesne/elf u"] = kk.bayt_es(wa.islev("u"), wb.islev("u"))
+    for ikili, aday, ad in ((oa, bm, "_s"), (oe, eb, "_g"), (oe, eb, "_t")):
+        cozucu = kk.BagliCozucu(ikili, {}, simge_oneki="_")
+        ag = aday.islev(ad)
+        anahtar = next(k for k in INCELEME_DURUMLARI if k.endswith(f"bağlı/macho {ad}"))
+        sonuc[anahtar] = kk.bayt_es_bagli(ag, _bagli_islev(ikili, ag, ad), cozucu)
+    return sonuc
+
+
+class TestK1Inceleme:
+    """H1: bağımsız incelemenin sekiz durumunun hiçbiri ``geçti`` almaz (her biri kendi kalemiyle ``geçmedi``)."""
+
+    @pytest.mark.parametrize("durum", INCELEME_DURUMLARI)
+    def test_durum_gecmez(self, inceleme, durum):
+        h = inceleme[durum]
+        assert not h.gecti, (durum, h)
+        assert h.hukum == kk.GECMEDI, (durum, h)
