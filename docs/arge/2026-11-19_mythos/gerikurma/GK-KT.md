@@ -41,4 +41,60 @@
 ### Kalem 7 (önce koşuldu; Ghidra'sız, clang'sız) — çapraz denetimler
 
 - **Hüküm 4 (Ghidra ile çapraz), H5: TUTTU — açıklanamayan uyuşmazlık 0.** S8 + Ollama dökümlerinde 74 tablo adının 23'ünün Ghidra'ca bilinen imzası var (Ghidra'nın tip arşivi `_chk`, `__isoc*`, `err` ailesi, gettext, `__stack_chk_fail`, `__libc_start_main`, `__cxa_*` için imza bilmiyor); 23 / 23 adda parametre sayısı ve dönüş `void` mi tablo ile aynı, uyuşmayan kayıt 0 (`ozet/capraz_ghidra.json`). Değişken argüman bu 23 adın hiçbirinde söz konusu değil (hepsi sabit parametreli; dökümde değişken argüman alanı yok, karşılaştırma projedeki taslak tanımının `...`'sından yapılır). Ek (hükmün dışında, bilgi): 119'luk setin statik dökümlerinde 25 ad, uyuşmaz 0 (`ozet/capraz_ghidra_119.json`).
-- **Hüküm 5 (çağrı noktası; S8, taslak birimlerindeki kendine çağrı hariç):** değişken argümanlı olmayan kayıtlar + değişken argümanlılarda "sabit parametreden az" sayımı: 7 885 çağrının 1 254'ü uyuşmuyor (`ozet/cagri_noktasi.json`, `ozet/cagri_ayrisim.json`). **1 220'si `__stack_chk_fail`** (1 379 çağrının %88,5'i; hepsi fazla argüman). Örnek: `__stack_chk_fail(uVar1,&__stack_chk_guard,0,local_18 - ___stack_chk_guard)`. Hüküm: **decompile hatası**, kayıt doğru (LSB `void (void)`, SDK yok ama tek kaynak değil: 159 mac çağrısı `___stack_chk_fail()` biçiminde 0 argümanlı): Ghidra imzayı bilmediği için kanarya karşılaştırmasının yazmaçlarını argüman sanıyor. Kalan 34 uyuşmazlık: `strlcat` 6 / 133 fazla (yine kanarya yazmaçları: `strlcat(…,0x2000,len,&__stack_chk_guard,0)`), `__libc_start_main` 7 / 8 eksik (Ghidra `stack_end` argümanını kaybediyor: 6 argüman), `reallocarray` 4 / 4, `__vasprintf_chk` 3 / 6, `__vfprintf_chk` 2 / 5, `__vsnprintf_chk` 2 / 5, `dlclose` 3 / 6, `getpwuid` 2 / 19, `warnx` 2 / 2 (0 argüman), `aligned_alloc` 1 / 1, `getgrgid` 1 / 2, `__explicit_bzero_chk` 1 / 3. Hepsi aynı örüntü (imza bilinmeyince argüman sayısı yazmaç canlılığından tahmin ediliyor: sıfır, eksik ya da fazla); kayıtların belgedeki sayısıyla çelişen bir kanıt değil. S8'de çağrı noktası olan 65 adın 52'sinde uyuşmayan çağrı 0; örnekler: `__fprintf_chk` 2 083 çağrı, `__errno_location` / `__error`, `exit`, `abort`, `_exit`, `regcomp` / `regexec` / `regfree`, `setlocale`, `nl_langinfo`, `fnmatch`, `strtonum`, `clock_gettime`, `dcgettext` …
+- **Hüküm 5 (çağrı noktası; S8, taslak birimlerindeki kendine çağrı hariç):** değişken argümanlı olmayan kayıtlar + değişken argümanlılarda "sabit parametreden az" sayımı: 7 885 çağrının 1 254'ü uyuşmuyor (`ozet/cagri_noktasi.json`, `ozet/cagri_ayrisim.json`). **1 220'si `__stack_chk_fail`** (1 379 çağrının %88,5'i; hepsi fazla argüman). Örnek: `__stack_chk_fail(uVar1,&__stack_chk_guard,0,local_18 - ___stack_chk_guard)`. Hüküm: **decompile hatası**, kayıt doğru (LSB `void (void)`; ayrıca mac/tmux'taki 159 çağrı `___stack_chk_fail()` biçiminde 0 argümanlı): Ghidra imzayı bilmediği için kanarya karşılaştırmasının yazmaçlarını argüman sanıyor. Kalan 34 uyuşmazlık: `strlcat` 6 / 133 fazla (yine kanarya yazmaçları: `strlcat(…,0x2000,len,&__stack_chk_guard,0)`), `__libc_start_main` 7 / 8 eksik (Ghidra 6 argüman yazıyor; düşen büyük olasılıkla `stack_end` — yorum, doğrulanmadı), `reallocarray` 4 / 4, `__vasprintf_chk` 3 / 6, `__vfprintf_chk` 2 / 5, `__vsnprintf_chk` 2 / 5, `dlclose` 3 / 6, `getpwuid` 2 / 19, `warnx` 2 / 2 (0 argüman), `aligned_alloc` 1 / 1, `getgrgid` 1 / 2, `__explicit_bzero_chk` 1 / 3. Hepsi aynı örüntü (imza bilinmeyince argüman sayısı yazmaç canlılığından tahmin ediliyor: sıfır, eksik ya da fazla); kayıtların belgedeki sayısıyla çelişen bir kanıt değil. S8'de çağrı noktası olan 65 adın 52'sinde uyuşmayan çağrı 0 (taslak birimlerindeki kendine çağrılar — `void f(void) { f(); }`, 0 argüman — ayrı sayıldı, ölçüme girmedi); örnekler: `__fprintf_chk` 2 083 çağrı, `__errno_location` / `__error`, `exit`, `abort`, `_exit`, `regcomp` / `regexec` / `regfree`, `setlocale`, `nl_langinfo`, `fnmatch`, `strtonum`, `clock_gettime`, `dcgettext` …
+
+### Kalem 6 — S8 + Ollama, K3 (10:55:09–11:01:12; `GKKT/kos_k3.sh`)
+
+- Süre (yük altında; süre hükmü yok): S8'in 8 çıktısı 10:55:09–10:56:08; Ollama 279,2 sn (önsöz üretimi hariç). `uptime` 10:56 yük 6,15 / 7,19 / 6,57; 11:01 6,71 / 7,71 / 7,04. Künye: her `ozet_K3_*.json`'da (`imza_tablosu_sha256` dahil); Git HEAD `9d25aee8`.
+- Kıyas: `GKKT/ozet/gkc2_kiyas_gkkt.{md,json}` (K0 / K1 / K2 kalem 1'in koşusu, K3 bu kalem; aynı kök `GKKT/yeniden/`).
+
+| Çıktı | `imza_bilinmiyor` çağrı K2 → K3 | `tip_eksik` çağrı K2 → K3 | geçen K2 → K3 | yeni geçenin E1-iii'si | hata K2 → K3 | önsözde hata | K2'de geçip K3'te düşen |
+|---|---|---|---|---|---|---|---|
+| debian/cat | 81 → **23** | 0 → 4 | 41 → **41** | — | 509 → 543 | 4 → 4 | 0 |
+| debian/sort | 155 → **24** | 7 → 11 | 93 → **93** | — | 2 016 → 2 065 | 6 → 6 | 0 |
+| debian/tree | 119 → **7** | 4 → 4 | 19 → **38** | 19 / 19 | 1 242 → 1 110 | 4 → 4 | 0 |
+| debian/htop | 394 → **168** | 5 → 11 | 142 → **143** | 1 / 1 | 4 144 → 4 038 | 10 → 10 | 0 |
+| debian/sqlite3 | 1 355 → **1 222** | 2 → 6 | 80 → **80** | — | 4 437 → 4 350 | 6 → 6 | 0 |
+| debian/zstd | 755 → **97** | 14 → 14 | 350 → **396** | 46 / 46 | 12 092 → 10 403 | 42 → 42 | 0 |
+| debian/tmux | 1 036 → **435** | 8 → 17 | 418 → **418** | — | 13 005 → 12 488 | 10 → 10 | 0 |
+| mac/tmux | 871 → **526** | 0 → 25 | 562 → **576** | 12 / 14 | 12 925 → 12 612 | 22 → 22 | 0 |
+| **S8 toplam** | **4 766 → 2 502 (−%47,5)** | 40 → 92 | **1 705 → 1 785** (%23,9 → %25,0) | 78 / 80 | 50 370 → 47 609 | 104 → 104 | 0 |
+| mac/Ollama | 1 678 → **1 472** (−%12,3) | 0 → 2 | **1 106 → 1 109** (%8,4 → %8,4) | 2 / 3 | 397 886 → 397 689 | 26 893 → 26 893 | 0 |
+
+**Uyarı (bu ölçümün en önemli bulgusu):** S8'de K3'te yeni geçen 80 dosyanın **78'i** tipi bilinmeyen veri simgesini değer olarak kullanıyor (GK-C'nin E1-iii sınıfı; `GKKT/kesif/yeni_gecen.json`). Debian'daki 66'sının hepsinde yeni yazılan bildirim `__fprintf_chk` ve ilk argümanı tipi bilinmeyen bir veri simgesi (`_stderr` 51 dosyada; tree'de 15 dosyada programın `FILE *` tutan bir `DAT_…` genel değişkeni — `__fprintf_chk(DAT_…, …)` 124 çağrı). Bu simgeler önsözde `extern undefined1 AD[];` diye yazılıyor; çağrıda dizi işaretçiye bozunuyor ve `FILE *` parametresine yalnız uyarıyla geçiyor. Yani derleme **değişkenin değerini değil adresini** geçiriyor: kod derleniyor ama anlamı yanlış. mac/tmux'un 9'u ve Ollama'nın 2'si yığın kanaryası (`PTR____stack_chk_guard_…` değer olarak; hüküm 11'in deyimi). E1-iii düşülünce geçen dosya S8 1 640 → **1 642**, Ollama 1 039 → **1 040**. Tablonun bildirimleri doğru (H4, H5); yeni geçişlerin anlamını bozan veri simgesi biçimidir (GK-C kalem 4; ÖL-3 önerisi).
+
+- **Tablodan yazılan çağrı çifti, aile başına (S8; toplam 2 212):** çalışma zamanı 1 384 (`__stack_chk_fail` 1 349, `__libc_start_main` 15, `__cxa_finalize` 14 …), glibc `_chk` 570 (`__fprintf_chk` 454 …), glibc `__isoc*` 79, ISO C / POSIX 62, BSD 74 (`strtonum` 32, `strlcat` 21 …), gettext 43. Ollama 204: çalışma zamanı 172, `_chk` 16, ISO C / POSIX 16.
+- **Tablo yüzünden `tip_eksik` (çağrı çifti; S8 52, Ollama 2):** `va_list` 23 (`__vfprintf_chk`, `__vsnprintf_chk`, `__vasprintf_chk`; Debian `types.h`'lerinde `va_list` yok), `regex_t` 18 / `regmatch_t` 6 (mac/tmux), `char32_t` 4, `clockid_t` 3 (+ Ollama 2), `nl_item` 2, `nfds_t` 2. Tip uydurulmadı.
+- **Tamamlanmamış etiket bildirimi (`struct X;`):** S8'de 15 bildirim (birim × ad; hepsi mac/tmux: `struct passwd` 11, `struct group` 4); Ollama 0.
+- **Toplam bildirim (birim × ad, K3):** S8 `imza_tablosu` 2 310, Ollama 205 (çağrılmayıp yalnız anılanlar dahil).
+
+#### H3 — tablo bildirimlerinin doğurduğu hata sınıfları (K3 − K2; `ozet/h3_siniflar.json`)
+
+| | S8 | Ollama |
+|---|---|---|
+| taslak dışı birimler: `eksik_bildirim_islev` | −3 714 | −255 |
+| taslak dışı birimler: `cagri_tip` (çağrı noktası ↔ belgeli imza: argüman sayısı / tipi) | +492 | +45 |
+| taslak dışı birimler: `deger_tip_uyusmazligi` (dönüş değeri: ör. `char *` → `undefined8` atama) | +167 | +3 |
+| **taslağın kendi tanımıyla çelişki** (taslak birimleri: `tip_celiskisi_bildirim`, clang "conflicting types": tablo bildirimi ↔ taslağın `void f(void)` tanımı) | **+234** | **+12** |
+| taslak birimleri: `cagri_tip` (taslağın kendine `f()` çağrısı ↔ parametreli bildirim) | +137 | 0 |
+| taslak birimleri: `yeniden_tanim` | −77 | −1 |
+| önsözde doğan hata (tablo bildiriminin kendisi) | 0 | 0 |
+| toplam (hata K) | −2 761 | −197 |
+
+`cagri_tip`'in 1 220 `__stack_chk_fail` uyuşmazlığına göre küçük kalmasının nedeni: o çağrıların 4. argümanı (`local_x - ___stack_chk_guard`) zaten geçersiz ifade; clang geçersiz argümanlı çağrıda sayı denetimini atlıyor (debian/sort `FUN_0010dc88.c` 120. satırda görüldü).
+
+#### Tablo dışı kalan çağrı çiftleri (K3; `ozet/tablo_disi.json`; ad dökümü depoya girmez)
+
+| Sınıf | S8 | Ollama |
+|---|---|---|
+| kitaplık (sqlite3, libevent, ncurses, readline, zlib, lzma, LZ4, systemd, utf8proc, jemalloc …; Ollama'da ObjC / dispatch / Block / Authorization) | 2 304 | 348 |
+| emin değil (`__gmon_start__`, `_ITM_*TMCloneTable`, `__fdelt_chk`, Darwin `…_DARWIN_EXTSN` simge türevleri, `__chkstk_darwin`) | 44 | 0 |
+| kapsam dışı libc / OS eki (`getopt_long`, `bindtextdomain` / `textdomain` / `dcngettext`, `__freading` / `__fpending` / `__fpurge`, `backtrace*`, `closefrom`, `copy_file_range`, `getrandom`, `fcntl64`, `flock`, `forkpty`, `malloc_trim`, `__b64_*`) | 61 | 5 |
+| SDK'da bildirilen ISO C / POSIX / Darwin libc işlevi ama S8 yoklama listesinde yok (kapsam (c) yalnız yoklama listesi) | 0 | **962** (`memcpy` 251, `strlen` 176, `bzero` 119, `memcmp`, `memmove`, `strcmp`, `fprintf`, `malloc` / `free`, `pthread_*`, soket / dosya çağrıları …) |
+| Ghidra adı ya da programın kendi işlevi (`thunk_FUN_*`, `_INIT_0`, `main`, `entry`, htop iç adları, Go `runtime_*`) | 93 | 112 |
+| sınıflanmadı (C++ çalışma zamanı `__cxa_*` / `_Unwind_Resume`, Darwin `malloc_zone_*` / `statfs` / `proc_pidinfo`, cgo adları) | 0 | 45 |
+| **toplam** | **2 502** | **1 472** |
+
+#### Belirlenimcilik
+
+`urun_onsoz_olc.py belirlenimci` (tip kümesi ve K1 / K2 / K3 önsöz kümeleri iki ayrı üretimde; 11:03–11:06, clang'sız): **9 / 9 eşit** (`GKKT/belirlenimcilik/belirlenimcilik_tum.json`).
