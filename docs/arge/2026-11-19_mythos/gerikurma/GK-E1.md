@@ -175,4 +175,61 @@ Betiğin sınıflaması kaba: "satır içine alma (birim içi işlev)" sınıfı
 | H4 | P(a) yanlış ret %50–%90; `fark_var` %10–%40 | %21,2; `fark_var` %17,3 | yanlış ret **tutmadı** (beklenenden az; −O0 ↔ −O1'de %61,2, öbür düzey çiftlerinde %7,3); `fark_var` **tuttu** |
 | H5 | P(b) yanlış ret %70–%95 | %78,7 | **tuttu** |
 | H6 | N1 `fark_var` %20–%50 (hücre); `fark_var` + arayüz %40–%75; `fark_yok` %10–%40 | %40,6 (bütün hücreler) / %49,7 (`hükümsüz` olmayan); %65,3; %34,7 | **tuttu** (üçü de) |
-| H7 | iki koşu birebir | 10 işlevde iki koşu birebir (`3fc67daf…`); 100 işlevde ikinci koşu aşağıda | 10 işlevde **tuttu** |
+| H7 | iki koşu birebir | 10 işlevde iki koşu birebir (`3fc67daf…`); 100 işlevde iki koşu birebir (`67822899fcd7d47d…`) | **tuttu** |
+
+## GK-E2 / GK-E3 için notlar (ölçümden; öneri, karar değil)
+
+1. **En büyük `hükümsüz` nedeni ayrılmış parça (115 / 209 çift, 10 işlev).** K1 parçaları işlevle birlikte karşılaştırıyor (`IslevGoruntusu.parcalar`); yerleştirici de parçaları aynı birime (işlev + `.cold` / `OUTLINED_FUNCTION` gövdeleri, birim içi dal) yükleyebilir. Ucuz ve büyük kazanç; birim tanımı değiştiği için ayrı ön kayıt ister.
+2. **Yanlış retin çoğu −O0 ↔ −O1'den** (%61,2 ↔ öbür düzey çiftlerinde %7,3): derleyicinin kitaplık çağrısı dönüştürmesi (`fprintf → fwrite / fputc / puts`), `_FORTIFY_SOURCE` (`___strcpy_chk ↔ strcpy`), satır içine alma, kuyruk çağrısı. Kuyruk çağrısı ↔ "çağrı + aynı değeri döndür" bir normalleştirmeyle kapanır (iki taraf olay modelinde zaten aynı dönüş değerini görüyor). Kitaplık dönüştürmeleri ve `_chk` biçimleri bilinen, sonlu bir eşdeğerlik tablosudur ama **yanlış kabul kapısıdır** (Onuncu Adam S3 sınıfı): tablo GK-KT'nin imza tablosuyla birlikte ve N1'de ölçülerek açılmalı.
+3. **Kanal b (P(b)'de 45 çift) ve kanal d (void 9, x1 8, x0 üst 32 bit 3):** G-3'ün tam hedefi. Çağrılanın argüman sayısı ve işlevin dönüş genişliği özgün ikiliden (ya da nesne ↔ nesne kipinde iki tarafın ortak bildiriminden) gelirse bu sınıfların hepsi kapanır; N1'deki arayüz hücreleri (23) de o zaman kesin kanala ya da `fark_yok`'a döner.
+4. **Tembel bellek tipsiz:** geçersiz `_Bool` (0 / 1 dışı bayt) gerçek programda olmayan bir girdi üretiyor ve düzeyler arasında farklı davranış veriyor (−O0 `tbz #0`, −O1 `cmp #1`). Genel bir kural önerisi: tembel değerler bildirimden (ya da kullanımdan) türeyen tip sınırına kısılır; yoksa bu sınıf yanlış ret olarak sayılmaya devam eder.
+5. **Adım bütçesi (50 çift, 7 işlev):** döngü sınırı ve bağlı liste tembel bellekten rastgele 64 bit geliyor (`_json_indent(level)`, ağaç dolaşımı). GK-E3'ün üreteci için: döngü sınırına bağlanan değerlerde küçük sayılar ağırlıklı, işaretçi zincirinde sonlanma (bölgeye göre derinlik) gerekli.
+6. **N1 `fark_yok` 51 / 147 hücrenin kaynağı ölçülmedi** (eşdeğer mutant, kapsam, G-1 / G-2). Kapsam kaydı (yürütülen temel bloklar ve koşullu dal yönleri; G-8) E3'ün ilk işi olmalı: N1'de "mutasyon satırının bloğuna hiç girilmedi" payı bu kayıtla doğrudan sayılır.
+7. **Güvenilir küme dar ama bu kümede ucuz:** 100 işlevin 5'i dışarıda (SIMD 4, `fcvt` 1). `fcvt` (duyarlık dönüşümü) ve `fabs` / `fneg` kümeye alınacaksa önce SLEIGH anlamının gerçek işlemciye göre sınanması gerekir (G-7; bağımsız zemin kararı).
+8. **Süre engel değil:** çift başına ortanca 0,47 sn (yük altında, `PcodeEmulator` her çalıştırmada taze). 30 840 çiftlik P(a) + P(b) aynı hızla TAHMİN 4–6 saat (tek süreç); işlev başına önbellek ve tek JVM'de paralel iş parçacığı ölçülmedi.
+
+## Yapılmayanlar (gönderimin "Yapmaz" listesi; kalan diye)
+
+- G-1 / G-2: dışarı verilen çerçeve nesnesinin içeriği ve yenilenmesi (S1, S3 yığın `fark_yok` kaldı; testleri "bilinen açık" olarak `fark_yok` bekliyor).
+- G-3: arayüzün özgün ikiliden çıkarılması (kanal b / d bu yüzden `fark_var_arayuz`).
+- G-8: kapsam kapısı (E1 kapsam kaydı tutmuyor).
+- Tanıklı zemin, eşik; ürün yolu (nesne ↔ bağlı ikili çözücüsü; yerleştirici arayüzü hazır).
+- Değişken sayıda argümanlı çağrı ayrı işlenmiyor (`fprintf` olay; yığın argümanları çerçevede, gözlenmiyor).
+- Süre bütçesinin ayrı testi yok (kodda var; ölçümde hiç aşılmadı).
+
+## Belirlenimcilik (100 işlev, ikinci koşu: 11:24:58 – 11:38:44; `GKE1/ozet/kucuk100_2.json`; 826 sn; yük altında)
+
+İkinci koşu aynı kodla (commit `5650cf75`'in kodu; süreç başladığında yüklendi, sonraki ad değişikliği `b7d3709c` ve mutasyon koşusu dosyayı yalnız disk üstünde değiştirdi). **Hüküm imzası birebir: `67822899fcd7d47d…`** (1 280 kaydın küme, işlev, profil, mutant, hüküm, neden, kanal, karşı örnek girdisi, olay, ayrıntı alanları). Bütün sayılar birinci koşuyla aynı; süre ortancası 0,466 sn, %95'lik 1,634 sn.
+
+## Dosyalar, test, mutasyon
+
+- Yeni dosyalar (hepsi bu paketin listesinde): `karadul/reconstruction/gerikurma/{yerlestir,oykun}.py`, `scripts/arge/gerikurma/k2_kucuk_olc.py`, `tests/test_gk_e1_{yerlestir,oykun}.py`, `scripts/measurement/mutation_specs_gk_e1.json`, bu belge ve ön kayıt. Var olan hiçbir dosya değişmedi; `karsilastir_komut.py` ve `karadul/ghidra/headless.py` yalnız içe aktarıldı. Yama yok.
+- `tests/test_gk_e1_yerlestir.py`: **12 test** (clang gerektiren 5'i clang yoksa atlanır). `tests/test_gk_e1_oykun.py`: **44 test**; 31'i Ghidra'sız, 13'ü öykünücülü (`KARADUL_OYKUN_TESTI=1` yoksa "öykünücü yok" gerekçesiyle atlanır). Öykünücüyle son koşu (11:2x): 56 / 56.
+- `scripts/measurement/mutation_specs_gk_e1.json`: **17 mutant, 17 / 17 öldü** (11:27 – 11:29; `KARADUL_OYKUN_TESTI=1`; öykünücülü 5 mutant dahil); `git diff` temiz. Başka paketin mutasyon tanımı: bu paket var olan hiçbir ürün dosyasına dokunmadı; yeniden koşulacak eski tanım yok.
+- Son kodun sha256'sı (ilk 16): `oykun.py` `5ab398ab57cc5436` (ölçülen `64a09744…`'ten tek farkı `tembel` → `dis_yazilan` ad değişikliği), `yerlestir.py` `420bc83b3077332a`, `k2_kucuk_olc.py` `0ab8e4421c2a34d5` (ölçülenle aynı).
+
+## Tam takım (sonda)
+
+- **Birinci koşu (11:14:56 – 11:26:00; 662,6 sn; `uptime` 11:14 yük 3,91 / 4,28 / 5,16; öykünme koşusu aynı anda): 11 830 geçti / 41 atlandı / 1 kaldı.** Kalan: `tests/test_p15a_etkisiz.py::test_inert_registry_is_accurate` — `kayıtta ama okunuyor: {'buyuk_ikili.tembel': ['karadul/reconstruction/gerikurma/oykun.py']}`. Neden bu paket: `_Kosu.tembel` özniteliği ayarın etkisiz kayıtlı `buyuk_ikili.tembel` alanının okunması sanıldı (test `\.tembel\b` deseniyle arıyor). Düzeltme `b7d3709c` (ad `dis_yazilan`; davranış aynı).
+- **İkinci koşu (11:29:20 – 11:40:55; 693,6 sn; `uptime` 11:29 yük 4,50 / 4,71 / 5,03, bitişte 9,90 / 8,23 / 6,86; öykünme koşusu ve başka ajanlar aynı anda, yük altında): 11 831 geçti / 41 atlandı / 0 kaldı** (152 seçim dışı). Beklenen: 11 788 + 12 + 31 = 11 831 geçti; 28 + 13 (öykünücü yok) = 41 atlandı. Komut `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`; çıktı `GKE1/tam_takim2.log` (birinci `tam_takim.log`).
+- Geçici bağlar (`vendor`, `scripts/node_modules`, `sigs`, `sigs_macos_system.json`, `signatures.lmdb`, üç `signatures_homebrew*.json`) koşudan önce kuruldu, commit'lenmedi, koşudan sonra kaldırıldı.
+
+## Kapanış (11:42)
+
+**İlk satır (gerçek sayı):** çift başına ortanca süre **0,47 sn** (%95 1,53 sn; yük altında); `hükümsüz` payı **%16,3** (209 / 1 280); P(a)'da `fark_var` + `fark_var_arayuz` **%21,2** (70 / 330; −O0 ↔ −O1 %61,2, öbür düzey çiftleri %7,3); N1'de `fark_var` **%40,6** (73 / 180 hücre; `hükümsüz` olmayanlarda %49,7). P(c) 0 / 430. S1–S6 7 / 7 ön kayıttaki hüküm. İki koşu birebir.
+
+Kabul (gönderim metni): A-46'nın beş testi geçti; P(c) fark 0; S1–S6 ön kayıttaki hükümleri verdi; dört sayı raporlandı; belirlenimcilik (10 ve 100 işlevde iki koşu birebir). K2 damga yazmadı; `fark_yok` bir kanıt satırıdır, "eşdeğer" demek değildir.
+
+Doğrulanmayan / dikkat:
+
+- Ön kayıttan sonra motorda iki değişiklik oldu (dönmeyen çağrı; yığın koruyucu bekçisi), 10 işlevlik ilk koşunun bulgusu; 100 işlevlik ölçüm değişmiş kodla. İlk koşunun sayıları ayrıca kayıtlı (§6a).
+- Yanlış ret sınıflaması kaba (satır içine alma ayrı yakalanmıyor); sınıf büyüklükleri TAHMİN düzeyinde.
+- N1 `fark_yok` hücrelerinin kaynağı (eşdeğer mutant / kapsam / G-1, G-2) ölçülmedi.
+- P(a) yanlış ret beklentisi (H4) ve %95 süre beklentisi (H1) tutmadı (ikisi de beklenenden iyi); H2'nin neden sırası tutmadı.
+- ELF yolu yalnız yerleştirici testinde (clang ELF nesnesi) sınandı; öykünme ölçümü yalnız Mach-O.
+
+Commit'ler (bu dal, `748169ab`'den sonra): `297cf509` yoklama · `bd1b65ad` yerleştirici · `16fe2476` motor · `c276daa9` ölçüm betiği · `34fee4d1` **ön kayıt** · `3e405a3f` belge (S1–S6) · `5650cf75` iki motor düzeltmesi · `f3f864f8` belge · `53f14297` çalışma anı A-46 (5) testi · `43b75189` belge · `b7d3709c` ad düzeltmesi · `2b1f1a31` mutasyon · `5c9ee7a2` belge · bu kapanış commit'i.
+
+Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/GKE1/` — 4,2 MB; özet `ozet/` 1,6 MB (`kucuk10_{a,b,c}.json`, `kucuk100.json`, `kucuk100_2.json`, `s_ciftleri.json`). `yoklama/` (Ghidra kaynak dosyalarının açılmış kopyası ve yoklama betiği) ve `duman/` (yapay C dosyaları, inceleme betikleri) ara üründür. Depoya üçüncü taraf kaynağı, nesne dosyası ya da ikili girmedi.
+
+## PAKET BİTTİ
