@@ -560,8 +560,11 @@ class TestSaflik:
         assert ca.TASINABILIR_DISI_RE.sub("_", ornek) == cpb._UNSAFE_FILENAME_RE.sub("_", ornek)
 
     def test_cekirdek_urunden_cagrilmiyor(self):
+        # ÇA-B (2026-11-30): çekirdeği yalnız proje kurucusu çağırır (function_index.json);
+        # başka hiçbir ürün dosyası çağırmaz.
+        izinli = {"cikti_agaci.py", "c_project_builder.py"}
         for yol in (KOK / "karadul").rglob("*.py"):
-            if yol.name == "cikti_agaci.py":
+            if yol.name in izinli:
                 continue
             assert "cikti_agaci" not in yol.read_text(encoding="utf-8", errors="replace"), yol
 
