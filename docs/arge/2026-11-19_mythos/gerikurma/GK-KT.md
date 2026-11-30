@@ -137,3 +137,34 @@ Sayım: tablo 74 kayıt (39 `sdk`, 35 `belge`); aile başına kapanan çift ve t
 - Çapraz denetimde değişken argüman hiçbir Ghidra kaydında sınanamadı (Ghidra'nın bildiği 23 adın hepsi sabit parametreli).
 - `tablo_disi` sınıflaması adla yapılan elle bir sınıflamadır (keşif betiği `ozet/kesif/tablo_disi.py`); "SDK'da bildirilen" sınıfı makinece (genişletilmiş başlık kümesinin önişlenmiş metni).
 - Yalnız ana makine üçlüsüyle (arm64 macOS) ölçüldü; hedef üçlüsü + `-ffreestanding` kolu koşulmadı.
+
+## Tam takım (11:06:17 – 11:16:56)
+
+- Önce ORTAK_D1 §6'daki geçici bağlar (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` (3), `sigs_macos_system.json`, `scripts/node_modules` → ana ağaç); commit'lenmedi, bitince kaldırıldı (`git status` temiz).
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`: **11 814 geçti / 28 atlandı / 0 kaldı** (152 seçilmedi), 632,0 sn, yük altında (`uptime` 11:06 3,47 / 5,06 / 5,98; 11:16 7,00 / 5,29 / 5,44; aynı sırada başka ajanların pytest'i de koşuyordu). Taban 11 788 / 28 / 0 (ORTAK_D1 §10) + bu paketin 26 testi = 11 814: beklenenle aynı. Günlük `GKKT/ozet/tam_takim.log`.
+
+## Koşu kökü
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/GKKT/` — 713 MB (`du -sh`, 11:19): `yeniden/` (K0 / K1 / K2 / K3 kollarının `dosyalar.jsonl`'leri ve K1 / K2 / K3 önsöz dosyaları; üçüncü taraf adı içerir, depoya girmez), `belirlenimcilik/`, `kesif/` (keşif ve ek ölçüm betikleri), `kos_yeniden.sh`, `kos_k3.sh` ve günlükleri; özet `ozet/` 796 KB (kıyas `gkc2_kiyas_gkkt.{md,json}`, `h6_bayt_esit.json`, `capraz_ghidra{,_119}.json`, `cagri_noktasi.json`, `cagri_ayrisim.json`, `h3_siniflar.json`, `tablo_ozet.json`, `tablo_disi.json`, `yeni_gecen.json`, `envanter_k2.json`, `belirlenimcilik_tum.json`, `olcum_ozetleri/`, `kesif/` betik kopyaları, koşu betikleri ve günlükleri, `tam_takim.log`). `ozet/` dışı ara üründür (A-35). Disk 11:19'da kullanılan 742 GiB, boş 159 GiB (`df`).
+
+## Commit'ler (dal `worktree-agent-af60afcc3e16c059a`)
+
+- `7e52b54c` Belge: GK-KT ilerleme dosyası (künye, girdiler, kalem 1 başladı)
+- `819f9e7c` Belge: GK-KT ön kayıt (ölçümden önce)
+- `d8e547c4` Ölçüm: imza tablosu modülü ve (a) çalışma zamanı ailesi
+- `0f339bac` Ölçüm: (b) glibc denetimli ve takma adlı işlevler
+- `27c53152` Ölçüm: (c) ISO C ve POSIX
+- `6bc8463f` Ölçüm: (d) BSD ekleri
+- `a43980f9` Ölçüm: (e) gettext ailesi ve tablo sınamaları
+- `f9c3860c` Ölçüm: bağlanma noktası (öntanım kapalı)
+- `a546fef1` Ölçüm: K3 kolu
+- `cc8bcc13` Belge: ilerleme (kalem 1–4)
+- `9d25aee8` Ölçüm: K3 tip kümesi K2'ninkine yönlendirilir (GK-C2 mutantının `find` metni bayatlamasın)
+- `129a3d83` Test: K3 kolu sınamaları
+- `5dd58bc3` Belge: ilerleme (Ollama yeniden üretimi, S0, çapraz denetimler)
+- `6dc312fb` Test: mutasyon tanımları (17 / 17)
+- `e0e5638f` Belge: sonuçlar
+- `c0d91275` Belge: mutasyon, hipotezler, notlar, sınırlar
+- (bu commit) Belge: tam takım, koşu kökü, kapanış
+
+## PAKET BİTTİ
