@@ -977,6 +977,43 @@ class CProjectBuilder:
             if normal_funcs.get(subsys) or small_funcs.get(subsys):
                 active_subsystems.add(subsys)
 
+        # Dosya adları proje genelinde ve harf duyarsız olarak benzersiz atanır.
+        file_stems = self._assign_file_stems(
+            [stem for stems in normal_funcs.values() for stem in stems],
+            file_contents,
+        )
+
+        # -- Düzen (ÇA-C; `binary_reconstruction.cikti_agaci_duzeni`) ----------
+        # Kümeleme bütün işlevlerde hesaplandı; her birimin `kume` düzenindeki yolu YAZIMDAN
+        # ÖNCE kaydedilir (hüküm 5). `ad` düzeninde yol planı çekirdekten gelir (dizin dosyası
+        # yazımdan önce kurulur); uygun adlı işlevler kümeden sonra çekilir. Plan ya da dizin
+        # kurulamazsa hiçbir dosya yazılmadan `kume` düzenine düşülür (hüküm 7).
+        layout, fallback_reason = self._tree_layout()
+        if fallback_reason is not None:
+            errors.append(
+                f"cikti_agaci_duzeni: {fallback_reason}; {_ca.DUZEN_KUME} düzeni uygulandı")
+        kume_paths = self._kume_paths(
+            entry_stems, active_subsystems, normal_funcs, small_funcs, thunk_stems,
+            file_stems, file_contents,
+        )
+        moved: dict[str, str] = {}          # birim -> `ad` düzeninde addan türemiş yol
+        layout_index: dict[str, Any] | None = None
+        if layout == _ca.DUZEN_AD:
+            try:
+                layout_index = self._build_function_index(
+                    file_contents, None, workspace, program_name,
+                    kume_paths=kume_paths, duzen=_ca.DUZEN_AD,
+                )
+                moved = self._moved_units(layout_index, kume_paths)
+            except Exception as exc:  # noqa: BLE001 - plan kurulamazsa `kume`'ye düşülür, kayda geçer
+                layout_index, moved = None, {}
+                fallback_reason = f"ad_plani_kurulamadi:{type(exc).__name__}: {exc}"
+                logger.error("cikti_agaci_duzeni=ad uygulanamadı: %s", exc)
+                errors.append(
+                    f"cikti_agaci_duzeni={_ca.DUZEN_AD} uygulanamadı, {_ca.DUZEN_KUME} "
+                    f"düzenine düşüldü: {type(exc).__name__}: {exc}")
+        leaving = set(moved)
+
         # -- 1. Entry point dosyasi -----------------------------------------
         if entry_stems:
             main_parts = []
@@ -990,28 +1027,33 @@ class CProjectBuilder:
             )
 
         # -- 2. Subsystem dizinleri ve dosyalari ----------------------------
-        # Dosya adları proje genelinde ve harf duyarsız olarak benzersiz atanır.
-        file_stems = self._assign_file_stems(
-            [stem for stems in normal_funcs.values() for stem in stems],
-            file_contents,
-        )
+        # `ad` düzeninde kendi yoluna çekilen birim (`leaving`) küme dizinine yazılmaz; bütün
+        # birimleri çekilen küme dizini açılmaz. `kume` düzeninde `leaving` boştur.
+        present_subsystems: set[str] = set()
         for subsys in sorted(active_subsystems):
             subsys_dir = src_dir / f"subsystem_{subsys}"
+            stays = [stem for stem in normal_funcs.get(subsys, []) if stem not in leaving]
+            smalls = small_funcs.get(subsys, [])
+            kept_smalls = [stem for stem in smalls if stem not in leaving]
+            if not stays and not kept_smalls:
+                continue
+            present_subsystems.add(subsys)
             subsys_dir.mkdir(exist_ok=True)
 
             # Normal (buyuk) fonksiyonlar: dosya başına bir fonksiyon. Fonksiyon
             # bölünmez; uzun fonksiyon da tek dosyaya yazılır.
-            for stem in normal_funcs.get(subsys, []):
+            for stem in stays:
                 ledger.write(
                     subsys_dir / f"{file_stems[stem]}.c", file_contents[stem],
                     (stem,),
                 )
 
             # Kucuk fonksiyonlar (thunk + stub) -> tek dosyada birlestirilir
-            smalls = small_funcs.get(subsys, [])
-            if smalls:
-                functions_merged += len(smalls)
-                self._write_merged_files(subsys_dir, smalls, file_contents, ledger)
+            if kept_smalls:
+                functions_merged += len(kept_smalls)
+                self._write_merged_files(
+                    subsys_dir, smalls, file_contents, ledger, leaving=leaving,
+                )
 
         # -- 2b. Thunk'lar: ayrı, etiketli dizinde tek dosya (parçalı olabilir) --
         if thunk_stems:
@@ -1022,23 +1064,41 @@ class CProjectBuilder:
                 file_stem=_THUNK_FILE_STEM, banner=_THUNK_BANNER,
             )
 
+        # -- 2c. `ad` düzeni: addan türemiş yollar (dosya başına bir işlev) ---
+        # İçerik birimin kendisidir (iki düzende aynı); yalnız yol değişir (hüküm 3).
+        for stem, rel in sorted(moved.items(), key=lambda item: item[1]):
+            target = output_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            ledger.write(target, file_contents[stem], (stem,))
+
         # -- 3. types.h ------------------------------------------------------
         types_content = self._build_types_h(source_dir, workspace)
         ledger.write(include_dir / "types.h", types_content)
 
         # -- 4. Subsystem header'lari ----------------------------------------
-        for subsys in sorted(active_subsystems):
-            header = self._build_subsystem_header(
-                subsys,
-                normal_funcs.get(subsys, []) + small_funcs.get(subsys, []),
-                file_contents,
-            )
-            ledger.write(include_dir / f"subsystem_{subsys}.h", header)
-        if thunk_stems:
-            ledger.write(
-                include_dir / f"{_THUNK_DIR}.h",
-                self._build_subsystem_header(_THUNK_DIR, thunk_stems, file_contents),
-            )
+        if layout_index is not None:
+            # `ad` düzeni: dizin başına bir başlık (K-10 b; hüküm 9). Küme dizinleri bugünkü adını
+            # korur; dil dizinlerinde ad grubun yolu, `/` yerine `__`. İçerik kuralı aynı (P18).
+            final_paths = {stem: moved.get(stem, path) for stem, path in kume_paths.items()}
+            for name, label, directory, units in self._directory_headers(final_paths):
+                ledger.write(
+                    include_dir / name,
+                    self._build_subsystem_header(
+                        label, units, file_contents, directory=directory),
+                )
+        else:
+            for subsys in sorted(active_subsystems):
+                header = self._build_subsystem_header(
+                    subsys,
+                    normal_funcs.get(subsys, []) + small_funcs.get(subsys, []),
+                    file_contents,
+                )
+                ledger.write(include_dir / f"subsystem_{subsys}.h", header)
+            if thunk_stems:
+                ledger.write(
+                    include_dir / f"{_THUNK_DIR}.h",
+                    self._build_subsystem_header(_THUNK_DIR, thunk_stems, file_contents),
+                )
 
         # -- 5. IDE dosyalari -------------------------------------------------
         all_c_sources = self._collect_source_paths(src_dir, output_dir)
@@ -1080,8 +1140,10 @@ class CProjectBuilder:
             xref = self._build_xref_index(nodes)
             ledger.write(analysis_dir / "xref_index.md", xref)
 
-        # subsystem_map.md
-        if by_address:
+        # subsystem_map.md (`ad` düzeninde işlev taşındıysa dizin dosyasından; hüküm 10)
+        if moved and layout_index is not None:
+            ledger.write(analysis_dir / "subsystem_map.md", self._build_index_map(layout_index))
+        elif by_address:
             smap = self._build_address_map(placement, nodes)
             ledger.write(analysis_dir / "subsystem_map.md", smap)
         elif func_subsystem:
@@ -1100,23 +1162,31 @@ class CProjectBuilder:
         readme = self._build_readme(
             program_name=program_name,
             c_files_count=len(c_files),
-            subsystems=sorted(active_subsystems),
+            subsystems=sorted(present_subsystems),
             functions_merged=functions_merged,
             algorithm_results=algorithm_results,
             placement=placement,
             thunks=len(thunk_stems) if thunk_addresses is not None else None,
             entry_thunks=entry_thunks,
+            layout_index=layout_index if moved else None,
         )
         ledger.write(output_dir / "README.md", readme)
 
         # -- 7b. function_index.json (ÇA-B; K-7: her düzende) ------------------
-        # Adres -> dosya dizini, yerleşim defterinden. Ağaçtaki hiçbir dosya değişmez;
-        # dizin yazılamazsa ağaç yine durur, neden hata listesine yazılır.
+        # `kume` düzeninde adres -> dosya dizini yerleşim defterinden; `ad` düzeninde yazımdan
+        # önce kurulan dizin (yol planı). Dizin yazılamazsa ağaç yine durur, neden hata listesine
+        # yazılır. `kume`'ye düşüldüyse (hüküm 7) ya da düzen değeri bilinmiyorsa dizin
+        # `duzen: "kume"` ve `dusus_nedeni` taşır.
         index: dict[str, Any] | None = None
         try:
-            index = self._build_function_index(
-                file_contents, ledger, workspace, program_name,
-            )
+            if layout_index is not None:
+                index = layout_index
+            else:
+                index = self._build_function_index(
+                    file_contents, ledger, workspace, program_name,
+                )
+                if fallback_reason is not None:
+                    index = self._with_fallback_reason(index, fallback_reason)
             from karadul.reconstruction.cikti_agaci import dizin_metni
             ledger.write(
                 output_dir / FUNCTION_INDEX_NAME, dizin_metni(index), encoding="utf-8",
@@ -1141,13 +1211,13 @@ class CProjectBuilder:
         files_written = ledger.files_written
         logger.info(
             "C project built: %d dosya, %d subsystem, %d merged -> %s",
-            files_written, len(active_subsystems), functions_merged, output_dir,
+            files_written, len(present_subsystems), functions_merged, output_dir,
         )
 
         return CProjectBuildResult(
             success=files_written > 0 and not invariant_errors,
             files_written=files_written,
-            subsystems_found=len(active_subsystems),
+            subsystems_found=len(present_subsystems),
             functions_merged=functions_merged,
             errors=errors,
             functions_total=len(file_contents),
@@ -1184,6 +1254,19 @@ class CProjectBuilder:
             settings.address_placement_padding_threshold,
             settings.address_placement_alignment,
         )
+
+    def _tree_layout(self) -> tuple[str, str | None]:
+        """Çıktı ağacının düzeni (`binary_reconstruction.cikti_agaci_duzeni`; ÇA-C hükmü 4).
+
+        Öntanım `kume` (bugünkü ağaç). Alan yoksa (yapılandırma yok ya da `config.py` yaması
+        uygulanmamış) `kume`. Bilinmeyen değer: `kume` + nedeni (hata listesine yazılır).
+        Döner: (uygulanacak düzen, bilinmeyen değerin nedeni ya da None).
+        """
+        settings = getattr(self._config, "binary_reconstruction", None)
+        value = getattr(settings, "cikti_agaci_duzeni", _ca.DUZEN_KUME)
+        if isinstance(value, str) and value in _ca.DUZENLER:
+            return value, None
+        return _ca.DUZEN_KUME, f"bilinmeyen_duzen:{value!r}"
 
     @staticmethod
     def _load_static_json(workspace, candidates: tuple[str, ...]) -> Any:
@@ -1562,13 +1645,21 @@ class CProjectBuilder:
         return text[2:] if text.startswith("0x") else text
 
     def _build_function_index(
-        self, file_contents: dict[str, str], ledger: _BuildLedger, workspace,
-        program_name: str,
+        self, file_contents: dict[str, str], ledger: _BuildLedger | None, workspace,
+        program_name: str, kume_paths: dict[str, str] | None = None,
+        duzen: str = _ca.DUZEN_KUME,
     ) -> dict[str, Any]:
-        """`function_index.json` (ÇA-B; tasarım §6, `kume` düzeni) yerleşim defterinden.
+        """`function_index.json` (ÇA-B; tasarım §6).
 
-        - Her adresli birim: yolu defterin yazdığı dosya (birleşik dosyadakiler aynı yol);
-          `birim` ham dökümdeki birim anahtarı; `adres` başlıktaki yazım.
+        - `kume` düzeni (ÇA-B): her adresli birimin yolu yerleşim defterinin yazdığı dosya
+          (birleşik dosyadakiler aynı yol).
+        - `ad` düzeni (ÇA-C): `kume_paths` (birim -> `kume` düzenindeki yol; kümeleme bütün
+          işlevlerde hesaplandıktan sonra, yazımdan önce) çekirdeğin `kume_yollari` girdisidir;
+          yol planı çekirdekte (`dizin_kur(..., duzen="ad")`), `kume_yolu` alanı iki düzende de
+          `kume` yoludur. Dizin yazımdan ÖNCE kurulur (yol planı odur); defter gerekmez.
+        - `birim` ham dökümdeki birim anahtarı; `adres` başlıktaki yazım. Çakışma eki
+          (`_<adres>`) çekirdeğin kuralıdır: sayısal adresin baş sıfırsız onaltılık yazımı; `adres`
+          alanıyla metin olarak eşit olmak zorunda değildir, eşleme sayısal değerledir (hüküm 6).
         - Ad kaydı köken kaydından (`_read_name_records`); Go ana modülü ve kaynak dosyası
           `static/go_functions.json`'dan. Yol türetme / şema `cikti_agaci.dizin_kur`'da.
         - Kodda uygulanmış mı (hükmü 4): kaydın adı o birimin kodunda tanımlanan işlevin adı
@@ -1589,13 +1680,17 @@ class CProjectBuilder:
             if address is None:
                 unaddressed += 1
                 continue
-            placed = ledger.placements.get(key)
-            if not placed:
+            if kume_paths is not None:
+                path = kume_paths.get(key)
+            else:
+                placed = ledger.placements.get(key) if ledger is not None else None
+                path = placed[-1] if placed else None
+            if path is None:
                 continue   # yerleşmeyen birim: `_check_placement` eksik diye yazar
             if address in kume_yollari:
                 same_address += 1
                 continue
-            kume_yollari[address] = placed[-1]
+            kume_yollari[address] = path
             units_by_address[address] = key
             header_text[address] = self._header_address_text(file_contents[key]) or f"{address:x}"
 
@@ -1629,7 +1724,7 @@ class CProjectBuilder:
                                      "satir": fn.get("baslangic_satiri")}
 
         index = ca.dizin_kur(
-            kume_yollari, records, main_module, program=program_name, duzen=ca.DUZEN_KUME,
+            kume_yollari, records, main_module, program=program_name, duzen=duzen,
             birimler=units_by_address, go_ek=go_extra,
         )
         entries: list[tuple[int, dict[str, Any]]] = []
@@ -1664,7 +1759,193 @@ class CProjectBuilder:
             "adressiz_birim": unaddressed,
             "ayni_adresli_birim": same_address,
         })
+        if duzen == ca.DUZEN_AD:
+            # Uygun adlı işlev birleşik dosyaya girmez (tasarım §3.0): birleşik dosyadan kendi
+            # dosyasına çıkan işlev sayısı (ÇA-C hükmü 11).
+            index["sayim"]["birlesik_dosyadan_cikan"] = sum(
+                1 for entry in index["fonksiyonlar"]
+                if entry.get("birlesik") and entry.get("dosya") is not None
+                and entry.get("dosya") != entry.get("kume_yolu"))
         return index
+
+    # ------------------------------------------------------------------
+    # Çıktı ağacı düzeni (ÇA-C): `kume` yolları, `ad` planı, düşüş
+    # ------------------------------------------------------------------
+
+    def _kume_paths(
+        self, entry_stems: list[str], active_subsystems: set[str],
+        normal_funcs: dict[str, list[str]], small_funcs: dict[str, list[str]],
+        thunk_stems: list[str], file_stems: dict[str, str], file_contents: dict[str, str],
+    ) -> dict[str, str]:
+        """Her birimin `kume` düzenindeki yolu (proje köküne göre), dosya yazılmadan.
+
+        `build`'in `kume` yazımıyla aynı kural: giriş `src/main.c`; büyük işlev
+        `src/subsystem_<küme>/<gövde>.c`; küçük işlevler kümenin birleşik dosyası (parçalı
+        olabilir); thunk'lar `src/import_thunks/` birleşik dosyası. `ad` düzeni bu yolları
+        çekirdeğe `kume_yollari` olarak verir ve dizinin `kume_yolu` alanına yazar (hüküm 5).
+        """
+        src = _ca.KAYNAK_KOKU
+        paths: dict[str, str] = {}
+        for stem in entry_stems:
+            paths[stem] = f"{src}/{_ENTRY_FILE_STEM}.c"
+        for subsys in sorted(active_subsystems):
+            base = f"{src}/subsystem_{subsys}"
+            for stem in normal_funcs.get(subsys, []):
+                paths[stem] = f"{base}/{file_stems[stem]}.c"
+            smalls = small_funcs.get(subsys, [])
+            if smalls:
+                parts = self._merged_parts(smalls, file_contents)
+                for name, part in zip(self._merged_file_names(_MERGED_FILE_STEM, parts), parts):
+                    for stem in part:
+                        paths[stem] = f"{base}/{name}"
+        if thunk_stems:
+            parts = self._merged_parts(thunk_stems, file_contents, _THUNK_BANNER)
+            for name, part in zip(self._merged_file_names(_THUNK_FILE_STEM, parts), parts):
+                for stem in part:
+                    paths[stem] = f"{src}/{_THUNK_DIR}/{name}"
+        return paths
+
+    @staticmethod
+    def _moved_units(index: dict[str, Any], kume_paths: dict[str, str]) -> dict[str, str]:
+        """`ad` düzeninin dizininden: birim -> addan türemiş yol (yalnız yolu değişenler).
+
+        Yol kuralı çekirdekte; burada yalnız planın yazılabilir olduğu denetlenir. Çekirdeğin
+        göremediği birimler (adressiz ya da aynı adresli ikinci birim) `kume` yolunda kalır; addan
+        türemiş bir yol onların dosyasına (harf duyarsız) inerse, yol taşınabilir kümede değilse ya
+        da bir dosya yolu bir dizin yoluyla çakışırsa `ValueError` (kurucu `kume`'ye düşer).
+        """
+        moved: dict[str, str] = {}
+        for entry in index.get("fonksiyonlar") or []:
+            unit, path = entry.get("birim"), entry.get("dosya")
+            if unit is None or path is None:
+                continue
+            kume = kume_paths.get(unit)
+            if kume is None or entry.get("kume_yolu") != kume:
+                raise ValueError(f"dizindeki kume_yolu kurucununkiyle aynı değil: {unit}")
+            if path != kume:
+                moved[unit] = path
+        final = {unit: moved.get(unit, path) for unit, path in kume_paths.items()}
+        files = Counter(path.casefold() for path in final.values())
+        dirs: dict[str, set[str]] = defaultdict(set)
+        for path in set(final.values()):
+            parts = path.split("/")
+            for i in range(1, len(parts)):
+                prefix = "/".join(parts[:i])
+                dirs[prefix.casefold()].add(prefix)
+        bad_dirs = sorted(d for d, spellings in dirs.items() if len(spellings) > 1 or d in files)
+        if bad_dirs:
+            raise ValueError(f"dizin yolu çakışıyor: {bad_dirs[:_ERROR_EXAMPLE_LIMIT]}")
+        for unit in sorted(moved):
+            path = moved[unit]
+            parts = path.split("/")
+            if (len(parts) < 2 or parts[0] != _ca.KAYNAK_KOKU or not path.endswith(_ca.UZANTI)
+                    or any(not p or p in (".", "..") or _UNSAFE_FILENAME_RE.search(p)
+                           for p in parts)):
+                raise ValueError(f"addan türemiş yol taşınabilir değil: {path!r}")
+            if files[path.casefold()] > 1:
+                raise ValueError(f"addan türemiş yol başka bir birimin dosyasına iniyor: {path!r}")
+        return moved
+
+    @staticmethod
+    def _with_fallback_reason(index: dict[str, Any], reason: str) -> dict[str, Any]:
+        """Dizine `dusus_nedeni` (`duzen` alanının hemen arkasına; hüküm 7)."""
+        out: dict[str, Any] = {}
+        for key, value in index.items():
+            out[key] = value
+            if key == "duzen":
+                out["dusus_nedeni"] = reason
+        return out
+
+    @staticmethod
+    def _directory_headers(
+        final_paths: dict[str, str],
+    ) -> list[tuple[str, str, str | None, list[str]]]:
+        """`ad` düzeninde dizin başına bildirim başlığı (K-10 b; hüküm 9).
+
+        Döner: (`include/` altındaki dosya adı, başlık etiketi, dil dizini ise `src/`'ye göre yolu
+        ya da None, birimler). Küme dizini (`src/subsystem_<küme>`) ve thunk dizini bugünkü adını
+        ve etiketini korur. Öbür dizinler: grubun yolu, `/` yerine `__`
+        (`include/go__standart__net__http.h`). Adı (harf duyarsız) başka başlıkla çakışan dil
+        dizininin başlığı `-<grubun sha1'inin ilk 4 hanesi>` eki alır (çakışan hepsi; sıradan
+        bağımsız). `src/` kökü (giriş dosyası) bugünkü gibi başlık almaz.
+        """
+        by_dir: dict[str, list[str]] = defaultdict(list)
+        for unit in sorted(final_paths):
+            directory = final_paths[unit].rpartition("/")[0]
+            if directory != _ca.KAYNAK_KOKU:
+                by_dir[directory].append(unit)
+        thunk_dir = f"{_ca.KAYNAK_KOKU}/{_THUNK_DIR}"
+        subsystem_prefix = f"{_ca.KAYNAK_KOKU}/subsystem_"
+        fixed: list[tuple[str, str, str | None, list[str]]] = []
+        flat: list[tuple[str, str, list[str]]] = []
+        for directory in sorted(by_dir):
+            units = by_dir[directory]
+            rest = directory[len(subsystem_prefix):]
+            if directory == thunk_dir:
+                fixed.append((f"{_THUNK_DIR}.h", _THUNK_DIR, None, units))
+            elif directory.startswith(subsystem_prefix) and "/" not in rest:
+                fixed.append((f"subsystem_{rest}.h", rest, None, units))
+            else:
+                group = directory[len(_ca.KAYNAK_KOKU) + 1:]
+                flat.append((group.replace("/", "__"), group, units))
+        taken = {name.casefold() for name, *_ in fixed} | {"types.h"}
+        flat_names = Counter(f"{stem}.h".casefold() for stem, _g, _u in flat)
+        out = list(fixed)
+        for stem, group, units in flat:
+            name = f"{stem}.h"
+            if flat_names[name.casefold()] > 1 or name.casefold() in taken:
+                digest = hashlib.sha1(group.encode("utf-8", "surrogatepass")).hexdigest()
+                name = f"{stem}-{digest[:_ca.DIZIN_OZET_BOYU]}.h"
+            out.append((name, group, f"{_ca.KAYNAK_KOKU}/{group}", units))
+        return sorted(out, key=lambda item: item[0])
+
+    def _build_index_map(self, index: dict[str, Any]) -> str:
+        """`ad` düzeninde `analysis/subsystem_map.md`: dizin dosyasından (hüküm 10).
+
+        Dizin (grup) başına bir bölüm: dosyadaki işlevlerin koddaki adı (ad yoksa birim adı),
+        en çok 50; sonda özet tablosu (işlev, dosya, yol kaynağı). Yalnız dosyası olan kayıtlar.
+        """
+        groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for entry in index.get("fonksiyonlar") or []:
+            if entry.get("dosya") is not None:
+                groups[entry.get("grup") or "."].append(entry)
+
+        def where(group: str) -> str:
+            return _ca.KAYNAK_KOKU if group == "." else f"{_ca.KAYNAK_KOKU}/{group}"
+
+        lines = [
+            "# Subsystem Map\n",
+            "Layout: `%s` (`binary_reconstruction.cikti_agaci_duzeni`), read from `%s`." % (
+                index.get("duzen"), FUNCTION_INDEX_NAME),
+            "A function whose recovered name passed the naming threshold sits in the directory",
+            "of its Go package, Objective-C class or Swift module, or keeps its subsystem",
+            "directory and takes its name as the file name; the others stay where the default",
+            "layout puts them.",
+            "",
+        ]
+        for group in sorted(groups):
+            names = sorted(
+                entry.get("ad") or self._unit_name(str(entry.get("birim") or ""))
+                for entry in groups[group])
+            lines.append(f"## {where(group)} ({len(names)} functions)\n")
+            for name in names[:50]:
+                lines.append(f"- `{name}`")
+            if len(names) > 50:
+                lines.append(f"- _... and {len(names) - 50} more_")
+            lines.append("")
+        lines.extend([
+            "## Summary\n",
+            "| Directory | Functions | Files | Path source |",
+            "|-----------|-----------|-------|-------------|",
+        ])
+        for group in sorted(groups):
+            entries = groups[group]
+            sources = Counter(str(entry.get("yol_kaynagi")) for entry in entries)
+            lines.append("| %s | %d | %d | %s |" % (
+                where(group), len(entries), len({entry["dosya"] for entry in entries}),
+                ", ".join(f"{s} {n}" for s, n in sorted(sources.items()))))
+        lines.append("")
+        return "\n".join(lines)
 
     def _check_placement(
         self, units: dict[str, str], ledger: _BuildLedger, src_dir: Path,
@@ -1945,14 +2226,11 @@ class CProjectBuilder:
     # Dosya yazma yardimcilari
     # ------------------------------------------------------------------
 
-    def _write_merged_files(
-        self, dest_dir: Path, stems: list[str],
-        file_contents: dict[str, str], ledger: _BuildLedger,
-        file_stem: str = _MERGED_FILE_STEM, banner: str = _MERGED_BANNER,
-    ) -> None:
-        """Küçük fonksiyonları birleştirip `thunks_and_stubs*.c` olarak yaz.
-
-        `file_stem` / `banner`: thunk dizini kendi dosya adını ve başlığını verir.
+    def _merged_parts(
+        self, stems: list[str], file_contents: dict[str, str],
+        banner: str = _MERGED_BANNER,
+    ) -> list[list[str]]:
+        """Birleşik dosyanın parçaları (birim listeleri, sırayla).
 
         Birleşik içerik MAX_LINES_PER_FILE satırı aşarsa parçalara ayrılır;
         kesim yalnız iki fonksiyonun arasından yapılır. Eski kod satır sayısına
@@ -1970,13 +2248,37 @@ class CProjectBuilder:
                 part_lines = banner_lines
             parts[-1].append(stem)
             part_lines += lines
+        return parts
 
-        for idx, part in enumerate(parts):
-            suffix = f"_part{idx + 1}" if len(parts) > 1 else ""
+    @staticmethod
+    def _merged_file_names(file_stem: str, parts: list[list[str]]) -> list[str]:
+        """Parça başına dosya adı: tek parçada `<gövde>.c`, çok parçada `<gövde>_partN.c`."""
+        return [f"{file_stem}_part{idx + 1}.c" if len(parts) > 1 else f"{file_stem}.c"
+                for idx in range(len(parts))]
+
+    def _write_merged_files(
+        self, dest_dir: Path, stems: list[str],
+        file_contents: dict[str, str], ledger: _BuildLedger,
+        file_stem: str = _MERGED_FILE_STEM, banner: str = _MERGED_BANNER,
+        leaving: frozenset[str] | set[str] = frozenset(),
+    ) -> None:
+        """Küçük fonksiyonları birleştirip `thunks_and_stubs*.c` olarak yaz.
+
+        `file_stem` / `banner`: thunk dizini kendi dosya adını ve başlığını verir.
+
+        `leaving` (ÇA-C, `ad` düzeni): kendi dosyasına çekilen birimler. Parçalama `kume`
+        düzenindeki gibi bütün birimlerle yapılır, çekilen birim parçasından düşülür; böylece
+        kalan birimlerin dosyası iki düzende aynıdır. Boş kalan parça yazılmaz.
+        """
+        parts = self._merged_parts(stems, file_contents, banner)
+        for name, part in zip(self._merged_file_names(file_stem, parts), parts):
+            kept = [stem for stem in part if stem not in leaving]
+            if not kept:
+                continue
             ledger.write(
-                dest_dir / f"{file_stem}{suffix}.c",
-                self._merge_small_functions(part, file_contents, banner),
-                tuple(part),
+                dest_dir / name,
+                self._merge_small_functions(kept, file_contents, banner),
+                tuple(kept),
             )
 
     def _merge_small_functions(
@@ -2065,7 +2367,7 @@ class CProjectBuilder:
 
     def _build_subsystem_header(
         self, subsystem: str, unit_keys: list[str],
-        file_contents: dict[str, str],
+        file_contents: dict[str, str], directory: str | None = None,
     ) -> str:
         """Alt sistemin bildirim başlığı: her bildirim, alt sistemdeki tanımın kendisidir.
 
@@ -2076,15 +2378,24 @@ class CProjectBuilder:
         tanımından kopyalanır; tanımı okunamayan birim bildirilmez, yorumla yazılır.
         Aynı ad farklı imzayla ikinci kez tanımlanmışsa ikinci bildirim yazılmaz
         (C'de çelişen bildirim), yorum olarak gösterilir.
+
+        `directory` (ÇA-C, `ad` düzeninin dil dizinleri): başlık bir dizinin başlığıdır; koruma
+        makrosu C tanımlayıcısı olmayan karakterlerden (`.`, `-`, `/`) arındırılır, açıklama
+        satırı dizini anar. Verilmezse metin bugünkü gibidir. Bildirim kuralı iki durumda aynı.
         """
-        guard = f"_SUBSYSTEM_{subsystem.upper()}_H_"
+        if directory is None:
+            guard = f"_SUBSYSTEM_{subsystem.upper()}_H_"
+            about = f"// Forward declarations for subsystem: {subsystem}"
+        else:
+            guard = "_SUBSYSTEM_%s_H_" % re.sub(r"[^A-Za-z0-9_]", "_", subsystem).upper()
+            about = f"// Forward declarations for directory: {directory}"
         lines = [
             f"#ifndef {guard}",
             f"#define {guard}",
             "",
             '#include "types.h"',
             "",
-            f"// Forward declarations for subsystem: {subsystem}",
+            about,
             "// Each declaration is copied from its definition in src/ (name and signature).",
             "",
         ]
@@ -2418,6 +2729,45 @@ class CProjectBuilder:
             ])
         return lines
 
+    @staticmethod
+    def _layout_readme_section(index: dict[str, Any]) -> tuple[list[str], list[str]]:
+        """README'nin "Layout" bölümü ve dil ağaçlarının dizin satırları (`ad` düzeni; hüküm 10).
+
+        Sayılar dizin dosyasının `sayim`'ından; yalnız diskte olan dil ağacı satırı yazılır.
+        Dil dizinlerindeki dosyalar C'dir: dizin adı dosyanın dilini değil adın geldiği üst veriyi
+        söyler (tasarım §11 e).
+        """
+        sayim = index.get("sayim") or {}
+        sources = sayim.get("yol_kaynagi") or {}
+        top = sorted({str(entry.get("grup")).split("/")[0]
+                      for entry in index.get("fonksiyonlar") or []
+                      if entry.get("dosya") is not None
+                      and entry.get("yol_kaynagi") in (_ca.KAYNAK_GO, _ca.KAYNAK_OBJC,
+                                                       _ca.KAYNAK_SWIFT)})
+        lines = [
+            "",
+            "## Layout",
+            "",
+            "Layout: `%s` (`binary_reconstruction.cikti_agaci_duzeni`). A function whose "
+            "recovered" % index.get("duzen"),
+            "name passed the naming threshold is filed under its own name, in the directory of",
+            "its Go package, Objective-C class or Swift module (C: in its subsystem directory).",
+            "The other functions stay where the default layout puts them. Files under the",
+            "language directories are C code: the directory tells where the name came from.",
+            "",
+            f"- **Files:** {sayim.get('dosya')} in {sayim.get('dizin')} directories",
+            f"- **Files named after their function:** {sayim.get('adi_addan_gelen_dosya')}",
+            f"- **Functions moved from the default layout:** {sayim.get('yolu_degisen')}",
+            "- **Path source:** " + ", ".join(f"`{s}` {n}" for s, n in sorted(sources.items())),
+            f"- **Find a function by address:** `{FUNCTION_INDEX_NAME}`",
+        ]
+        language = {
+            _ca.DIL_GO: "  go/<class>/<package>/  -- Go functions by package",
+            _ca.DIL_OBJC: "  objc/<Class>/         -- Objective-C methods by class",
+            _ca.DIL_SWIFT: "  swift/<Module>/       -- Swift functions by module",
+        }
+        return lines, [language[name] for name in top if name in language]
+
     def _build_readme(
         self,
         program_name: str,
@@ -2428,8 +2778,11 @@ class CProjectBuilder:
         placement: _PlacementPlan | None = None,
         thunks: int | None = None,
         entry_thunks: int = 0,
+        layout_index: dict[str, Any] | None = None,
     ) -> str:
         # `placement` None ise (bayrak kapalı) metin eskisiyle bayt bayt aynıdır.
+        # `layout_index` (ÇA-C): `ad` düzeninde işlev taşındıysa dizin dosyası; "Layout" bölümü
+        # ve dil ağaçlarının satırları ondan yazılır. None ise metin bugünkü gibidir.
         by_address = placement is not None and placement.by_address
         lines = [
             f"# {program_name} -- Reverse Engineered Project",
@@ -2470,6 +2823,11 @@ class CProjectBuilder:
         if placement is not None:
             lines.extend(self._placement_readme_section(placement))
 
+        language_lines: list[str] = []
+        if layout_index is not None:
+            layout_lines, language_lines = self._layout_readme_section(layout_index)
+            lines.extend(layout_lines)
+
         if by_address:
             group_lines = [
                 "  subsystem_addr_<a>/   -- Consecutive functions in address order;",
@@ -2496,6 +2854,7 @@ class CProjectBuilder:
             "    thunks_and_stubs.c  -- Short functions and thunks, merged",
             f"  {_THUNK_DIR}/         -- Thunk functions (import stubs), merged into",
             f"    {_THUNK_FILE_STEM}.c     -- one file; not the program's own code",
+            *language_lines,
             "analysis/",
             "  call_graph.dot  -- Graphviz call graph",
             "  algorithms.md   -- Detected algorithm patterns",

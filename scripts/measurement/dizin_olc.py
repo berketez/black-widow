@@ -92,11 +92,18 @@ def _koru(kok: Path) -> None:
             raise SystemExit("çıktı kökü girdi kökünün içinde olamaz")
 
 
-def oynat(kok: Path, kol: str, anahtarlar: list[str]) -> list[dict[str, Any]]:
+def oynat(kok: Path, kol: str, anahtarlar: list[str],
+          duzen: str | None = None) -> list[dict[str, Any]]:
+    """``duzen`` (ÇA-C): verilirse kurucunun yapılandırmasında
+    ``binary_reconstruction.cikti_agaci_duzeni`` (``config.py`` yaması uygulanmamış olsa da);
+    verilmezse yapılandırmanın öntanımı."""
     import karadul
     from karadul.config import Config
     from karadul.reconstruction.c_project_builder import CProjectBuilder
 
+    yapilandirma = Config()
+    if duzen is not None:
+        setattr(yapilandirma.binary_reconstruction, "cikti_agaci_duzeni", duzen)
     sonuclar = []
     for an in anahtarlar:
         ws = calisma_alani(an)
@@ -109,7 +116,7 @@ def oynat(kok: Path, kol: str, anahtarlar: list[str]) -> list[dict[str, Any]]:
             if p.exists():
                 shutil.rmtree(p)
         t0 = time.monotonic()
-        r = CProjectBuilder(Config()).build(girdi, is_yolu, workspace=SaltOkurAlan(ws))
+        r = CProjectBuilder(yapilandirma).build(girdi, is_yolu, workspace=SaltOkurAlan(ws))
         sure = round(time.monotonic() - t0, 2)
         hedef.parent.mkdir(parents=True, exist_ok=True)
         os.rename(is_yolu, hedef)
@@ -120,6 +127,8 @@ def oynat(kok: Path, kol: str, anahtarlar: list[str]) -> list[dict[str, Any]]:
                  "functions_placed": r.functions_placed, "hata": r.errors[:5], "sn": sure,
                  "index_functions": getattr(r, "index_functions", None),
                  "named_files": getattr(r, "named_files", None)}
+        if duzen is not None:
+            kayit["duzen"] = duzen
         (hedef.parent / "sonuc.json").write_text(
             json.dumps(kayit, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(json.dumps(kayit, ensure_ascii=False), flush=True)
@@ -294,6 +303,8 @@ def main(argv: list[str] | None = None) -> int:
     alt = ap.add_subparsers(dest="komut", required=True)
     o = alt.add_parser("oynat")
     o.add_argument("--kol", required=True)
+    o.add_argument("--duzen", choices=("kume", "ad"), default=None,
+                   help="binary_reconstruction.cikti_agaci_duzeni (ÇA-C); verilmezse öntanım")
     o.add_argument("anahtar", nargs="*")
     k = alt.add_parser("kiyas")
     k.add_argument("--taban", required=True)
@@ -311,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     _koru(kok)
     kok.mkdir(parents=True, exist_ok=True)
     if args.komut == "oynat":
-        sonuc: Any = oynat(kok, args.kol, list(args.anahtar) or list(TUM_ANAHTAR))
+        sonuc: Any = oynat(kok, args.kol, list(args.anahtar) or list(TUM_ANAHTAR), args.duzen)
     elif args.komut == "kiyas":
         sonuc = kiyas(kok, args.taban, args.sonra, args.ikinci,
                       list(args.anahtar) or list(TUM_ANAHTAR))
