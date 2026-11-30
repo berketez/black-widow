@@ -91,3 +91,11 @@ Benzetim ürün kipinde de tuttu: E 253 / 5 / 25, H 244 / 14 / 25. E'nin genişl
 
 - Yeni tanım `mutation_specs_gk_as1.json`: **20 / 20 öldü** (karar işlevi 7, `void` engeli 3, kaynak bekçisi 2, zaman aşımı yolu 3, sıra 1, ikinci işleme 1, bayrak 3; `ozet/mutasyon_gk_as1.txt`).
 - `headless.py`'ye bakan eski tanımlar yeniden koşuldu (gk_vt1, hz1, hz4, ol1, ol2, p16a, p16d, p16e, p13a, p16c): **213 / 213 öldü**, hayatta kalan 0, hata 0 (`ozet/mutasyon_eski_kopru.txt`). Bayatlayan `find` 0 (p16e'nin iki tanımındaki iki eşleşme önceden de vardı; `occurrence` alanıyla seçiliyor).
+
+## K0'da geçip E'de düşen 155 dosyanın nedeni (ek inceleme; ön kayıtta yok)
+
+- Düşen dosyalarda önsözün yazmadığı çağrı çiftlerinin nedeni **yalnız "çelişki"** (237 çift; K0'da aynı dosyalarda 0): `bildirim.py` işlevin veritabanı imzası ile tanımın decompile'ı farklıysa bildirimi yazmıyor, çağıran "undeclared function" ile düşüyor.
+- Örnek (sort `FUN_00110ea8.c` → `FUN_00113a44`): veritabanı dönüşü `undefined`, tanım `void FUN_00113a44(void *param_1, size_t param_2)`. Bu, **`void` engelinin** ürettiği durum: geçiş 1 `void` buldu, bir çağıran dönüş yazmacını okuyor, dönüş işlenmedi (var olan `undefined` korundu); ama imza artık `ANALYSIS` kaynaklı olduğu için önsöz onu "bilinen imza" sayıp tanımla karşılaştırıyor.
+- Sayım (ham decompile ↔ `ghidra_functions.json`, thunk / dış olmayan 7 102 işlev; `ozet/celiski_sinif.py`): E'de veritabanı dönüşü `undefined` + tanım `void` olan işlev **342** (E'nin `void` engeline takılan 511 işlevinin çoğu). Düşen 155'in kaçının bu sınıftan geldiği işlev işlev eşlenmedi (doğrulanmadı); örnek ve sınıfın büyüklüğü baskın neden olduğunu gösteriyor.
+- İkinci sınıf (24 dosya, `cagri_tip`): ikinci işleme (tip kilidi) parametreyi işaretçi tipine kilitliyor, çağıran tamsayı tipli değeri geçiriyor (tamsayı → işaretçi argüman hatası). GK-DÖ'nün (tamsayı ↔ işaretçi) alanı.
+- **Sonraki paket için öneri (karar ana oturumun):** `void` engelinde dönüşü korumak yerine çağıranların okuduğu yazmaçta `undefined<boy>` olarak işlemek (tanım `void` yazmaz, çağıranlar değeri kaybetmez) ya da önsözde `void` ↔ `undefined` dönüşünü çelişki saymamak. İkisi de bu pakette denenmedi.
