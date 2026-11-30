@@ -586,6 +586,80 @@ def komut_dogruluk(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# ad (hüküm 7 c) ve __stack_chk_fail (tablo kolu)
+# ---------------------------------------------------------------------------
+_TANIMLAYICI = re.compile(r"[A-Za-z_]\w*")
+_STACK_CHK = re.compile(r"(?<![\w])_{2,3}stack_chk_fail\s*\(")
+
+
+def _yeniden_kurulan(kok: Path, anahtar: str) -> Path | None:
+    st = _statik_dizin(kok, anahtar)
+    return None if st is None else st.parent / "reconstructed"
+
+
+def ad_farki(kok_a: Path, kok_b: Path, anahtar: str) -> dict:
+    na, nb = _naming_map(kok_a, anahtar), _naming_map(kok_b, anahtar)
+    ma = (_json(na).get("mappings") or {}) if na else {}
+    mb = (_json(nb).get("mappings") or {}) if nb else {}
+    ad = lambda m, k: (m.get(k) or {}).get("new_name")  # noqa: E731
+    islev_adi_degisen = sorted(k for k in set(ma) | set(mb) if ad(ma, k) != ad(mb, k))
+    ra, rb = _yeniden_kurulan(kok_a, anahtar), _yeniden_kurulan(kok_b, anahtar)
+    pa = (_json(ra / "param_naming_map.json").get("functions") or {}) if ra and (ra / "param_naming_map.json").exists() else {}
+    pb = (_json(rb / "param_naming_map.json").get("functions") or {}) if rb and (rb / "param_naming_map.json").exists() else {}
+    yerel = sorted(k for k in set(pa) | set(pb)
+                   if (pa.get(k) or {}).get("renames") != (pb.get(k) or {}).get("renames"))
+    ornek = [{"islev": k, "K": (pa.get(k) or {}).get("renames"), "kol": (pb.get(k) or {}).get("renames")}
+             for k in yerel[:3]]
+    # Ham decompile: gövde tanımlayıcı kümesi değişen işlev (GK-AS0'ın tanımı).
+    ia, _ = kol_verisi(_statik_dizin(kok_a, anahtar))
+    ib, _ = kol_verisi(_statik_dizin(kok_b, anahtar))
+    ortak = set(ia) & set(ib)
+    kume = sum(1 for a in ortak if set(_TANIMLAYICI.findall(ia[a]["c"])) != set(_TANIMLAYICI.findall(ib[a]["c"])))
+    govde = sum(1 for a in ortak if ia[a]["c"] != ib[a]["c"])
+    return {"anahtar": anahtar, "islev_adi_kaydi": [len(ma), len(mb)],
+            "islev_adi_degisen": len(islev_adi_degisen), "islev_adi_degisen_ornek": islev_adi_degisen[:5],
+            "yerel_ad_kaydi_olan_islev": [len(pa), len(pb)], "yerel_ad_kaydi_degisen_islev": len(yerel),
+            "yerel_ornek": ornek, "ortak_islev": len(ortak), "govde_degisen": govde,
+            "tanimlayici_kumesi_degisen": kume}
+
+
+def komut_ad(args) -> int:
+    s = [ad_farki(args.a, args.b, k) for k in (args.yalniz or S8)
+         if (args.a / k).exists() and (args.b / k).exists()]
+    t = {x: sum(v[x] for v in s) for x in ("islev_adi_degisen", "yerel_ad_kaydi_degisen_islev",
+                                           "ortak_islev", "govde_degisen", "tanimlayici_kumesi_degisen")}
+    _yaz(KOK / "ozet" / f"ad_{args.ad}.json", {"ikili": s, "toplam": t})
+    print("TOPLAM", t)
+    for v in s:
+        print(v["anahtar"], v["islev_adi_degisen"], v["yerel_ad_kaydi_olan_islev"], v["yerel_ad_kaydi_degisen_islev"],
+              v["govde_degisen"], v["tanimlayici_kumesi_degisen"])
+    return 0
+
+
+def komut_stack_chk(args) -> int:
+    """Ham decompile'da ``__stack_chk_fail`` çağrıları ve argüman sayısı 0 olmayanlar (kol başına)."""
+    Y = _yokla()
+    sonuc = {}
+    for k in args.kol:
+        ad, yol = k.split("=", 1)
+        toplam = uyusmaz = 0
+        for anahtar in S8:
+            st = _statik_dizin(Path(yol), anahtar)
+            if st is None:
+                continue
+            islev, _ = kol_verisi(st)
+            for x in islev.values():
+                for cad, argc in Y.cagri_noktalari(x["c"]):
+                    if cad.lstrip("_") == "stack_chk_fail":
+                        toplam += 1
+                        uyusmaz += argc != 0
+        sonuc[ad] = {"cagri": toplam, "arguman_sayisi_uyusmaz": uyusmaz}
+    _yaz(KOK / "ozet" / f"stack_chk_{args.ad}.json", sonuc)
+    print(sonuc)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -613,6 +687,14 @@ def main() -> int:
     p.add_argument("--kol", action="append", required=True, help="AD=<ikili koşu dizini>; ilki K")
     p.add_argument("--ad", required=True)
     p.add_argument("--elf", action="store_true")
+    p = alt.add_parser("ad")
+    p.add_argument("--a", required=True, type=Path)
+    p.add_argument("--b", required=True, type=Path)
+    p.add_argument("--ad", required=True)
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("stack_chk")
+    p.add_argument("--kol", action="append", required=True, help="AD=<S8 kökü>")
+    p.add_argument("--ad", required=True)
     p = alt.add_parser("dosya_fark")
     p.add_argument("--a", required=True)
     p.add_argument("--b", required=True)
@@ -622,7 +704,8 @@ def main() -> int:
         args.geri = args.geri[1:]
     return {"benzetim": komut_benzetim, "kos": komut_kos, "baslat": komut_baslat,
             "esitlik": komut_esitlik, "derle": komut_derle, "sayim": komut_sayim,
-            "dosya_fark": komut_dosya_fark, "dogruluk": komut_dogruluk}[args.komut](args)
+            "dosya_fark": komut_dosya_fark, "dogruluk": komut_dogruluk, "ad": komut_ad,
+            "stack_chk": komut_stack_chk}[args.komut](args)
 
 
 if __name__ == "__main__":

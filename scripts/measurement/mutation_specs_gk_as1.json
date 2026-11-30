@@ -1,0 +1,185 @@
+{
+  "_comment": "GK-AS1 imza işleme geçişi (karadul/ghidra/imza_karari.py, imza_isleme.py, headless.py köprü bağlantısı) mutasyon koruması: karar işlevi, void engeli, kaynak bekçisi, sıra, zaman aşımı yolu, bayrak. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_as1.json",
+  "mutants": [
+    {
+      "id": "gkas1_kanit_esitte_islemez",
+      "desc": "kanit: D = max c_i iken işlenmez (sınır kayar)",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as1_imza_karari.py::test_kanit_esit_sinirda_isle",
+      "find": "    if not sayilar or d >= max(sayilar):",
+      "replace": "    if not sayilar or d > max(sayilar):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_varargs_genisletilir",
+      "desc": "değişken argümanlı işlev genişletilir",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as1_imza_karari.py::test_kanit_degisken_argumanli_genisletilmez",
+      "find": "    if not oz.varargs and len(set(sayilar)) == 1:",
+      "replace": "    if len(set(sayilar)) == 1:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_ayrisan_cagiranlar_genisletilir",
+      "desc": "çağıranlar ayrışsa da en büyüğe genişletilir",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as1_imza_karari.py::test_kanit_cagiranlar_ayrisirsa_islenmez",
+      "find": "    return Karar(EYLEM_ISLENMEZ, None, False, NEDEN_TUTARSIZ)",
+      "replace": "    return Karar(EYLEM_GENISLET, max(sayilar), donus_isle, \"x\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_void_engeli_yok",
+      "desc": "void engeli kalkar: dönüş hep işlenir",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as1_imza_karari.py::test_void_donus_okuyan_varsa_donus_islenmez",
+      "find": "    donus_isle = not (oz.donus_void and any(c.donus_okundu for c in gelen))",
+      "replace": "    donus_isle = True",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_void_engeli_hepsi",
+      "desc": "void engeli yalnız bütün çağıranlar okursa",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as1_imza_karari.py::test_void_donus_okuyan_varsa_donus_islenmez",
+      "find": "any(c.donus_okundu for c in gelen)",
+      "replace": "all([c.donus_okundu for c in gelen])",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_atlama_yalniz_thunk",
+      "desc": "işlenebilirlik nedeni yalnız thunk'ta işlenmez sayılır",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as1_imza_karari.py::test_atlanan_islenmez_nedeniyle",
+      "find": "    if oz.atlama is not None:",
+      "replace": "    if oz.atlama == \"thunk\":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_hepsi_kanit_gibi",
+      "desc": "hepsi politikası kanit gibi davranır",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as1_imza_karari.py::test_hepsi_tanimi_isler_cagiranlara_bakmaz",
+      "find": "    if politika == POLITIKA_HEPSI:",
+      "replace": "    if politika == \"hepsi_degil\":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_kaynak_bekcisi_gevsek",
+      "desc": "kaynak bekçisi IMPORTED imzayı ezer",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_kaynak_bekcisi_ve_atlama",
+      "find": "    if kaynak.isHigherPriorityThan(SourceType.ANALYSIS):",
+      "replace": "    if kaynak.isHigherPriorityThan(SourceType.USER_DEFINED):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_stub_helper_islenir",
+      "desc": "__stub_helper yapıştırıcı blok sayılmaz",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_kaynak_bekcisi_ve_atlama",
+      "find": "YAPISTIRICI_BLOKLAR: tuple[str, ...] = (\"EXTERNAL\", \".plt\", \"__stub_helper\")",
+      "replace": "YAPISTIRICI_BLOKLAR: tuple[str, ...] = (\"EXTERNAL\", \".plt\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_zaman_asimi_yeniden_yok",
+      "desc": "zaman aşımına uğrayan işlev yeniden denenmez",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_zaman_asimi_seri_uzun_sureyle_yeniden",
+      "find": "    asim = [k for k in kayitlar if k.durum == \"zaman_asimi\"]",
+      "replace": "    asim = []",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_zaman_asimi_kisa_sure",
+      "desc": "yeniden deneme aynı kısa süreyle",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_zaman_asimi_seri_uzun_sureyle_yeniden",
+      "find": "sure * YENIDEN_DENEME_KATSAYISI,",
+      "replace": "sure,",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_zaman_asimi_hata_sayilir",
+      "desc": "zaman aşımı 'hata' diye kaydedilir (yeniden denenmez)",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_zaman_asimi_seri_uzun_sureyle_yeniden",
+      "find": "            kayit.durum = \"zaman_asimi\" if (r is not None and r.isTimedOut()) else \"hata\"",
+      "replace": "            kayit.durum = \"hata\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_void_algilanmaz",
+      "desc": "prototipin void dönüşü kayda geçmez",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_kayit_void_ve_model",
+      "find": "    kayit.donus_void = isinstance(kayit.donus_tipi, VoidDataType)",
+      "replace": "    kayit.donus_void = False",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_donus_okundu_cikis_varligi",
+      "desc": "dönüş yazmacı okundu = çıkış var (okuyan olmasa da)",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_cagri_kaydi_pcode_dan",
+      "find": "        okundu = cikis is not None and bool(cikis.getDescendants().hasNext())",
+      "replace": "        okundu = cikis is not None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_arguman_sayisi_kayar",
+      "desc": "çağrı argüman sayısı hedef girdisini de sayar",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_cagri_kaydi_pcode_dan",
+      "find": "arg_n=int(op.getNumInputs()) - 1,",
+      "replace": "arg_n=int(op.getNumInputs()),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_isleme_sirasi_ters",
+      "desc": "işleme adres sırasının tersiyle",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_imza_gecisi_sira_secim_ikinci_isleme",
+      "find": "    try:\n        for k in kayitlar:\n            kr = kararlar[k.adres]",
+      "replace": "    try:\n        for k in reversed(kayitlar):\n            kr = kararlar[k.adres]",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_ikinci_isleme_sayi_denetimsiz",
+      "desc": "ikinci işlemede sayı değişse de işlenir",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_ikinci_islemede_sayi_degisirse_islenmez",
+      "find": "            if len(k2.parametreler) != int(kr.param_n):",
+      "replace": "            if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_bayrak_her_deger_acar",
+      "desc": "imza_isleme alanının her doğru değeri açar",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_yalniz_acik_degeri_acar",
+      "find": "    acik = getattr(analysis, \"imza_isleme\", BAYRAK_KAPALI) == BAYRAK_ACIK",
+      "replace": "    acik = bool(getattr(analysis, \"imza_isleme\", None))",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_kopru_gecis_hep_acik",
+      "desc": "köprü geçişi bayrak kapalıyken de koşar",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_kapaliyken_gecis_ve_tablo_cagrilmaz",
+      "find": "                imza_isleme_acik = getattr(_analiz_ayari, \"imza_isleme\", \"kapali\") == \"acik\"",
+      "replace": "                imza_isleme_acik = True",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas1_kopru_tablo_hep_acik",
+      "desc": "tablo kolu bayrak kapalıyken de koşar",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_as1_imza_isleme.py::test_kapaliyken_gecis_ve_tablo_cagrilmaz",
+      "find": "                imza_tablosu_acik = bool(getattr(_analiz_ayari, \"imza_tablosu_ghidra\", False))",
+      "replace": "                imza_tablosu_acik = True",
+      "expect": "killed"
+    }
+  ]
+}
