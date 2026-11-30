@@ -478,3 +478,16 @@ Berke (13:2x): "bu 3 ajan bitince duralım"; (18:4x, dönüşte): "kaldığımı
 - Disk: kullanılan 780,0 GB (12:32) → 793,4 GB (20:29); boş 173,9 GB.
 
 Çalışan ajan, koşu ve Ghidra süreci yok; bekçi kapalı; kuyrukta bilet yok.
+
+
+## 30 Kasım (uygulama oturumu 7; ara kayıt 10:4x)
+
+Berke (10:0x): "kaldığımız yerden devam edelim"; (10:2x) "aynı anda 4 ajan kullanabilirsin"; (10:3x) "astrayı genel önemli sorularda kullan mythosu nasıl kullanıyorum onun gibi … gerisinde opusa ver" (ana oturumun okuması: danışma ve bağımsız inceleme Astra'ya, uygulama paketleri Opus'a; GK-E de Opus'a gider).
+
+- **Push yapıldı** (Berke'nin onayıyla, 10:1x): origin/main `98462fd7`. Sonraki commit'ler yerelde.
+- **GK K-2 cevaplandı → A-46:** P-code öykünmesi "hedef ikili çalıştırılmaz" kuralının dışında, beş koşulla (Berke'nin sözü ve ana oturumun okuması karar tablosunda). GK-E'nin önündeki engel kalktı.
+- **K1'in bağımsız incelemesi yapıldı** (A-45 madde 3; iki ayrı model ailesi: ana oturum + Astra `high`): `gerikurma/K1_INCELEME.md`. Davranışı farklı iki işleve `geçti` veren **üç yol nesne dosyasıyla gösterildi** (veri hedefinin önü karşılaştırılmıyor; ELF geniş dizgi ilk sıfır baytında kesiliyor; içe aktarılan adda `_X` ↔ `X` aynı sayılıyor), ikisi ürün yolunda da geçiyor; altı yol daha okumayla. **28 Kasım'ın sayıları etkilenmiyor:** A kümesinde `geçti` alan 438 işlevin (mac 254, Debian 184) hiçbiri bu yollardan geçmiyor (ölçüm: `scripts/arge/gerikurma/k1_kabul_yollari.py`). K1 yine etiket yazmıyor; onarım GK-D3.
+- **GK-E ön tasarımı v1** (`gerikurma/GK-E_ON_TASARIM.md`; taslak): B3 iki katman ("kanıtlı" / "sınanmış"), K2'nin yanlış kabulü dört zeminde (tanıklı mutant, yapım gereği bozuk, yabancı, K3 gelince kesin) + belirsiz kümenin örneklenmesi, eşik formülü, kapsam kapısı, birim ve çağrı modeli. Onuncu Adam (Astra `xhigh`) turunda.
+- **Yoklama (GK-KT için):** S8'de önsözün `imza_bilinmiyor` diye yazmadığı 4 872 çağrı çiftinin %27,7'si `__stack_chk_fail`; ilk 10 ad %46,8, ilk 100 ad %78,6; 448 tekil ad (`scripts/arge/gerikurma/imza_yoklama.py`).
+- **Gönderilen paketler (hepsi Opus `xhigh`, ayrı worktree; bekçi kurulu):** GK-D3 (K1 sertleştirme; 10:25), ÇA-B (adres ↔ dosya dizini; 10:30), GK-KT (kitaplık imza tablosu, ilk dilim; 10:33). Dosya kümeleri ayrık (ORTAK_D1 §10).
+- **Ana oturumun arka plan koşusu:** GK-A kapısının tabanı GK-B sonrası çıktıyla yenileniyor (`ANA/dogrulama/gka_taban_gkb/`).
