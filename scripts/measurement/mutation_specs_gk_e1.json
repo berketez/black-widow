@@ -51,8 +51,8 @@
       "desc": "koda yazma tuzak değil",
       "module": "karadul/reconstruction/gerikurma/oykun.py",
       "test": "tests/test_gk_e1_oykun.py::test_tuzak_bos_sayfa_ve_eslenmemis",
-      "find": "        if s in (KOD, SABIT):\n            self.tuzak = \"salt_okunur:yazma\"",
-      "replace": "        if s in (SABIT,):\n            self.tuzak = \"salt_okunur:yazma\"",
+      "find": "        if s in (KOD, SABIT, G.KOD, G.SABIT):\n            self.tuzak = \"salt_okunur:yazma\"",
+      "replace": "        if s in (SABIT, G.KOD, G.SABIT):\n            self.tuzak = \"salt_okunur:yazma\"",
       "expect": "killed"
     },
     {
