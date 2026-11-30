@@ -190,3 +190,10 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | GK-E2 | `karadul/reconstruction/gerikurma/{oykun,yerlestir}.py`, yeni `karadul/reconstruction/gerikurma/goruntu.py`, yeni `scripts/arge/gerikurma/k2_aday_olc.py`, `tests/test_gk_e1_{oykun,yerlestir}.py`, yeni `tests/test_gk_e2_urun_yolu.py`, `scripts/measurement/mutation_specs_gk_e{1,2}.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-E2*.md`. Ghidra kuyruğuna girer (öykünme koşuları) |
 
 **11:4x güncellemesi:** GK-E1 ve GK-AS0 da main'e girdi (GK-E1'in doğrulaması sürüyor). Yeni kararlar: A-47 (K2 damga yazmaz), A-48 (K1'in inceleme kapısı geçildi). Öykünücülü testler `KARADUL_OYKUN_TESTI=1` yokken atlanır: tam takımda atlanan sayısı 28 → 41.
+
+**12:3x güncellemesi (Berke: "hafıza çok dolmuş … haberin olsun"; §10'un "disk" satırının yerine):**
+
+- **Disk:** boş alan 12:15'te 242,1 GB (Berke'nin onayıyla 76,9 GB eski koşu çıktısı silindi). **Yeni kural: paket biterken kendi koşu kökünde `ozet/` dışındaki ara ürünleri SİL** (yeniden oynatma ağaçları, Ghidra projeleri, nesne dosyaları, kopyalanmış girdiler). `ozet/` altında kalacaklar: özet JSON / MD'ler, günlükler, yeniden üretme betikleri, künyeler (sha256, commit). Yalnız KENDİ kökünü sil; başka kökü, `ANA/`'yı, `GKD/`'yi asla. Sildiğinin boyutunu ve kalan `ozet/` boyutunu dönüş mesajına yaz. Ölçüm sürerken de 5 GB'ı aşacak veri üretmeden önce dur ve bildir (eski sınır 10 GB'dı).
+- Bugün main'e girenler (hepsi ana oturumca doğrulandı ya da doğrulanıyor): ÇA-B, GK-D3, GK-KT, GK-AS0, GK-E1, ÇA-C (+ `config.py` alanı `cikti_agaci_duzeni`), GK-D4, GK-VT1 (yeni döküm adımı `ghidra.data` → `static/ghidra_data.json`; öntanımda açık). Köprünün adım listesini sabitleyen üç test dosyası güncellendi.
+- Silinen eski koşu kökleri (artık YOK; gönderim metinlerinde adı geçerse kullanma, bildir): `dalga1-2026-11-23/{HZ7a,OK1,HZ4a,P16e,HZ2,BA2,PUV6a,OL1,PUV6c,GK0,BA1}` (yalnız `ozet/` ve kökteki küçük dosyalar duruyor), `runs/{onarim-2026-11-19,onarim-2026-11-18,urun-yeni2-f30ac9a,urun-yeni-93a2956,arge-2026-11-19,gosteri-2026-11-19}`.
+
