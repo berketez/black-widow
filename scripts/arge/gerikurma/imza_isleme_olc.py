@@ -261,6 +261,147 @@ def komut_esitlik(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# derle (hüküm 7 a): GK-C2'nin K2 zinciri, kol kökünün ürün çıktısı üstünde
+# ---------------------------------------------------------------------------
+ARG_SAYISI = ("too few arguments", "too many arguments")
+INT_CONV = "-Wint-conversion"
+_UO: list = []
+
+
+def _uo():
+    """GK-C2'nin ``urun_onsoz_olc.py``'si (K2 zinciri; değiştirilmez, içe aktarılır)."""
+    if not _UO:
+        _UO.append(_modul("urun_onsoz_olc_gkas1",
+                          DEPO / "scripts" / "arge" / "gerikurma" / "urun_onsoz_olc.py"))
+    return _UO[0]
+
+
+def _etiket(anahtar: str) -> str:
+    """S8 anahtarı (``debian/coreutils/cat``) → GK-C2 etiketi (``debian/cat``)."""
+    return {a: e for e, a in _uo().S8_ANAHTARLARI.items()}[anahtar]
+
+
+def dosya_sayimi(dosyalar: Path) -> tuple[dict, dict[str, dict]]:
+    """GK-AS0'ın ``dosya_sayimi`` kuralı (+ dosya başına durum, kol kıyası için)."""
+    n = gecen = arg_dosya = arg_hata = conv_dosya = kesik = arg_yalniz = 0
+    dosya: dict[str, dict] = {}
+    for s in dosyalar.read_text(encoding="utf-8").splitlines():
+        k = json.loads(s)
+        n += 1
+        hs = k.get("hatalar", [])
+        a = [h for h in hs if h["kalip"].startswith(ARG_SAYISI)]
+        dosya[k["dosya"]] = {"durum": k.get("durum"), "hata_K": k.get("hata_K"),
+                             "arg": len(a), "siniflar": sorted({h["sinif"] for h in hs})[:6],
+                             "ilk": [h["kalip"] for h in hs[:3]]}
+        if k.get("durum") != "tamam":
+            continue
+        if k["hata_K"] == 0:
+            gecen += 1
+            continue
+        if len(hs) < k["hata_K"]:
+            kesik += 1
+        if a:
+            arg_dosya += 1
+            arg_hata += len(a)
+            if len(a) == len(hs) == k["hata_K"]:
+                arg_yalniz += 1
+        if any(h.get("secenek") == INT_CONV for h in hs):
+            conv_dosya += 1
+    return ({"dosya": n, "gecen_K": gecen, "arg_sayisi_dosya": arg_dosya,
+             "arg_sayisi_hata": arg_hata, "yalniz_arg_sayisi_dosya": arg_yalniz,
+             "int_conversion_dosya": conv_dosya, "hata_listesi_kesik_dosya": kesik}, dosya)
+
+
+def komut_derle(args) -> int:
+    uo = _uo()
+    cikti = (KOK / "olcum" / args.ad).resolve()
+    cikti.mkdir(parents=True, exist_ok=True)
+    ns = argparse.Namespace(dosya_zaman_asimi=uo.D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN,
+                            is_sayisi=min(4, uo.EN_COK_IS))
+    toplam: dict = {}
+    for anahtar in (args.yalniz or S8):
+        proje = args.kok / anahtar / "out" / "src"
+        statik = sorted((args.kok / anahtar).glob("ws/workspaces/*/*/static"))
+        if not (proje / "include" / "types.h").is_file() or len(statik) != 1:
+            print("girdi yok:", anahtar, flush=True)
+            continue
+        g = uo.Girdi(_etiket(anahtar), proje, statik[0])
+        o = uo.koku_olc(g, "K2", cikti, ns)
+        say, _ = dosya_sayimi(cikti / "K2" / g.etiket.replace("/", "__") / "dosyalar.jsonl")
+        toplam[anahtar] = {**say, "sure_sn": o.get("sure_sn")}
+        print(anahtar, say, flush=True)
+    t = {k: sum(v[k] for v in toplam.values()) for k in
+         ("dosya", "gecen_K", "arg_sayisi_dosya", "arg_sayisi_hata", "int_conversion_dosya",
+          "yalniz_arg_sayisi_dosya", "hata_listesi_kesik_dosya")}
+    _yaz(KOK / "ozet" / f"derle_{args.ad}.json", {"kok": str(args.kok), "ikili": toplam, "toplam": t})
+    print("TOPLAM", t, flush=True)
+    return 0
+
+
+def komut_dosya_fark(args) -> int:
+    """K'da geçip kolda düşen ve tersi (dosya dosya, nedeniyle)."""
+    sonuc = {}
+    for anahtar in (args.yalniz or S8):
+        e = _etiket(anahtar).replace("/", "__")
+        pa = KOK / "olcum" / args.a / "K2" / e / "dosyalar.jsonl"
+        pb = KOK / "olcum" / args.b / "K2" / e / "dosyalar.jsonl"
+        if not pa.exists() or not pb.exists():
+            continue
+        _, da = dosya_sayimi(pa)
+        _, db = dosya_sayimi(pb)
+        gec = lambda x: x is not None and x["durum"] == "tamam" and x["hata_K"] == 0  # noqa: E731
+        dusen = {d: {"once": da[d], "sonra": db.get(d)} for d in sorted(da) if gec(da[d]) and not gec(db.get(d))}
+        yeni = sorted(d for d in db if gec(db[d]) and not gec(da.get(d)))
+        sonuc[anahtar] = {"dusen": dusen, "yeni_gecen_sayisi": len(yeni),
+                          "yalniz_a": len(set(da) - set(db)), "yalniz_b": len(set(db) - set(da))}
+    t = {"dusen": sum(len(v["dusen"]) for v in sonuc.values()),
+         "yeni_gecen": sum(v["yeni_gecen_sayisi"] for v in sonuc.values())}
+    _yaz(KOK / "ozet" / f"dosya_fark_{args.a}_{args.b}.json", {"ikili": sonuc, "toplam": t})
+    print("TOPLAM", t)
+    for k, v in sonuc.items():
+        for d, x in list(v["dusen"].items())[:8]:
+            print(k, d, x["sonra"])
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# sayim (hüküm 7 d, e): imza raporu ve süre
+# ---------------------------------------------------------------------------
+def komut_sayim(args) -> int:
+    sonuc = {}
+    for anahtar in (args.yalniz or S8):
+        st = _statik_dizin(args.kok, anahtar)
+        if st is None:
+            continue
+        rp = st / "ghidra_imza_isleme.json"
+        if not rp.exists():
+            rp = st / "ghidra_output" / "imza_isleme.json"
+        durum = _json(st / "ghidra_status.json") if (st / "ghidra_status.json").exists() else {}
+        adimlar = durum.get("adim_sureleri") or {}
+        ghidra_sn = round(sum(float(v) for v in adimlar.values()), 3)
+        r = _json(rp) if rp.exists() else None
+        g = (r or {}).get("gecis") or {}
+        sonuc[anahtar] = {
+            "ghidra_adim_toplam_sn": ghidra_sn,
+            "imza_gecisi_sn": g.get("sure_sn"),
+            "oran": (round((ghidra_sn + g["sure_sn"]) / ghidra_sn, 3)
+                     if g.get("sure_sn") is not None and ghidra_sn else None),
+            "decompile_sn": adimlar.get("ghidra.decompile"),
+            "karar": g.get("karar"), "isleme_1": g.get("isleme_1"), "isleme_2": g.get("isleme_2"),
+            "gecis_1": g.get("gecis_1"), "gecis_2": g.get("gecis_2"),
+            "islenmedi_zaman_asimi": g.get("islenmedi_zaman_asimi"),
+            "bellek_mb": g.get("bellek_mb"), "tablo": (r or {}).get("tablo"),
+            "step_errors": durum.get("step_errors"),
+        }
+    _yaz(KOK / "ozet" / f"sayim_{args.ad}.json", sonuc)
+    for k, v in sonuc.items():
+        print(k, json.dumps({x: v[x] for x in ("ghidra_adim_toplam_sn", "imza_gecisi_sn", "oran", "karar",
+                                                "isleme_1", "isleme_2", "islenmedi_zaman_asimi", "bellek_mb")},
+                            ensure_ascii=False))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -278,11 +419,21 @@ def main() -> int:
     p.add_argument("--b", required=True, type=Path)
     p.add_argument("--ad", required=True)
     p.add_argument("--yalniz", action="append", default=[])
+    for ad in ("derle", "sayim"):
+        p = alt.add_parser(ad)
+        p.add_argument("--kok", required=True, type=Path)
+        p.add_argument("--ad", required=True)
+        p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("dosya_fark")
+    p.add_argument("--a", required=True)
+    p.add_argument("--b", required=True)
+    p.add_argument("--yalniz", action="append", default=[])
     args = ap.parse_args()
     if args.komut == "baslat" and args.geri and args.geri[0] == "--":
         args.geri = args.geri[1:]
     return {"benzetim": komut_benzetim, "kos": komut_kos, "baslat": komut_baslat,
-            "esitlik": komut_esitlik}[args.komut](args)
+            "esitlik": komut_esitlik, "derle": komut_derle, "sayim": komut_sayim,
+            "dosya_fark": komut_dosya_fark}[args.komut](args)
 
 
 if __name__ == "__main__":

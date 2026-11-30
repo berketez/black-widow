@@ -1,0 +1,549 @@
+"""GK-AS1: imza işleme geçişi (PyGhidra'ya bağlı kısım; bayrak arkasında, öntanım kapalı).
+
+Köprü (``headless._analyze_pyghidra``) bunu otomatik analizden SONRA, ``functions`` dökümünden
+ÖNCE çağırır; tablo kolu (``tabloyu_uygula``) içe aktarmadan sonra, analizden ÖNCE.
+
+Düzen (``docs/arge/2026-11-19_mythos/gerikurma/GK-AS1_ON_TASARIM.md`` §2.3, §3):
+
+1. **Geçiş 1** — thunk ve dış olmayan bütün işlevler paralel decompile edilir (köprünün decompile
+   adımıyla aynı düzen: ``CPU_PERF_CORES`` iş parçacığı, parça başına bir ``DecompInterface``,
+   öntanımlı ``DecompileOptions()``, işlev başına ``max_decompile_timeout_per_func``). Salt okur.
+   Zaman aşımına uğrayan işlev seri olarak ``YENIDEN_DENEME_KATSAYISI`` kat süreyle yeniden
+   denenir; yine düşerse "işlenmedi" sayılır. ``HighFunction`` tutulmaz: işlev başına kayıt
+   (``IslevKaydi``) çıkarılır.
+2. **Karar** — ``imza_karari.kararlar`` (saf; yalnız geçiş 1'in sayıları).
+3. **İşleme 1** — adres sırasıyla, seri, tek işlemde; Ghidra'nın
+   ``HighFunctionDBUtil.commitParamsToDatabase`` kuralının kayıttan yapılan aynısı (kaynak
+   ``ANALYSIS``, veri tipleri işlenir). Dönüş ``void`` engeline takılan işlevde var olan dönüş
+   korunur. Genişletilen işlevde eklenen parametreler ``undefined<işaretçi boyu>``, depolamaları
+   çağrı düzeninden (ilk D parametrenin depolaması çağrı düzeninkini tutmuyorsa genişletilmez).
+4. **Geçiş 2** — yalnız işlenen işlevler paralel decompile edilir (tip kilidi; GK-AS0'ın İ1b'si).
+5. **İşleme 2** — geçiş 2'nin parametre tipleri aynı sayıyla bir kez daha işlenir (sayı değiştiyse
+   işlenmez, sayılır); dönüş kararı işleme 1'inkidir.
+
+İşlenmeyenler: thunk, dış işlev, yapıştırıcı blok (``EXTERNAL``, ``.plt``, ``__stub_helper``) ve imza
+kaynağı ``ANALYSIS``'ten yüksek olan işlev. ``USER_DEFINED`` kullanılmaz.
+
+Hiçbir hedef ikili çalıştırılmaz: yalnız Ghidra'nın durağan çözümlemesi ve decompile.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from karadul.ghidra import imza_karari as K
+
+logger = logging.getLogger(__name__)
+
+#: Rapor şeması (``ghidra_output/imza_isleme.json`` → ``static/ghidra_imza_isleme.json``).
+SEMA = "karadul-imza-isleme/1"
+YAPISTIRICI_BLOKLAR: tuple[str, ...] = ("EXTERNAL", ".plt", "__stub_helper")
+#: Geçiş 1'de zaman aşımına uğrayan işlevin seri yeniden denemesinde süre katsayısı.
+YENIDEN_DENEME_KATSAYISI = 4
+BAYRAK_ACIK = "acik"
+BAYRAK_KAPALI = "kapali"
+
+
+def bayraklari_oku(config: Any) -> tuple[bool, str, bool]:
+    """``(imza_isleme açık mı, politika, tablo kolu açık mı)``; alan yoksa kapalı.
+
+    ``analysis.imza_isleme`` yalnız ``"acik"`` iken açıktır (öbür her değer kapalı).
+    ``analysis.imza_isleme_politikasi`` bilinmeyen değerde ``ValueError``.
+    """
+    analysis = getattr(config, "analysis", None)
+    acik = getattr(analysis, "imza_isleme", BAYRAK_KAPALI) == BAYRAK_ACIK
+    politika = getattr(analysis, "imza_isleme_politikasi", K.OLAGAN_POLITIKA) or K.OLAGAN_POLITIKA
+    if politika not in K.POLITIKALAR:
+        raise ValueError("analysis.imza_isleme_politikasi bilinmiyor: %r (geçerli: %s)"
+                         % (politika, ", ".join(K.POLITIKALAR)))
+    tablo = bool(getattr(analysis, "imza_tablosu_ghidra", False))
+    return acik, politika, tablo
+
+
+@dataclass
+class IslevKaydi:
+    """Geçiş 1'in işlev kaydı. Java nesneleri (tip, depolama) küçük; ``HighFunction``'a başvurmaz."""
+
+    adres: str
+    sira: int                      # FunctionManager.getFunctions(True) sırası (adres sırası)
+    atlama: str | None
+    durum: str = "decompile_edilmedi"   # tamam | hata | zaman_asimi | decompile_edilmedi
+    model: str | None = None
+    varargs: bool = False
+    parametreler: list = field(default_factory=list)   # [(ad, DataType, VariableStorage)]
+    donus_tipi: Any = None
+    donus_depolama: Any = None
+    donus_void: bool = False
+    cagrilar: tuple = ()
+
+    def ozet(self) -> K.IslevOzeti:
+        return K.IslevOzeti(
+            adres=self.adres,
+            param_n=len(self.parametreler) if self.durum == "tamam" else None,
+            varargs=self.varargs, donus_void=self.donus_void, atlama=self.atlama,
+            cagrilar=self.cagrilar)
+
+
+def atlama_nedeni(program: Any, func: Any) -> str | None:
+    """İşlenmeyecekse nedeni; işlenebilirse None (kaynak bekçisi dahil)."""
+    from ghidra.program.model.symbol import SourceType
+
+    if func.isThunk():
+        return "thunk"
+    if func.isExternal():
+        return "dis"
+    blok = program.getMemory().getBlock(func.getEntryPoint())
+    if blok is not None and str(blok.getName()) in YAPISTIRICI_BLOKLAR:
+        return "yapistirici_blok"
+    kaynak = func.getSignatureSource()
+    if kaynak.isHigherPriorityThan(SourceType.ANALYSIS):
+        return "imza_kaynagi_" + str(kaynak)
+    return None
+
+
+def _model_adi(program: Any, proto: Any) -> str | None:
+    """Ghidra'nın ``getPrototypeModelForCommit`` kuralı (HighFunctionDBUtil, 12.1.2)."""
+    from ghidra.program.model.listing import Function
+
+    ad = proto.getModelName() if proto is not None else None
+    cspec = program.getCompilerSpec()
+    if ad is not None:
+        ad = str(ad)
+        if ad == str(Function.UNKNOWN_CALLING_CONVENTION_STRING) or cspec.getCallingConvention(ad) is None:
+            ad = None
+    if ad is None:
+        model = cspec.getDefaultCallingConvention()
+        ad = str(model.getName()) if model is not None else None
+    return ad
+
+
+def _cagrilar(hf: Any) -> tuple[K.Cagri, ...]:
+    """Gövdedeki doğrudan çağrılar (``CALL``): hedef adres, argüman sayısı, dönüş okundu mu."""
+    from ghidra.program.model.pcode import PcodeOp
+
+    cagrilar = []
+    it = hf.getPcodeOps()
+    while it.hasNext():
+        op = it.next()
+        if op.getOpcode() != PcodeOp.CALL:
+            continue
+        hedef = op.getInput(0)
+        if hedef is None or not hedef.isAddress():
+            continue
+        cikis = op.getOutput()
+        okundu = cikis is not None and bool(cikis.getDescendants().hasNext())
+        cagrilar.append(K.Cagri(hedef=str(hedef.getAddress()), arg_n=int(op.getNumInputs()) - 1,
+                                donus_okundu=okundu))
+    return tuple(cagrilar)
+
+
+def _kayda_yaz(program: Any, kayit: IslevKaydi, hf: Any, cagrilar_da: bool) -> None:
+    from ghidra.program.model.data import VoidDataType
+
+    proto = hf.getFunctionPrototype()
+    lsm = hf.getLocalSymbolMap()
+    params = []
+    for i in range(int(lsm.getNumParams())):
+        s = lsm.getParamSymbol(i)
+        params.append((str(s.getName()), s.getDataType(), s.getStorage()))
+    kayit.parametreler = params
+    kayit.model = _model_adi(program, proto)
+    kayit.varargs = bool(proto.isVarArg())
+    kayit.donus_tipi = proto.getReturnType()
+    kayit.donus_depolama = proto.getReturnStorage()
+    kayit.donus_void = isinstance(kayit.donus_tipi, VoidDataType)
+    if cagrilar_da:
+        kayit.cagrilar = _cagrilar(hf)
+    kayit.durum = "tamam"
+
+
+def _decompile_et(decomp: Any, program: Any, func: Any, kayit: IslevKaydi, sure: int,
+                  monitor: Any, cagrilar_da: bool) -> None:
+    try:
+        r = decomp.decompileFunction(func, sure, monitor)
+        hf = r.getHighFunction() if r is not None else None
+        if hf is None:
+            kayit.durum = "zaman_asimi" if (r is not None and r.isTimedOut()) else "hata"
+            return
+        _kayda_yaz(program, kayit, hf, cagrilar_da)
+    except Exception:  # noqa: BLE001 — işlev düşer, geçiş sürer; durum sayılır
+        logger.debug("imza geçişi: decompile düştü (%s)", kayit.adres, exc_info=True)
+        kayit.durum = "hata"
+
+
+def gecis(program: Any, kayitlar: list[IslevKaydi], funcs: dict[str, Any], sure: int,
+          is_parcacigi: int, cagrilar_da: bool, paralel: bool = True) -> dict[str, Any]:
+    """``kayitlar``'ı decompile edip doldurur (salt okur). Paralel yol köprünün decompile düzeni."""
+    from ghidra.app.decompiler import DecompInterface, DecompileOptions
+    from ghidra.util.task import ConsoleTaskMonitor
+
+    def parca_isle(parca: list[IslevKaydi]) -> None:
+        decomp = DecompInterface()
+        decomp.setOptions(DecompileOptions())
+        decomp.openProgram(program)
+        monitor = ConsoleTaskMonitor()
+        try:
+            for k in parca:
+                _decompile_et(decomp, program, funcs[k.adres], k, sure, monitor, cagrilar_da)
+        finally:
+            decomp.dispose()
+
+    t0 = time.monotonic()
+    if paralel and len(kayitlar) > 1 and is_parcacigi > 1:
+        boy = max(1, len(kayitlar) // is_parcacigi)
+        parcalar = [kayitlar[i:i + boy] for i in range(0, len(kayitlar), boy)]
+        with ThreadPoolExecutor(max_workers=is_parcacigi) as havuz:
+            for g in [havuz.submit(parca_isle, p) for p in parcalar]:
+                g.result()
+    else:
+        parca_isle(kayitlar)
+    # Zaman aşımı: seri, daha uzun süreyle yeniden; yine düşerse işlenmedi.
+    asim = [k for k in kayitlar if k.durum == "zaman_asimi"]
+    yeniden = {"denenen": len(asim), "kurtarilan": 0}
+    if asim:
+        parca_isle_uzun = asim
+        decomp = DecompInterface()
+        decomp.setOptions(DecompileOptions())
+        decomp.openProgram(program)
+        monitor = ConsoleTaskMonitor()
+        try:
+            for k in parca_isle_uzun:
+                _decompile_et(decomp, program, funcs[k.adres], k, sure * YENIDEN_DENEME_KATSAYISI,
+                              monitor, cagrilar_da)
+        finally:
+            decomp.dispose()
+        yeniden["kurtarilan"] = sum(1 for k in asim if k.durum == "tamam")
+    durum: dict[str, int] = {}
+    for k in kayitlar:
+        durum[k.durum] = durum.get(k.durum, 0) + 1
+    return {"sure_sn": round(time.monotonic() - t0, 3), "durum": dict(sorted(durum.items())),
+            "zaman_asimi_yeniden": yeniden}
+
+
+def _java_listesi(ogeler: list) -> Any:
+    from java.util import ArrayList
+
+    liste = ArrayList()
+    for o in ogeler:
+        liste.add(o)
+    return liste
+
+
+def _cakisan_adi_degistir(ad: str, haric: Any, func: Any) -> None:
+    """``HighFunctionDBUtil.changeConflictingSymbolNames``'in aynısı."""
+    from ghidra.util.exception import DuplicateNameException, InvalidInputException
+
+    sym = func.getProgram().getSymbolTable().getVariableSymbol(ad, func)
+    if sym is None or sym.isDynamic():
+        return
+    if haric is not None and sym.equals(haric.getSymbol()):
+        return
+    i = 1
+    while True:
+        try:
+            sym.setName("%s_%d" % (ad, i), sym.getSource())
+            return
+        except DuplicateNameException:
+            i += 1
+        except InvalidInputException:
+            return
+
+
+def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_isle: bool,
+                kaynak: Any) -> None:
+    """Kayıttan ``commitParamsToDatabase(hf, True, COMMIT | NO_COMMIT, kaynak)``'ın aynısı.
+
+    ``param_n`` > kayıttaki sayı ise (genişletme) eklenen parametreler ``undefined<n>``;
+    depolamaları çağrı düzeninden. Uymazsa ``ValueError`` (işlenmez, sayılır).
+    """
+    from ghidra.program.model.data import DefaultDataType, Undefined
+    from ghidra.program.model.listing import (
+        Function, ParameterImpl, ReturnParameterImpl, VariableStorage, VariableUtilities,
+    )
+    from ghidra.util.exception import DuplicateNameException
+
+    FUT = Function.FunctionUpdateType
+    params = [ParameterImpl(ad, dt, depo, program) for ad, dt, depo in kayit.parametreler]
+    d = len(params)
+    if param_n > d:
+        if kayit.model is None:
+            raise ValueError("genişletme: çağrı düzeni yok")
+        model = program.getCompilerSpec().getCallingConvention(kayit.model)
+        if model is None:
+            raise ValueError("genişletme: çağrı düzeni bulunamadı: %s" % kayit.model)
+        ek_tip = Undefined.getUndefinedDataType(program.getDefaultPointerSize())
+        tipler = [kayit.donus_tipi or DefaultDataType.dataType] + [dt for _, dt, _ in kayit.parametreler] \
+            + [ek_tip] * (param_n - d)
+        from ghidra.program.model.data import DataType
+        import jpype
+        dizi = jpype.JArray(DataType)(tipler)
+        yerler = model.getStorageLocations(program, dizi, False)
+        if len(yerler) < param_n + 1:
+            raise ValueError("genişletme: depolama sayısı yetmiyor")
+        for i in range(d):
+            if not yerler[i + 1].equals(kayit.parametreler[i][2]):
+                raise ValueError("genişletme: ilk parametrelerin depolaması çağrı düzenini tutmuyor")
+        for i in range(d, param_n):
+            params.append(ParameterImpl("param_%d" % (i + 1), ek_tip, yerler[i + 1], program))
+    elif param_n < d:
+        raise ValueError("işlenecek sayı kayıttakinden küçük")
+    if donus_isle:
+        if kayit.donus_tipi is None:
+            donus = ReturnParameterImpl(DefaultDataType.dataType, VariableStorage.UNASSIGNED_STORAGE,
+                                        program)
+        else:
+            donus = ReturnParameterImpl(kayit.donus_tipi, kayit.donus_depolama, program)
+    else:
+        donus = func.getReturn()
+    jparams = _java_listesi(params)
+    try:
+        func.updateFunction(kayit.model, donus, jparams, FUT.DYNAMIC_STORAGE_ALL_PARAMS, True, kaynak)
+    except DuplicateNameException:
+        for p in params:
+            _cakisan_adi_degistir(p.getName(), donus, func)
+        func.updateFunction(kayit.model, None, jparams, FUT.DYNAMIC_STORAGE_ALL_PARAMS, True, kaynak)
+    ozel = not VariableUtilities.storageMatches(jparams, func.getParameters())
+    if donus_isle:
+        ozel = ozel or not donus.getVariableStorage().equals(func.getReturn().getVariableStorage())
+    if ozel:
+        func.updateFunction(kayit.model, donus, jparams, FUT.CUSTOM_STORAGE, True, kaynak)
+    if bool(func.hasVarArgs()) != kayit.varargs:
+        func.setVarArgs(kayit.varargs)
+
+
+def _bellek_mb() -> float | None:
+    try:
+        from java.lang import Runtime
+
+        rt = Runtime.getRuntime()
+        return round((rt.totalMemory() - rt.freeMemory()) / 1048576.0, 1)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: int,
+                gecis_2_paralel: bool = True) -> dict[str, Any]:
+    """Geçiş 1 → karar → işleme 1 → geçiş 2 → işleme 2. Rapor sözlüğü döner (``SEMA``)."""
+    from ghidra.program.model.symbol import SourceType
+
+    t_bas = time.monotonic()
+    fm = program.getFunctionManager()
+    funcs: dict[str, Any] = {}
+    kayitlar: list[IslevKaydi] = []
+    it = fm.getFunctions(True)
+    sira = 0
+    while it.hasNext():
+        f = it.next()
+        adres = str(f.getEntryPoint())
+        funcs[adres] = f
+        kayitlar.append(IslevKaydi(adres=adres, sira=sira, atlama=atlama_nedeni(program, f)))
+        sira += 1
+    decompile_edilecek = [k for k in kayitlar if k.atlama not in ("thunk", "dis")]
+    bellek: list[float] = []
+    rapor: dict[str, Any] = {"sema": SEMA, "politika": politika, "islev": len(kayitlar),
+                             "func_timeout": int(func_timeout), "is_parcacigi": int(is_parcacigi)}
+    rapor["gecis_1"] = gecis(program, decompile_edilecek, funcs, func_timeout, is_parcacigi,
+                             cagrilar_da=True)
+    bellek.append(_bellek_mb() or 0.0)
+    ozetler = {k.adres: k.ozet() for k in kayitlar}
+    kararlar = K.kararlar(ozetler, politika)
+    rapor["karar"] = K.sayim(kararlar)
+    rapor["islenmedi_zaman_asimi"] = sum(1 for k in kayitlar if k.durum == "zaman_asimi")
+
+    # İşleme 1: adres sırası, seri, tek işlem.
+    t0 = time.monotonic()
+    islenen: list[IslevKaydi] = []
+    hatalar: dict[str, int] = {}
+    tx = program.startTransaction("GK-AS1: imza isleme 1")
+    try:
+        for k in kayitlar:
+            kr = kararlar[k.adres]
+            if kr.eylem == K.EYLEM_ISLENMEZ:
+                continue
+            try:
+                imzayi_isle(program, funcs[k.adres], k, int(kr.param_n), kr.donus_isle,
+                            SourceType.ANALYSIS)
+                islenen.append(k)
+            except Exception as exc:  # noqa: BLE001 — işlev işlenmez, sayılır
+                ad = type(exc).__name__ if not isinstance(exc, ValueError) else str(exc).split(":")[0]
+                hatalar[ad] = hatalar.get(ad, 0) + 1
+    finally:
+        program.endTransaction(tx, True)
+    rapor["isleme_1"] = {"sure_sn": round(time.monotonic() - t0, 3), "islenen": len(islenen),
+                         "genisletilen": sum(1 for k in islenen
+                                             if kararlar[k.adres].eylem == K.EYLEM_GENISLET),
+                         "hata": dict(sorted(hatalar.items()))}
+
+    # Geçiş 2 + işleme 2 (tip kilidi).
+    ikinci = [IslevKaydi(adres=k.adres, sira=k.sira, atlama=None) for k in islenen]
+    rapor["gecis_2"] = gecis(program, ikinci, funcs, func_timeout, is_parcacigi,
+                             cagrilar_da=False, paralel=gecis_2_paralel)
+    bellek.append(_bellek_mb() or 0.0)
+    t0 = time.monotonic()
+    isl2 = 0
+    sayi_degisti = 0
+    hatalar2: dict[str, int] = {}
+    tx = program.startTransaction("GK-AS1: imza isleme 2")
+    try:
+        for k2 in ikinci:
+            if k2.durum != "tamam":
+                continue
+            kr = kararlar[k2.adres]
+            if len(k2.parametreler) != int(kr.param_n):
+                sayi_degisti += 1
+                continue
+            try:
+                imzayi_isle(program, funcs[k2.adres], k2, int(kr.param_n), kr.donus_isle,
+                            SourceType.ANALYSIS)
+                isl2 += 1
+            except Exception as exc:  # noqa: BLE001
+                hatalar2[type(exc).__name__] = hatalar2.get(type(exc).__name__, 0) + 1
+    finally:
+        program.endTransaction(tx, True)
+    rapor["isleme_2"] = {"sure_sn": round(time.monotonic() - t0, 3), "islenen": isl2,
+                         "sayi_degisti": sayi_degisti, "hata": dict(sorted(hatalar2.items()))}
+    rapor["bellek_mb"] = {"gecis_sonlari": bellek, "en_buyuk": max(bellek) if bellek else None}
+    rapor["sure_sn"] = round(time.monotonic() - t_bas, 3)
+    return rapor
+
+
+def kopru_gecisi(program: Any, config: Any) -> dict[str, Any]:
+    """Köprünün çağırdığı giriş: ayarları okur, ``imza_gecisi``'ni koşar.
+
+    Politika ``analysis.imza_isleme_politikasi`` (öntanım ``kanit``); işlev başına süre
+    ``binary_reconstruction.max_decompile_timeout_per_func``; iş parçacığı ``CPU_PERF_CORES``
+    (köprünün decompile adımıyla aynı). ``analysis.imza_isleme_gecis2_seri`` (yalnız ölçüm: H2'nin
+    paralel ↔ seri sınaması) geçiş 2'yi seri koşar.
+    """
+    from karadul.config import CPU_PERF_CORES
+
+    _, politika, _ = bayraklari_oku(config)
+    br = getattr(config, "binary_reconstruction", None)
+    sure = max(1, int(getattr(br, "max_decompile_timeout_per_func", 30) or 30))
+    seri = bool(getattr(getattr(config, "analysis", None), "imza_isleme_gecis2_seri", False))
+    rapor = imza_gecisi(program, politika, sure, int(CPU_PERF_CORES), gecis_2_paralel=not seri)
+    rapor["gecis_2_seri"] = seri
+    return rapor
+
+
+# ---------------------------------------------------------------------------
+# Tablo kolu (ikinci bayrak): belgeli imzalar dış işlevlere, analizden ÖNCE, IMPORTED.
+# ---------------------------------------------------------------------------
+_NITELEYICI = re.compile(r"\b(const|volatile|restrict)\b")
+#: C'nin çok sözcüklü temel tipleri → Ghidra'nın yerleşik adları (çeviri; tip uydurma değil).
+_C_TEMEL = {
+    "unsigned int": "uint", "unsigned": "uint", "unsigned long": "ulong", "unsigned char": "uchar",
+    "unsigned short": "ushort", "long long": "longlong", "unsigned long long": "ulonglong",
+    "signed char": "schar", "long int": "long", "short int": "short", "_Bool": "bool",
+}
+DONMEZ_DOSYALARI = {"elf": "ElfFunctionsThatDoNotReturn", "macho": "MachOFunctionsThatDoNotReturn"}
+
+
+def ghidra_donmez_listesi(ghidra_install: Path, bicim: str | None) -> frozenset[str]:
+    """Ghidra'nın kendi "dönmeyen işlevler" listesi (adlar baştaki ``_`` atılmış biçimde)."""
+    ad = DONMEZ_DOSYALARI.get(bicim or "")
+    if ad is None:
+        return frozenset()
+    yol = Path(ghidra_install) / "Ghidra" / "Features" / "Base" / "data" / ad
+    if not yol.is_file():
+        return frozenset()
+    return frozenset(s.strip() for s in yol.read_text(encoding="utf-8").splitlines()
+                     if s.strip() and not s.lstrip().startswith("#"))
+
+
+def tip_coz(metin: str, dtm: Any) -> Any:
+    """Tablonun tip metnini Ghidra tipine çevirir; tip yöneticisinde yoksa None (uydurma yok)."""
+    from ghidra.program.model.data import BuiltInDataTypeManager, PointerDataType, VoidDataType
+
+    s = _NITELEYICI.sub(" ", metin).strip()
+    yildiz = s.count("*")
+    taban = " ".join(s.replace("*", " ").split())
+    if taban == "void":
+        dt = VoidDataType.dataType
+    else:
+        taban = _C_TEMEL.get(taban, taban)
+        dt = None
+        if " " not in taban:
+            dt = BuiltInDataTypeManager.getDataTypeManager().getDataType("/" + taban)
+            if dt is None:
+                from java.util import ArrayList
+
+                bulunan = ArrayList()
+                dtm.findDataTypes(taban, bulunan)
+                adaylar = sorted((str(x.getPathName()) for x in bulunan))
+                if adaylar:
+                    dt = next(x for x in bulunan if str(x.getPathName()) == adaylar[0])
+        if dt is None:
+            return None
+    for _ in range(yildiz):
+        dt = PointerDataType(dt, dtm)
+    return dt
+
+
+def tabloyu_uygula(program: Any, ghidra_install: Path) -> dict[str, Any]:
+    """İçe aktarılan (dış) işlevlere belgeli imzayı ``IMPORTED`` ile uygular (analizden önce)."""
+    from ghidra.program.model.listing import Function, ParameterImpl, ReturnParameterImpl
+    from ghidra.program.model.symbol import SourceType
+
+    from karadul.reconstruction.gerikurma import imza_tablosu as T
+
+    t0 = time.monotonic()
+    bicim = T.bicim_oku(str(program.getExecutableFormat()))
+    donmez_listesi = ghidra_donmez_listesi(ghidra_install, bicim)
+    fm = program.getFunctionManager()
+    adaylar: dict[str, Any] = {}
+    it = fm.getExternalFunctions()
+    while it.hasNext():
+        f = it.next()
+        adaylar.setdefault(str(f.getName()), f)
+    sayac = {"dis_islev": len(adaylar), "tablo_disi": 0, "uygulanan": 0, "tip_yok": 0,
+             "kaynak_yuksek": 0, "hata": 0, "donmez_konan": 0}
+    tip_yok: dict[str, int] = {}
+    donmez_adlar: list[str] = []
+    dtm = program.getDataTypeManager()
+    FUT = Function.FunctionUpdateType
+    tx = program.startTransaction("GK-AS1: imza tablosu")
+    try:
+        for ad in sorted(adaylar):
+            f = adaylar[ad]
+            kayit = T.ara(ad, bicim)
+            if kayit is None:
+                sayac["tablo_disi"] += 1
+                continue
+            if f.getSignatureSource().isHigherPriorityThan(SourceType.ANALYSIS):
+                sayac["kaynak_yuksek"] += 1
+                continue
+            tipler = [tip_coz(t, dtm) for t in (kayit.donus, *kayit.parametreler)]
+            eksik = [t for t, dt in zip((kayit.donus, *kayit.parametreler), tipler) if dt is None]
+            if eksik:
+                sayac["tip_yok"] += 1
+                for t in eksik:
+                    tip_yok[t] = tip_yok.get(t, 0) + 1
+                continue
+            try:
+                donus = ReturnParameterImpl(tipler[0], program)
+                params = _java_listesi([ParameterImpl("param_%d" % (i + 1), dt, program)
+                                        for i, dt in enumerate(tipler[1:])])
+                f.updateFunction(None, donus, params, FUT.DYNAMIC_STORAGE_ALL_PARAMS, True,
+                                 SourceType.IMPORTED)
+                if bool(f.hasVarArgs()) != kayit.degisken:
+                    f.setVarArgs(kayit.degisken)
+                sayac["uygulanan"] += 1
+            except Exception:  # noqa: BLE001
+                logger.debug("imza tablosu: %s uygulanamadı", ad, exc_info=True)
+                sayac["hata"] += 1
+                continue
+            if kayit.donmez and kayit.ad.lstrip("_") in donmez_listesi and not f.hasNoReturn():
+                f.setNoReturn(True)
+                sayac["donmez_konan"] += 1
+                donmez_adlar.append(kayit.ad)
+    finally:
+        program.endTransaction(tx, True)
+    return {"sema": SEMA, "bicim": bicim, "sayac": sayac, "tip_yok": dict(sorted(tip_yok.items())),
+            "donmez_konan_adlar": sorted(donmez_adlar),
+            "sure_sn": round(time.monotonic() - t0, 3)}

@@ -1120,6 +1120,20 @@ class GhidraHeadless:
                 program = flat_api.getCurrentProgram()
                 log_lines.append("Program acildi: %s" % program.getName())
 
+                # GK-AS1: imza işleme bayrakları (öntanım kapalı; alan yoksa kapalı). İkisi de
+                # kapalıyken köprü bugünkü gibi koşar (aşağıdaki iki blok atlanır).
+                _analiz_ayari = getattr(self.config, "analysis", None)
+                imza_isleme_acik = getattr(_analiz_ayari, "imza_isleme", "kapali") == "acik"
+                imza_tablosu_acik = bool(getattr(_analiz_ayari, "imza_tablosu_ghidra", False))
+                imza_raporu: dict[str, Any] = {}
+                if imza_tablosu_acik:
+                    # Belgeli tablo içe aktarılan işlevlere analizden ÖNCE (IMPORTED).
+                    try:
+                        from karadul.ghidra import imza_isleme
+                        imza_raporu["tablo"] = imza_isleme.tabloyu_uygula(program, ghidra_install)
+                    except Exception as exc:
+                        _step_failed("imza_tablosu", exc)
+
                 saat.basla(ADIM_OTOMATIK_ANALIZ)
                 try:
                     analysis_info = self._run_auto_analysis(program, timeout)
@@ -1178,6 +1192,22 @@ class GhidraHeadless:
                     saat.bitti(ADIM_PDB)
                 else:
                     _ilerleme(ADIM_PDB, OLAY_ATLANDI, neden="ayar kapalı")
+
+                # GK-AS1: imza işleme geçişi (otomatik analizden sonra, dökümlerden önce): bütün
+                # dökümler ve decompile işlenmiş veritabanından koşar. Düşerse analiz sürer.
+                if imza_isleme_acik:
+                    try:
+                        from karadul.ghidra import imza_isleme
+                        imza_raporu["gecis"] = imza_isleme.kopru_gecisi(program, self.config)
+                        log_lines.append("İmza işleme: %s" % (imza_raporu["gecis"].get("karar"),))
+                    except Exception as exc:
+                        _step_failed("imza_isleme", exc)
+                if imza_raporu:
+                    try:
+                        self._save_output(output_dir, "imza_isleme.json", imza_raporu)
+                        scripts_output["imza_isleme"] = imza_raporu
+                    except Exception as exc:
+                        _step_failed("imza_isleme", exc)
 
                 # 1. Fonksiyon listesi
                 saat.basla(ADIM_FUNCTIONS)
