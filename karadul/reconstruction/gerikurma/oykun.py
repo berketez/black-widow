@@ -350,7 +350,10 @@ def gozlem_karsilastir(a: Gozlem, b: Gozlem) -> list[Fark]:
             farklar.append(Fark("b", i, f"{oa.hedef}:" + ",".join(fark)))
     if len(a.olaylar) != len(b.olaylar) or a.son != b.son:
         i = min(len(a.olaylar), len(b.olaylar))
-        return farklar + [Fark("a", i, f"olay sayısı {len(a.olaylar)} ↔ {len(b.olaylar)}; son {a.son} ↔ {b.son}")]
+        uzun = a.olaylar if len(a.olaylar) > len(b.olaylar) else b.olaylar
+        fazla = f"; fazla: {uzun[i].tur}:{uzun[i].hedef}" if i < len(uzun) else ""
+        return farklar + [Fark("a", i, f"olay sayısı {len(a.olaylar)} ↔ {len(b.olaylar)}; son {a.son} ↔ {b.son}"
+                                       + fazla)]
     n = len(a.olaylar)
     if a.son == "dönüş":
         ka, kb = dict(a.korunan), dict(b.korunan)
