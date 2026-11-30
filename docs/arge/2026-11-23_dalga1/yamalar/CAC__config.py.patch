@@ -1,0 +1,17 @@
+--- a/karadul/config.py
++++ b/karadul/config.py
+@@ -733,6 +733,14 @@
+     enable_address_placement: bool = False
+     address_placement_padding_threshold: int = 16   # bayt; dolgu bundan küçük değilse sınır
+     address_placement_alignment: int = 32           # bayt; sinyal bandının üst ucu (dışında)
++    # ÇA-C (KARARLAR A-39, A-44 K-12): proje kurucusunun çıktı ağacı düzeni. "kume" (öntanım):
++    # bugünkü ağaç (API kuralı / çağrı grafı topluluğu dizinleri; ÇA-B'nin ağacıyla bayt bayt aynı).
++    # "ad": adı ölçülmüş eşiği geçen işlev kendi adını taşıyan dosyaya, Go / ObjC / Swift üst
++    # verisinden adı gelen işlev dilin dizinine gider (docs/arge/2026-11-19_mythos/cikti/
++    # CIKTI_AGACI_TASARIM.md). Değerler `cikti_agaci.DUZENLER`; bilinmeyen değer "kume" sayılır ve
++    # hata listesine yazılır. Okuyan: reconstruction/c_project_builder.py `_tree_layout`.
++    # Öntanımda açma kararı ÇA-H'nin ölçümünden sonra (K-11).
++    cikti_agaci_duzeni: str = "kume"
+     # K-1 (P-S1): capa yeteneklerinin koda yorum / ad olarak girmesi. Öntanımlı KAPALI:
+     # PE'de ad haritasının girişlerinin çoğu capa'dandı ve CRT kodundan yanlış adlar
+     # üretiyordu. Okuyan: pipeline/steps/capa_annotation.capa_code_feed_enabled (yalnız
