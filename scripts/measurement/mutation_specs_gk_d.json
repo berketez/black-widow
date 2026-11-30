@@ -549,6 +549,33 @@
       "find": "                if (w >> 5) & 0x1F != sayfa_yazmaci:",
       "replace": "                if False:",
       "expect": "killed"
+    },
+    {
+      "id": "gkd3_i9_ozel",
+      "desc": "İ-9: yazılabilir / sıfır dolu bölümdeki özel hedef içerikle eşlenir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Yazilabilirlik::test_ozel_hedef_yazilabilir_ya_da_sifirsa_eksik",
+      "find": "        kimliksiz = b.yazilabilir or b.tur == \"sifir\"",
+      "replace": "        kimliksiz = False",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i9_yerel",
+      "desc": "İ-9: YEREL veri hedefinde yazılabilirlik farkı görülmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Yazilabilirlik::test_yerel_yazilabilirlik_farki",
+      "find": "        if a.yazilabilir != b.yazilabilir:          # biri yazılabilir, öbürü değil (İ-9)",
+      "replace": "        if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i9_initprot",
+      "desc": "İ-9: bağlı Mach-O'da yazılabilirlik kesim adından gelir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Yazilabilirlik::test_macho_bagli_ikilide_ilk_koruma",
+      "find": "                        yaz = bool(ilk_koruma & 2)       # bağlı ikilide kesimin ilk koruması (İ-9)",
+      "replace": "                        yaz = kesim in (\"__DATA\", \"__DATA_DIRTY\")",
+      "expect": "killed"
     }
   ]
 }

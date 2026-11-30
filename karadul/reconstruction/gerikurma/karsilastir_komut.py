@@ -113,6 +113,7 @@ class Hedef:
     icerik: bytes | None = None          # YEREL / OZEL veri hedefinin içeriği
     ic: tuple = ()                       # içerikteki başvurular: ((ofset, tür, Hedef), …)
     eksik: bool = False                  # içerik çıkarılamadı / derinlik sınırı
+    yazilabilir: bool = False            # veri hedefi yazılabilir bölümde (İ-9)
 
 
 @dataclass(frozen=True)
@@ -246,7 +247,10 @@ class Nesne:
                     else:
                         tur = self._MACHO_BOLUM.get(tip, "veri")
                     icerik = b"" if tur == "sifir" or ofset == 0 else v[ofset:ofset + sboyut]
-                    yaz = kesim in ("__DATA", "__DATA_DIRTY") or (kesim == "" and bool(ilk_koruma & 2))
+                    if self.bagli:
+                        yaz = bool(ilk_koruma & 2)       # bağlı ikilide kesimin ilk koruması (İ-9)
+                    else:
+                        yaz = kesim in ("__DATA", "__DATA_DIRTY") or (kesim == "" and bool(ilk_koruma & 2))
                     self.bolumler.append(Bolum(f"{kesim},{ad}", adres, sboyut, tur, yaz, icerik, r1, r2))
                     ham.append((len(self.bolumler) - 1, reloff, nreloc))
                     p += 80
@@ -528,7 +532,7 @@ class Nesne:
             if bolum < 0 or self.bolumler[bolum].tur == "metin":
                 return Hedef(BILINMIYOR, eksik=True)
             icerik, ic, eksik, ofset = self._icerik(bolum, ek, derinlik)
-            return Hedef(OZEL, "", ofset, self.bolumler[bolum].tur, icerik, ic, eksik or icerik is None)
+            return self._ozel_hedef(self.bolumler[bolum], ofset, icerik, ic, eksik)
         if not 0 <= simge_no < len(self.simgeler):
             return Hedef(BILINMIYOR, eksik=True)
         s = self.simgeler[simge_no]
@@ -545,8 +549,15 @@ class Nesne:
         if self.bicim == "elf" and s.ozel and b.tur in ("veri", "sifir"):
             eksik = True                             # bölüm + ofset: nesnenin sınırı bilinmiyor
         if s.ozel:
-            return Hedef(OZEL, "", ofset, b.tur, icerik, ic, eksik or icerik is None)
-        return Hedef(YEREL, s.ad, ek, b.tur, icerik, ic, eksik or icerik is None)
+            return self._ozel_hedef(b, ofset, icerik, ic, eksik)
+        return Hedef(YEREL, s.ad, ek, b.tur, icerik, ic, eksik or icerik is None, b.yazilabilir)
+
+    @staticmethod
+    def _ozel_hedef(b: Bolum, ofset: int, icerik: bytes | None, ic: tuple, eksik: bool) -> Hedef:
+        # yalnız içerikle eşlenen hedef yazılabilir bölümde ya da sıfır dolu bölümdeyse kimliği
+        # içerikle kurulamaz: iki ayrı yazılabilir nesne aynı ilk değeri taşıyabilir (İ-9)
+        kimliksiz = b.yazilabilir or b.tur == "sifir"
+        return Hedef(OZEL, "", ofset, b.tur, icerik, ic, eksik or icerik is None or kimliksiz, b.yazilabilir)
 
     def islev_sinirlari(self) -> dict[str, tuple[int, int, int]]:
         """ad → (bölüm dizini, başlangıç adresi, bitiş adresi); yalnız nesne dosyası."""
@@ -688,6 +699,8 @@ def hedef_karsilastir(a: Hedef, b: Hedef) -> str:
             return FARKLI
         if a.bolum == "metin":
             return ES
+        if a.yazilabilir != b.yazilabilir:          # biri yazılabilir, öbürü değil (İ-9)
+            return FARKLI
     if a.bolum != b.bolum or a.ek != b.ek:          # ek: başvurunun nesne içindeki yeri (İ-1)
         return FARKLI
     if a.icerik is None or b.icerik is None:

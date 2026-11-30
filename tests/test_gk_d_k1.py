@@ -1093,3 +1093,49 @@ class TestGKD3Yuva:
         assert self._cozucu([adrp_x16, 0xF9400630, br_x16]).yuva_adi(0x100002000) is None
         # br'den sonra gelen ldr saplamanın parçası değil
         assert self._cozucu([adrp_x16, br_x16, ldr_x16_x16]).yuva_adi(0x100002000) is None
+
+
+class TestGKD3Yazilabilirlik:
+    """İ-9: Hedef yazılabilirlik taşır; yazılabilir / sıfır dolu özel hedef eksik; YEREL'de fark farklı."""
+
+    def test_ozel_hedef_yazilabilir_ya_da_sifirsa_eksik(self):
+        n = _sahte_nesne([kk.Bolum("__DATA,__data", 0x100, 8, "veri", True, b"abcdefgh"),
+                          kk.Bolum("__DATA,__bss", 0x200, 8, "sifir", True, b""),
+                          kk.Bolum("__TEXT,__const", 0x300, 8, "veri", False, b"abcdefgh")],
+                         [kk.Simge("l_.yaz", 0x100, 0, False, True), kk.Simge("l_.sif", 0x200, 1, False, True),
+                          kk.Simge("l_.oku", 0x300, 2, False, True)])
+        h = n.hedef_kur(0, 0)
+        assert h.sinif == kk.OZEL and h.yazilabilir and h.eksik
+        assert n.hedef_kur(1, 0).eksik
+        h = n.hedef_kur(2, 0)
+        assert not h.yazilabilir and not h.eksik
+        assert n.hedef_kur(None, 0x104).eksik                 # simgesiz kayıt da
+        g = goruntu([ADRP_X8, RET], [kk.Basvuru(0, kk.SAYFA21, n.hedef_kur(0, 0))])
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+    def test_yerel_yazilabilirlik_farki(self):
+        def yerel(yaz):
+            return kk.Hedef(kk.YEREL, "_t", 0, "veri", b"\1\0\0\0", (), False, yaz)
+        assert kk.hedef_karsilastir(yerel(True), yerel(False)) == kk.FARKLI
+        assert kk.hedef_karsilastir(yerel(True), yerel(True)) == kk.ES
+        n = _sahte_nesne([kk.Bolum("__DATA,__data", 0x100, 4, "veri", True, b"\1\0\0\0")],
+                         [kk.Simge("_t", 0x100, 0, False, False)])
+        assert n.hedef_kur(0, 0).yazilabilir
+
+    @pytest.mark.skipif(not CLANG.is_file(), reason="clang yok")
+    def test_macho_bagli_ikilide_ilk_koruma(self, tmp_path):
+        c = tmp_path / "v.c"
+        c.write_text('int sayac = 3;\nconst char *const ad = "ab";\nint *const gosterge = &sayac;\n'
+                     "int f(void) { return sayac + ad[0] + *gosterge; }\n")
+        o = tmp_path / "v.dylib"
+        try:
+            subprocess.run([str(CLANG), "-dynamiclib", *INCELEME_MACHO, "-O2", "-o", str(o), str(c)], check=True,
+                           stdin=subprocess.DEVNULL, capture_output=True)
+        except subprocess.CalledProcessError:
+            pytest.skip("bağlanamadı")
+        n = kk.Nesne.oku(o)
+        kesimler = {b.ad.split(",")[0]: b.yazilabilir for b in n.bolumler}
+        assert kesimler["__TEXT"] is False and kesimler["__DATA"] is True
+        if "__DATA_CONST" not in kesimler:
+            pytest.skip("bağlayıcı __DATA_CONST üretmedi")
+        assert kesimler["__DATA_CONST"] is True         # ilk koruma rw: adla değil korumayla
