@@ -405,6 +405,19 @@ class AnalysisConfig:
     dokum_tek_gecis: bool = True  # okuyan: ghidra/headless.py _analyze_pyghidra (HZ-4a)
     # HZ-4b (koşullu paket): döküm Java yardımcı sınıfıyla üretilir.
     dokum_java_yardimci: bool = False  # ETKİSİZ: HZ-4b bağlayacak (INERT_SETTINGS)
+    # GK-AS1 (A-41): imza işleme geçişi. "kapali" (öntanım): çıktı bugünküyle bayt eşit. "acik":
+    # otomatik analizden sonra bütün işlevler decompile edilir, imzalar (parametre sayısı / tipi,
+    # dönüş) karar işlevinin politikasıyla veritabanına ``ANALYSIS`` kaynağıyla işlenir, ikinci
+    # işlemeyle tip kilitlenir; bütün dökümler ve decompile işlenmiş veritabanından koşar.
+    # Okuyan: ghidra/headless.py _analyze_pyghidra → ghidra/imza_isleme.py. Öntanımda açma kararı
+    # ad bağı kayma ölçümü ve büyük ikilide süre ölçümünden sonra (GK-AS1_ON_TASARIM §3.4).
+    imza_isleme: str = "kapali"
+    # GK-AS1: karar politikası, ``imza_karari.POLITIKALAR`` ("kanit" | "hepsi"); bilinmeyen değer hata.
+    imza_isleme_politikasi: str = "kanit"
+    # GK-AS1: belgeli imza tablosu (reconstruction/gerikurma/imza_tablosu.py) içe aktarılan
+    # işlevlere otomatik analizden ÖNCE ``IMPORTED`` kaynağıyla uygulanır (tip yöneticisinde
+    # olmayan tipi anan kayıt uygulanmaz). Okuyan: ghidra/headless.py → imza_isleme.tabloyu_uygula.
+    imza_tablosu_ghidra: bool = False
 
 
 @dataclass
