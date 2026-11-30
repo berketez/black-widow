@@ -1,0 +1,158 @@
+{
+  "_comment": "GK-KT kitaplık imza tablosu (karadul/reconstruction/gerikurma/imza_tablosu.py), bildirim.py bağlanma noktası ve urun_onsoz_olc.py K3 kolu mutasyon koruması. Her mutant bir kuralı ya da bir tablo olgusunu bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_kt.json",
+  "mutants": [
+    {
+      "id": "gkkt_macho_onek_atilmaz",
+      "desc": "Mach-O'da baştaki tek _ atılmaz (simge adı C adı sayılır)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_macho_bastaki_tek_alt_cizgi_atilir",
+      "find": "        return ad[1:] if ad.startswith(\"_\") and len(ad) > 1 else None",
+      "replace": "        return ad if ad.startswith(\"_\") and len(ad) > 1 else None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_bicim_tanimaz",
+      "desc": "Ghidra'nın Mach-O biçim adı tanınmaz",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_bicim_oku",
+      "find": "    if \"Mach-O\" in s:",
+      "replace": "    if \"MachO\" in s:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_noreturn_yazilmaz",
+      "desc": "dönmez işlev bildirimi _Noreturn taşımaz",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_bildirim_metni_bicimleri",
+      "find": "    on = \"_Noreturn \" if kayit.donmez else \"\"",
+      "replace": "    on = \"\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_degisken_yazilmaz",
+      "desc": "değişken argümanlı işlevin ... kısmı yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_bildirim_metni_bicimleri",
+      "find": "    if kayit.degisken:\n        if not kayit.parametreler:",
+      "replace": "    if kayit.degisken and False:\n        if not kayit.parametreler:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_typedef_eksigi_etiket_sayilir",
+      "desc": "kümede olmayan typedef adı tamamlanmamış etiket gibi geçirilir (tip uydurma)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_arayici_cevabi_tip_kurali",
+      "find": "        (etiketler if \" \" in t else eksik).append(t)",
+      "replace": "        (etiketler if \" \" in t else etiketler).append(t)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_eksik_etiket_bildirilmez",
+      "desc": "kümede olmayan yapı etiketinin tamamlanmamış bildirimi yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_eksik_etiket_tamamlanmamis_bildirimle",
+      "find": "    on = \"\".join(f\"{t}; \" for t in etiketler)",
+      "replace": "    on = \"\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_sdk_olgusu_bozuk",
+      "desc": "sdk etiketli bir kaydın parametre tipi yanlış (fnmatch: int → long)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_sdk_yeniden_bildirim_gecer",
+      "find": "    _k(\"fnmatch\", \"int\", (\"const char *\", \"const char *\", \"int\"),",
+      "replace": "    _k(\"fnmatch\", \"int\", (\"const char *\", \"const char *\", \"long\"),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_sdk_degisken_eksik",
+      "desc": "sdk etiketli değişken argümanlı kaydın ... işareti düşer (warnx)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_sdk_yeniden_bildirim_gecer",
+      "find": "    _k(\"warnx\", \"void\", (\"const char *\",), AILE_BSD, _BSD_ERR + \": warnx\", _S, degisken=True),",
+      "replace": "    _k(\"warnx\", \"void\", (\"const char *\",), AILE_BSD, _BSD_ERR + \": warnx\", _S),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_etiket_belge_yanlis",
+      "desc": "SDK'da görünen kayıt belge diye etiketlenir (__error)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_sdk_etiketi_gorunurlukle_tutarli",
+      "find": "\"Apple Libc errno(2) / macOS SDK sys/errno.h: __error\", _S),",
+      "replace": "\"Apple Libc errno(2) / macOS SDK sys/errno.h: __error\", _B ),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_takma_ad_turetme_bozuk",
+      "desc": "__isoc23_strtoul'un dönüşü temel işlevden farklı (unsigned long → long)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_takma_ad_imzasi_temel_islevden_turer",
+      "find": "    _k(\"__isoc23_strtoul\", \"unsigned long\",",
+      "replace": "    _k(\"__isoc23_strtoul\", \"long\",",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_donmez_isareti_duser",
+      "desc": "exit kaydı donmez=True taşımaz (DONMEYEN_ADLAR eksik)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_donmeyen_adlar_kumesi_tablodan_turer",
+      "find": "_ISO + \" §7.22.4.4: exit (dönmez)\", _S, donmez=True),",
+      "replace": "_ISO + \" §7.22.4.4: exit (dönmez)\", _S),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_baglanma_yok",
+      "desc": "bağlanma noktası tabloyu hiç sormaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_tablo_acik_bilgisiz_taslak_tablodan_yazilir",
+      "find": "            cevap = imza_tablosu(ad, tipler) if imza_tablosu is not None else None",
+      "replace": "            cevap = None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_tablo_tip_eksik_atlanir",
+      "desc": "tablodan gelen tip_eksik yok sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_tablo_tip_eksik_kaynakli",
+      "find": "            if cevap.tip_eksik:",
+      "replace": "            if cevap.tip_eksik and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_ghidra_onune_gecer",
+      "desc": "tablo Ghidra'nın bildiği imzanın önüne geçer",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_tablo_ghidranin_bildigi_imzanin_onune_gecmez",
+      "find": "    if taslak:\n        if not bilgili:\n            # GK-KT",
+      "replace": "    if taslak:\n        if True:\n            # GK-KT",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_kaynak_sabiti_yanlis",
+      "desc": "tablodan yazılan bildirimin kaynağı Ghidra imzası diye kaydedilir",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_tablo_acik_bilgisiz_taslak_tablodan_yazilir",
+      "find": "            return IslevKarari(ad=ad, kaynak=KAYNAK_IMZA_TABLOSU, bildirim=cevap.satir, neden=None)",
+      "replace": "            return IslevKarari(ad=ad, kaynak=KAYNAK_GHIDRA, bildirim=cevap.satir, neden=None)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_k3_tablosuz",
+      "desc": "K3 kolu tabloyu açmaz",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_uret_k3_tablo_acik_k2_kapali",
+      "find": "    tablo = I.Arayici(bicim(g)) if kol in TABLOLU_KOLLAR else None",
+      "replace": "    tablo = None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt_k3_bicim_okunmaz",
+      "desc": "K3 biçimi dökümden okumaz (Mach-O adı aranamaz)",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_kt_imza_tablosu.py::test_uret_k3_tablo_acik_k2_kapali",
+      "find": "    return I.bicim_oku(bilgi.get(\"executable_format\"))",
+      "replace": "    return I.bicim_oku(None)",
+      "expect": "killed"
+    }
+  ]
+}
