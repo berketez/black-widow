@@ -181,3 +181,7 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | ÇA-C | `karadul/reconstruction/c_project_builder.py` (yerleşim, dosya adlandırma, başlık adı, harita, README, dizin), `karadul/reconstruction/cikti_agaci.py` (yalnız tek tanım), `tests/test_ca_a_yol.py` (tek tanım testi), `scripts/measurement/dizin_olc.py` (`ad` kolu), yeni `tests/test_ca_c_ad_duzeni.py`, `scripts/measurement/mutation_specs_ca_c.json`, `docs/arge/2026-11-19_mythos/cikti/{CA-C,on_kayit_CA_C}.md`, yama `yamalar/CAC__config.py.patch` |
 
 **11:2x güncellemesi (§10 "taban" satırına ek):** ÇA-B, GK-D3 ve GK-KT bugün main'e girdi (ÇA-B ana oturumca doğrulandı; GK-D3 ve GK-KT'nin doğrulaması sürüyor). ÇA-B'nin öntanımda değişen ürün davranışı: proje kökünde yeni `function_index.json`, `project_files` sayacı 1 artar, iki yeni sayaç. Birleşik main'in tam takımı henüz koşulmadı; ajanların ayrı ayrı tam takımları: ÇA-B 11 812 + yamalı 1, GK-D3 11 854, GK-KT 11 814 (hepsi 28 atlandı / 0 kaldı). Beklenen birleşik sayı 11 788 + 25 + 66 + 26 = 11 905 geçti / 28 atlandı / 0 kaldı; sonucu `DURUM.md`'ye yazılır.
+
+| Paket (11:3x'ten sonra) | Yazabileceği dosyalar |
+|---|---|
+| GK-VT1 | `karadul/ghidra/headless.py` (yalnız yeni veri dökümü adımı ve bağlandığı yer), yeni `tests/test_gk_vt1_veri_dokumu.py`, `scripts/measurement/mutation_specs_gk_vt1.json`, `scripts/arge/gerikurma/veri_dokumu_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-VT1*.md`. Ghidra kuyruğuna girer (S8 ürün koşuları) |
