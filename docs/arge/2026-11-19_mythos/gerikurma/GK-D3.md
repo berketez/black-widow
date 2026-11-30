@@ -12,7 +12,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKD3.md`. Taban main `0616c7da`
 | Dondurulmuş kümeler (H2) | bitti (son sürüm `3b88fa06`; 10:56 – 10:57) |
 | A kümesi (H3) | bitti (10:57 – 10:59; geçiş ölçümü 11:00) |
 | Mutasyon (H4) | bitti (65 / 65 öldü; 11:04) |
-| Tam takım (H5) | sürüyor |
+| Tam takım (H5) | bitti (11 854 / 28 / 0; 11:16) |
 
 ## Kalemler
 
@@ -116,7 +116,7 @@ Bayatlayan eski `find` metinleri (düzeltildi, anlamı aynı): `gkd_bagli_yazila
 
 - `tests/test_gk_d_k1.py`: **83 → 149 test** (+66; parametreli olanlar ayrı sayılır), hepsi yeşil. Yeni sınıflar: `TestK1Inceleme` (H1, 8), `TestGKD3Icerik`, `TestGKD3Dizgi`, `TestGKD3IceAktarilan`, `TestGKD3OkunmayanBasvuru`, `TestGKD3Sonlandirici`, `TestGKD3Degismez`, `TestGKD3SayfaCifti`, `TestGKD3Yuva`, `TestGKD3Yazilabilirlik`. clang gerektirenler clang yoksa atlanır; derleyicili testler yalnız `clang -c` ve `-dynamiclib` bağlama yapar, hiçbir çıktı çalıştırılmaz.
 - Değişen eski test satırı (1): `TestDerleyiciyle::test_soguk_parcasi_degisen_islev_gecmez`'in "aynı kaynağın iki derlemesi `geçti`" satırı → `hükümsüz` ("ayrılmış parça hükümsüz: işlev sonlandırıcıyla bitmiyor"); ön kayıtta yazılıydı.
-- Tam takım: TAM_TAKIM_YER_TUTUCU
+- **Tam takım (bir kez, sonda; 11:05 – 11:16): 11 854 geçti / 28 atlandı / 0 kaldı** (152 seçim dışı; 665,6 sn; `uptime` 11:16 yük 7,26 / 5,31 / 5,45; yük altında) = 11 788 + 66. Komut: `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider` (HEAD `5e49501d`, karşılaştırıcı `8b7c656d…`). Çıktı `GKD3/tam_takim.log`. Geçici bağlar (`vendor`, `scripts/node_modules`, `sigs`, `sigs_macos_system.json`, `signatures.lmdb`, üç `signatures_homebrew*.json`) koşudan önce ana ağaca sembolik bağ olarak kuruldu, commit'lenmedi, koşudan sonra kaldırıldı; `git status` temiz.
 
 ## Beklentiyle karşılaştırma (`GK-D3_on_kayit.md`)
 
@@ -152,3 +152,16 @@ Bayatlayan eski `find` metinleri (düzeltildi, anlamı aynı): `gkd_bagli_yazila
 - Değişen depo dosyaları (hepsi izin listesinde): `karadul/reconstruction/gerikurma/karsilastir_komut.py`, `tests/test_gk_d_k1.py`, `scripts/measurement/mutation_specs_gk_d.json`; yeni `GK-D3.md`, `GK-D3_on_kayit.md`. `k1_olc.py` değişmedi.
 - `karsilastir_komut.py` sha256: önce `0dead860b5138bf4d4b30e78e2d7fbe164e3034158a8f88e77413c3383220b25`, **sonra `8b7c656d0cd9cf84af8877b10c36bffde05fef3101abb997a4879d49e7603ccc`**.
 - Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKD3/` (1,3 MB: betikler `kos_son.sh`, `kos_aday.sh`, `kos_gecis.sh`, `gecis_olc.py`, `aday_fark.py`, `ozet.py`, `mutant_ekle.py`, `m_i*.json`; ölçümler `olcum_{sinama,gelistirme,ek}.json`, `kucuk_son.json`, `gecis_{kucuk,sinama,gelistirme,ek,aday}.json`; günlükler; karşılaştırıcının 11 sürümü `surumler/`; ara ölçüm `ara_8e906f69/`). A kümesi çıktısı `GKD/gkd3_aday/` (62 MB); küçük deneme `GKD/gkd3_aday_cat/` (1,2 MB; yukarıdaki sapma). `GKD/` altındaki var olan hiçbir dosya değişmedi.
+
+## Kapanış (11:18)
+
+**İlk satır (gerçek sayı):** bağımsız incelemenin sekiz durumunun **8'i de artık `geçti` almıyor** (sekizi `geçmedi`); sınama programlarında N1 kabulü **0 / 740**, N2 **0 / 218** (ek kümede 0 / 742, 0 / 218); A kümesinde `bayt_eş` `geçti` **mac/tmux 254 → 253, Debian 184 → 184**.
+
+- H1 tuttu (8 / 8). H2 tuttu (P(c) `geçmedi` 0; N1 / N2 0; P(a) ve P(b) yalnız azaldı; yön ihlali 0). H3 tuttu (tek değişen işlev `FUN_1000a3da8`, `_bzero` çağıranı, İ-3). H4 tuttu (65 / 65). H5 tuttu (149 K1 testi; tam takım 11 854 / 28 / 0).
+- Kalem 5'in maliyeti: P(c)'de küçük 86 / 500, sınama 297 / 2 200, geliştirme 145 / 1 655, ek 383 / 2 755 çift `geçti` → `hükümsüz`; hepsi dönmez çağrıyla (`bl`) biten işlev ya da soğuk parça; dolgu / veri yüzünden 0; A kümesinde 0.
+- Doğrulanmayan / kalan: arm64e saplaması (yukarıda; bugünkü ikilileri etkilemiyor, düzeltilmedi). İ-4 ve İ-2 yalnız yapay / yamalı nesneyle ve A kümesinin ELF tarafında ölçüldü (etkisi 0); gerçek `SHT_REL` / `SHT_CREL` üreten derleyici çıktısıyla **ölçülmedi**. İ-7 ve İ-8'in gerçek ikilide değiştirdiği hüküm 0 (yalnız yapay testle sınandı).
+- Sapma: küçük deneme `GKD/gkd3_aday_cat/` altına yazıldı (izin `GKD/gkd3_aday/` idi); var olan dosyaya dokunulmadı.
+
+Commit'ler (bu dal, `0616c7da`'dan sonra; sırayla): `e9aedf84` ön kayıt + kırmızı testler · `4164f204` İ-1 · `795ce659` İ-2 · `e7284447` İ-3 · `bd572a5c` İ-4 · `bca38384` İ-5 · `d9b75662` İ-6 · `819b74cf` İ-7 · `dce924be` İ-8 · `8e906f69` İ-9 · `8122f8fc` belge · `3b88fa06` İ-5 eki · `3d0f52bf` belge · `6a7a280e` mutasyon · `5e49501d` belge · bu kapanış commit'i.
+
+## PAKET BİTTİ
