@@ -204,7 +204,7 @@ Betiğin sınıflaması kaba: "satır içine alma (birim içi işlev)" sınıfı
 ## Dosyalar, test, mutasyon
 
 - Yeni dosyalar (hepsi bu paketin listesinde): `karadul/reconstruction/gerikurma/{yerlestir,oykun}.py`, `scripts/arge/gerikurma/k2_kucuk_olc.py`, `tests/test_gk_e1_{yerlestir,oykun}.py`, `scripts/measurement/mutation_specs_gk_e1.json`, bu belge ve ön kayıt. Var olan hiçbir dosya değişmedi; `karsilastir_komut.py` ve `karadul/ghidra/headless.py` yalnız içe aktarıldı. Yama yok.
-- `tests/test_gk_e1_yerlestir.py`: **12 test** (clang gerektiren 5'i clang yoksa atlanır). `tests/test_gk_e1_oykun.py`: **44 test**; 31'i Ghidra'sız, 13'ü öykünücülü (`KARADUL_OYKUN_TESTI=1` yoksa "öykünücü yok" gerekçesiyle atlanır). Öykünücüyle son koşu (11:2x): 56 / 56.
+- `tests/test_gk_e1_yerlestir.py`: **12 test** (clang gerektiren 5'i clang yoksa atlanır). `tests/test_gk_e1_oykun.py`: **44 test**; 31'i Ghidra'sız, 13'ü öykünücülü (`KARADUL_OYKUN_TESTI=1` yoksa "öykünücü yok" gerekçesiyle atlanır). Öykünücüyle son koşu, son kodla (11:41): **56 / 56**.
 - `scripts/measurement/mutation_specs_gk_e1.json`: **17 mutant, 17 / 17 öldü** (11:27 – 11:29; `KARADUL_OYKUN_TESTI=1`; öykünücülü 5 mutant dahil); `git diff` temiz. Başka paketin mutasyon tanımı: bu paket var olan hiçbir ürün dosyasına dokunmadı; yeniden koşulacak eski tanım yok.
 - Son kodun sha256'sı (ilk 16): `oykun.py` `5ab398ab57cc5436` (ölçülen `64a09744…`'ten tek farkı `tembel` → `dis_yazilan` ad değişikliği), `yerlestir.py` `420bc83b3077332a`, `k2_kucuk_olc.py` `0ab8e4421c2a34d5` (ölçülenle aynı).
 
