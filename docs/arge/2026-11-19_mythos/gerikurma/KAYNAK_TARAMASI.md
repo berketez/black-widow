@@ -98,3 +98,30 @@ Okuma düzeyi: **[tam]** = metnin tamamına yakını okundu; **[özet]** = yaln�
 - TCE: https://orbilu.uni.lu/handle/10993/20289
 - objdiff: https://github.com/encounter/objdiff
 - Blog (eşleşen yeniden derleme, 60 işlev): https://gambiconf.substack.com/p/can-llms-really-do-matching-decompilation
+
+## 6. İkinci tur, ilk dilim (2026-11-30; ana oturum; dört arama, **hiçbiri tam metin okunmadı**)
+
+K2 (öykünme) tasarlanırken §4'te "aranmadı" diye bırakılan iki aileye bakıldı. Okuma düzeyi hepsinde **[özet]**: arama özeti ve yayın sayfası. Tam metinler bir sonraki dilimde okunacak; aşağıdaki "hat için anlamı" satırları o okumaya kadar yön göstericidir.
+
+**B-7. İşlevleri rastgele ama sabit bir ortamda yürütüp yan etkilerini karşılaştırma fikri yazında var (benzerlik için).**
+- Claim: BLEX işlevi denetimli, rastgele ortamda yürütür, yan etkilerini toplar ve iki işlevi aynı ortamdaki yan etkileri örtüşüyorsa benzer sayar; derleyici ve düzey farkında BinDiff'i geçer; düzeyler arası aramada doğru eşleşme %77 oranında ilk onda. IMF-SIM aynı aileden: işlev başına bulanık sınama ile davranış izleri, bin kadar ikilide.
+- Evidence: Egele, Woo, Chapman, Brumley, USENIX Security 2014, s. 303–317; Wang, Wu, ASE 2017, s. 319–330.
+- Confidence: orta (iki bağımsız yayın; özet düzeyi).
+- Date checked: 2026-11-30.
+- Hat için anlamı: K2'nin motoru (ortam, yan etki toplama, "her komutu koştur" kapsam fikri) bu ailenin yeniden keşfidir; GK-E2'den önce iki makalenin ortam ve gözlem modeli tam metinden okunmalı (özellikle çağrıların ve belleğin nasıl modellendiği). Fark adayı: bu çalışmalar **benzerlik sıralaması** üretir ("ilk onda"); "eşdeğer" hükmü vermez ve yanlış kabulünü bozulmuş işlevlerle ölçmez. A-47 sonrasında biz de damga vermiyoruz; yani bugünkü K2'nin bu aileden farkı yalnız kesin ret (karşı örnek) üretmesi ve ölçüm düzenidir. İddia değil.
+
+**B-8. Decompiler çıktısını yeniden derleyip çalıştırarak sınayan çalışma var.**
+- Claim: Liu ve Wang dört yaygın C decompiler'ında decompile hatasını tetikleyen 1 423 girdi ve iki açık kaynak decompiler'da 13 hata buldu; sonraki bir derleme yazısı çalıştırmaya dayalı farksal sınamayı (decompile edilen kodun çalışma davranışını özgünle karşılaştırma) bu ailenin yöntemi olarak anıyor ve değerlendirmenin büyük ölçüde `-O0` derlenmiş x86 ile sınırlı olduğunu yazıyor.
+- Evidence: Liu, Wang, ISSTA 2020, s. 475–487; arXiv 2608.24955 (derleme yazısı).
+- Confidence: düşük–orta (yöntemin ayrıntısı arama özetinden doğrulanamadı).
+- Date checked: 2026-11-30.
+- Hat için anlamı: "derleniyor ama yanlış" sınıfının (tasarım §2 K sınıfı) ölçüsü yazında **çalıştırarak** alınıyor. Bizim kuralımız çalıştırmayı yasaklıyor (A-23, A-46 yalnız yorumlamaya izin verdi); A-47'nin bağımsız zemin sorusu (kendi derlediğimiz açık kaynak programın testlerini çalıştırmak) bu ailenin olağan yoludur.
+
+**B-9. Çeviri doğrulama ikili kaldırmada komut düzeyinde yapılmış ve kaldırıcıda hata bulmuş.**
+- Claim: Dasgupta vd. x86-64 → LLVM IR kaldırmasını (McSema) önce tek komut düzeyinde biçimsel anlamla doğruladı (29 yeni hata), sonra doğrulanmış komutlardan program düzeyine çıktı (tek kaynaklı kıyas takımında 2 348 işlevin 2 254'ü).
+- Evidence: Dasgupta, Dinesh, Venkatesh, Adve, Fletcher, PLDI 2020, s. 655–671.
+- Confidence: orta (yayın sayfası + tez kaydı; özet düzeyi).
+- Date checked: 2026-11-30.
+- Hat için anlamı: Onuncu Adam'ın S6 bulgusu (Ghidra `fmax` ve `fmaxnm`'e aynı P-code'u veriyor; A-47) bu ailenin konusudur: **komut anlamı tablosunun kendisi hatalı olabilir** ve bu, o tabloyu kullanan her denetleyiciyi (K2, K3) birlikte yanıltır. G-7 (güvenilir komut kümesi) bunun ihtiyatlı karşılığı; kümenin genişletilmesi komut başına doğrulama ister. arm64 için benzer bir komut düzeyi doğrulama çalışması **aranmadı**.
+
+Kaynaklar (ikinci tur): BLEX https://www.usenix.org/conference/usenixsecurity14/technical-sessions/presentation/egele · IMF-SIM https://cse.hkust.edu.hk/~shuaiw/papers/IMF.pdf · Liu ve Wang https://monkbai.github.io/publication/2020-issta-decompiler-testing · derleme yazısı https://arxiv.org/pdf/2608.24955 · Dasgupta vd. https://pldi20.sigplan.org/details/pldi-2020-papers/4/Scalable-Validation-of-Binary-Lifters
