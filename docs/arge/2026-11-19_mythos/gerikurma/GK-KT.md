@@ -98,3 +98,42 @@
 #### Belirlenimcilik
 
 `urun_onsoz_olc.py belirlenimci` (tip kümesi ve K1 / K2 / K3 önsöz kümeleri iki ayrı üretimde; 11:03–11:06, clang'sız): **9 / 9 eşit** (`GKKT/belirlenimcilik/belirlenimcilik_tum.json`).
+
+### Kalem 8 — mutasyon (11:02–11:03)
+
+- `scripts/measurement/mutation_specs_gk_kt.json`: **17 / 17 öldü** (`imza_tablosu.py` 11, `bildirim.py` 4, `urun_onsoz_olc.py` 2; tablo olgularını bozan mutantlar SDK / türetme / etiket sınamalarıyla öldü). Commit `6dc312fb`.
+- Eski tanımlar yeniden koşuldu: `mutation_specs_gk_c.json` (`bildirim.py`'ye bakan) **18 / 18**, `mutation_specs_gk_c2.json` (`urun_onsoz_olc.py`'ye bakan) **16 / 16**; bayatlayan `find` yok (GK-C2'ninkini bayatlatacak ilk biçim kod tarafında düzeltilmişti, kalem 4). `git status` her koşudan sonra temiz.
+
+## Hipotezler (ön kayıt `819f9e7c`; eşikler değişmedi)
+
+| | Hüküm | Ayrıntı |
+|---|---|---|
+| S0 (cat) | **TUTTU** | 81 → 23; geçen 41 → 41; gerileme 0 |
+| H1 (S8 `imza_bilinmiyor` çağrı çifti en az %40 azalır) | **TUTTU** | 4 766 → 2 502 = **−%47,5** (2 212 tablodan yazıldı, 52 `tip_eksik`'e geçti). Ana oturumun TAHMİNİ ≈ %44 (gerçek üstünde); benim TAHMİNİM %42–%47,5 (üst sınırda tuttu: tablo adına düşen her çift ya yazıldı ya `tip_eksik`) |
+| H2 (geçen dosya; eşik yok) | yazıldı | S8 1 705 → **1 785** (TAHMİN 1 850–2 300: **TUTMADI**, düşük); Ollama 1 106 → **1 109** (TAHMİN 1 106–1 160: tuttu). Yeni geçenlerin 78 / 80'i (S8) ve 2 / 3'ü (Ollama) E1-iii: düşülünce 1 640 → 1 642, 1 039 → 1 040 |
+| H3 (yeni hata, sınıf sınıf) | yazıldı | yukarıdaki tablo; taslağın kendi tanımıyla çelişki S8 +234, Ollama +12, yalnız taslak birimlerinde (TAHMİN tuttu); `cagri_tip` taslak dışı +492 / +45 (TAHMİN yönü tuttu); önsözde doğan hata 0 |
+| H4 (SDK) | **TUTTU** | 39 / 39; etiket ↔ görünürlük 74 / 74 |
+| H5 (Ghidra çapraz) | **TUTTU** | açıklanamayan uyuşmazlık 0 (23 ad; 51 adın Ghidra'ca bilinen imzası yok: denetlenemedi). 119'luk sette ek: 25 ad, 0 |
+| H6 (tablo kapalı → bayt eşit) | **TUTTU** | 9 / 9 |
+| H7 (mutant ≥ 8, hepsi ölür) | **TUTTU** | 17 / 17 |
+
+Sayım: tablo 74 kayıt (39 `sdk`, 35 `belge`); aile başına kapanan çift ve tablo dışı sınıflar yukarıda. `DONMEYEN_ADLAR` (12): `_Exit`, `__assert_fail`, `__assert_rtn`, `__stack_chk_fail`, `_exit`, `abort`, `err`, `errx`, `exit`, `longjmp`, `verr`, `verrx`.
+
+## GK-G, GK-H, GK-M için notlar
+
+1. **(GK-M / ÖL-3; en önemli) Tabloyu ürüne bağlamak tek başına "derleniyor" sayısını anlamca yanlış kodla şişirir.** K3'ün S8'deki +80 dosyasının 78'i, `FILE *` bekleyen `__fprintf_chk`'ya tipi bilinmeyen `extern undefined1 AD[];` veri simgesini (`stderr`, programın `FILE *` genel değişkeni) geçirerek derleniyor: derlenen kod değişkenin adresini geçiriyor. Bağlama ya ÖL-3'ün veri tipi dökümüyle birlikte yapılmalı ya da B1 sütunu E1-iii'yi ayrı göstermeli (GK-C notu 8 artık ölçülmüş bir zorunluluk).
+2. **(GK-G / ÖL) Çağrı noktaları imza bilinmeden kurulmuş.** S8'de 7 885 gerçek çağrının 1 254'ü belgedeki argüman sayısını tutmuyor; 1 220'si `__stack_chk_fail`'e kanarya yazmaçlarının argüman diye geçirilmesi. Kalıcı çözüm bildirim değil: tablonun imzaları Ghidra'ya decompile'dan ÖNCE uygulanırsa (taslak / dış işlev tanımları) çağrı noktaları doğru kurulur, `deger_tip_uyusmazligi` (+167; ör. `char *` dönüşün `undefined8`'e atanması) da düşer. Bu, `karadul/ghidra/` tarafında ayrı bir paket (ölçülmedi).
+3. **(GK-G; hüküm 11) Yığın koruması deyimi:** Debian'da `local_x - ___stack_chk_guard` (veri simgesi dizi biçiminde: "invalid operands"), Mach-O'da `PTR____stack_chk_guard_…` değer olarak (11 yeni geçiş buna dayanıyor). `__stack_chk_fail` bildirimi birimi derlenir kılıyor ama kanarya karşılaştırmasının adaydaki karşılığı (çift koruma, bayt eşitliği) çözülmedi; düzeltilmedi.
+4. **(GK-H) Mach-O simge adı:** önsöz bildirimi koddaki simge biçimli adla yazıyor (`_Noreturn void ___stack_chk_fail(void);`); derlenince `____stack_chk_fail` simgesine bağlanır, yani yanlış işleve. `imza_tablosu.c_adi` C adını veriyor; `__asm__("___stack_chk_fail")` etiketi ya da adın C biçimine çevrilmesi GK-H'nin kalemi (K1_INCELEME "İ-3'ün arkasındaki asıl mesele").
+5. **(GK-H / GK-M) Taslak birimleri:** `src/import_thunks/`'taki `void f(void)` taslak tanımları tablo bildirimiyle çelişiyor (S8 +234, Ollama +12 "conflicting types") ve kendine `f()` çağrısı parametreli bildirime uymuyor (+137). Taslaklar ya derleme biriminden çıkarılmalı ya tablonun imzasıyla yeniden üretilmeli (B2 / bağlama).
+6. **(GK-B / types.h) `va_list`:** Debian `types.h`'lerinde yok (23 çift `tip_eksik`); `va_list` derleyicinin yerleşik tipi (`__builtin_va_list`) olduğundan `types.h`'ye eklenip eklenmeyeceği GK-B zincirinin kararı; burada uydurulmadı. Aynı biçimde mac/tmux'ta `regex_t` / `regmatch_t` (24 çift).
+7. **(Sonraki dilimler)** (i) Mach-O'da ISO C / POSIX temel işlevleri: Ollama'da 962 çift (`memcpy`, `strlen`, `bzero` …) Ghidra'nın tip arşivinin bu ikiliye uygulanmamasından ve bu dilimin (c) kapsamının S8 yoklamasıyla sınırlanmasından tablo dışı kaldı; SDK denetimiyle doğrulanabilir sınıf. (ii) Kapsam dışı libc ekleri S8 61 çift. (iii) Kitaplık başlıkları S8 2 304 çift (sqlite3 1 216 …): ayrı karar.
+8. `DONMEYEN_ADLAR` K1 / K2'ye bağlanmadı (hüküm 6); kümenin sınırı tablonun kayıtlarıdır (`quick_exit`, `siglongjmp`, `pthread_exit`, `__longjmp_chk`, `__fortify_fail` gibi öbür dönmez işlevler bu dilimde yok).
+9. Ürün davranışı değişmedi: `imza_tablosu.py` ürünün hiçbir yerinden içe aktarılmıyor; `bildirim.py`'de öntanım kapalı (H6).
+
+## Doğrulanmayan / sınırlar
+
+- `belge` etiketli 35 kaydın imzası bellekten (ağ yok); makinece denetlenebilen kısmı: 8 `__isoc*` kaydının temel işlevle `__typeof__` uyumu, 5 kaydın Ghidra çaprazı (`__assert_fail`, `__errno_location`, `__ctype_b_loc`, `__ctype_tolower_loc`, `__ctype_toupper_loc`; çaprazdaki öbür 18 ad `sdk`), çağrı noktası sayısı. Ghidra'nın bilmediği ve SDK'da olmayan `_chk` / çalışma zamanı kayıtlarının tek kanıtı belge + çağrı noktası; örn. `__libc_start_main`'in `init` parametre tipi LSB ile glibc kaynağı arasında farklı (kaynak alanında yazılı).
+- Çapraz denetimde değişken argüman hiçbir Ghidra kaydında sınanamadı (Ghidra'nın bildiği 23 adın hepsi sabit parametreli).
+- `tablo_disi` sınıflaması adla yapılan elle bir sınıflamadır (keşif betiği `ozet/kesif/tablo_disi.py`); "SDK'da bildirilen" sınıfı makinece (genişletilmiş başlık kümesinin önişlenmiş metni).
+- Yalnız ana makine üçlüsüyle (arm64 macOS) ölçüldü; hedef üçlüsü + `-ffreestanding` kolu koşulmadı.
