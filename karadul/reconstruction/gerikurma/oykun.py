@@ -35,6 +35,9 @@ ADIM_BUTCESI = 5_000            # çalıştırma başına yürütülen komut
 SAYFA_BUTCESI = 64              # çalıştırma başına dokunulan 4 KB'lik sayfa (kod / sabit dışı)
 SURE_BUTCESI_SN = 60.0          # çift başına duvar saati
 ORTUSME_ARALIGI = 4             # her 4 girdiden biri (i % 4 == 3) örtüşen işaretçi taşır
+# Çağrıyla yenilenmeyen dış veri: yığın koruyucu bekçisi (ABI gereği süreç başında bir kez kurulur,
+# program yazmaz). Yenilenirse korumalı her işlev ilk çağrıdan sonra ``__stack_chk_fail``'e gider.
+YENILENMEYEN_DIS_ADLAR = ("___stack_chk_guard", "__stack_chk_guard")
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
 
@@ -573,6 +576,8 @@ class _Kosu:
         self.girdi = girdi
         self.sabitler = sabitler
         self.sabit_araliklari = [(a, a + len(b)) for a, b in cozucu.sabit_bolgeler()]
+        self.yenilenmeyen = [(a, a + Y.DIS_ADIMI) for a in (cozucu.ad_adresi(ad) for ad in YENILENMEYEN_DIS_ADLAR)
+                             if a is not None]
         self.devir = 0
         self.cerceve: dict[int, int] = {}       # birimin çerçeveye yazdığı baytlar
         self.tembel: dict[int, int] = {}        # bu devirde birimin çerçeve dışına yazdığı baytlar
@@ -611,7 +616,8 @@ class _Kosu:
             if a in kaynak:
                 b[k] = kaynak[a]
             elif s == TEMBEL:
-                b[k] = (bellek_sozcugu(self.girdi.tohum, self.devir, a, self.sabitler) >> (8 * (a & 7))) & 0xFF
+                devir = 0 if any(x <= a < y for x, y in self.yenilenmeyen) else self.devir
+                b[k] = (bellek_sozcugu(self.girdi.tohum, devir, a, self.sabitler) >> (8 * (a & 7))) & 0xFF
         self.o._bellek_yaz(adres, bytes(b))
 
     def saklama(self, adres: int, boyut: int, deger: bytes) -> None:
@@ -756,6 +762,11 @@ class Oykunucu:
                     hedef = Y.dal26_hedef(w, pc) if s == OLAY_BL else self.oku(f"x{(w >> 5) & 31}")
                     olay_ekle("çağrı", self._kimlik(hedef, yer, cozucu))
                     cagri_uygula()
+                    if pc + 4 >= yer.son:
+                        # dönüş adresi birimin dışında: derleyici çağrılanı dönmez saydı (abort,
+                        # __stack_chk_fail …); iz çağrıda biter
+                        g.olaylar.append(Olay("dönmez", "", (), kosu.kesit_al()))
+                        return bitir("dönmez")
                     self.yaz("x30", pc + 4)
                     self.th.overrideCounter(self._uzay.getAddress(pc + 4))
                     continue

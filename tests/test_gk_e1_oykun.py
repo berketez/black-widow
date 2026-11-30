@@ -234,6 +234,20 @@ def test_tembel_bellek_cagri_sonrasi_yenilenir_cerceve_dokunulmaz():
     assert len(k.o.yazilan) == 1
 
 
+def test_yigin_koruyucu_bekcisi_yenilenmez():
+    yer = Y.Yerlesim("_f", Y.KOD_TABANI, b"\0" * 16)
+    c = Y.NesneCozucu()
+    bekci = c.dis_adres("___stack_chk_guard")
+    genel = c.dis_adres("_g")
+    k = O._Kosu(_SahteOyk(), yer, c, O.girdiler_uret(())[0], ())
+    k.cagri_sonrasi()
+    k.yukleme(bekci, 8)
+    k.yukleme(genel, 8)
+    (a1, d1), (a2, d2) = k.o.yazilan
+    assert d1 == O.bellek_sozcugu(k.girdi.tohum, 0, bekci, ()).to_bytes(8, "little")
+    assert d2 == O.bellek_sozcugu(k.girdi.tohum, 1, genel, ()).to_bytes(8, "little")
+
+
 # ---------------------------------------------------------------- hüküm (kanal sınıflaması)
 def _g(olaylar=(), son="dönüş", donus=(("x0", 1),), korunan=(("x19", 5),)):
     return O.Gozlem(list(olaylar), son, "", donus, korunan)
@@ -341,6 +355,18 @@ def test_a46_2_giristen_baslar_ve_tuzak(oyk, tmp_path):
     assert gz.son == "tuzak" and gz.adim == 1 and gz.olaylar[-1].hedef == O.TUZAK_BRK
     gz = _tek(oyk, n, "_r", x0=0)
     assert gz.son == "tuzak" and gz.olaylar[-1].hedef == O.BOS
+
+
+@oykunucu_gerek
+@clang_gerek
+def test_donmeyen_cagri_izde_biter(oyk, tmp_path):
+    n = _derle(tmp_path, "extern void die(void) __attribute__((noreturn));\n"
+               "int f(int x){ if (x == 3) die(); return x + 1; }", "d")
+    gz = _tek(oyk, n, "_f", x0=3)
+    assert gz.son == "dönmez" and [o.tur for o in gz.olaylar] == ["çağrı", "dönmez"]
+    assert gz.olaylar[0].hedef == "_die"
+    gz = _tek(oyk, n, "_f", x0=4)
+    assert gz.son == "dönüş" and dict(gz.donus)["x0_32"] == 5
 
 
 @oykunucu_gerek
