@@ -90,6 +90,14 @@
    "replace": "dirs.setdefault(parts[1], set()).add(\"/\".join(parts[:2]))"
   },
   {
+   "id": "cad_go_sinif_duzeyi_hep",
+   "desc": "README Go dizininde sınıf düzeyini dizin dosyası söylemese de anar",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDususVeDilAgaci::test_ad_duzeninde_dil_agaci_dizin_kayitlarindan",
+   "find": "if output_tree.get(\"go_sinif_dizini\") else \"Go package path\")",
+   "replace": "if True else \"Go package path\")"
+  },
+  {
    "id": "cad_dil_agaci_her_duzende",
    "desc": "Dil ağacı satırları kume düzeninde de yazılır",
    "module": "karadul/core/output_formatter.py",
