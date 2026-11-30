@@ -95,6 +95,7 @@ BILINMIYOR = "bilinmiyor"
 ES, FARKLI, BELIRSIZ = "eş", "farklı", "belirsiz"
 
 _ICERIK_DERINLIGI = 4
+DIZGI_OGELERI = (1, 2, 4)    # dizgi bölümünde desteklenen öğe genişlikleri (İ-2)
 
 
 class BicimHatasi(ValueError):
@@ -154,6 +155,7 @@ class Bolum:
     ek1: int = 0
     ek2: int = 0
     basvurular: list = field(default_factory=list)   # [(adres, tür, simge_no | None, ek, uzunluk)]
+    oge: int = 1                          # dizgi bölümünde öğe genişliği (ELF ``sh_entsize``; İ-2)
 
     def icerir(self, adres: int) -> bool:
         return self.adres <= adres < self.adres + self.boyut
@@ -339,7 +341,8 @@ class Nesne:
             if adi.startswith(".plt"):
                 tur = "saplama"
             icerik = b"" if tip == 8 or not bayrak & 2 else v[ofset:ofset + boyut]
-            self.bolumler.append(Bolum(adi, adres, boyut if bayrak & 2 else 0, tur, bool(bayrak & 1), icerik))
+            self.bolumler.append(Bolum(adi, adres, boyut if bayrak & 2 else 0, tur, bool(bayrak & 1), icerik,
+                                       oge=parca if tur == "dizgi" else 1))
         simge_tablosu = next((i for i, b in enumerate(basliklar) if b[1] == 2), None)
         if simge_tablosu is not None:
             self._elf_simgeler(basliklar, simge_tablosu)
@@ -427,9 +430,10 @@ class Nesne:
         b = self.bolumler[bolum]
         bas = adres - b.adres
         if b.tur == "dizgi":
-            k = bas
-            while k > 0 and b.veri[k - 1:k] != b"\0":
-                k -= 1
+            n = b.oge if b.oge in DIZGI_OGELERI else 1
+            k = (bas // n) * n
+            while k >= n and b.veri[k - n:k] != bytes(n):
+                k -= n
             return b.adres + k
         if b.tur.startswith("sabit"):
             n = int(b.tur[5:])
@@ -459,10 +463,16 @@ class Nesne:
             boy = self._sonraki_sinir(bolum, bas_adres) - bas_adres
             return bytes(boy), (), not 0 <= ek < boy, ek
         if b.tur == "dizgi":
-            son = b.veri.find(b"\0", bas)
-            if son < 0:
+            # sonlandırıcı: öğe genişliğinde ve o genişliğe hizalı sıfır öğe (İ-2)
+            n = b.oge
+            if n not in DIZGI_OGELERI or bas % n:
                 return None, (), True, ek
-            son += 1
+            son = bas
+            while son + n <= len(b.veri) and b.veri[son:son + n] != bytes(n):
+                son += n
+            if son + n > len(b.veri):
+                return None, (), True, ek
+            son += n
         elif b.tur.startswith("sabit"):
             n = int(b.tur[5:])
             son = (bas // n + 1) * n

@@ -840,3 +840,27 @@ class TestGKD3Icerik:
         assert kk.bayt_es_bagli(aday(b"XYcdef\0", 2), ozgun, cozucu).hukum == kk.GECMEDI
         # içerik aynı, ek farklı: özgün bir bayt önceden okunur ("\0abcdef") → farklı
         assert kk.bayt_es_bagli(aday(b"abcdef\0", 3), ozgun, cozucu).hukum == kk.GECMEDI
+
+
+class TestGKD3Dizgi:
+    """İ-2: ELF dizgi bölümünde sonlandırıcı, öğe genişliğinde ve hizalı sıfır öğedir."""
+
+    def test_derlenmis_genis_dizgi_gecmez(self, inceleme):
+        for durum in ("İ-2 nesne/elf w", "İ-2 nesne/elf u"):
+            assert inceleme[durum].hukum == kk.GECMEDI, (durum, inceleme[durum])
+
+    def test_iki_baytlik_oge(self):
+        # u"ĀB": ilk öğenin düşük baytı sıfır; bayt bayt arayan ilk sıfırda keserdi
+        veri = b"\x00\x01B\x00\x00\x00"
+        n = _sahte_nesne([kk.Bolum(".rodata.str2.2", 0x300, 6, "dizgi", False, veri, oge=2)], bicim="elf")
+        h = n.hedef_kur(None, 0x302)
+        assert (h.icerik, h.ek, h.eksik) == (veri, 2, False)
+
+    def test_desteklenmeyen_genislik_ve_hizasizlik_eksik(self):
+        veri = b"AB\0\0\0\0"
+        n = _sahte_nesne([kk.Bolum(".rodata.str3.3", 0x300, 6, "dizgi", False, veri, oge=3)], bicim="elf")
+        assert n.hedef_kur(None, 0x300).eksik
+        m = _sahte_nesne([kk.Bolum(".rodata.str4.4", 0x300, 6, "dizgi", False, veri + bytes(2), oge=4)], bicim="elf")
+        assert not m.hedef_kur(None, 0x300).eksik
+        h = m._icerik(0, 0x302, 1, 0x302)                     # hizasız başlangıç
+        assert h[0] is None and h[2]
