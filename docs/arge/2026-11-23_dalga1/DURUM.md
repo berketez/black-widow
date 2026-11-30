@@ -559,3 +559,33 @@ Berke (10:0x): "kaldığımız yerden devam edelim"; (10:2x) "aynı anda 4 ajan 
 - **ÇA-D'nin açık bıraktıkları:** çalışma alanının `reports/report.{json,md,html}`'i (`karadul/reporting/`) değişmedi; arayüz onları gösteriyorsa yeni bölüm orada yok (ÇA-F için not). `out/` altında `report.md` yok (9 / 9 çıktı).
 - **Artık süreç:** GK-D4 ajanının 11:54'te açtığı `until grep GECIS_SINAMA_BITTI …` döngüsü beklediği satır hiç yazılmadığı için (betik `SINAMA_BITTI` yazmış) 13:18'e kadar boşta bekledi; Berke'nin sorusuyla bulundu ve kapatıldı. Hafızadaki bilinen tuzak (`feedback-ajan-artik-kabuk`).
 
+## 30 Kasım kapanışı (uygulama oturumu 7; 14:1x)
+
+**Berke (12:3x): "bu ajanların hepsi bitince bi duralım"; (14:1x) "tamam onay var hadi bitsin kapatalım".** Çalışan ajan yok.
+
+**Bugün main'e giren on bir paket** (hepsi ana oturumca bağımsız doğrulandı; GK-AS1'in bayrak açık kolu hariç, aşağıda): GK-D3 (K1 sertleştirme), GK-KT (kitaplık imza tablosu), GK-AS0 (imza işleme yoklaması), GK-E1 (P-code öykünme motoru), ÇA-B (`function_index.json`), ÇA-C (`ad` düzeni, bayrakla), GK-VT1 (veri simgesi tip dökümü), GK-D4 (K1'de belgeli dönmez hedef), GK-E2 (öykünmenin ürün yolu), ÇA-D (raporlar dizin dosyasını tanır), GK-AS1 (imza işleme geçişi, bayrak arkasında). Kararlar A-46, A-47, A-48. Bugün 14 ajan (3 Astra + 11 Opus), aynı anda en çok 4.
+
+**Birleşik main `30af2fac` tam takımı: 12 126 geçti / 55 atlandı / 0 kaldı** (912 sn, yük altında; `dogrulama-d2`; çıktı `dogrulama/gkas1/tam_takim.txt`). Atlananların 7'si sabah silinen dış örnek köklerinden (aşağıda); kırılan test yok.
+
+**GK-AS1'in doğrulaması (kısmi):**
+- Doğrulanan: bayraklar kapalıyken çıktı değişmiyor — `cat` ürün koşusu (main `30af2fac`) ↔ GK-AS1'den önceki main'in koşusu (`57d04b66`): `static/ghidra_*.json`, `symbols.json`, `ghidra_output/*.json` ve 322 decompile dosyası **fark 0**, ad haritası eşit. Mutasyon **20 / 20** (`dogrulama-d1`). Testler tam takımda.
+- **Doğrulanamayan:** bayrak açık kol. Ajanın ölçüm başlatıcısı (`imza_isleme_olc.py baslat / kos`) bayrağı `setattr(AnalysisConfig, alan, deger)` ile sınıf özniteliği olarak veriyor; `config.py` yaması alanları dataclass alanı olarak eklediği için örnek kendi öntanımını (`kapali`) alıyor ve sınıf özniteliği **sessizce etkisiz** kalıyor. Ana oturumun E kolu koşusu K koluyla birebir çıktı (decompile farkı 0, `ghidra_imza_isleme.json` yok). Ürünü etkilemez (öntanım kapalı); başlatıcı onarılmadan bu betikle yeni ölçüm yapılmaz. **Ajanın S8 sayıları (aşağıda) ana oturumca yeniden üretilmedi.**
+- **Ana oturumun hatası:** aynı betiğin `derle` alt komutu çıktısını sabit kök `GKAS1/`'e yazıyor; ana oturumun `--ad E` ölçümü ajanın `GKAS1/ozet/derle_E.json`'ının (S8 E kolu, ikili başına derlenebilirlik) üstüne yazdı. Toplamlar `gerikurma/GK-AS1.md`'de duruyor; ikili başına döküm kayboldu (başlatıcı onarılınca yeniden üretilir). Ana oturumun dosyaları `dogrulama/gkas1/` altına taşındı. Ders: başka bir paketin ölçüm betiğini koşmadan önce nereye yazdığına bak.
+- **Ajanın sayıları (S8, 7 127 dosya; K / H / E / E+T):** geçen 1 705 / 2 036 / 1 978 / 1 978; argüman sayısı hatalı dosya 2 746 / 251 / 1 317 / 1 322. Debian 7 ikilide çağrı noktası doğruluğu (dbgsym; 14 052 çağrı): K 12 153 → E 13 039 (201 bozuldu, 1 087 düzeldi), H 13 359 (548 bozuldu, 1 754 düzeldi). K'da geçip E'de düşen 155 dosya (tek neden "çelişki"; baskın sınıf `void` engeli: veritabanında dönüş `undefined`, tanım `void`); işlev adı değişen 3 (2 kazanıldı, 1 kayboldu; başka ada dönen 0). Tablo kolu `__stack_chk_fail` uyuşmazlığını 1 216 → 0'a indiriyor, derlenebilirliğe katkısı 0. Geçişin süre oranı 1,14–1,46. H5 ve H6 tutmadı; öbür hükümler tuttu.
+- **Öntanımda açmak için eksik:** ad bağı kayma ölçümü (kabul 0), `void` engeli ↔ önsöz çelişkisinin onarımı, büyük ikilide boş makinede süre, politika seçimi (ELF'te `hepsi` daha çok doğru ama 2,7 kat fazla bozuyor), tip arşivi (GDT), Go / Ollama.
+
+**Disk (Berke'nin onaylarıyla üç tur):** dolu 801,0 → **668,5 GB** (boş 297,8 GB); bugün ≈ 132,5 GB açıldı. Kapanış turu (14:10–14:11, 7,4 GB): bugünkü paketlerin ara ürünleri (`GKVT1/s8_*`, `CAC/{taban,kume,ad,ad2}`, `CAB/{taban,sonra,sonra2,ek}`, `GKKT/yeniden`), ana oturumun doğrulama çıktıları (`ANA/dogrulama/cab`, `dogrulama/{cac,gkkt,gkvt1}`, `dogrulama/gkas1/{K,E}`), bugünün beş ajan worktree'si (dalları duruyor). Günlük `~/.claude-mem/archive/reports/temizlik_2026-11-30.txt`. Kalan: `ANA/ollama_ustveri` (1,7 GB; yerini `ollama_kabul` aldı), `agent-a733cb2eb8bc2b9fd` (4 commit'i main'de yok), HRMA (≈ 85 GB; Berke "bakarız"), görünmeyen ≈ 44 GB (Spotlight olabilir). Hepsi çöp defterinde.
+
+**Berke'den beklenen:** K2'nin bağımsız ölçüm zemini (A-47 c): (i) kendi derlediğimiz açık kaynak test takımlarını kum havuzunda koşturmak (A-23'e istisna; önerim), (ii) CBMC / alive2 kurmak, (iii) hiçbiri. Cevap gelmeden K2 damga yazmaz.
+
+**Sonraki oturumun ilk işleri (sırayla):**
+1. `imza_isleme_olc.py`'nin başlatıcısını onar (bayrağı örneğe ver ya da ayar dosyasıyla geç) + `derle`'nin çıktı kökünü argüman yap; sonra GK-AS1'in E kolunu `cat`'te ana oturum yeniden üretir ve `derle_E.json` S8'de yeniden çıkarılır.
+2. `void` engeli ↔ önsöz çelişkisi (155 dosya) + ad bağı kayma ölçümü: GK-AS1'in öntanım kararının ön koşulları.
+3. GK-E2'nin ürün bulguları: `types.h`'de `typedef void code(void);` (bugün işlev işaretçisi; çağrı bir kat fazla çözülüyor) ve önsözde skaler kullanılan `DAT_`'ın dizi bildirilmemesi. İkisi de derlenen ama yanlış davranan aday üretiyor.
+4. GK-E3: dönmez çağrı (`bl X` ↔ `b X`, 15 çift) ve tuzak sınıfı (10 çift) kuralları; ayrı ön kayıt + N1 (A-48).
+5. Sabah silinen örnek kökleri yüzünden atlanan 7 test: örnekleri yeniden üret ya da depo içi küçük sabitlere taşı; `OL2.md`'nin girdisi de silindi.
+6. Yazılacak gönderimler: GK-VT2 (önsöz `ghidra_data.json`'u kullanır), GK-DÖ (açık int ↔ işaretçi dönüşümü), ÇA-E, ÇA-F (çalışma alanının `reports/` raporları ÇA-D'de değişmedi), GK-H ön işi. Gönderim metnindeki her yol `ls` ile denetlenir.
+7. S8 tabanını bugünkü ürünle yenile.
+
+**Push:** Berke'nin onayıyla (14:1x) yapıldı; ayrıntı aşağıdaki satırda.
+
