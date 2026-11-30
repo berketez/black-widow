@@ -1,0 +1,125 @@
+{
+ "_comment": "ÇA-C (ad düzeni bayrak arkasında): kurucunun bayrak okuması, kume yolu, birleşikten çekme, taşınan yazımı, düşüş, plan denetimi, dizin başına başlık, harita / README, sayaç, tek tanım. Koşu: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ca_c.json",
+ "mutants": [
+  {
+   "id": "cac_bayrak_ontanimi_ad",
+   "desc": "Alan yokken öntanım ad olur (bayrak kapalı ağaç ÇA-B'ninki olmaz)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestBayrak::test_bayrak_yok_ya_da_kume_ayni_agac",
+   "find": "value = getattr(settings, \"cikti_agaci_duzeni\", _ca.DUZEN_KUME)",
+   "replace": "value = getattr(settings, \"cikti_agaci_duzeni\", _ca.DUZEN_AD)"
+  },
+  {
+   "id": "cac_bilinmeyen_deger_sessiz",
+   "desc": "Bilinmeyen düzen değeri hata kaydı ve dusus_nedeni olmadan geçer",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestBayrak::test_bilinmeyen_deger_kume_ve_hata_kaydi",
+   "find": "if isinstance(value, str) and value in _ca.DUZENLER:",
+   "replace": "if isinstance(value, str):"
+  },
+  {
+   "id": "cac_kume_yolu_verilmez",
+   "desc": "ad düzeninde çekirdeğe kume yolları verilmez (plan boş kalır)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestAdDuzeni::test_yollar_cekirdegin_plani",
+   "find": "path = kume_paths.get(key)",
+   "replace": "path = None"
+  },
+  {
+   "id": "cac_cekilen_birlesikte_kalir",
+   "desc": "Kendi dosyasına çekilen küçük işlev birleşik dosyada da kalır (iki yerde)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestAdDuzeni::test_icerik_degismez_yalniz_yol",
+   "find": "kept = [stem for stem in part if stem not in leaving]",
+   "replace": "kept = list(part)"
+  },
+  {
+   "id": "cac_tasinan_yazilmaz",
+   "desc": "Addan türemiş yollar yazılmaz (taşınan işlev çıktıda yok)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestAdDuzeni::test_yollar_cekirdegin_plani",
+   "find": "for stem, rel in sorted(moved.items(), key=lambda item: item[1]):",
+   "replace": "for stem, rel in sorted({}.items()):"
+  },
+  {
+   "id": "cac_dusus_nedeni_yazilmaz",
+   "desc": "kume'ye düşülünce dizin dusus_nedeni taşımaz",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestDusus::test_cekirdek_hata_verirse_kume_duzeni",
+   "find": "index = self._with_fallback_reason(index, fallback_reason)",
+   "replace": "index = index"
+  },
+  {
+   "id": "cac_cekirdegin_gormedigi_cakisma",
+   "desc": "Addan türemiş yolun başka birimin dosyasına inmesi denetlenmez",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestDusus::test_cekirdegin_gormedigi_cakisma_kume_duzeni",
+   "find": "if files[path.casefold()] > 1:",
+   "replace": "if False and files[path.casefold()] > 1:"
+  },
+  {
+   "id": "cac_tasinabilir_kume_denetimi",
+   "desc": "Yol parçasının taşınabilir kümede olduğu yalnız başta denetlenir",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestTasinanBirimDenetimi::test_tasinabilir_olmayan_yol",
+   "find": "or _UNSAFE_FILENAME_RE.search(p)",
+   "replace": "or _UNSAFE_FILENAME_RE.match(p)"
+  },
+  {
+   "id": "cac_baslik_adi_ayirac",
+   "desc": "Dil dizini başlığının adında / yerine __ değil _",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestBaslikHaritaReadme::test_dizin_basina_baslik",
+   "find": "flat.append((group.replace(\"/\", \"__\"), group, units))",
+   "replace": "flat.append((group.replace(\"/\", \"_\"), group, units))"
+  },
+  {
+   "id": "cac_baslik_cakisma_eki",
+   "desc": "Aynı ada inen iki dil dizini başlığı ek almaz (biri öbürünü ezer)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestBaslikHaritaReadme::test_koruma_makrosu_tanimlayici_ve_baslik_adi_cakismasi",
+   "find": "if flat_names[name.casefold()] > 1 or name.casefold() in taken:",
+   "replace": "if name.casefold() in taken:"
+  },
+  {
+   "id": "cac_bos_kume_dizini",
+   "desc": "Bütün birimleri çekilen küme dizini yine açılır ve sayılır",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestBaslikHaritaReadme::test_bos_kalan_kume_dizini_acilmaz",
+   "find": "if not stays and not kept_smalls:",
+   "replace": "if False:"
+  },
+  {
+   "id": "cac_readme_layout_yok",
+   "desc": "ad düzeninde README dizin dosyasından Layout bölümü almaz",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestBaslikHaritaReadme::test_harita_ve_readme_dizinden",
+   "find": "layout_index=layout_index if moved else None,",
+   "replace": "layout_index=None,"
+  },
+  {
+   "id": "cac_harita_dizinden_degil",
+   "desc": "ad düzeninde subsystem_map.md dizin dosyasından üretilmez",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestBaslikHaritaReadme::test_harita_ve_readme_dizinden",
+   "find": "if moved and layout_index is not None:",
+   "replace": "if False:"
+  },
+  {
+   "id": "cac_birlesik_sayaci",
+   "desc": "Birleşik dosyadan çıkan işlev functions_merged'den düşülmez",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_c_ad_duzeni.py::TestAdDuzeni::test_birlesik_dosyadan_cikan_sayilir",
+   "find": "functions_merged += len(kept_smalls)",
+   "replace": "functions_merged += len(smalls)"
+  },
+  {
+   "id": "cac_tek_tanim",
+   "desc": "Kurucu taşınabilir kümeyi yeniden tanımlar (tek tanım bozulur)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_a_yol.py::TestSaflik::test_kurucu_sabitleriyle_esit",
+   "find": "_UNSAFE_FILENAME_RE = _ca.TASINABILIR_DISI_RE",
+   "replace": "_UNSAFE_FILENAME_RE = re.compile(r'[^a-zA-Z0-9_\\-.]')"
+  }
+ ]
+}
