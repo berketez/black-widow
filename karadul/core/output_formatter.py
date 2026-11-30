@@ -99,6 +99,24 @@ _UNVERIFIED_CANDIDATE_FILES: tuple[tuple[str, re.Pattern[str]], ...] = (
 # Genel dalın (C/JS/Swift dışı) kopyaladığı kaynak dosya uzantıları
 _GENERIC_SOURCE_SUFFIXES = frozenset({".c", ".h", ".js", ".ts", ".py", ".swift", ".go", ".java"})
 
+# --- Çıktı ağacı bölümü (ÇA-D; tasarım §9.4) ---------------------------------------------------
+# ``report.json`` → ``output_tree``, ``report.html`` ve README'deki sayıların tek kaynağı proje
+# kurucusunun dizin dosyasının (``function_index.json``) ``sayim`` bölümüdür; alan adları dizindekiyle
+# aynı. Dizinde olmayan alan yazılmaz (varsayılan sayı yok); dizin yoksa bölüm hiç yazılmaz.
+OUTPUT_TREE_COUNT_FIELDS = ("fonksiyon", "dosya", "dizin", "adi_addan_gelen_dosya", "cakisma_eki",
+                            "kisaltma", "en_uzun_yol", "birlesik_dosyadan_cikan", "ad_kodda_yok")
+OUTPUT_TREE_COUNT_LABELS = {
+    "fonksiyon": "Functions",
+    "dosya": "Files",
+    "dizin": "Directories",
+    "adi_addan_gelen_dosya": "Files named from a recovered name",
+    "cakisma_eki": "Collision suffixes",
+    "kisaltma": "Shortened names",
+    "en_uzun_yol": "Longest path (characters)",
+    "birlesik_dosyadan_cikan": "Functions moved out of merged files",
+    "ad_kodda_yok": "Index names not found in code",
+}
+
 
 @dataclass
 class FormatResult:
@@ -226,6 +244,9 @@ class OutputFormatter:
         src_files += src_count
         files_written += src_count
         errors.extend(errs)
+        # ÇA-D: kopyalanan dizin dosyası (yalnız proje ağacında var); yoksa bölüm yazılmaz.
+        output_tree = self._read_output_tree(src_dir)
+        output_tree_section = output_tree["section"] if output_tree else None
 
         # Yeniden kurma asamasi kostuysa kaynak beklenir: tek dosya bile yazilamadiysa
         # sonuc basarili SAYILMAZ (raporlar yazilsa da). Reconstruct kosmadiysa
@@ -263,7 +284,7 @@ class OutputFormatter:
         reports_generated = 0
         report_json_path = output_dir / "report.json"
         try:
-            report_data = self._build_report_json()
+            report_data = self._build_report_json(output_tree=output_tree_section)
             report_json_path.write_text(
                 json.dumps(report_data, indent=2, ensure_ascii=False, default=str),
                 encoding="utf-8",
@@ -277,7 +298,8 @@ class OutputFormatter:
         report_html_path = output_dir / "report.html"
         try:
             from karadul.core.report_generator import ReportGenerator
-            generator = ReportGenerator(self._result, self._workspace)
+            generator = ReportGenerator(
+                self._result, self._workspace, output_tree=output_tree_section)
             html_content = generator.generate_html()
             report_html_path.write_text(html_content, encoding="utf-8")
             files_written += 1
@@ -473,6 +495,60 @@ class OutputFormatter:
         except Exception as exc:
             errors.append(f"Project tree kopyalama hatasi: {exc}")
         return files_written
+
+    def _read_output_tree(self, src_dir: Path) -> Optional[dict[str, Any]]:
+        """Temiz çıktıya kopyalanan dizin dosyasından çıktı ağacı bölümü (ÇA-D; tasarım §9.4).
+
+        Dönüş ``{"section": …, "language_trees": …}`` ya da ``None`` (dizin dosyası yok: eski
+        çalışma alanı, proje ağacı yazılmadı, dizin yazılamadı). ``section`` ``report.json``'ın
+        ``output_tree`` bölümüdür: ``duzen``, dizin dosyasının çıktıya göre yolu, ``sayim``'dan
+        :data:`OUTPUT_TREE_COUNT_FIELDS` (yalnız dizinde olanlar), varsa ``dusus_nedeni`` (istenen
+        düzen uygulanmadı). ``language_trees`` yalnız ``ad`` düzeninde: dil ağacı (``src/go``,
+        ``src/objc``, ``src/swift``) başına dizin kayıtlarındaki ayrı dosya ve dizin sayısı
+        (``sayim``'da dizin başına alan yok). Dosya okunamazsa ya da şeması tanınmazsa bölüm
+        yazılmaz, neden uyarıdır.
+        """
+        from karadul.reconstruction import cikti_agaci as tree_rules
+        from karadul.reconstruction.c_project_builder import FUNCTION_INDEX_NAME
+
+        path = src_dir / FUNCTION_INDEX_NAME
+        if not path.is_file():
+            return None
+        try:
+            index = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            self._warnings.append(
+                f"{FUNCTION_INDEX_NAME} okunamadı; çıktı ağacı bölümü yazılmadı: {exc}")
+            return None
+        counts = index.get("sayim") if isinstance(index, dict) else None
+        if (not isinstance(index, dict) or index.get("sema") != tree_rules.SEMA
+                or not isinstance(counts, dict) or not isinstance(index.get("duzen"), str)):
+            self._warnings.append(
+                f"{FUNCTION_INDEX_NAME} şeması tanınmadı (beklenen {tree_rules.SEMA}); "
+                "çıktı ağacı bölümü yazılmadı")
+            return None
+        section: dict[str, Any] = {
+            "duzen": index["duzen"],
+            "dizin_dosyasi": f"{src_dir.name}/{FUNCTION_INDEX_NAME}",
+            "sayim": {k: counts[k] for k in OUTPUT_TREE_COUNT_FIELDS if k in counts},
+        }
+        if index.get("dusus_nedeni"):
+            section["dusus_nedeni"] = index["dusus_nedeni"]
+        language_trees: dict[str, dict[str, int]] = {}
+        if index["duzen"] == tree_rules.DUZEN_AD:
+            languages = (tree_rules.DIL_GO, tree_rules.DIL_OBJC, tree_rules.DIL_SWIFT)
+            files: dict[str, set[str]] = {}
+            dirs: dict[str, set[str]] = {}
+            for record in index.get("fonksiyonlar") or []:
+                rel = record.get("dosya") if isinstance(record, dict) else None
+                parts = rel.split("/") if isinstance(rel, str) else []
+                if len(parts) > 2 and parts[0] == tree_rules.KAYNAK_KOKU and parts[1] in languages:
+                    files.setdefault(parts[1], set()).add(rel)
+                    dirs.setdefault(parts[1], set()).add("/".join(parts[:-1]))
+            language_trees = {
+                lang: {"dosya": len(files[lang]), "dizin": len(dirs[lang])}
+                for lang in languages if lang in files}
+        return {"section": section, "language_trees": language_trees}
 
     # ------------------------------------------------------------------
     # JS source formatting
@@ -1121,8 +1197,14 @@ class OutputFormatter:
     # ------------------------------------------------------------------
     # Report JSON
     # ------------------------------------------------------------------
-    def _build_report_json(self) -> dict[str, Any]:
-        """Pipeline sonuclarini detayli JSON rapora donustur."""
+    def _build_report_json(
+        self, output_tree: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
+        """Pipeline sonuclarini detayli JSON rapora donustur.
+
+        ``output_tree`` (ÇA-D) verilirse rapora ``output_tree`` bölümü olarak en sona eklenir
+        (:meth:`_read_output_tree`); verilmezse bölüm yoktur (varsayılan sayı yazılmaz).
+        """
         from karadul import __version__
         from datetime import datetime, timezone
 
@@ -1184,6 +1266,8 @@ class OutputFormatter:
         except Exception as exc:  # rapor bölümü kurulamazsa nedeni yazılır, rapor düşmez
             report["report_sections"] = {"error": f"{type(exc).__name__}: {exc}"}
 
+        if output_tree is not None:
+            report["output_tree"] = output_tree
         return report
 
     # ------------------------------------------------------------------

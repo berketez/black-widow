@@ -144,9 +144,18 @@ class ReportGenerator:
         workspace: Calisma dizini yoneticisi.
     """
 
-    def __init__(self, result: PipelineResult, workspace: Workspace) -> None:
+    def __init__(
+        self,
+        result: PipelineResult,
+        workspace: Workspace,
+        *,
+        output_tree: Optional[dict[str, Any]] = None,
+    ) -> None:
         self._result = result
         self._workspace = workspace
+        # ÇA-D: temiz çıktının dizin dosyasından kurulan ``output_tree`` bölümü (biçimleyici
+        # verir; ``OutputFormatter._read_output_tree``). Yoksa HTML'de bölüm hiç yoktur.
+        self._output_tree = output_tree
 
     def generate_html(self) -> str:
         """Tam HTML rapor sayfasini string olarak uret."""
@@ -171,6 +180,10 @@ class ReportGenerator:
 
         # Stats dashboard
         parts.append(self._stats_dashboard())
+
+        # Çıktı ağacı (ÇA-D): yalnız dizin dosyası varken; yoksa satır da eklenmez.
+        if self._output_tree is not None:
+            parts.append(self._output_tree_section())
 
         # Güvenlik ve analiz bölümleri (ARAYUZ-08): çalışma alanı raporuyla aynı veri
         # katmanı ve aynı çizim; paketleyici, anti-debug, YARA, capa, IOC, kripto, ad
@@ -315,6 +328,42 @@ class ReportGenerator:
         return (
             "<h2>Statistics</h2>"
             f'<div class="stat-grid">{boxes}</div>'
+        )
+
+    # ------------------------------------------------------------------
+    # Output tree (ÇA-D)
+    # ------------------------------------------------------------------
+    def _output_tree_section(self) -> str:
+        """Temiz çıktının düzeni ve dizin sayımı; her değer ``output_tree`` bölümünden.
+
+        ``dusus_nedeni`` varsa (istenen düzen uygulanmadı) bölümün başında görünür.
+        """
+        from karadul.core.output_formatter import OUTPUT_TREE_COUNT_LABELS
+
+        tree = self._output_tree or {}
+        rows = [f"<tr><th>Layout (<code>duzen</code>)</th><td><code>{_esc(tree.get('duzen'))}</code></td></tr>"]
+        notice = ""
+        if "dusus_nedeni" in tree:
+            rows.append(
+                "<tr><th>Layout fallback (<code>dusus_nedeni</code>)</th>"
+                f"<td><code>{_esc(tree['dusus_nedeni'])}</code></td></tr>")
+            notice = (
+                '<p class="fail">The requested layout was not applied: '
+                f"the tree uses layout <code>{_esc(tree.get('duzen'))}</code>.</p>")
+        rows.append(
+            f"<tr><th>Function index</th><td><code>{_esc(tree.get('dizin_dosyasi'))}</code></td></tr>")
+        for key, value in (tree.get("sayim") or {}).items():
+            label = OUTPUT_TREE_COUNT_LABELS.get(key, key)
+            rows.append(
+                f"<tr><th>{_esc(label)} (<code>{_esc(key)}</code>)</th><td>{_esc(value)}</td></tr>")
+        return (
+            "<h2>Output Tree</h2>"
+            '<div class="card" id="output-tree">'
+            f"{notice}"
+            f"<table>{''.join(rows)}</table>"
+            f"<p>Find a function by its address: <code>{_esc(tree.get('dizin_dosyasi'))}</code> "
+            "maps each address to its file.</p>"
+            "</div>"
         )
 
     def _security_sections(self) -> str:
