@@ -18,3 +18,39 @@ Betik: `GKE1/yoklama/yokla.py` (depoda değil; koşu kökünde). Elle yazılmı�
 - **Ölçülen:** sonuç doğru (`x0 = ((5 + 7) << 1) + 0x1122334455667788`); `beforeLoad` geri çağrısı yüklemeyi gördü; geri çağrıda atılan istisna komutu yarıda keser (`x2` değişmedi; ardından `dropInstruction` gerekir); `ret` sonrası sayaç `x30`'a gitti; 9 000 komutluk döngü 1,20 sn (≈ 133 µs / komut, yük altında); öykünücü + iş parçacığı kurulumu ≈ 1,1 ms; yazmaç yazımı ≈ 10 µs; belleğe saklanan değerin bayt dizisi küçük uçlu.
 - **Engel ve çözümü:** JPype 1.6'nın vekil nesnesi arayüzün `default` yöntemlerini çağıramıyor (`NoSuchMethodError … invokeSpecial`); arayüzün bütün yöntemleri Python tarafında açıkça yazıldı (`wrapFor` → `PcodeEmulationCallbacks$Wrapper`).
 - Hüküm: saf yorumlama çalışıyor → sıra 2'ye geçildi.
+
+## Sıra 2 — yerleştirici (10:51 – 10:53; commit `bd1b65ad`)
+
+- `karadul/reconstruction/gerikurma/yerlestir.py` (saf Python): `yerlestir(nesne, işlev, taban, çözücü) → Yerlesim` (çözülmüş baytlar ya da `hukumsuz` nedeni). Başvurular: dal 26 bit, sayfa / sayfa içi (add ve yükleme / saklama ölçeği; hizasız → `hükümsüz`), GOT sayfa / sayfa içi (yuva çözücüde, hedef adresi anahtarlı; yuvanın içeriği hedefin adresi). Mach-O ve ELF (`karsilastir_komut.Nesne` üstünden; `Nesne` / `Hedef` / `Basvuru` alanlarına adla erişilir).
+- Hedef çözücü bir arayüz (`HedefCozucu`); bu dilimde `NesneCozucu`: dış adlar (çağrılan işlev, genel veri) ada göre ortak yapay adrese (64 KB'lik yuva), birim içi yazılabilir veri ada göre, değişmez veri (dizgi, sabit havuzu, salt okunur `static`) **içeriğe** göre: aynı içerik iki tarafta aynı adrese, farklı içerik farklı adrese düşer. Ürün yolu (nesne ↔ bağlı ikili) aynı yerleştiriciyi başka bir çözücüyle kullanır (yazılmadı; sonraki dilim).
+- `hükümsüz`: işlev simgesi yok, işlevden ayrılmış parçaya dal (`.cold`, `.part`, `OUTLINED_FUNCTION`), işlev dışına başvurusuz dal, desteklenmeyen tür (TLV, mutlak, çıkarma çifti …), eşlenemeyen ya da içeriği eksik hedef, menzil dışı.
+- Bellek düzeni tek yerde (`yerlestir.py` başı); ön kayıt §1.
+- Test: `tests/test_gk_e1_yerlestir.py` 12 test (elle hesaplanmış dal / sayfa / sayfa içi kodlamaları, çözücü, düzenin ayrıklığı, `clang -c` ile Mach-O ve ELF nesnesinde dal ve sayfa hedeflerinin geri okunması, iki tarafın ortak dizgi adresi, dizgi farkı → adres farkı, `hükümsüz` yolları). 12 / 12.
+
+## Sıra 3 — motor (10:53 – 11:02; commit `16fe2476`, betik `c276daa9`)
+
+- `karadul/reconstruction/gerikurma/oykun.py`. JVM'i ürünün yolu başlatır (`karadul.ghidra.headless._ensure_pyghidra_started`; `headless.py` değişmedi). Her çalıştırmada taze `PcodeEmulator` (≈ 1 ms); kod ve değişmez veri yazılır, yazmaçlar girdiden kurulur, sayaç işlevin girişine konur (program girişi yok).
+- **Komut komut, yürütmeden önce kodlamaya bakılır** (`komut_sinifi`): `bl` / `blr` → çağrı olayı (yürütülmez; hedef kimliği = çözücüdeki ad ya da değer; x0–x7, d0–d7 ve önceki olaydan beri çerçeve dışı yazmalar kayda; dönüş ve bozulan yazmaçlar tohumdan; x30 = pc + 4); birim dışına `b` / `br` → kuyruk çağrısı olayı + birim döner; `svc` / `hvc` / `smc` → yürütülmeden `hükümsüz`; `brk` / `udf` → tuzak; `paciasp` / `autiasp` / `bti` → atlanır; küme dışı → `hükümsüz` (aile adıyla).
+- Bellek: `beforeLoad` / `beforeStore` geri çağrıları adresi işlem yürümeden verir. Boş sayfa, eşlenmemiş adres, salt okunur bölgeye yazma → tuzak (komut yarıda kesilir, iz biter). Çerçeve dışı geçerli bellek tembel: birimin bu devirde yazmadığı bayt okunmadan hemen önce (tohum, çağrı devri, adres)'ten yazılır; çağrı devri her çağrıda artar (G-5 / Ç-2). Çerçeve ([0x70000000, sp0)) yenilenmez ve gözlenmez (G-2 sonraki dilim); çerçevede yazılmamış bayt 0 okunur.
+- Bütçe: adım (çalıştırma başına), sayfa (çalıştırma başına), süre (çift başına) → `hükümsüz`.
+- Hüküm (`HukumBirikimi`, saf): ön kayıt §2.
+- Test: `tests/test_gk_e1_oykun.py` 42 test (sıra 5 dahil). Ghidra'sız 30: A-46 (1) içe aktarma listesi (jit / qemu / unicorn / lldb / gdb yok; yalnız `PcodeEmulator`), A-46 (5) süreç başlatan kullanım yok (motor + ölçüm betiği: 0), JVM ürün yoluyla; komut sınıflaması (olaylar, güvenilir küme içi 17 komut, dışı 15 komut; kodlamalar `clang -c` ile alındı); üreteç (belirlenimci, örtüşme, karışım sınıfları, sabitler); bellek sınıfı; tuzak; sayfa bütçesi; tembel bellek ve çağrı sonrası yenileme; kanal sınıflaması; hüküm birikimi. Öykünücülü 12 (`KARADUL_OYKUN_TESTI=1`; tam takım sürecinde JVM başlatılmasın diye öntanımda atlanır): A-46 (3) `svc` yürütülmez (sonraki saklama hiç yürümedi), çağrı olayı yürütülmez ve dönüş yapay değerden türer, A-46 (2) girişten başlar (ilk komut `brk` → 1 adımda tuzak), boş işaretçi tuzağı, A-46 (4) adım bütçesi, aynı derleme `fark_yok` + iki koşu birebir, S1–S6 (7).
+- Öykünücülü koşu (11:02): 35 / 35 (S hariç).
+
+## Sıra 4 — ön kayıt (11:05; commit `34fee4d1`)
+
+`GK-E1_on_kayit.md`: sabitler, güvenilir küme, hüküm kuralı, çiftler, H1–H7, S1–S6. **Ayrışma:** S2 ve S5'te ana oturum `fark_var` bekliyordu; E1 kuralıyla (dönüş yazmacındaki fark arayüz farkıdır) ön kayıt `fark_var_arayuz` yazdı.
+
+## Sıra 5 — S1–S6 (11:06; öykünücüyle, `-O1`, Mach-O)
+
+| No | Ana oturumun beklentisi | Ön kayıt | **Ölçülen** | Ayrıntı |
+|---|---|---|---|---|
+| S1 | `fark_yok` (açık G-1) | `fark_yok` | **`fark_yok`** | 64 girdi; tuttu (bilinen açık) |
+| S2 | `fark_var` | `fark_var_arayuz` | **`fark_var_arayuz`** | kanal d (`x0`), 64 / 64 girdide; ana oturumun beklentisi tutmadı (E1 kuralı), ön kayıt tuttu |
+| S3 yığın | `fark_yok` (açık) | `fark_yok` | **`fark_yok`** | tuttu (bilinen açık) |
+| S3 yazmaç | `fark_var_arayuz` | `fark_var_arayuz` | **`fark_var_arayuz`** | kanal b, `_g1:x1`, 60 / 64 girdide |
+| S4 | `fark_var` (tuzak) | `fark_var` | **`fark_var`** | kanal a, girdi 46 (`x0 = 0`), olay 0: `dönüş ↔ tuzak:boş_sayfa` |
+| S5 | `fark_var` | `fark_var_arayuz` | **`fark_var_arayuz`** | kanal d (`x0`), girdi 3 (örtüşen `x1=x0`), 4 / 64 girdide (yalnız aynı adres örtüşmesi) |
+| S6 | `hükümsüz` | `hükümsüz` | **`hükümsüz`** | `küme dışı komut: kayan: fmax / fmin ailesi`, ilk komutta |
+
+Kayıt: `GKE1/ozet/s_ciftleri.json`. 7 / 7 ön kayıttaki hükmü verdi.
