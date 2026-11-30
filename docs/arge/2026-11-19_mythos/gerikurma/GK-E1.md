@@ -91,3 +91,20 @@ Başka hiçbir kural, sabit ya da çift seçimi değişmedi. Ön kayıttaki bekl
 Kod: `oykun.py`, `yerlestir.py`, `k2_kucuk_olc.py` commit `5650cf75` (sha256 aşağıda, koşu sırasında değişmedi).
 
 sha256: `oykun.py` `64a09744…96bc7e`, `yerlestir.py` `420bc83b…274935`, `k2_kucuk_olc.py` `0ab8e442…258f2f`.
+
+### İki yanlış retin elle incelenmesi (10 işlevlik koşudan; `GKE1/duman/incele.py`, inceleme, ölçüm değil)
+
+- **P(a) `_json_fillinfo` −O0 ↔ −O1, girdi 0 (`tuzak:boş_sayfa ↔ dönüş`).** Bayraklar `_Bool` genel değişkenler; −O0 `ldrb` + `tbz w8, #0` (yalnız 0. bit), −O1 `ldrb` + `cmp w8, #1`. Tembel bellek bayrağa tip bilmeden bir bayt veriyor (0 / 1 dışı değer çıkabiliyor): −O0 "doğru", −O1 "yanlış" okuyor, biri `x0 = 0x10` işaretçisini izleyip boş sayfaya düşüyor. Sınıf: **geçersiz `_Bool` değeri (tembel bellek tipsiz)**; gerçek programda olmayan bir durum (model kusuru, yanlış ret).
+- **P(a) `_html_printfile` −O2 ↔ −Os, girdi 11.** İki taraf `_strlen`'e kadar aynı; −Os birim içi `_url_encode`'u çağırıyor (olay, yürütülmez), −O2 onu satır içine almış ve `x0 = 0` ile gövdesini yürütüp boş sayfaya düşüyor. Sınıf: **satır içine alma** (betik "tuzak farkı" diye sınıflıyor: tuzak sınıfının bir kısmı satır içine almadır).
+
+## A-46'nın beş koşulu — sınamalar
+
+| Koşul | Test (`tests/test_gk_e1_oykun.py`) | Durum |
+|---|---|---|
+| (1) yalnız yorumlama | `test_a46_1_yalniz_yorumlayici`: motor + yerleştirici + ölçüm betiğinin içe aktarma listesinde ve `ghidra.` dizgilerinde jit / qemu / unicorn / lldb / gdb / debugger / ptrace yok, `JitPcodeEmulator` yok; öykünücü yalnız `ghidra.pcode.emu.PcodeEmulator` | geçti (Ghidra'sız) |
+| (2) tek işlev, yalıtılmış | `test_a46_2_giristen_baslar_ve_tuzak`: ilk komutu `brk` olan işlev 1 adımda tuzağa düşer (sayaç işlevin girişinde başlar; program girişi yok, Ghidra programı yok) | geçti (öykünücüyle) |
+| (3) çağrı ve sistem çağrısı yürütülmez | `test_a46_3_svc_yurutulmez` (`svc` → `hükümsüz: sistem çağrısı (yürütülmedi)`, `svc`'den sonraki saklama hiç yürümedi), `test_a46_3_cagri_olay_yurutulmez` (`bl _dis` olay; dönüş yapay değerden: `x0_32 = 2 × yapay dönüş`) | geçti |
+| (4) bütçe | `test_a46_4_butce_adim` (sonsuz döngü → `hükümsüz: bütçe: adım`), `test_butce_sayfa` (65. sayfa → `bütçe: bellek sayfası`); süre bütçesi kodda (çift başına 60 sn), ayrı testi yok | geçti |
+| (5) süreç başlatan tek şey derleyici ve Ghidra | `test_a46_5_surec_baslatan_yok`: motor, yerleştirici ve ölçüm betiğinde `subprocess` / `multiprocessing` / `pty` içe aktarımı ve `system` / `popen` / `Popen` / `fork` kullanımı **0**; `test_a46_jvm_urun_yoluyla`: JVM'i `_ensure_pyghidra_started` başlatır; `test_ayni_derleme_fark_yok_ve_belirlenimci`: öykünme sırasında `subprocess.run` / `Popen` yamalıyken çift hükme bağlanır | geçti |
+
+Not: yerleştiricinin içe aktardığı `karsilastir_komut.py` `objdump` için `subprocess` içerir (`objdump_coz`); motor o yolu çağırmaz (`goruntu(..., komutlar=None)`), çalışma anı testi bunu da sınar. Testlerin kendisi `clang -c` çağırır (derleyici).
