@@ -10,9 +10,9 @@
 | 2 | Ön kayıt | bitti, `9d185d7f` |
 | 3 | Adım + testler | bitti, `e23c9677` (+ ad düzeltmesi `4b5341c2`, ölçüm betiği `0c273983`) |
 | 4 | Küçük sınama (cat) | bitti (aşağıda): süre %0,72, eşitlik 1 / 1, kapsam birebir %80,0 (öneki ile %94,7) → 8 ikiliye geçildi |
-| 5 | S8 8 ikili (A taban, B yeni) | A bitti (11:30–11:44, 8 / 8 çıkış 0). B 11:50'de kuyruğa girdi (`s8_B/`), ardından H2 (`h2_cat_B2/`) ve simgesiz tree (`tree_simgesiz_B/`); TAHMİN bitiş 12:10 |
-| 6 | Doğruluk (kendi derlediğimiz tree) | derleme bitti (`tree_derleme/`); döküm B ile birlikte koşuyor |
-| 7 | Mutasyon | tanım yazıldı (`mutation_specs_gk_vt1.json`, 15 mutant); B bitince koşulacak (ürün koşuları worktree'nin `headless.py`'sini okuyor) |
+| 5 | S8 8 ikili (A taban, B yeni) | bitti: A 11:30–11:44, B 11:50–12:03 (8 / 8 çıkış 0), H2 12:04; sonuç aşağıda ("S8 sonuçları") |
+| 6 | Doğruluk (kendi derlediğimiz tree) | bitti (12:04 koşu, ölçüm aşağıda) |
+| 7 | Mutasyon | yeni tanım 15 / 15 öldü (`d1aa46b8`); eski tanımlar koşuyor |
 | 8 | Tam takım | başlamadı |
 
 ### Küçük sınama (A-42; `debian/coreutils/cat`, 11:47, yük altında: `load averages: 5.39 6.97 6.76`)
@@ -73,7 +73,8 @@ Kayıt alanları (gönderim hükmü 1):
 
 | Alan | Değer | Not |
 |---|---|---|
-| `ad` | decompile çıktısındaki ad | adresin birincil simgesi (`SymbolTable.getPrimarySymbol`); simge yoksa Ghidra'nın dinamik adı (`SymbolUtilities.getDynamicName`) |
+| `ad` | decompile çıktısındaki ad | adresin birincil simgesi (`SymbolTable.getPrimarySymbol`); simge yoksa Ghidra'nın dinamik adı (`SymbolUtilities.getDynamicName`); belirteç dışı her karakter `_` (`decompile_adi`; `4b5341c2`) |
+| `ghidra_adi` | veritabanındaki ad | yalnız `ad`'dan farklıysa (ör. `PTR_s_Multi-call_invocation_…`) |
 | `adres` | `str(Address)` | öbür dökümlerle aynı yazım (`00104010`; içe aktarılanda `EXTERNAL:…`) |
 | `boyut` | bayt ya da `null` | tanımlı veride `Data.getLength()`; tanımsız adreste `null` |
 | `tip` | Ghidra'nın gösterimi (`DataType.getDisplayName()`) | tanımsız adreste `undefined` |
@@ -93,3 +94,94 @@ Kümeler:
 - (c) `ice_aktarilan`: `SymbolTable.getExternalSymbols()` içinde işlev olmayan (etiket) simgeler; tip `ExternalLocation.getDataType()`'tan, yoksa `tanimsiz`.
 
 Tek geçiş: tanımlı veri bir kez, başvuru hedefleri bir kez (her başvuru hedef adresinde bir kez görülür), dış simgeler bir kez gezilir; kayıt başına simge tablosu ya da başvuru taraması yok.
+
+## S8 sonuçları (B kolu `s8_B/`, kod `0c273983` = ürün kodu `4b5341c2`; 11:50–12:03, yük altında: başta `load averages: 3.53 5.70 6.29`, sonda `8.66 8.61 7.53`)
+
+Ölçüm `scripts/arge/gerikurma/veri_dokumu_olc.py` (`kapsam`, `sure`, `esitlik`, `dogruluk`, `belirlenimci`); çıktılar `GKVT1/ozet/` (ad listeleri yalnız orada: üçüncü taraf ikililer, depoya girmez).
+
+### Kapsam (hüküm 6 b; ikili başına tekil ad)
+
+| İkili | veri adı | dökümde birebir | `_` önekiyle | yok | bulunanda `tanimsiz` değil | boyut bilinen | `tanimsiz`+boyutsuzda erişim genişliği |
+|---|---|---|---|---|---|---|---|
+| debian/coreutils/cat | 75 | 62 / 75 (%82,7) | 11 | 2 | 19 / 73 (%26,0) | 43 / 73 (%58,9) | 12 / 30 (%40,0) |
+| debian/coreutils/sort | 164 | 118 / 164 (%72,0) | 28 | 18 | 22 / 146 (%15,1) | 87 / 146 (%59,6) | 22 / 59 (%37,3) |
+| debian/tree/tree | 253 | 241 / 253 (%95,3) | 7 | 5 | 51 / 248 (%20,6) | 179 / 248 (%72,2) | 11 / 69 (%15,9) |
+| debian/sqlite3/sqlite3 | 297 | 259 / 297 (%87,2) | 10 | 28 | 57 / 269 (%21,2) | 131 / 269 (%48,7) | 31 / 138 (%22,5) |
+| debian/htop/htop | 361 | 348 / 361 (%96,4) | 10 | 3 | 46 / 358 (%12,8) | 186 / 358 (%52,0) | 32 / 172 (%18,6) |
+| debian/tmux/tmux | 534 | 466 / 534 (%87,3) | 21 | 47 | 101 / 487 (%20,7) | 270 / 487 (%55,4) | 50 / 217 (%23,0) |
+| debian/zstd/zstd | 201 | 179 / 201 (%89,1) | 6 | 16 | 14 / 185 (%7,6) | 68 / 185 (%36,8) | 68 / 117 (%58,1) |
+| mac/tmux | 711 | 607 / 711 (%85,4) | 51 | 53 | 328 / 658 (%49,8) | 558 / 658 (%84,8) | 31 / 100 (%31,0) |
+| **toplam** | **2 596** | **2 280 / 2 596 (%87,8)** | **144** | **172** | **638 / 2 424 (%26,3)** | **1 522 / 2 424 (%62,8)** | **257 / 902 (%28,5)** |
+
+- Birebir + `_` önekiyle: 2 424 / 2 596 (%93,4).
+- Bulunan adların tipi: `tanimsiz` 1 786, `isaretci` 632, `dizgi` 5, `yapi` 1 (8 ikilinin toplamı). Çıktıda geçen ve tipi bilinen veri adlarının neredeyse hepsi işaretçi; `temel` / `dizi` / `yapi` Ghidra'da yok denecek kadar az.
+- Döküm boyutu (kayıt): cat 1 321, sort 2 749, tree 2 024, sqlite3 6 180, htop 8 537, debian/tmux 20 380, zstd 12 156, mac/tmux 18 886. (c) kümesi yalnız mac/tmux'ta dolu (10); ELF'te içe aktarılan veri Ghidra'nın `EXTERNAL` bellek bloğunda, (b) kümesinde.
+
+**Dökümde olmayan 172 adın nedeni (hepsi aynı sınıf):** `adres_dokumde_yok` 172 / 172 — decompile'ın veritabanında başvurusu OLMAYAN adrese kendi ürettiği adlar: `uRam<adres>` 110, `UNK_<adres>` 57, `lRam<adres>` 4, `pcRam<adres>` 1. Adres ne tanımlı veri ne başvuru hedefi (ne de tanımlı bir verinin içi). Ad düzeltmesinden sonra "adres var, ad farklı" sınıfı 0. Ad kuralının kanıtı (B, beş Debian ikilisi): veritabanı adı belirteç dışı karakter taşıyan kayıtlardan çıktıda geçen 20'sinin hepsi `_`'li yazımla geçiyor (`-` 12, `.` 8, `:` 6, `+` 4, `$` 2, `%` 2, `/` 2, `&`, `;`, `(`, `)` birer), veritabanı yazımı çıktının hiçbir yerinde yok.
+
+**`_` önekli 144 ad:** decompile aynı adrese başka genişlikte erişince adın önüne `_` koyuyor (`_DAT_…`, `_stderr`, `___stack_chk_guard`). Dökümde öneksiz kayıt var; öneklisi için kayıt uydurulmadı.
+
+### Süre (hüküm 6 a; yük altında, hüküm değil mertebe)
+
+| İkili | `ghidra.data` sn | Ghidra adımları sn | oran |
+|---|---|---|---|
+| debian/coreutils/cat | 0,064 | 11,191 | %0,57 |
+| debian/coreutils/sort | 0,121 | 14,969 | %0,81 |
+| debian/tree/tree | 0,106 | 13,037 | %0,81 |
+| debian/sqlite3/sqlite3 | 0,347 | 31,688 | %1,09 |
+| debian/htop/htop | 0,456 | 22,760 | **%2,00** (en yüksek) |
+| debian/tmux/tmux | 1,236 | 65,991 | %1,87 |
+| debian/zstd/zstd | 0,786 | 89,436 | %0,88 |
+| mac/tmux | 1,201 | 67,892 | %1,77 |
+
+Hiçbir ikilide %5'i geçmedi. Süre kabaca kayıt sayısıyla büyüyor (htop 8 537 kayıt / 0,46 sn; debian/tmux 20 380 / 1,24 sn); tanımlı veri öğesi başına birkaç Java çağrısı.
+
+### Eşitlik (hüküm 6 d, H1): **8 / 8**
+
+A (`s8_A_14dc9d88/`, köprü değişmeden, bu worktree) ↔ B: her ikilide var olan statik dökümler (`static/ghidra_*.json` yeni döküm ve `ghidra_status.json` hariç, `static/symbols.json`, `static/ghidra_output/*.json` yeni `data.json` hariç) ve ham decompile çıktısı (`static/ghidra_output/decompiled/*.c`) karşılaştırıldı: cat 320 dosya (296 `.c`), sort 649 (625), tree 274 (250), sqlite3 1 168 (1 144), htop 1 172 (1 148), debian/tmux 2 612 (2 588), zstd 1 468 (1 444), mac/tmux 2 845 (2 821). **Bayt farkı: 0.** Her ikilide 7 JSON (`decompiled.json` ×2, `pcode.json` ×2, `bsim_matches.json`, `bsim_shadow.json`, `ghidra_bsim.json`) yalnız zaman / mutlak yol alanında farklı (`s8_esitlik.HARIC_ALANLAR`; HZ-1'den beri böyle, iki koşu arasında her zaman farklı); bu alanlar çıkarılınca eşit. `ghidra_functions.json`, `ghidra_types.json`, `symbols.json`, `ghidra_xrefs.json`, `ghidra_strings.json`, `ghidra_call_graph.json`, `ghidra_cfg.json` ve bütün `.c` dosyaları bayt bayt aynı. B'de 8 / 8 ikilide `static/ghidra_data.json` ve `ghidra_output/data.json` var.
+
+### Belirlenimcilik (H2): tuttu
+
+`debian/coreutils/cat` iki B koşusu (`s8_B/`, `h2_cat_B2/`, ayrı önbellek): `ghidra_data.json` bayt eşit (sha256 `aaf97093…79`).
+
+### Doğruluk (hüküm 6 c; kendi derlediğimiz tree, Mach-O arm64)
+
+`tree-2.2.1` koşu kökünde (`tree_derleme/`) `/usr/bin/clang -O2 -g -std=c11` ile nesne dosyaları, bağlama, `dsymutil`; simgesiz kopya `/usr/bin/strip` (sha256 simgeli `8644ee56…`, simgesiz `34962b94…`). Hiçbiri çalıştırılmadı. Gerçek: `.dSYM`'deki adresli (`DW_OP_addr`) 122 değişken; tip zinciri çözülmüş boyut (122'sinin hepsinde çözüldü), işaretçi mi, ve nesnenin başındaki öğe zinciri (dizi → öğe, yapı → 0. ofsetteki üye). Döküm: simgesiz kopyanın ürün koşusu (`tree_simgesiz_B/`, 1 756 kayıt). Eşleme adresle.
+
+| Boyut hükmü | Sayı |
+|---|---|
+| doğru | 85 |
+| yanlış: döküm nesnenin **ilk öğesinin** boyutunu taşıyor | 26 (19 işaretçi tablosu / yapı dizisi: döküm `pointer` 8; 7 tampon / dizi: döküm `undefined1` / `undefined2` / `undefined8`) |
+| yanlış: başka | 0 |
+| bilinmiyor (kayıt `tanimsiz`, boyutsuz) | 10 |
+| kayıt yok | 1 |
+
+| İşaretçi hükmü | Sayı |
+|---|---|
+| döküm işaretçi, değişken işaretçi | 10 |
+| döküm işaretçi, değişken bileşik ve **başındaki öğe işaretçi** | 19 (`cmds`, `cstable`, karakter kümesi tabloları …) |
+| döküm işaretçi, değişken işaretçi değil (başka) | 0 |
+| döküm işaretçi değil (tipi biliniyor), değişken işaretçi | 0 |
+| bilinmiyor (`tanimsiz`) | 92 |
+| kayıt yok | 1 |
+
+Okuma: Ghidra'nın tanımlı verisi bir **nesneyi değil adresteki ilk öğeyi** tanımlıyor (Mach-O'da işaretçi taşıyan her yuvaya ayrı `pointer` konuyor; tamponların başına `undefined1`). Döküm bunu olduğu gibi yazıyor: "bu adreste 8 baytlık işaretçi var" 29 / 29 doğru, "bu değişken 8 baytlık işaretçidir" 10 / 29. Boyutu bilinen 111 kaydın 85'inde boyut nesnenin boyutu (%76,6), 26'sında ilk öğenin boyutu; başka türlü yanlış boyut 0. `boyut` alanı nesne boyutu diye okunmamalı (GK-VT2 notu 2).
+
+## Ön kaydın hükmü
+
+| Kimlik | Beklenti | Sonuç | Hüküm |
+|---|---|---|---|
+| E1 | S8 toplamında birebir ≥ %90; her ikilide ≥ %80 | %87,8; sort %72,0 | **tutmadı** (`_` önekli 144 ad + decompile'ın ürettiği 172 ad) |
+| E2 | `_` öneki dahil ≥ %95 | %93,4 | **tutmadı** |
+| E3 | bulunanların %50–%80'i `tanimsiz` | %73,7 | tuttu |
+| E4 | bulunanların %20–%60'ında boyut dolu | %62,8 | **tutmadı** (üstte; mac/tmux %84,8) |
+| E5 | `tanimsiz`+boyutsuzda erişim genişliği ≥ %50 | %28,5 | **tutmadı** (adres alma ve çok bellek başvurulu komut genişlik vermiyor) |
+| E6 | her ikilide < %3; en yüksek < %5 | en yüksek %2,00 (htop) | tuttu |
+| E7 | boyutu bilinenlerin ≥ %90'ı doğru; boyutsuz pay %30–%70 | %76,6 doğru (yanlışların hepsi ilk öğe boyu); boyutsuz 10 / 121 (%8,3) | **tutmadı** |
+| E8 | işaretçi denenlerin ≥ %95'i DWARF'ta işaretçi; DWARF işaretçisi ve tipi bilinenlerin ≥ %80'i işaretçi | 10 / 29 (%34,5; 19'u ilk öğe işaretçi); 10 / 10 | ilk yarı **tutmadı**, ikinci yarı tuttu |
+| Ana oturumun tahmini | ≥ %90 dökümde; yarıdan fazlası `tanimsiz`; süre < %3 | %87,8 birebir (%93,4 önekle); %73,7; en yüksek %2,00 | birebirde tutmadı, öbür ikisi tuttu |
+| H1 | eşitlik 8 / 8 | 8 / 8 | tuttu |
+| H2 | iki koşu bayt eşit | eşit | tuttu |
+| H3 | kapsam ve doğruluk tabloları dolu | dolu (8 ikili + tree) | tuttu |
+| H4 | bütçe aşımı ve hata yolu testle | `test_butce_dolunca_kesildi_ve_bos_liste`, `test_kopru_butce_dolunca_kesildi_ve_adim_hatasi`, `test_kopru_adim_hata_verirse_dosya_yok_analiz_dusmez`, `test_kopru_kayit_yazimi_duserse_static_kopyasi_da_yok` | tuttu |
+| H5 | mutant ≥ 8, hepsi ölür | 15 / 15 | tuttu |
