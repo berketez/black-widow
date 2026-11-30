@@ -12,7 +12,7 @@
 | 4 | Küçük sınama (cat) | bitti (aşağıda): süre %0,72, eşitlik 1 / 1, kapsam birebir %80,0 (öneki ile %94,7) → 8 ikiliye geçildi |
 | 5 | S8 8 ikili (A taban, B yeni) | bitti: A 11:30–11:44, B 11:50–12:03 (8 / 8 çıkış 0), H2 12:04; sonuç aşağıda ("S8 sonuçları") |
 | 6 | Doğruluk (kendi derlediğimiz tree) | bitti (12:04 koşu, ölçüm aşağıda) |
-| 7 | Mutasyon | yeni tanım 15 / 15 öldü (`d1aa46b8`); eski tanımlar koşuyor |
+| 7 | Mutasyon | bitti: yeni tanım 15 / 15; `headless.py`'ye bakan eski tanımlar 127 / 127 öldü, bayat `find` 0 (aşağıda) |
 | 8 | Tam takım | başlamadı |
 
 ### Küçük sınama (A-42; `debian/coreutils/cat`, 11:47, yük altında: `load averages: 5.39 6.97 6.76`)
@@ -196,3 +196,20 @@ Okuma: Ghidra'nın tanımlı verisi bir **nesneyi değil adresteki ilk öğeyi**
 6. **Ad yazımı:** `ad` decompile yazımıdır (belirteç dışı karakter `_`; kanıt yukarıda); veritabanı adı gerekirse `ghidra_adi`.
 7. **Kesilen döküm:** `durum: kesildi` ise `kayitlar` boştur; GK-VT2 bu durumda bugünkü `extern undefined1 AD[];` biçimine düşmeli ve sayaçta ayrı göstermeli.
 8. **Tüketicide değişiklik yok:** `static/ghidra_data.json` `MachOAnalyzer` / Go yolunun `scripts_output` döngüsüyle kendiliğinden yazılıyor; `combined_results` özetine alan eklenmedi.
+
+## Mutasyon (H5)
+
+- **Yeni tanım** `scripts/measurement/mutation_specs_gk_vt1.json`: **15 / 15 öldü** (0 hayatta, 0 hata). Kapsadığı kurallar: adım listesi; typedef üzerinden işlev işaretçisi; birlik / yapı ayrımı; genel işaretçide gösterilen tip yazılmaz; 0 baytlık erişim atılır; erişim yalnız `tanimsiz`'da; kesilen dökümde boş liste; adres sırası; akış başvurusu, tanımlı verinin içi, dış işlev süzgeçleri; çok bellek başvurulu komutta genişlik yok; köprüde kayıt yazımı düşerse `scripts_output`'a girmez; bütçe dolunca `step_errors["data"]`; decompile adı.
+- **Köprüye bakan eski tanımlar** (`grep -l '"karadul/ghidra/headless.py"' scripts/measurement/mutation_specs_*.json`: hz1, hz4, ol1, ol2, p13a, p16a, p16c, p16d, p16e; yalnız `headless.py` mutantları): **127 / 127 öldü, `find` metni bayatlayan 0** (düzeltme gerekmedi). hz1 / ol1 / ol2 (56) ile hz4 / p16a (45) yamalı test kopyasıyla koşuldu (`GKVT1/mut_harness/`: `karadul` → bu worktree bağı, `tests/` kopyası + üç yama; `mutation_probe.py` kopyası): yamasız testler köprü sahtesinde zaten kırmızı olduğundan "öldü" hükmü taban kırmızılığından gelmesin diye. p13a / p16c / p16d / p16e (26) worktree'de, testleri yamasız yeşil. Ayrıntı `GKVT1/ozet/mutasyon/`. Bitince `git diff` temiz.
+
+## Yamalar (paketin dosya listesi dışındaki testler)
+
+Yeni adım köprünün adım listesine ve sahte köprülerin çağırdığı yola girdiği için, adım listesini sabitleyen ya da köprüyü sahte programla koşup `step_errors`'ı birebir bekleyen üç test dosyası değişmeli. Dosya listemde olmadıkları için yama bırakıldı (`docs/arge/2026-11-23_dalga1/yamalar/`), üçünde de `git apply --check` temiz:
+
+| Yama | Değişiklik | Yamasız durum |
+|---|---|---|
+| `GKVT1__test_hz1_olcum_kancasi.py.patch` | `SURE`'ye `ghidra.data` (0,125), sahte köprüye boş dökümlü `_extract_data`, kaydedilen dosya ve `scripts_output` kümelerine `data.json` / `data` | modül toplanırken düşer (`set(SURE) == set(GHIDRA_ADIMLARI)`); onu içe aktaran `test_ol1_kopru_bekci.py` ve `test_ol2_adim_butcesi.py` da (3 modül, 92 test) |
+| `GKVT1__test_hz4_dokum.py.patch` | `kopru_hz4` sahtesine boş dökümlü `_extract_data` | 3 test kırmızı (`step_errors == {}`) |
+| `GKVT1__test_p16a_ghidra_sonuc.py.patch` | `_yamala_adimlar`'a boş dökümlü `_extract_data` | 1 test kırmızı (`set(step_errors) == {...}`) |
+
+Yamalı kopyada köprüyü koşan bütün test dosyaları (hz1, hz4, ol1, ol2, p16a × 2, p16c, pdb, gk_vt1): 190 geçti.
