@@ -54,3 +54,40 @@ Betik: `GKE1/yoklama/yokla.py` (depoda değil; koşu kökünde). Elle yazılmı�
 | S6 | `hükümsüz` | `hükümsüz` | **`hükümsüz`** | `küme dışı komut: kayan: fmax / fmin ailesi`, ilk komutta |
 
 Kayıt: `GKE1/ozet/s_ciftleri.json`. 7 / 7 ön kayıttaki hükmü verdi.
+
+## Sıra 6 — küçük sınama
+
+### 6a. İlk 10 işlev, ön kayıtlı kodla (11:06; `GKE1/ozet/kucuk10_a.json`; 49,6 sn; `uptime` 11:06 yük 3,71 / 5,06 / 5,97, yük altında)
+
+| Küme | çift | `fark_var` | `fark_var_arayuz` | `fark_yok` | `hükümsüz` (neden) |
+|---|---|---|---|---|---|
+| P(c) | 50 | **0** | **0** | 39 | 11 (birim dışına sapma 4, ayrılmış parça 4, SIMD 3) |
+| P(a) | 40 | 7 | 1 | 21 | 11 |
+| P(b) | 20 | 9 | 5 | 2 | 4 |
+| N1 | 18 | 6 | 0 | 6 | 6 |
+
+Süre / çift: ortanca 0,29 sn, %95 0,91 sn. **Bulgu (motor kusuru, ölçüm değil):** "birim dışına sapma" 4 + 3 + 2 çiftin hepsi `_json_fillinfo` (yığın koruyuculu, çağrılı). Neden: (1) çerçeve dışı bellek her çağrıdan sonra yenilendiği için `___stack_chk_guard` girişte ve çıkışta farklı okunuyor → `bl ___stack_chk_fail`; (2) bu `bl` işlevin son komutu, dönüş adresi birimin dışında → öykünücü işlevin dışına yürüyordu. İkisi de modelin yanlışı: bekçi ABI gereği süreç boyunca sabittir; dönüş adresi birimin dışında kalan çağrıyı derleyici dönmez sayar.
+
+### Ön kayıttan sonra değişiklik (commit `5650cf75`; 11:07)
+
+1. Dönüş adresi birimin dışında kalan çağrı olayından sonra iz biter (`dönmez` olayı; çalıştırmanın sonu `dönmez`). Test: `test_donmeyen_cagri_izde_biter`.
+2. `YENILENMEYEN_DIS_ADLAR = ("___stack_chk_guard", "__stack_chk_guard")`: bu adların tembel belleği çağrıyla yenilenmez (devir 0). Test: `test_yigin_koruyucu_bekcisi_yenilenmez`.
+
+Başka hiçbir kural, sabit ya da çift seçimi değişmedi. Ön kayıttaki beklentiler (H1–H7) aynen; 100 işlevlik koşu bu kodla (sha256 aşağıda) yapılır.
+
+### 6b. İlk 10 işlev, iki kez, düzeltilmiş kodla (11:08; `kucuk10_b.json`, `kucuk10_c.json`; 48,7 ve 47,8 sn; yük altında)
+
+| Küme | çift | `fark_var` | `fark_var_arayuz` | `fark_yok` | `hükümsüz` |
+|---|---|---|---|---|---|
+| P(c) | 50 | **0** | **0** | 43 | 7 (ayrılmış parça 4, SIMD 3) |
+| P(a) | 40 | 7 | 1 | 24 | 8 |
+| P(b) | 20 | 9 | 5 | 2 | 4 |
+| N1 | 18 | 6 | 0 | 8 | 4 |
+
+**Belirlenimcilik (H7): iki koşunun hüküm imzası birebir** (`3fc67daf8c043758…`; 128 kaydın küme, işlev, profil, hüküm, neden, kanal, karşı örnek girdisi, olay dizini ve ayrıntısı). P(c) fark 0 → 100 işlevlik koşuya geçildi.
+
+### 6c. 100 işlev (başladı 11:09; Ghidra kuyruğu `GKE1 k2:kucuk100`; TAHMİN bitiş 11:20)
+
+Kod: `oykun.py`, `yerlestir.py`, `k2_kucuk_olc.py` commit `5650cf75` (sha256 aşağıda, koşu sırasında değişmedi).
+
+sha256: `oykun.py` `64a09744…96bc7e`, `yerlestir.py` `420bc83b…274935`, `k2_kucuk_olc.py` `0ab8e442…258f2f`.
