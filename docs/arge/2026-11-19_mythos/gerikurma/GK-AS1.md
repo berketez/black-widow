@@ -82,3 +82,12 @@ Benzetim ürün kipinde de tuttu: E 253 / 5 / 25, H 244 / 14 / 25. E'nin genişl
   | E | 3 802 / 90 / 235 (%92,1) | 13 039 / 574 / 439 (%92,8) | **201** | 1 087 | 46 | 115 |
 
   İkili başına: cat çağrı 93 → 106 (bozulan 0), sort 360 → 394 (0), tree 230 → 246 (0), sqlite3 617 → 657 (0), htop 1 570 → 1 702 (0), debian/tmux 7 104 → 7 376 (176), zstd 2 179 → 2 558 (25). Bozulanların hepsi tmux ve zstd'de; tanım düzeyinde "fazla" 43 → 90 (genişletme: çağıranların ortak sayısı kaynağınkinden büyükse tanım fazlaya çekiliyor).
+
+## Kalem 7 — S8, K1 kolu: H1 (13:05–13:17)
+
+- **H1 (S8): TUTTU, 8 / 8.** K0 (köprüye dokunulmadan, 12:33–12:45) ↔ K1 (bağlandıktan sonra, bayraklar kapalı): `static/ghidra_*.json` (`ghidra_status.json` hariç: süre alanları), `symbols.json`, `ghidra_output/*.json` ve bütün `decompiled/*.c`: cat 322, sort 651, tree 276, sqlite3 1 170, htop 1 174, debian/tmux 2 614, zstd 1 470, mac/tmux 2 847 dosya; **bayt farkı 0** (JSON'larda `s8_esitlik.HARIC_ALANLAR`'daki zaman / mutlak yol alanları hariç); ad haritası (`out/naming_map.json`) 8 / 8 eşit (`ozet/esitlik_H1_S8.json`).
+
+## Kalem 9 — mutasyon (13:13–13:17; çalışma ağacının kopyasında, S8 koşuları worktree'nin kodunu okurken dosyayı değiştirmemek için: `GKAS1/mut_harness/`)
+
+- Yeni tanım `mutation_specs_gk_as1.json`: **20 / 20 öldü** (karar işlevi 7, `void` engeli 3, kaynak bekçisi 2, zaman aşımı yolu 3, sıra 1, ikinci işleme 1, bayrak 3; `ozet/mutasyon_gk_as1.txt`).
+- `headless.py`'ye bakan eski tanımlar yeniden koşuldu (gk_vt1, hz1, hz4, ol1, ol2, p16a, p16d, p16e, p13a, p16c): **213 / 213 öldü**, hayatta kalan 0, hata 0 (`ozet/mutasyon_eski_kopru.txt`). Bayatlayan `find` 0 (p16e'nin iki tanımındaki iki eşleşme önceden de vardı; `occurrence` alanıyla seçiliyor).
