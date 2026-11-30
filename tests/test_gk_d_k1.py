@@ -1014,3 +1014,48 @@ class TestGKD3Degismez:
 
     def test_ayrilmamis_degismez_hukumsuz(self):
         assert self._disari(0xDC000049)                    # V=1, opc=11: ayrılmamış
+
+
+class TestGKD3SayfaCifti:
+    """İ-7: bağlı kipte sayfa içi başvurunun tabanı eşlenen adrp'nin hedef yazmacı; sayfa beklenen adresin sayfası."""
+
+    TABAN = TestBagli.TABAN
+
+    def _ikili(self, sozcukler):
+        metin = b"".join(struct.pack("<I", w) for w in sozcukler)
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", self.TABAN, len(metin), "metin", False, metin),
+                              kk.Bolum("__TEXT,__cstring", 0x100004000, 0x20, "dizgi", False,
+                                       bytes(0x10) + b"abc\0" + bytes(0xC)),
+                              kk.Bolum("__DATA,__data", 0x100005000, 0x1000, "veri", True, bytes(0x1000))])
+        return ikili, ikili.bagli_goruntu(self.TABAN, len(metin))
+
+    def test_taban_yazmaci_adrp_hedefi_olmali(self):
+        dizgi = ozel(b"abc\0")
+        basv = [kk.Basvuru(0, kk.SAYFA21, dizgi), kk.Basvuru(4, kk.SAYFA_ICI12, dizgi)]
+        # adrp x8, 0x100004000; add x8, x8|x9, #0x10; ret
+        ikili, ozgun = self._ikili([0xF0000008, 0x91004108, RET])
+        assert kk.bayt_es_bagli(goruntu([ADRP_X8, ADD_X8_0, RET], basv), ozgun, kk.BagliCozucu(ikili)).gecti
+        ikili, ozgun = self._ikili([0xF0000008, 0x91004128, RET])
+        h = kk.bayt_es_bagli(goruntu([ADRP_X8, 0x91000128, RET], basv), ozgun, kk.BagliCozucu(ikili))
+        assert h.hukum == kk.HUKUMSUZ and h.neden.startswith("sayfa çifti kurulamadı")
+
+    def test_ad_tabanli_yedekte_de_taban_denetlenir(self):
+        # adrp x8, 0x100005000; ldr w0, [x8, #0x10]; ldr w1, [x8|x9, #0x14]; ret — ikinci başvuru yedekle eşlenir
+        def aday(ikinci):
+            return goruntu([ADRP_X8, 0xB9400100, ikinci, RET],
+                           [kk.Basvuru(0, kk.SAYFA21, genel("_DAT_100005010")),
+                            kk.Basvuru(4, kk.SAYFA_ICI12, genel("_DAT_100005010")),
+                            kk.Basvuru(8, kk.SAYFA_ICI12, genel("_DAT_100005010", 4))])
+        ikili, ozgun = self._ikili([0x90000028, 0xB9401100, 0xB9401501, RET])
+        assert kk.bayt_es_bagli(aday(0xB9400101), ozgun, kk.BagliCozucu(ikili)).gecti
+        ikili, ozgun = self._ikili([0x90000028, 0xB9401100, 0xB9401521, RET])
+        h = kk.bayt_es_bagli(aday(0xB9400121), ozgun, kk.BagliCozucu(ikili))
+        assert h.hukum == kk.HUKUMSUZ and h.neden.startswith("sayfa çifti kurulamadı")
+
+    def test_sayfa_beklenen_adresin_sayfasi_olmali(self):
+        # adrp x8, 0x100004000; ldr x0, [x8, #0x1800] → 0x100005800: sayfa içi ofset sayfayı aşıyor
+        hedef = genel("_DAT_100005800")
+        basv = [kk.Basvuru(0, kk.SAYFA21, hedef), kk.Basvuru(4, kk.SAYFA_ICI12, hedef)]
+        ikili, ozgun = self._ikili([0xF0000008, 0xF9400100 | (0x300 << 10), RET])
+        h = kk.bayt_es_bagli(goruntu([ADRP_X8, 0xF9400100, RET], basv), ozgun, kk.BagliCozucu(ikili))
+        assert h.hukum == kk.HUKUMSUZ and h.neden.startswith("sayfa çifti tutarsız")

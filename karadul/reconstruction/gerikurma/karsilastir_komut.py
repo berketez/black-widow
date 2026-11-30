@@ -1142,8 +1142,10 @@ def _sayfa_ici(w: int) -> int | None:
 
 def _bagli_hedefler(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCozucu) -> tuple[str, str]:
     sayfalar: dict[tuple, int] = {}
-    # aynı simgenin başka ekli (ofsetli) sayfa içi başvurusu aynı adrp'yi paylaşabilir
-    ad_sayfalari: dict[tuple, set[int]] = {}
+    # adrp'lerin hedef yazmaçları (Rd): sayfa içi başvurunun tabanı bunlardan biri olmalı (İ-7)
+    yazmaclar: dict[tuple, set[int]] = {}
+    # aynı simgenin başka ekli (ofsetli) sayfa içi başvurusu aynı adrp'yi paylaşabilir: {(sayfa, Rd)}
+    ad_sayfalari: dict[tuple, set[tuple[int, int]]] = {}
     for r in aday.basvurular:
         if r.tur in (SAYFA21, GOT_SAYFA21) and r.ofset + 4 <= len(ozgun.baytlar):
             w = int.from_bytes(ozgun.baytlar[r.ofset:r.ofset + 4], "little")
@@ -1153,8 +1155,9 @@ def _bagli_hedefler(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCo
             anahtar = (r.tur == GOT_SAYFA21, r.hedef)
             if sayfalar.setdefault(anahtar, s) != s:
                 return BELIRSIZ, f"aynı hedef iki ayrı sayfada (+{r.ofset:#x})"
+            yazmaclar.setdefault(anahtar, set()).add(w & 0x1F)
             if r.hedef.ad:
-                ad_sayfalari.setdefault((anahtar[0], r.hedef.sinif, r.hedef.ad), set()).add(s)
+                ad_sayfalari.setdefault((anahtar[0], r.hedef.sinif, r.hedef.ad), set()).add((s, w & 0x1F))
     belirsiz = ""
     for r in aday.basvurular:
         if r.ofset + 4 > len(ozgun.baytlar):
@@ -1171,16 +1174,24 @@ def _bagli_hedefler(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCo
             continue                                  # sayfa içi başvuruyla birlikte denetlenir
         elif r.tur in (SAYFA_ICI12, GOT_SAYFA_ICI12):
             got = r.tur == GOT_SAYFA_ICI12
+            taban = (w >> 5) & 0x1F                   # Rn: add / ldr / str'nin taban yazmacı
             s = sayfalar.get((got, r.hedef))
-            if s is None and r.hedef.ad:
+            if s is not None:
+                if taban not in yazmaclar[(got, r.hedef)]:
+                    s = None                          # taban, eşlenen adrp'nin hedef yazmacı değil (İ-7)
+            elif r.hedef.ad:
                 ortak = ad_sayfalari.get((got, r.hedef.sinif, r.hedef.ad), set())
-                if len(ortak) == 1:
-                    s = next(iter(ortak))
+                if len({x for x, _ in ortak}) == 1 and taban in {y for _, y in ortak}:
+                    s = next(iter(ortak))[0]
             ic = _sayfa_ici(w)
             if s is None or ic is None:
                 belirsiz = belirsiz or f"sayfa çifti kurulamadı (+{r.ofset:#x})"
                 continue
             adres = s + ic
+            if adres & ~0xFFF != s:
+                # adrp'nin sayfası hesaplanan (beklenen) adresin sayfası değil (İ-7)
+                belirsiz = belirsiz or f"sayfa çifti tutarsız (+{r.ofset:#x})"
+                continue
         else:
             belirsiz = belirsiz or f"desteklenmeyen başvuru türü (+{r.ofset:#x})"
             continue

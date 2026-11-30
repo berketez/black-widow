@@ -495,6 +495,33 @@
       "find": "hedef + max(boy, 1) <= n",
       "replace": "hedef + 1 <= n",
       "expect": "killed"
+    },
+    {
+      "id": "gkd3_i7_taban",
+      "desc": "İ-7: sayfa içi başvurunun taban yazmacı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3SayfaCifti::test_taban_yazmaci_adrp_hedefi_olmali",
+      "find": "                if taban not in yazmaclar[(got, r.hedef)]:",
+      "replace": "                if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i7_yedek",
+      "desc": "İ-7: ad tabanlı yedek eşlemede taban yazmacı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3SayfaCifti::test_ad_tabanli_yedekte_de_taban_denetlenir",
+      "find": "                if len({x for x, _ in ortak}) == 1 and taban in {y for _, y in ortak}:",
+      "replace": "                if len({x for x, _ in ortak}) == 1:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i7_sayfa",
+      "desc": "İ-7: adrp'nin sayfası beklenen adresin sayfasıyla karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3SayfaCifti::test_sayfa_beklenen_adresin_sayfasi_olmali",
+      "find": "            if adres & ~0xFFF != s:",
+      "replace": "            if False:",
+      "expect": "killed"
     }
   ]
 }
