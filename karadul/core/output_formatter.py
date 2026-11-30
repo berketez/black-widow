@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -116,6 +117,12 @@ OUTPUT_TREE_COUNT_LABELS = {
     "birlesik_dosyadan_cikan": "Functions moved out of merged files",
     "ad_kodda_yok": "Index names not found in code",
 }
+# Kopyalanan derleme veritabanı: ``directory`` (ve mutlak yollu öbür alanlar) kurucunun projeyi
+# kurduğu yeri gösterir; temiz çıktıya kopyalanınca o yer ara ağaçtır (A-43 Ç-4). Biçimleyici
+# kopyadan sonra yolu temiz çıktının ``src/``'sine çevirir. Metin biçimi kurucununkiyle aynı
+# (``json.dumps(..., indent=2)`` + satır sonu).
+_COMPILE_COMMANDS_FILE = "compile_commands.json"
+_COMPILE_COMMANDS_TEXT_FIELDS = ("file", "output", "command")
 
 
 @dataclass
@@ -495,7 +502,69 @@ class OutputFormatter:
                     files_written += 1
         except Exception as exc:
             errors.append(f"Project tree kopyalama hatasi: {exc}")
+            return files_written
+        self._rebase_compile_commands(src_dir)
         return files_written
+
+    def _rebase_compile_commands(self, src_dir: Path) -> None:
+        """Kopyalanan ``compile_commands.json``'ın yollarını temiz çıktının ``src/``'sine çevir.
+
+        A-43 Ç-4: kurucu ``directory`` alanına projeyi kurduğu yeri (ara ağaç
+        ``reconstructed/project``) yazar; kopya o yeri göstermeye devam ediyordu (bayat). Yalnız
+        kanıt varken çevrilir: bütün kayıtlarda tek ve mutlak bir ``directory`` var ve her kaydın
+        ``file``'ı kopyalanan ağaçta bulunuyor (yani ``directory`` proje köküydü). Öyleyse
+        ``directory`` = ``src_dir``'in mutlak yolu; ``file`` / ``output`` / ``command`` /
+        ``arguments`` içindeki eski kök öneki de çevrilir. Kanıt yoksa dosyaya dokunulmaz ve neden
+        uyarı olarak yazılır (sessiz geçiş yok).
+        """
+        path = src_dir / _COMPILE_COMMANDS_FILE
+        if not path.is_file():
+            return
+
+        def fail(reason: str) -> None:
+            self._warnings.append(
+                f"{_COMPILE_COMMANDS_FILE}: `directory` temiz çıktının yoluna çevrilemedi "
+                f"({reason}); dosya kopyalandığı gibi bırakıldı")
+
+        try:
+            entries = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            fail(f"okunamadı: {exc}")
+            return
+        if not isinstance(entries, list) or not entries or not all(
+                isinstance(e, dict) for e in entries):
+            fail("kayıt listesi değil")
+            return
+        roots = {e.get("directory") for e in entries}
+        old = next(iter(roots)) if len(roots) == 1 else None
+        if not isinstance(old, str) or not os.path.isabs(old):
+            fail(f"tek ve mutlak bir `directory` yok ({len(roots)} farklı değer)")
+            return
+        new = str(src_dir.resolve())
+        if old == new:
+            return
+        old_prefix = old.rstrip("/" + os.sep) + os.sep
+        for entry in entries:
+            file_ = entry.get("file")
+            rel = (file_[len(old_prefix):]
+                   if isinstance(file_, str) and file_.startswith(old_prefix) else file_)
+            if not isinstance(rel, str) or os.path.isabs(rel) or not (src_dir / rel).is_file():
+                fail(f"`{file_}` kopyalanan ağaçta yok")
+                return
+
+        def rebase(value: Any) -> Any:
+            if not isinstance(value, str):
+                return value
+            return new if value == old else value.replace(old_prefix, new + os.sep)
+
+        for entry in entries:
+            entry["directory"] = new
+            for key in _COMPILE_COMMANDS_TEXT_FIELDS:
+                if key in entry:
+                    entry[key] = rebase(entry[key])
+            if isinstance(entry.get("arguments"), list):
+                entry["arguments"] = [rebase(a) for a in entry["arguments"]]
+        path.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
 
     def _read_output_tree(self, src_dir: Path) -> Optional[dict[str, Any]]:
         """Temiz çıktıya kopyalanan dizin dosyasından çıktı ağacı bölümü (ÇA-D; tasarım §9.4).
