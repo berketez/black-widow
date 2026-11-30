@@ -26,6 +26,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from karadul.reconstruction.gerikurma import goruntu as G
 from karadul.reconstruction.gerikurma import yerlestir as Y
 
 # ---------------------------------------------------------------- sabitler (ön kayıtta)
@@ -38,6 +39,9 @@ ORTUSME_ARALIGI = 4             # her 4 girdiden biri (i % 4 == 3) örtüşen i�
 # Çağrıyla yenilenmeyen dış veri: yığın koruyucu bekçisi (ABI gereği süreç başında bir kez kurulur,
 # program yazmaz). Yenilenirse korumalı her işlev ilk çağrıdan sonra ``__stack_chk_fail``'e gider.
 YENILENMEYEN_DIS_ADLAR = ("___stack_chk_guard", "__stack_chk_guard")
+# GK-E2 (kalem 5): bir tarafta ``b çağrılan``, öbüründe ``bl çağrılan`` + hemen dönüş (araya
+# gözlenebilir bir şey girmeden, dönüş değeri çağrınınki) aynı olay sayılır.
+KUYRUK_CAGRI_KURALI = True
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
 
@@ -190,6 +194,34 @@ def komut_sinifi(w: int) -> str:
     return "dışarıda:" + disarida_aile(w)
 
 
+# ---------------------------------------------------------------- kapsam kaydı (GK-E2 kalem 6; saf)
+def kosullu_tur(w: int) -> str:
+    """Koşullu dal (``dal``: b.koşul, cbz / cbnz, tbz / tbnz) ya da koşullu seçim / karşılaştırma
+    (``seçim``: csel / csinc / csinv / csneg, ccmp / ccmn, fcsel, fccmp); değilse boş."""
+    if (w & 0xFF000010) == 0x54000000 or (w & 0x7E000000) in (0x34000000, 0x36000000):
+        return "dal"
+    if (w & 0x1FE00000) in (0x1A800000, 0x1A400000) or (w & 0x5F200C00) in (0x1E200C00, 0x1E200400):
+        return "seçim"
+    return ""
+
+
+def kosul_degeri(kosul: int, n: int, z: int, c: int, v: int) -> bool:
+    """AArch64 koşul kodunun NZCV bayraklarıyla değeri."""
+    n, z, c, v = bool(n), bool(z), bool(c), bool(v)
+    taban = (z, c, n, v, c and not z, n == v, n == v and not z, True)[kosul >> 1]
+    return (not taban) if (kosul & 1 and kosul != 0xF) else taban
+
+
+def kapsam_ozeti(baytlar: bytes, taban: int, kosulan: set, yonler: dict) -> dict:
+    """Gövdedeki komutların yürütülen payı ve koşullu dal / seçimlerin iki yönü görülen payı."""
+    n = len(baytlar) // 4
+    kosullu = [taban + 4 * i for i in range(n)
+               if kosullu_tur(int.from_bytes(baytlar[4 * i:4 * i + 4], "little"))]
+    iki = sum(1 for a in kosullu if len(yonler.get(a, ())) == 2)
+    return {"komut": round(len(kosulan) / n, 4) if n else None, "komut_sayisi": n,
+            "dal": round(iki / len(kosullu), 4) if kosullu else None, "dal_sayisi": len(kosullu)}
+
+
 # ---------------------------------------------------------------- üreteç (belirlenimci)
 def _h(*parca) -> int:
     return int.from_bytes(hashlib.blake2b(repr(parca).encode(), digest_size=8).digest(), "little")
@@ -324,6 +356,9 @@ class Gozlem:
     korunan: tuple[tuple[str, int], ...] = ()
     adim: int = 0
     disarida: tuple[str, ...] = ()              # küme dışı komut aileleri (hükümsüz nedeni)
+    son_cagri: tuple[int, int, int] | None = None   # son çağrının yapay dönüşü (x0, x1, q0)
+    kosulan: set = field(default_factory=set)   # gövdede yürütülen komut adresleri (kapsam kaydı)
+    yonler: dict = field(default_factory=dict)  # koşullu dal / seçim adresi → görülen yönler
 
 
 def donus_kayitlari(x0: int, x1: int, q0: int) -> tuple[tuple[str, int], ...]:
@@ -343,7 +378,7 @@ def gozlem_karsilastir(a: Gozlem, b: Gozlem) -> list[Fark]:
     """Aynı girdideki iki gözlemin kanal kanal farkları (ilk kesin fark ve bütün arayüz farkları)."""
     farklar: list[Fark] = []
     for i, (oa, ob) in enumerate(zip(a.olaylar, b.olaylar)):
-        if (oa.tur, oa.hedef) != (ob.tur, ob.hedef):
+        if (oa.tur, oa.hedef) != (ob.tur, ob.hedef) and not kuyruk_cagri_es(a, b, i):
             return farklar + [Fark("a", i, f"{oa.tur}:{oa.hedef} ↔ {ob.tur}:{ob.hedef}")]
         if oa.yazmalar != ob.yazmalar:
             return farklar + [Fark("c", i, f"{len(oa.yazmalar)} ↔ {len(ob.yazmalar)} bayt")]
@@ -373,6 +408,31 @@ def gozlem_karsilastir(a: Gozlem, b: Gozlem) -> list[Fark]:
 KESIN_KANALLAR = frozenset("ace")
 
 
+def _cagri_donusu_mu(g: Gozlem) -> bool:
+    """Dönüş yazmaçları son çağrının yapay dönüşüyle aynı mı (``bl`` + hemen dönüş)."""
+    if g.son_cagri is None:
+        return False
+    d = dict(g.donus)
+    return (d.get("x0"), d.get("x1"), d.get("v0")) == g.son_cagri
+
+
+def kuyruk_cagri_es(a: Gozlem, b: Gozlem, i: int) -> bool:
+    """GK-E2 kuralı (dar): ``i``. olay bir tarafta ``kuyruk X``, öbüründe ``çağrı X``; iki izde de
+    ondan sonra yalnız ``dönüş`` var; çağrı tarafının dönüşü araya çerçeve dışı yazma girmeden ve
+    dönüş yazmaçları (x0, x1, v0) çağrının yapay dönüşüyle aynı. Hedefler aynı olmalı."""
+    if not KUYRUK_CAGRI_KURALI:
+        return False
+    oa, ob = a.olaylar[i], b.olaylar[i]
+    if {oa.tur, ob.tur} != {"kuyruk", "çağrı"} or oa.hedef != ob.hedef:
+        return False
+    if not (len(a.olaylar) == len(b.olaylar) == i + 2 and a.son == b.son == "dönüş"):
+        return False
+    if a.olaylar[i + 1].tur != "dönüş" or b.olaylar[i + 1].tur != "dönüş":
+        return False
+    cagri = a if oa.tur == "çağrı" else b
+    return not cagri.olaylar[i + 1].yazmalar and _cagri_donusu_mu(cagri)
+
+
 @dataclass
 class CiftHukmu:
     hukum: str
@@ -386,12 +446,13 @@ class CiftHukmu:
     adim: int = 0
     sure_sn: float = 0.0
     disarida: tuple[str, ...] = ()
+    kapsam: dict = field(default_factory=dict)  # GK-E2 kalem 6: kayıt (kapı değil)
 
     def sozluk(self) -> dict:
         return {"hukum": self.hukum, "neden": self.neden, "kanal": self.kanal, "girdi": self.girdi,
                 "olay": self.olay, "ayrinti": self.ayrinti, "arayuz": self.arayuz[:8],
                 "arayuz_sayisi": len(self.arayuz), "girdi_sayisi": self.girdi_sayisi, "adim": self.adim,
-                "sure_sn": round(self.sure_sn, 3), "disarida": list(self.disarida)}
+                "sure_sn": round(self.sure_sn, 3), "disarida": list(self.disarida), "kapsam": self.kapsam}
 
 
 class HukumBirikimi:
@@ -435,11 +496,15 @@ class HukumBirikimi:
 KOD, SABIT, CERCEVE, TEMBEL, BOS, ESLENMEMIS = "kod", "sabit", "çerçeve", "tembel", "boş_sayfa", "eşlenmemiş"
 
 
-def bellek_sinifi(adres: int, yer: Y.Yerlesim, sabitler: list[tuple[int, int]]) -> str:
+def bellek_sinifi(adres: int, yer: Y.Yerlesim, sabitler: list[tuple[int, int]], goruntu=None) -> str:
     if adres < Y.BOS_SAYFA_SINIRI:
         return BOS
     if yer.taban <= adres < yer.son:
         return KOD
+    if goruntu is not None:
+        s = goruntu.sinif(adres)
+        if s is not None:
+            return s
     if Y.SABIT_TABANI <= adres < Y.GOT_SINIRI:
         for bas, son in sabitler:
             if bas <= adres < son:
@@ -585,10 +650,15 @@ class _Kosu:
         self.sayfalar: set[int] = set()
         self.tuzak = ""
         self.asim = ""
+        # GK-E2: özgün görüntü (ürün yolu); yoksa nesne ↔ nesne kipi
+        self.goruntu = getattr(cozucu, "goruntu", None)
+        self.kopya_mi = getattr(cozucu, "kopya_mi", None)
+        self.kopya = ""                         # adayın değişmez veri kopyası gözlenebilire ulaştı
+        self.yuklu_sayfa: set[int] = set()
 
     def _sinif(self, adres: int, boyut: int) -> str:
-        s1 = bellek_sinifi(adres, self.yer, self.sabit_araliklari)
-        s2 = bellek_sinifi(adres + boyut - 1, self.yer, self.sabit_araliklari)
+        s1 = bellek_sinifi(adres, self.yer, self.sabit_araliklari, self.goruntu)
+        s2 = bellek_sinifi(adres + boyut - 1, self.yer, self.sabit_araliklari, self.goruntu)
         if s1 != s2:
             return BOS if BOS in (s1, s2) else ESLENMEMIS
         return s1
@@ -599,6 +669,25 @@ class _Kosu:
             self.asim = "bütçe: bellek sayfası"
             raise _Durdur(self.asim)
 
+    def gor_sayfa(self, adres: int) -> None:
+        """Özgün görüntünün sayfasını (yamalı) öykünücü belleğine ilk erişimde yazar."""
+        sayfa = adres >> 12
+        if sayfa in self.yuklu_sayfa:
+            return
+        self.yuklu_sayfa.add(sayfa)
+        for bas, b in self.goruntu.sayfa_parcalari(adres):
+            if not (self.yer.taban <= bas < self.yer.son):
+                self.o._bellek_yaz(bas, b)
+
+    def _gor_hukumsuz(self, adres: int, boyut: int) -> None:
+        if self.goruntu.hukumsuz_mu(adres, boyut):
+            self.asim = "yeniden yerleştirme gerektiren veri"
+            raise _Durdur(self.asim)
+
+    def kopya_denetle(self, deger: int) -> None:
+        if self.kopya_mi is not None and not self.kopya and self.kopya_mi(deger):
+            self.kopya = "değişmez veri kopyası gözlenebilire ulaştı"
+
     def yukleme(self, adres: int, boyut: int) -> None:
         s = self._sinif(adres, boyut)
         if s in (BOS, ESLENMEMIS):
@@ -606,6 +695,13 @@ class _Kosu:
             raise _Durdur(self.tuzak)
         if s in (KOD, SABIT):
             return
+        if s in (G.KOD, G.SABIT):
+            self._gor_hukumsuz(adres, boyut)
+            self.gor_sayfa(adres)
+            self.gor_sayfa(adres + boyut - 1)
+            return
+        if s == G.VERI:
+            self._gor_hukumsuz(adres, boyut)
         self._sayfa(adres)
         kaynak = self.cerceve if s == CERCEVE else self.dis_yazilan
         if all(adres + k in kaynak for k in range(boyut)):
@@ -615,7 +711,9 @@ class _Kosu:
             a = adres + k
             if a in kaynak:
                 b[k] = kaynak[a]
-            elif s == TEMBEL:
+            elif s == G.VERI and self.devir == 0:
+                b[k] = self.goruntu.baytlar(a, 1)[0]    # yazılabilir görüntü: ilk değer (devir 0)
+            elif s in (TEMBEL, G.VERI):
                 devir = 0 if any(x <= a < y for x, y in self.yenilenmeyen) else self.devir
                 b[k] = (bellek_sozcugu(self.girdi.tohum, devir, a, self.sabitler) >> (8 * (a & 7))) & 0xFF
         self.o._bellek_yaz(adres, bytes(b))
@@ -625,10 +723,12 @@ class _Kosu:
         if s in (BOS, ESLENMEMIS):
             self.tuzak = f"{s}:yazma"
             raise _Durdur(self.tuzak)
-        if s in (KOD, SABIT):
+        if s in (KOD, SABIT, G.KOD, G.SABIT):
             self.tuzak = "salt_okunur:yazma"
             raise _Durdur(self.tuzak)
         self._sayfa(adres)
+        if s != CERCEVE and boyut == 8:
+            self.kopya_denetle(int.from_bytes(deger, "little"))
         for k in range(boyut):
             if s == CERCEVE:
                 self.cerceve[adres + k] = deger[k]
@@ -706,16 +806,22 @@ class Oykunucu:
         siniflar: dict[int, str] = {}
 
         def bitir(son: str, neden: str = "") -> Gozlem:
+            if kosu.kopya and son != HUKUMSUZ:
+                son, neden = HUKUMSUZ, kosu.kopya
             g.son, g.neden = son, neden
             return g
 
         def olay_ekle(tur: str, hedef: str) -> None:
             arg = tuple((r, self.oku(r)) for r in ARGUMAN_X) + tuple((r, self.oku(r)) for r in ARGUMAN_V)
+            for _, deger in arg[:8]:
+                kosu.kopya_denetle(deger)
             g.olaylar.append(Olay(tur, hedef, arg, kosu.kesit_al()))
 
         def cagri_uygula() -> None:
             nonlocal cagri
-            for ad, deger in cagri_etkisi(girdi.tohum, cagri, sabitler):
+            etki = cagri_etkisi(girdi.tohum, cagri, sabitler)
+            g.son_cagri = (etki[0][1], etki[1][1], etki[2][1])
+            for ad, deger in etki:
                 self.yaz(ad, deger)
             q = [(f"q{i}", self.oku(f"q{i}")) for i in range(8, 16)]
             for ad, deger in q:                 # v8–v15'in yalnız alt 64 biti korunur
@@ -725,6 +831,8 @@ class Oykunucu:
 
         def donus_kaydet() -> None:
             g.donus = donus_kayitlari(self.oku("x0"), self.oku("x1"), self.oku("q0"))
+            kosu.kopya_denetle(g.donus[0][1])
+            kosu.kopya_denetle(g.donus[2][1])
             g.korunan = tuple((r, self.oku(r)) for r in KORUNAN)
             g.olaylar.append(Olay("dönüş", "", (), kosu.kesit_al()))
 
@@ -738,9 +846,18 @@ class Oykunucu:
                     return bitir(HUKUMSUZ, "bütçe: adım")
                 if bitis is not None and g.adim % 256 == 0 and time.monotonic() > bitis:
                     return bitir(HUKUMSUZ, "bütçe: süre")
-                if not yer.taban <= pc < yer.son:
+                govde = yer.taban <= pc < yer.son
+                if govde:
+                    w = int.from_bytes(yer.baytlar[pc - yer.taban:pc - yer.taban + 4], "little")
+                    g.kosulan.add(pc)
+                elif yer.ozgun and kosu.goruntu is not None and kosu.goruntu.sinif(pc) == G.KOD:
+                    # özgün taraf: gövdenin dışındaki kod (soğuk parça, paylaşılan kuyruk) özgün görüntüde sürer
+                    if kosu.goruntu.hukumsuz_mu(pc, 4):
+                        return bitir(HUKUMSUZ, "yeniden yerleştirme gerektiren veri")
+                    kosu.gor_sayfa(pc)
+                    w = int.from_bytes(kosu.goruntu.baytlar(pc, 4), "little")
+                else:
                     return bitir(HUKUMSUZ, "birim dışına sapma")
-                w = int.from_bytes(yer.baytlar[pc - yer.taban:pc - yer.taban + 4], "little")
                 s = siniflar.get(pc)
                 if s is None:
                     s = siniflar[pc] = komut_sinifi(w)
@@ -762,7 +879,7 @@ class Oykunucu:
                     hedef = Y.dal26_hedef(w, pc) if s == OLAY_BL else self.oku(f"x{(w >> 5) & 31}")
                     olay_ekle("çağrı", self._kimlik(hedef, yer, cozucu))
                     cagri_uygula()
-                    if pc + 4 >= yer.son:
+                    if govde and pc + 4 >= yer.son:
                         # dönüş adresi birimin dışında: derleyici çağrılanı dönmez saydı (abort,
                         # __stack_chk_fail …); iz çağrıda biter
                         g.olaylar.append(Olay("dönmez", "", (), kosu.kesit_al()))
@@ -774,13 +891,22 @@ class Oykunucu:
                     if s == OLAY_BR and (w >> 5) & 31 == 31:
                         return bitir(HUKUMSUZ, "dolaylı dal xzr üstünden")
                     hedef = Y.dal26_hedef(w, pc) if s == OLAY_B else self.oku(f"x{(w >> 5) & 31}")
-                    if not yer.taban <= hedef < yer.son:
+                    surer = (yer.ozgun and s == OLAY_B and hedef not in yer.kuyruk_hedefleri
+                             and kosu.goruntu is not None and kosu.goruntu.sinif(hedef) == G.KOD)
+                    if not yer.taban <= hedef < yer.son and not surer:
                         olay_ekle("kuyruk", self._kimlik(hedef, yer, cozucu))
                         cagri_uygula()
                         donus_kaydet()
                         return bitir("dönüş")
+                tur_k = kosullu_tur(w) if govde else ""
+                if tur_k == "seçim":
+                    kosul = (w >> 12) & 0xF
+                    g.yonler.setdefault(pc, set()).add(kosul_degeri(
+                        kosul, self.oku("NG"), self.oku("ZR"), self.oku("CY"), self.oku("OV")))
                 try:
                     self.th.stepInstruction()
+                    if tur_k == "dal":
+                        g.yonler.setdefault(pc, set()).add(int(self.th.getCounter().getOffset()) != pc + 4)
                 except Exception as e:     # noqa: BLE001 — Java istisnası
                     try:
                         self.th.dropInstruction()
@@ -808,13 +934,22 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
     sabitler = tuple(sorted(set(sabitleri_topla(ya.baytlar)) | set(sabitleri_topla(yb.baytlar))))
     bitis = t0 + SURE_BUTCESI_SN
     b = HukumBirikimi()
+    kosulan: tuple[set, set] = (set(), set())
+    yonler: tuple[dict, dict] = ({}, {})
     for girdi in girdiler_uret(sabitler, n, tohum):
         ga = oyk.calistir(ya, cozucu, girdi, sabitler, bitis)
         gb = None if ga.son == HUKUMSUZ else oyk.calistir(yb, cozucu, girdi, sabitler, bitis)
+        for k, gz in enumerate((ga, gb)):
+            if gz is not None:
+                kosulan[k].update(gz.kosulan)
+                for a, y in gz.yonler.items():
+                    yonler[k].setdefault(a, set()).update(y)
         if b.ekle(girdi.dizin, ga, gb) is not None:
             break
     h = b.sonuc()
     h.sure_sn = time.monotonic() - t0
+    h.kapsam = {"a": kapsam_ozeti(ya.baytlar, ya.taban, kosulan[0], yonler[0]),
+                "b": kapsam_ozeti(yb.baytlar, yb.taban, kosulan[1], yonler[1])}
     return h
 
 
@@ -825,3 +960,16 @@ def nesne_cifti(oyk: Oykunucu, nesne_a, ad_a: str, nesne_b, ad_b: str, n: int = 
     ya = Y.yerlestir(nesne_a, ad_a, Y.KOD_TABANI, cozucu)
     yb = Y.yerlestir(nesne_b, ad_b, Y.KOD_TABANI, cozucu)
     return cift_hukmu(oyk, ya, yb, cozucu, n, tohum)
+
+
+def urun_cifti(oyk: Oykunucu, aday_nesne, aday_ad: str, goruntu, ad_adresi: dict[str, int], onek: str,
+               adres: int, boyut: int, n: int = N_GIRDI, tohum: int = K2_TOHUM) -> tuple[CiftHukmu, "Y.UrunCozucu"]:
+    """Ürün yolu (GK-E2): aday nesnedeki işlev (taraf a) ↔ özgün bağlı ikilideki işlev (taraf b).
+
+    Aday, özgün görüntünün ardına yerleşir; başvuruları her çift için taze bir ``UrunCozucu`` ile
+    özgün adreslere çözülür (görüntü paylaşılır). Özgün taraf Ghidra'nın adres + boyutuyla başlar;
+    iki taraf da yalnız P-code yorumlayıcısında yürür."""
+    cozucu = Y.UrunCozucu(goruntu, ad_adresi, onek)
+    ya = Y.yerlestir(aday_nesne, aday_ad, Y.aday_tabani(goruntu), cozucu)
+    yb = Y.ozgun_yerlesim(cozucu, adres, boyut)
+    return cift_hukmu(oyk, ya, yb, cozucu, n, tohum), cozucu
