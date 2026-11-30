@@ -48,6 +48,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+# Çıktı ağacının saf çekirdeği (ÇA-A): yol kuralı ve kurucunun kendi adları orada tek yerde
+# (ÇA-C hükmü 8). Çekirdek bu modülü içe aktarmaz; döngü yok.
+from karadul.reconstruction import cikti_agaci as _ca
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -133,8 +137,9 @@ _ENTRY_NAMES = frozenset({
 # Ghidra thunk fonksiyon pattern'i
 _THUNK_RE = re.compile(r"^thunk_", re.IGNORECASE)
 
-# Dosya adi sanitization icin guvenli olmayan karakterler
-_UNSAFE_FILENAME_RE = re.compile(r'[^a-zA-Z0-9_\-.]')
+# Dosya adi sanitization icin guvenli olmayan karakterler (POSIX taşınabilir ad kümesi dışı;
+# tek tanım çekirdekte: `cikti_agaci.TASINABILIR_DISI_RE`)
+_UNSAFE_FILENAME_RE = _ca.TASINABILIR_DISI_RE
 
 # Art arda noktalar ("..") dosya adında kalmaz.
 _DOT_RUN_RE = re.compile(r'\.{2,}')
@@ -160,12 +165,11 @@ _C_CONTROL_WORDS = frozenset({"if", "for", "while", "switch", "do", "else", "ret
 # fonksiyon adını aynı uzunlukta keser.
 _MAX_FILE_STEM_LEN = 200
 
-# Kurucunun kendi yazdığı kaynak dosyaları; fonksiyon dosyaları bu adları alamaz.
-_ENTRY_FILE_STEM = "main"
-_MERGED_FILE_STEM = "thunks_and_stubs"
-_RESERVED_FILE_STEM_RE = re.compile(
-    r"^(?:%s|%s(?:_part\d+)?)$" % (_ENTRY_FILE_STEM, _MERGED_FILE_STEM)
-)
+# Kurucunun kendi yazdığı kaynak dosyaları; fonksiyon dosyaları bu adları alamaz (tek tanım
+# çekirdekte: `cikti_agaci.GIRIS_GOVDESI`, `BIRLESIK_GOVDESI`, `KURUCU_GOVDE_RE`).
+_ENTRY_FILE_STEM = _ca.GIRIS_GOVDESI
+_MERGED_FILE_STEM = _ca.BIRLESIK_GOVDESI
+_RESERVED_FILE_STEM_RE = _ca.KURUCU_GOVDE_RE
 # Birleşik dosyanın (ve her parçasının) başlığı.
 _MERGED_BANNER = (
     "// ==========================================================\n"
@@ -356,8 +360,10 @@ def _compile_flags(triple: str | None) -> list[str]:
 # fonksiyona atlama) programın kendi kodu değildir; raporun fonksiyon sayısı da
 # (`ghidra_function_count`, P16a) onları saymaz. Proje ağacında ayrı ve etiketli
 # bir dizinde tek dosyada (gerekirse parçalı) toplanırlar (P18).
-_THUNK_DIR = "import_thunks"
-_THUNK_FILE_STEM = "import_thunks"
+# Dizin ve birleşik dosyanın gövdesi aynı ad (tek tanım çekirdekte: `cikti_agaci.TASLAK_DIZIN_ADI`;
+# çekirdeğin `BIRLESIK_RE`'si de bu adı birleşik dosya gövdesi sayar).
+_THUNK_DIR = _ca.TASLAK_DIZIN_ADI
+_THUNK_FILE_STEM = _ca.TASLAK_DIZIN_ADI
 _THUNK_BANNER = (
     "// ==========================================================\n"
     "// Thunk functions (Ghidra is_thunk): import stubs and jumps to\n"

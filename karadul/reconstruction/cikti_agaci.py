@@ -74,10 +74,10 @@ GO_SINIF_DIZINI: Mapping[str, str] = {
 GO_BILINMIYOR_DIZINI = SECIM_BILINMIYOR.lower()   # paketsiz / sınıfı çıkmayan
 GO_DERLEYICI_AYIRACI = ":"    # ``type:.eq.…`` → ad alanı ``type:`` (§3.1)
 
-# Kurucunun kendi adları (``c_project_builder.py``: ``_ENTRY_FILE_STEM``, ``_MERGED_FILE_STEM``,
-# ``_RESERVED_FILE_STEM_RE``, ``_THUNK_DIR``, ``_UNSAFE_FILENAME_RE``). Kurucu ileride bu modülü
-# içe aktaracağı için (ÇA-C) buradan kurucuya bağımlılık kurulmaz (döngüsel içe aktarma); eşitlik
-# ``tests/test_ca_a_yol.py``'de kilitli. Tek tanıma indirmek ÇA-C'nin kalemi.
+# Kurucunun kendi adları: tek tanım burada (ÇA-C hükmü 8). ``c_project_builder.py``'nin
+# ``_ENTRY_FILE_STEM``, ``_MERGED_FILE_STEM``, ``_RESERVED_FILE_STEM_RE``, ``_THUNK_DIR``,
+# ``_THUNK_FILE_STEM`` ve ``_UNSAFE_FILENAME_RE``'si bu sabitlerin kendisidir. Kurucu bu modülü içe
+# aktarır; bu modül kurucuyu içe aktarmaz (döngü yok; ``tests/test_ca_a_yol.py`` kilitli).
 GIRIS_GOVDESI = "main"
 BIRLESIK_GOVDESI = "thunks_and_stubs"
 TASLAK_DIZIN_ADI = "import_thunks"

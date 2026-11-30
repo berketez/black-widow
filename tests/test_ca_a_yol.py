@@ -551,13 +551,25 @@ class TestSaflik:
             assert yasak not in govde, yasak
 
     def test_kurucu_sabitleriyle_esit(self):
+        # ÇA-C hükmü 8: tek tanım çekirdekte; kurucunun sabitleri çekirdeğin nesnelerinin kendisi,
+        # kurucu kaynağında yeniden yazılmıyor; çekirdek kurucuyu içe aktarmıyor (döngü yok).
         from karadul.reconstruction import c_project_builder as cpb
-        assert ca.GIRIS_GOVDESI == cpb._ENTRY_FILE_STEM
-        assert ca.BIRLESIK_GOVDESI == cpb._MERGED_FILE_STEM
-        assert ca.TASLAK_DIZIN_ADI == cpb._THUNK_DIR == cpb._THUNK_FILE_STEM
-        assert ca.KURUCU_GOVDE_RE.pattern == cpb._RESERVED_FILE_STEM_RE.pattern
-        ornek = "".join(chr(i) for i in range(32, 127)) + "çğış"
-        assert ca.TASINABILIR_DISI_RE.sub("_", ornek) == cpb._UNSAFE_FILENAME_RE.sub("_", ornek)
+        assert cpb._ENTRY_FILE_STEM is ca.GIRIS_GOVDESI
+        assert cpb._MERGED_FILE_STEM is ca.BIRLESIK_GOVDESI
+        assert cpb._THUNK_DIR is ca.TASLAK_DIZIN_ADI and cpb._THUNK_FILE_STEM is ca.TASLAK_DIZIN_ADI
+        assert cpb._RESERVED_FILE_STEM_RE is ca.KURUCU_GOVDE_RE
+        assert cpb._UNSAFE_FILENAME_RE is ca.TASINABILIR_DISI_RE
+        kaynak = inspect.getsource(cpb)
+        for ad in ("_ENTRY_FILE_STEM", "_MERGED_FILE_STEM", "_RESERVED_FILE_STEM_RE", "_THUNK_DIR",
+                   "_THUNK_FILE_STEM", "_UNSAFE_FILENAME_RE"):
+            tanimlar = re.findall(rf"^{ad} = (.+)$", kaynak, re.MULTILINE)
+            assert tanimlar and all(t.startswith("_ca.") for t in tanimlar), (ad, tanimlar)
+        cikti = subprocess.run(
+            [sys.executable, "-c",
+             "import sys, karadul.reconstruction.cikti_agaci; "
+             "print('karadul.reconstruction.c_project_builder' in sys.modules)"],
+            capture_output=True, text=True, cwd=str(KOK), check=True)
+        assert cikti.stdout.strip() == "False"
 
     def test_cekirdek_urunden_cagrilmiyor(self):
         # ÇA-B (2026-11-30): çekirdeği yalnız proje kurucusu çağırır (function_index.json);
