@@ -8,7 +8,9 @@ açılmaz, RTTI dizine girmez (§3.4).
 
 Modül saftır: dosya okumaz, dosya yazmaz, saat ve ``hash()`` kullanmaz; karma olarak yalnız sha1.
 Sıralama her yerde açık anahtarla (adres ya da yol); çıktı girdi sırasından ve karma tohumundan
-bağımsızdır. Ürüne bağlı değildir: hiçbir ürün dosyası bu modülü çağırmaz (bağlama ÇA-B / ÇA-C).
+bağımsızdır. Ürüne bağlama: ÇA-B'den beri proje kurucusu (``c_project_builder.py``) ``kume``
+düzeninde ``function_index.json``'ı bu modülle yazar (köken kaydını ``koken_kayitlari_kur``
+birleştirir; dosyaları kurucu okur); ``ad`` düzeni ÇA-C'nin.
 
 Girdi:
 - ``kume_yollari``: adres → fonksiyonun bugünkü (``kume`` düzenindeki) yolu, proje köküne göre
@@ -685,3 +687,57 @@ def karar_kaydi(anahtar: str, karar: Mapping[str, Any]) -> AdKaydi | None:
     return AdKaydi(ad=uygulanan, etiket=LABEL_METADATA, guven=provenance_confidence(karar),
                    kaynak=_metin(karar.get(METADATA_CHANNEL_FIELD)) or SOURCE_METADATA,
                    kanal=provenance_channel(karar), ozgun_ad=_metin(karar.get(ORIGINAL_NAME_FIELD)))
+
+
+# --- Köken kaydının birleştirilmesi (ÇA-B; saf: dosya okumaz) ----------------------------------
+# Köken kaydının alan adları. ``global`` ``naming_labels.PROVENANCE_GLOBAL``'dan; ``name_merger`` /
+# ``decisions`` / ``adres`` için ``naming_labels``'ta sabit yok (``output_formatter``
+# ``_merger_metadata_records`` de aynı yazımı kullanır): tek yerde burada.
+KOKEN_BIRLESTIRICI = "name_merger"
+KOKEN_KARARLAR = "decisions"
+KARAR_ADRES = "adres"
+# c_namer'ın genel ad haritasında adres taşıyabilecek yer tutucu anahtar önekleri
+# (``output_formatter._build_naming_map``'in c_namer adımıyla aynı; adres yalnız ``FUN_``'dan).
+C_NAMER_YER_TUTUCU_ONEKLERI = ("FUN_", "DAT_", "sub_", "thunk_")
+ADRESLI_ANAHTAR_ONEKI = "FUN_"
+
+
+def koken_kayitlari_kur(c_namer_katmanlari: Iterable[tuple[Any, Any]],
+                        karar_bolumleri: Iterable[Any]) -> dict[int, AdKaydi]:
+    """Köken kaydından adres → ``AdKaydi`` (ÇA-B'nin girdisi; CA-A "ÇA-B için notlar" 2).
+
+    - ``c_namer_katmanlari``: sırayla (``src``, ``src_iter1``, …) her c_namer katmanının
+      ``naming_map.json`` ``global`` sözlüğü ve kardeş köken kaydının ``global`` sözlüğü;
+    - ``karar_bolumleri``: sırayla birleştiricinin ``name_merger.decisions`` sözlükleri.
+
+    Sonraki katman / karar aynı anahtarı ezer; birleştirici kararı c_namer kaydını ezer. Aynı
+    adrese iki anahtar düşerse anahtarın sözlük sırasında sonuncusu kalır (girdi sırasından
+    bağımsız). Ölçüm betiğindeki tarif (``scripts/measurement/agac_olc.py`` ``koken_kayitlari``)
+    ile aynı kural; eşitlik testle ve ölçümle gösterilir.
+    """
+    anahtarli: dict[str, tuple[int | None, AdKaydi]] = {}
+    for genel, koken_genel in c_namer_katmanlari:
+        koken_genel = koken_genel if isinstance(koken_genel, Mapping) else {}
+        for anahtar, yeni in (genel.items() if isinstance(genel, Mapping) else ()):
+            if (not isinstance(anahtar, str) or not isinstance(yeni, str) or not yeni
+                    or yeni == anahtar or not anahtar.startswith(C_NAMER_YER_TUTUCU_ONEKLERI)):
+                continue
+            adres = adres_coz(anahtar) if anahtar.startswith(ADRESLI_ANAHTAR_ONEKI) else None
+            anahtarli[anahtar] = (adres, c_namer_kaydi(yeni, koken_genel.get(anahtar)))
+    for kararlar in karar_bolumleri:
+        for anahtar, karar in (kararlar.items() if isinstance(kararlar, Mapping) else ()):
+            if not isinstance(anahtar, str) or not isinstance(karar, Mapping):
+                continue
+            kayit = karar_kaydi(anahtar, karar)
+            if kayit is None:
+                continue
+            adres = adres_coz(karar.get(KARAR_ADRES))
+            if adres is None and anahtar.startswith(ADRESLI_ANAHTAR_ONEKI):
+                adres = adres_coz(anahtar)
+            anahtarli[anahtar] = (adres, kayit)
+    sonuc: dict[int, AdKaydi] = {}
+    for anahtar in sorted(anahtarli):
+        adres, kayit = anahtarli[anahtar]
+        if adres is not None:
+            sonuc[adres] = kayit
+    return sonuc
