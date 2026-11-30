@@ -355,3 +355,33 @@ class TestAdimSayaclari:
         })
         d = _dizin(proje)
         assert sonuc.named_files == d["sayim"]["adi_addan_gelen_dosya"] == 1
+
+
+# ---------------------------------------------------------------------------
+# 6. Ölçüm betiği (scripts/measurement/dizin_olc.py)
+# ---------------------------------------------------------------------------
+
+class TestOlcumBetigi:
+    def test_indeks_denetle_dogru_dizinde_fark_yok(self, tmp_path):
+        import dizin_olc
+        sonuc, proje = _kur(tmp_path, {
+            "FUN_00101000": _kaynak("FUN_00101000", "00101000"),
+            "kucuk": "// Function: kucuk\n// Address:  00109000\nvoid kucuk(void) {}\n",
+        })
+        r = dizin_olc.indeks_denetle(proje, sonuc.functions_total)
+        assert r["h2_sayi_esit"] is True
+        assert (r["diskte_yok"], r["baslik_tutmuyor"], r["h4_yolu_farkli_adres"]) == (0, 0, 0)
+        assert r["h4_sayim_farki"] == {} and r["adres_sirali"] is True
+
+    def test_indeks_denetle_bozuk_dizini_yakalar(self, tmp_path):
+        import dizin_olc
+        sonuc, proje = _kur(tmp_path, {
+            "FUN_00101000": _kaynak("FUN_00101000", "00101000"),
+            "FUN_00102000": _kaynak("FUN_00102000", "00102000"),
+        })
+        d = _dizin(proje)
+        d["fonksiyonlar"][0]["dosya"] = d["fonksiyonlar"][1]["dosya"]   # yanlış dosya
+        (proje / FUNCTION_INDEX_NAME).write_text(json.dumps(d), encoding="utf-8")
+        r = dizin_olc.indeks_denetle(proje, sonuc.functions_total)
+        assert r["baslik_tutmuyor"] == 1 and r["h4_yolu_farkli_adres"] == 1
+        assert r["indeks_bayt"] > 0 and r["sema"] == ca.SEMA
