@@ -135,8 +135,8 @@ Benzetim ürün kipinde de tuttu: E 253 / 5 / 25, H 244 / 14 / 25. E'nin genişl
 | (b) kendi tree çağrı noktası (260) / tanım (111) doğru | 233 / 86 | 244 / 86 | 253 / 89 | ölçülmedi |
 | (c) işlev adı değişen / yerel ad kaydı değişen işlev | — | 4 / 944 | 3 / 952 | 3 / 1 010 |
 | (c) ham decompile gövdesi değişen (10 316) | — | 4 592 | 4 169 | 4 664 |
-| (d) geçiş süresi / Ghidra adımları (oran; yük altında) | — | 65,0 / 303,8 (1,21) | 63,2 / 297,2 (1,21) | ikili başına 1,15–1,46 |
-| (d) JVM kullanılan bellek, geçiş sonlarında en çok | — | 491 MB | 672 MB | ölçüldü (`sayim_ET.json`) |
+| (d) geçiş süresi / Ghidra adımları (oran; yük altında) | — | 65,0 / 303,8 (1,21) | 63,2 / 297,2 (1,21) | 63,9 / 288,1 (1,22; ikili başına 1,15–1,46) |
+| (d) JVM kullanılan bellek, geçiş sonlarında en çok | — | 491 MB | 672 MB | 510 MB |
 | (e) işlenen / genişletilen / tutarsız / `void` engeli | — | 7 095 / 0 / 0 / 547 | 6 668 / 203 / 221 / 511 | E ile aynı karar |
 | (e) işleme hatası / zaman aşımı (işlenmedi) | — | 1 / 0 | 4 / 0 | — |
 
