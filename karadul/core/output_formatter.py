@@ -310,7 +310,8 @@ class OutputFormatter:
         # 6. README.md
         readme_path = output_dir / "README.md"
         try:
-            readme_content = self._build_readme(language, src_files, naming_map, output_dir)
+            readme_content = self._build_readme(
+                language, src_files, naming_map, output_dir, output_tree=output_tree)
             readme_path.write_text(readme_content, encoding="utf-8")
             files_written += 1
         except Exception as exc:
@@ -1279,6 +1280,7 @@ class OutputFormatter:
         src_files: int,
         naming_map: dict[str, Any],
         output_dir: Optional[Path] = None,
+        output_tree: Optional[dict[str, Any]] = None,
     ) -> str:
         """Analiz özeti README.md üret.
 
@@ -1286,6 +1288,8 @@ class OutputFormatter:
         çıktıdan türetilir (eskiden dile göre elle yazılmış sabit bir ağaç basılıyordu:
         ``src/main.c``, ``src/modules/``, ``src/types/``; proje ağacı yazılan çıktıda bunların
         hiçbiri yoktu). Verilmezse yapı bölümü yazılmaz, kaynak sayısı ``src_files``'tır.
+        ``output_tree`` (ÇA-D; :meth:`_read_output_tree`) verilirse yapı bölümünün arkasına
+        "Output Tree Layout" bölümü eklenir; var olan metin değişmez.
         """
         from karadul import __version__
         from datetime import datetime, timezone
@@ -1350,6 +1354,8 @@ class OutputFormatter:
             lines.extend(["## Output Structure", "", "```"])
             lines.extend(self._output_tree_lines(output_dir))
             lines.extend(["```", ""])
+        if output_tree is not None:
+            lines.extend(self._output_tree_readme_lines(output_tree))
 
         lines.extend(self._unverified_candidates_section())
 
@@ -1402,6 +1408,59 @@ class OutputFormatter:
         ])
 
         return "\n".join(lines)
+
+    @staticmethod
+    def _output_tree_readme_lines(output_tree: dict[str, Any]) -> list[str]:
+        """README'nin "Output Tree Layout" bölümü; her sayı dizin dosyasından (ÇA-D).
+
+        Tablo ``output_tree`` bölümünün kendisidir (``sayim``'dan); dil ağacı satırları
+        (yalnız ``ad`` düzeninde, yalnız dizinde olan diller) dizin kayıtlarından sayılır.
+        """
+        from karadul.reconstruction import cikti_agaci as tree_rules
+
+        section = output_tree["section"]
+        index_path = section["dizin_dosyasi"]
+        lines = [
+            "## Output Tree Layout",
+            "",
+            "| Field | Value |",
+            "|-------|-------|",
+            f"| Layout (`duzen`) | `{section['duzen']}` |",
+        ]
+        if "dusus_nedeni" in section:
+            reason = str(section["dusus_nedeni"]).replace("|", "\\|").replace("`", "'")
+            lines.append(f"| Layout fallback (`dusus_nedeni`) | `{reason}` |")
+        lines.append(f"| Function index | `{index_path}` |")
+        for key, value in section["sayim"].items():
+            lines.append(f"| {OUTPUT_TREE_COUNT_LABELS.get(key, key)} (`{key}`) | {value} |")
+        lines.append("")
+        if "dusus_nedeni" in section:
+            lines.extend([
+                "**The requested layout was not applied** (`dusus_nedeni` above): "
+                f"the tree uses layout `{section['duzen']}`.",
+                "",
+            ])
+        lines.extend([
+            f"Find a function by its address: `{index_path}` maps each address (`adres`) "
+            "to its file (`dosya`).",
+            "",
+        ])
+        trees = output_tree.get("language_trees") or {}
+        if trees:
+            descriptions = {
+                tree_rules.DIL_GO: "Go: directory = Go package path, file = function",
+                tree_rules.DIL_OBJC: "Objective-C: directory = class, file = method",
+                tree_rules.DIL_SWIFT: "Swift: directory = module",
+            }
+            src_name = index_path.split("/")[0]
+            lines.extend(["Language trees (directories from the recovered names):", ""])
+            for lang, count in trees.items():
+                lines.append(
+                    f"- `{src_name}/{tree_rules.KAYNAK_KOKU}/{lang}/` — "
+                    f"{descriptions.get(lang, lang)}: {count['dosya']} files in "
+                    f"{count['dizin']} directories")
+            lines.append("")
+        return lines
 
     def _unverified_candidates_section(self) -> list[str]:
         """Yapı adayı dosyaları çıktıya girmez; README varlıklarını, sayılarını ve yerini söyler.
