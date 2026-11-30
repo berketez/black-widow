@@ -42,6 +42,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
+from karadul.reconstruction.gerikurma import imza_tablosu
+
 GECTI = "geçti"
 GECMEDI = "geçmedi"
 HUKUMSUZ = "hükümsüz"
@@ -114,6 +116,9 @@ class Hedef:
     ic: tuple = ()                       # içerikteki başvurular: ((ofset, tür, Hedef), …)
     eksik: bool = False                  # içerik çıkarılamadı / derinlik sınırı
     yazilabilir: bool = False            # veri hedefi yazılabilir bölümde (İ-9)
+    # tanımsız (içe aktarılan) simge ve C adı belgeli dönmezler kümesinde (``imza_tablosu.DONMEYEN_ADLAR``;
+    # ad biçimi nesneden). Yalnız sonlandırıcı kuralı okur (GK-D4); hedef eşlemesi bu alana bakmaz.
+    donmez_ice_aktarim: bool = False
 
 
 @dataclass(frozen=True)
@@ -175,6 +180,7 @@ class Simge:
     islev: bool = False
     boyut: int = 0
     bolum_simgesi: bool = False   # ELF bölüm simgesi (STT_SECTION): nesnenin başı değil, bölümün başı
+    tanimsiz: bool = False        # içe aktarılan: Mach-O N_UNDF (değer 0; ortak simge değil), ELF SHN_UNDEF (GK-D4)
 
 
 # ---------------------------------------------------------------- nesne okuyucu
@@ -273,7 +279,9 @@ class Nesne:
                 bolum = sect - 1 if tanimli else -1
                 ozel = tanimli and not genel and ad[:1] in ("l", "L")
                 islev = tanimli and self.bolumler[bolum].tur == "metin" and not ozel
-                self.simgeler.append(Simge(ad, deger if tanimli else 0, bolum, genel or not tanimli, ozel, islev))
+                tanimsiz = (tip & 0x0E) == 0 and deger == 0   # N_UNDF; değeri olan N_UNDF ortak simgedir
+                self.simgeler.append(Simge(ad, deger if tanimli else 0, bolum, genel or not tanimli, ozel, islev,
+                                           tanimsiz=tanimsiz))
         for dizin, reloff, nreloc in ham:
             b = self.bolumler[dizin]
             bekleyen = 0
@@ -392,7 +400,8 @@ class Nesne:
             if tip == 3 and tanimli:
                 adi = adi or self.bolumler[bolum].ad
             ozel = tanimli and bag == 0 and (tip == 3 or adi.startswith(".L") or adi.startswith("$"))
-            self.simgeler.append(Simge(adi, adres, bolum, bag != 0, ozel, tanimli and tip == 2, boyut, tip == 3))
+            self.simgeler.append(Simge(adi, adres, bolum, bag != 0, ozel, tanimli and tip == 2, boyut, tip == 3,
+                                       shndx == 0 and bool(adi)))   # SHN_UNDEF (GK-D4)
 
     def _elf_yuvalar(self, basliklar, b) -> None:
         """Bağlı ELF: GOT yuvası → içe aktarılan ad (JUMP_SLOT, GLOB_DAT)."""
@@ -537,7 +546,8 @@ class Nesne:
             return Hedef(BILINMIYOR, eksik=True)
         s = self.simgeler[simge_no]
         if s.bolum < 0 or s.genel:
-            return Hedef(ADLI_GENEL, s.ad, ek)
+            return Hedef(ADLI_GENEL, s.ad, ek,
+                         donmez_ice_aktarim=s.tanimsiz and belgeli_donmez_ad(s.ad, self.bicim))
         b = self.bolumler[s.bolum]
         if b.tur == "metin":
             if s.ozel:
@@ -898,10 +908,80 @@ def sonlandirici_mi(w: int) -> bool:
             or (w & 0xFFFF0000) == 0x00000000)           # udf #imm16
 
 
-def sonlandiriciyla_biter(g: IslevGoruntusu) -> bool:
-    """İşlevin son sözcüğü sonlandırıcı mı (İ-5)."""
+_NESNE_IMZA_BICIMI = {"macho": imza_tablosu.BICIM_MACHO, "elf": imza_tablosu.BICIM_ELF}
+
+
+def belgeli_donmez_ad(ham_ad: str, bicim: str) -> bool:
+    """Ham simge adı, nesnenin biçimine göre ``imza_tablosu.DONMEYEN_ADLAR``'daki bir C adına mı karşılık
+    geliyor (GK-D4). Ad eşlemesi tablonun kendi işleviyle (``c_adi``; Mach-O'da simge = ``_`` + C adı);
+    biçim nesneden (``Nesne.bicim``) gelir, addan tahmin edilmez. Biçim bilinmiyorsa ``False``."""
+    tablo_bicimi = _NESNE_IMZA_BICIMI.get(bicim)
+    if tablo_bicimi is None:
+        return False
+    c = imza_tablosu.c_adi(ham_ad, tablo_bicimi)
+    return c is not None and c in imza_tablosu.DONMEYEN_ADLAR
+
+
+def _son_sozcuk(g: IslevGoruntusu) -> int | None:
     n = len(g.baytlar)
-    return n >= 4 and n % 4 == 0 and sonlandirici_mi(int.from_bytes(g.baytlar[n - 4:], "little"))
+    return int.from_bytes(g.baytlar[n - 4:], "little") if n >= 4 and n % 4 == 0 else None
+
+
+def donmez_cagriyla_biter(g: IslevGoruntusu) -> Basvuru | None:
+    """Görüntünün son sözcüğü belgeli dönmez bir içe aktarıma ``bl`` mi (GK-D4); öyleyse o başvuru.
+
+    Koşullar: son sözcük ``bl``; o sözcüğe dokunan tek başvuru var ve türü ``dal26``; hedefi
+    ``adlı_genel``, eki 0 ve ``donmez_ice_aktarim`` (nesnede tanımsız simge, C adı belgeli dönmez).
+    Kabul edilmez: ``blr``, program içi işleve ``bl`` (tanımlı ya da ``static``), tabloda olmayan
+    içe aktarım, ekli hedef. Bağlı kipte özgün taraf ayrıca denetlenir (``_bagli_sonlandiriciyla_biter``).
+    """
+    w = _son_sozcuk(g)
+    if w is None or (w & 0xFC000000) != 0x94000000:
+        return None
+    n = len(g.baytlar)
+    son = [r for r in g.basvurular if r.ofset < n and r.ofset + r.uzunluk > n - 4]
+    if len(son) != 1:
+        return None
+    r = son[0]
+    if r.ofset != n - 4 or r.tur != DAL26 or r.uzunluk != 4:
+        return None
+    h = r.hedef
+    if h.sinif != ADLI_GENEL or h.ek != 0 or not h.donmez_ice_aktarim:
+        return None
+    return r
+
+
+def sonlandiriciyla_biter(g: IslevGoruntusu) -> bool:
+    """İşlevin son sözcüğü sonlandırıcı mı (İ-5) ya da belgeli dönmez bir içe aktarıma ``bl`` mi (GK-D4)."""
+    w = _son_sozcuk(g)
+    if w is None:
+        return False
+    return sonlandirici_mi(w) or donmez_cagriyla_biter(g) is not None
+
+
+def _bagli_sonlandiriciyla_biter(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: "BagliCozucu") -> bool:
+    """Bağlı kipte iki taraf sonlandırıcıyla bitiyor mu (İ-5, GK-D4).
+
+    Ya iki tarafın son sözcüğü de sonlandırıcıdır ya da aday belgeli dönmez bir içe aktarıma ``bl`` ile
+    biter VE özgündeki aynı son ``bl``'nin gittiği saplama / yuva adayın HAM simge adına bağlıdır (İ-3'ün
+    kuralı). Çıktının ad haritası (``ad_adresi``, ``addan_adres``) burada kanıt değildir: yalnız özgün
+    ikilinin içe aktarım yuvası.
+    """
+    wa, wo = _son_sozcuk(aday), _son_sozcuk(ozgun)
+    if wa is None or wo is None or len(aday.baytlar) != len(ozgun.baytlar):
+        return False
+    if sonlandirici_mi(wa) and sonlandirici_mi(wo):
+        return True
+    r = donmez_cagriyla_biter(aday)
+    if r is None or (wo & 0xFC000000) != 0x94000000:
+        return False
+    imm = wo & 0x03FFFFFF
+    if imm & 0x02000000:
+        imm -= 0x04000000
+    yuva = cozucu.yuva_adi(ozgun.adres + r.ofset + 4 * imm)
+    return yuva is not None and cozucu._yuva_es(yuva, r.hedef.ad)
+
+
 _SOGUK_PARCA = "işlevin ayrılmış parçası karşılaştırılmadı"
 _OKUNMAYAN = "okunmayan başvuru biçimi"
 
@@ -1265,7 +1345,7 @@ def bayt_es_bagli(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCozu
         return Hukum(HUKUMSUZ, _SOGUK_PARCA)
     if aday.okunmayan_basvuru or ozgun.okunmayan_basvuru:
         return Hukum(HUKUMSUZ, _OKUNMAYAN)
-    if not sonlandiriciyla_biter(aday) or not sonlandiriciyla_biter(ozgun):
+    if not _bagli_sonlandiriciyla_biter(aday, ozgun, cozucu):
         return Hukum(HUKUMSUZ, _SONLANDIRICISIZ)
     if disari_dal(aday):
         return Hukum(HUKUMSUZ, _DISARI_DAL)

@@ -1192,3 +1192,274 @@ class TestGKD4Saplama:
         assert c.yuva_adi(0x100002000) == "_abort"
         c = self._cozucu([self.ADRP_X17, 0xF9400630, self.BRAA])
         assert c.yuva_adi(0x100002000) == "_abort"
+
+
+def donmez(ad="_abort", ek=0, sinif=kk.ADLI_GENEL, bolum=""):
+    """Belgeli dönmez içe aktarım hedefi (okuyucunun ``donmez_ice_aktarim`` işaretlediği hâl)."""
+    return kk.Hedef(sinif, ad, ek, bolum, donmez_ice_aktarim=True)
+
+
+BLR_X16 = 0xD63F0200
+
+
+class TestGKD4DonmezHedef:
+    """GK-D4 kalem 1: belgeli dönmez içe aktarıma ``bl`` ile biten işlev sonlandırıcıyla bitmiş sayılır;
+    öbür her durum ``hükümsüz`` kalır (nesne ↔ nesne kipi, sentetik)."""
+
+    def test_ad_eslemesi_tablonun_islevi_ve_nesnenin_bicimi(self):
+        from karadul.reconstruction.gerikurma import imza_tablosu
+        assert len(imza_tablosu.DONMEYEN_ADLAR) == 12
+        for c in imza_tablosu.DONMEYEN_ADLAR:
+            assert kk.belgeli_donmez_ad("_" + c, "macho") and kk.belgeli_donmez_ad(c, "elf")
+        assert kk.belgeli_donmez_ad("___stack_chk_fail", "macho")
+        assert kk.belgeli_donmez_ad("__exit", "macho")            # C _exit
+        assert not kk.belgeli_donmez_ad("abort", "macho")          # Mach-O'da "_" öneksiz simge C adı değil
+        assert not kk.belgeli_donmez_ad("_abort", "elf")           # ELF'te simge = C adı
+        assert not kk.belgeli_donmez_ad("_abort", "")              # biçim bilinmiyor
+        for ad in ("_hata", "_FUN_100001234", "_serverPanic", "_siglongjmp", "_abort2"):
+            assert not kk.belgeli_donmez_ad(ad, "macho"), ad
+
+    def test_kabul(self):
+        g = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, donmez())])
+        assert kk.donmez_cagriyla_biter(g) is not None and kk.sonlandiriciyla_biter(g)
+        assert kk.bayt_es(g, g).hukum == kk.GECTI
+
+    def test_isaretsiz_ice_aktarim_kabul_edilmez(self):
+        # tabloda olmayan / tanımlı simge: okuyucu işaretlemez
+        g = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, genel("_abort"))])
+        h = kk.bayt_es(g, g)
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"
+
+    def test_ekli_hedef_kabul_edilmez(self):
+        g = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, donmez(ek=4))])
+        assert kk.donmez_cagriyla_biter(g) is None
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+    def test_yerel_hedef_kabul_edilmez(self):
+        g = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, donmez(sinif=kk.YEREL, bolum="metin"))])
+        assert kk.donmez_cagriyla_biter(g) is None
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+    def test_blr_kabul_edilmez(self):
+        for basv in ((), (kk.Basvuru(4, kk.DAL26, donmez()),)):
+            g = goruntu([ADD_X9, BLR_X16], basv)
+            assert kk.donmez_cagriyla_biter(g) is None and not kk.sonlandiriciyla_biter(g)
+
+    def test_basvuru_turu_ve_yeri(self):
+        # son sözcükte başvuru yok / türü dal26 değil / iki başvuru / bl son sözcük değil
+        assert kk.donmez_cagriyla_biter(goruntu([ADD_X9, BL])) is None
+        assert kk.donmez_cagriyla_biter(goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.SAYFA_ICI12, donmez())])) is None
+        iki = [kk.Basvuru(4, kk.DAL26, donmez()), kk.Basvuru(4, kk.MUTLAK, donmez())]
+        assert kk.donmez_cagriyla_biter(goruntu([ADD_X9, BL], iki)) is None
+        g = goruntu([BL, NOP], [kk.Basvuru(0, kk.DAL26, donmez())])
+        assert kk.donmez_cagriyla_biter(g) is None
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+    def test_geçmedi_kural_oncesinde_verilir(self):
+        # çağrıdan önceki kod farklı: dönmez kuralı geçmediyi örtmez
+        a = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, donmez())])
+        b = goruntu([ADD_X10, BL], [kk.Basvuru(4, kk.DAL26, donmez())])
+        assert kk.bayt_es(a, b).hukum == kk.GECMEDI
+        c = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, donmez("_exit"))])
+        assert kk.bayt_es(a, c).hukum == kk.GECMEDI
+
+    def test_parca_donmez_cagriyla_biterse_parca_gecer(self):
+        parca = goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, donmez())], ad="_f.cold.1")
+        hedef = kk.Hedef(kk.YEREL, "_f.cold.1", 0, "metin")
+        ana = goruntu([B, RET], [kk.Basvuru(0, kk.DAL26, hedef)])
+        f = kk.IslevGoruntusu(ana.ad, ana.baytlar, ana.basvurular, ana.komutlar, 0, ((0, parca),))
+        assert kk.bayt_es(f, f).hukum == kk.GECTI
+
+
+class TestGKD4Bagli:
+    """GK-D4 kalem 1, bağlı kip: özgündeki son ``bl``'nin saplaması adayın ham simgesine bağlı olmalı;
+    çıktının ad haritası kanıt değildir."""
+
+    TABAN = TestBagli.TABAN
+
+    def _ikili(self, son, yuvalar):
+        # işlev [TABAN, TABAN + 8): add x9; son. TABAN + 8: program içi işlev (ret). 0x100002000: saplama
+        metin = b"".join(struct.pack("<I", w) for w in (ADD_X9, son, RET))
+        saplama = b"".join(struct.pack("<I", w) for w in (0xD0000030, 0xF9400610, 0xD61F0200))
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", self.TABAN, len(metin), "metin", False, metin),
+                              kk.Bolum("__TEXT,__stubs", 0x100002000, len(saplama), "saplama", False, saplama),
+                              kk.Bolum("__DATA_CONST,__got", 0x100008000, 0x10, "isaretci", False, bytes(0x10))],
+                             yuvalar)
+        return ikili, ikili.bagli_goruntu(self.TABAN, 8)
+
+    SAPLAMAYA = 0x940003FF                                  # bl 0x100002000 (TABAN + 4'ten)
+    ICERIYE = 0x94000001                                    # bl TABAN + 8
+
+    def _aday(self, hedef=None):
+        return goruntu([ADD_X9, BL], [kk.Basvuru(4, kk.DAL26, hedef or donmez())])
+
+    def test_kabul(self):
+        ikili, ozgun = self._ikili(self.SAPLAMAYA, {0x100008008: "_abort"})
+        assert kk.bayt_es_bagli(self._aday(), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECTI
+
+    def test_isaretsiz_aday_kabul_edilmez(self):
+        ikili, ozgun = self._ikili(self.SAPLAMAYA, {0x100008008: "_abort"})
+        h = kk.bayt_es_bagli(self._aday(genel("_abort")), ozgun, kk.BagliCozucu(ikili))
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"
+
+    def test_ad_haritasindan_gelen_ad_kanit_degil(self):
+        # çıktı program içi işleve (TABAN + 8) "abort" adını vermiş: hedef eşlemesi adresle eş der,
+        # ama özgünde o bl bir içe aktarım yuvasına gitmiyor → hükümsüz
+        ikili, ozgun = self._ikili(self.ICERIYE, {0x100008008: "_abort"})
+        cozucu = kk.BagliCozucu(ikili, {"abort": self.TABAN + 8}, simge_oneki="_")
+        assert cozucu.esle(donmez(), self.TABAN + 8) == kk.ES
+        h = kk.bayt_es_bagli(self._aday(), ozgun, cozucu)
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"
+
+    def test_ad_haritasi_saplamayi_gosterse_de_yuva_adi_denetlenir(self):
+        # ad haritası "abort"u saplamanın adresine eşlemiş (hedef eşlemesi adresle eş der); saplama ise _exit'e bağlı
+        ikili, ozgun = self._ikili(self.SAPLAMAYA, {0x100008008: "_exit"})
+        cozucu = kk.BagliCozucu(ikili, {"abort": 0x100002000}, simge_oneki="_")
+        assert cozucu.esle(donmez(), 0x100002000) == kk.ES
+        h = kk.bayt_es_bagli(self._aday(), ozgun, cozucu)
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"
+
+    def test_yuva_baska_ada_bagliysa_gecmez(self):
+        ikili, ozgun = self._ikili(self.SAPLAMAYA, {0x100008008: "_exit"})
+        assert kk.bayt_es_bagli(self._aday(), ozgun, kk.BagliCozucu(ikili)).hukum == kk.GECMEDI
+
+    def test_yuva_ham_adla_aynı_olmali(self):
+        # özgün C "exit"i (simge _exit) çağırıyor; aday C "_exit"i (simge __exit): ikisi de dönmez ama ayrı işlev
+        ikili, ozgun = self._ikili(self.SAPLAMAYA, {0x100008008: "_exit"})
+        cozucu = kk.BagliCozucu(ikili, simge_oneki="_")
+        assert kk.bayt_es_bagli(self._aday(donmez("__exit")), ozgun, cozucu).hukum == kk.GECMEDI
+        assert kk.bayt_es_bagli(self._aday(donmez("_exit")), ozgun, cozucu).hukum == kk.GECTI
+
+    def test_arm64e_saplamasinda_hukumsuz(self):
+        # kalem 4 ile birlikte: adrp + add + ldr saplaması çözülmez; yanlış yuva adıyla kabul yok
+        metin = b"".join(struct.pack("<I", w) for w in (ADD_X9, self.SAPLAMAYA))
+        saplama = b"".join(struct.pack("<I", w) for w in (0xD0000031, 0x91002231, 0xF9400230, 0xD71F0A11))
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", self.TABAN, 8, "metin", False, metin),
+                              kk.Bolum("__TEXT,__auth_stubs", 0x100002000, 16, "saplama", False, saplama),
+                              kk.Bolum("__DATA_CONST,__auth_got", 0x100008000, 0x10, "isaretci", False, bytes(0x10))],
+                             {0x100008000: "_abort", 0x100008008: "_exit"})
+        h = kk.bayt_es_bagli(self._aday(), ikili.bagli_goruntu(self.TABAN, 8), kk.BagliCozucu(ikili))
+        assert h.hukum == kk.HUKUMSUZ and h.neden.startswith("hedef eşlenemedi")
+
+
+DONMEZ_KAYNAK = r"""
+_Noreturn void abort(void);
+_Noreturn void exit(int);
+_Noreturn void hata(int);
+_Noreturn void FUN_100001234(int);
+extern int is(int);
+void ab(int a) { is(a); abort(); }
+void ex(int a) { is(a); exit(a + 3); }
+void ha(int a) { is(a); hata(a + 3); }
+void fu(int a) { is(a); FUN_100001234(a + 3); }
+int ss(int a) { char t[64]; for (int i = 0; i < 64; i++) t[i] = (char)(a + i); return is(t[a & 63]); }
+int so(int a) {
+    if (__builtin_expect(a < 0, 0)) {
+        int t = a * 31 + 7;
+        t = is(t) + is(t + 1) + is(t + 2) + is(t * 3) + is(t - 9);
+        t = is(t) * is(t + 4) - is(t + 11);
+        is(t + 5);
+        abort();
+    }
+    return is(a) + 1;
+}
+"""
+
+
+@pytest.mark.skipif(not CLANG.is_file(), reason="clang yok")
+class TestGKD4Derleyiciyle:
+    """GK-D4 kalem 1, gerçek nesneler (yalnız ``clang -c`` / ``-dynamiclib``; hiçbir çıktı çalıştırılmaz)."""
+
+    @staticmethod
+    def _derle(dizin: Path, ad: str, kaynak: str, uclu="arm64-apple-macos", ek=("-fstack-protector-all",),
+               bagla=False):
+        c = dizin / f"{ad}.c"
+        c.write_text(kaynak)
+        o = dizin / (f"{ad}.dylib" if bagla else f"{ad}.o")
+        komut = [str(CLANG), "-dynamiclib" if bagla else "-c", f"--target={uclu}", "-O2", *ek, "-o", str(o), str(c)]
+        try:
+            subprocess.run(komut, check=True, stdin=subprocess.DEVNULL, capture_output=True, cwd=str(dizin))
+        except subprocess.CalledProcessError as e:
+            pytest.skip(f"derleme / bağlama olmadı: {e.stderr[-200:]!r}")
+        return kk.Nesne.oku(o)
+
+    def test_macho_kabul_ve_ret(self, tmp_path):
+        a = self._derle(tmp_path, "a", DONMEZ_KAYNAK).islevler(coz=False)
+        b = self._derle(tmp_path, "b", DONMEZ_KAYNAK).islevler(coz=False)
+        # dönmez içe aktarımla biten: _abort, _exit, ___stack_chk_fail; parça (_so.cold.1) _abort ile
+        for ad, son in (("_ab", "_abort"), ("_ex", "_exit"), ("_ss", "___stack_chk_fail"),
+                        ("_so", "___stack_chk_fail")):
+            r = kk.donmez_cagriyla_biter(a[ad])
+            assert r is not None and r.hedef.ad == son, ad
+            assert kk.bayt_es(a[ad], b[ad]).hukum == kk.GECTI, ad
+        if a["_so"].parcalar:
+            assert kk.donmez_cagriyla_biter(a["_so"].parcalar[0][1]).hedef.ad == "_abort"
+        # tabloda olmayan içe aktarım (program içi dönmez işlev, FUN_ adı): hükümsüz kalır
+        for ad in ("_ha", "_fu"):
+            h = kk.bayt_es(a[ad], b[ad])
+            assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor", ad
+
+    def test_cagri_oncesi_fark_gecmez(self, tmp_path):
+        a = self._derle(tmp_path, "a", DONMEZ_KAYNAK).islevler(coz=False)
+        c = self._derle(tmp_path, "c", DONMEZ_KAYNAK.replace("{ is(a); abort(); }", "{ is(a + 1); abort(); }")
+                        ).islevler(coz=False)
+        assert kk.bayt_es(a["_ab"], c["_ab"]).hukum == kk.GECMEDI
+
+    @pytest.mark.parametrize("uclu, onek", [("arm64-apple-macos", "_"), ("aarch64-unknown-linux-gnu", "")])
+    def test_ayni_birimde_tanimli_abort_kabul_edilmez(self, tmp_path, uclu, onek):
+        kaynak = ("extern int is(int);\n__attribute__((noreturn, noinline)) void abort(void) { for (;;) is(0); }\n"
+                  "void f(int a) { is(a); abort(); }\n")
+        n = self._derle(tmp_path, "t", kaynak, uclu, ek=("-Wno-everything", "-ffreestanding"))
+        assert next(s for s in n.simgeler if s.ad == onek + "abort").tanimsiz is False
+        g = n.islevler(coz=False)[onek + "f"]
+        assert g.basvurular[-1].hedef.ad == onek + "abort"
+        assert kk.donmez_cagriyla_biter(g) is None
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+    def test_macho_oneksiz_simge_kabul_edilmez(self, tmp_path):
+        kaynak = ('extern int is(int);\n_Noreturn void k(void) __asm__("abort");\n'
+                  "void f(int a) { is(a); k(); }\n")
+        n = self._derle(tmp_path, "k", kaynak, ek=())
+        g = n.islevler(coz=False)["_f"]
+        assert g.basvurular[-1].hedef.ad == "abort"
+        assert kk.donmez_cagriyla_biter(g) is None and kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+    def test_ortak_simge_tanimsiz_sayilmaz(self, tmp_path):
+        n = self._derle(tmp_path, "o", "int ortak;\nint f(void) { return ortak; }\n", ek=("-fcommon",))
+        s = next(s for s in n.simgeler if s.ad == "_ortak")
+        assert s.bolum < 0 and s.tanimsiz is False
+
+    def test_elf(self, tmp_path):
+        ek = ("-ffreestanding", "-fstack-protector-all")
+        a = self._derle(tmp_path, "a", DONMEZ_KAYNAK, "aarch64-unknown-linux-gnu", ek).islevler(coz=False)
+        b = self._derle(tmp_path, "b", DONMEZ_KAYNAK, "aarch64-unknown-linux-gnu", ek).islevler(coz=False)
+        for ad in ("ab", "ex"):
+            assert kk.donmez_cagriyla_biter(a[ad]) is not None, ad
+            assert kk.bayt_es(a[ad], b[ad]).hukum == kk.GECTI, ad
+        assert kk.bayt_es(a["ha"], b["ha"]).hukum == kk.HUKUMSUZ
+        # ELF'te "_abort" simgesi C adı "_abort"tır (tabloda yok)
+        kaynak = "extern int is(int);\n_Noreturn void _abort(void);\nvoid f(int a) { is(a); _abort(); }\n"
+        g = self._derle(tmp_path, "u", kaynak, "aarch64-unknown-linux-gnu", ("-ffreestanding",)).islev("f")
+        assert g.basvurular[-1].hedef.ad == "_abort" and kk.donmez_cagriyla_biter(g) is None
+
+    def test_bagli_kabul_ve_ad_haritasi(self, tmp_path):
+        # özgün dylib: son çağrı abort (saplama) ya da program içi dönmez işlev; aday nesne: abort
+        ortak = "_Noreturn void abort(void);\n_Noreturn void exit(int);\n"
+        ozgun = self._derle(tmp_path, "oz", ortak + "void ab(int a) { if (a) exit(a); abort(); }\n"
+                            "__attribute__((noinline)) _Noreturn void ic(void) { for (;;) exit(1); }\n"
+                            "void ia(void) { ic(); }\n", ek=(), bagla=True)
+        aday = self._derle(tmp_path, "ad", ortak + "void ab(int a) { if (a) exit(a); abort(); }\n"
+                           "void ia(void) { abort(); }\n", ek=())
+        cozucu = kk.BagliCozucu(ozgun, {}, simge_oneki="_")
+        ag = aday.islev("_ab")
+        assert kk.donmez_cagriyla_biter(ag) is not None
+        assert kk.bayt_es_bagli(ag, _bagli_islev(ozgun, ag, "_ab"), cozucu).hukum == kk.GECTI
+        # çıktı ozgun'un ic işlevine "abort" adını vermiş olsun: ad haritası kanıt değil
+        ag = aday.islev("_ia")
+        og = _bagli_islev(ozgun, ag, "_ia")
+        if ag.baytlar[:-4] != og.baytlar[:-4]:
+            pytest.skip("derleyici iki işlevi farklı derledi")
+        ic = next(s.adres for s in ozgun.simgeler if s.ad == "_ic" and s.bolum >= 0)
+        cozucu = kk.BagliCozucu(ozgun, {"abort": ic}, simge_oneki="_")
+        h = kk.bayt_es_bagli(ag, og, cozucu)
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"

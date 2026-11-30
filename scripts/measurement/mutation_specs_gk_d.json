@@ -438,7 +438,7 @@
       "desc": "İ-5: bağlı kipte sonlandırıcı denetlenmez",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestGKD3Sonlandirici::test_bagli_kipte_de",
-      "find": "    if not sonlandiriciyla_biter(aday) or not sonlandiriciyla_biter(ozgun):\n",
+      "find": "    if not _bagli_sonlandiriciyla_biter(aday, ozgun, cozucu):\n",
       "replace": "    if False:\n",
       "expect": "killed"
     },
@@ -602,6 +602,141 @@
       "test": "tests/test_gk_d_k1.py::TestGKD4Saplama::test_sayfa_yazmacina_dokunan_ara_komut",
       "find": "sayfa_yazmaci in (w & 0x1F, (w >> 5) & 0x1F):",
       "replace": "sayfa_yazmaci == (w & 0x1F):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_bl",
+      "desc": "GK-D4 kalem 1: son sözcüğün bl olduğu denetlenmez (blr / başka komut kabul edilir)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_blr_kabul_edilmez",
+      "find": "    if w is None or (w & 0xFC000000) != 0x94000000:\n        return None",
+      "replace": "    if w is None:\n        return None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_tek_basvuru",
+      "desc": "GK-D4 kalem 1: son sözcüğe dokunan başvuru sayısı denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_basvuru_turu_ve_yeri",
+      "find": "    if len(son) != 1:",
+      "replace": "    if not son:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_tur",
+      "desc": "GK-D4 kalem 1: başvurunun türü (dal26) denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_basvuru_turu_ve_yeri",
+      "find": "    if r.ofset != n - 4 or r.tur != DAL26 or r.uzunluk != 4:",
+      "replace": "    if r.ofset != n - 4 or r.uzunluk != 4:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_ek",
+      "desc": "GK-D4 kalem 1: ekli hedef (sym + n) kabul edilir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_ekli_hedef_kabul_edilmez",
+      "find": "    if h.sinif != ADLI_GENEL or h.ek != 0 or not h.donmez_ice_aktarim:",
+      "replace": "    if h.sinif != ADLI_GENEL or not h.donmez_ice_aktarim:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_sinif",
+      "desc": "GK-D4 kalem 1: hedef sınıfı (adlı genel) denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_yerel_hedef_kabul_edilmez",
+      "find": "h.sinif != ADLI_GENEL or h.ek != 0 or not h.donmez_ice_aktarim:",
+      "replace": "h.ek != 0 or not h.donmez_ice_aktarim:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_isaret",
+      "desc": "GK-D4 kalem 1: belgeli dönmez işareti denetlenmez (her içe aktarım / ad kabul)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_isaretsiz_ice_aktarim_kabul_edilmez",
+      "find": "h.ek != 0 or not h.donmez_ice_aktarim:\n        return None\n    return r",
+      "replace": "h.ek != 0:\n        return None\n    return r",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_kural_bagli_degil",
+      "desc": "GK-D4 kalem 1: sonlandırıcı denetimi dönmez kuralını çağırmaz (kural yok)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_kabul",
+      "find": "    return sonlandirici_mi(w) or donmez_cagriyla_biter(g) is not None",
+      "replace": "    return sonlandirici_mi(w)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_tanimsiz_macho",
+      "desc": "GK-D4 kalem 1: Mach-O'da tanımlı simge de tanımsız sayılır (aynı birimdeki abort)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Derleyiciyle::test_ayni_birimde_tanimli_abort_kabul_edilmez",
+      "find": "                tanimsiz = (tip & 0x0E) == 0 and deger == 0",
+      "replace": "                tanimsiz = True",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_ortak",
+      "desc": "GK-D4 kalem 1: Mach-O ortak simge (değerli N_UNDF) tanımsız sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Derleyiciyle::test_ortak_simge_tanimsiz_sayilmaz",
+      "find": "(tip & 0x0E) == 0 and deger == 0   # N_UNDF",
+      "replace": "(tip & 0x0E) == 0  # N_UNDF",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_tanimsiz_elf",
+      "desc": "GK-D4 kalem 1: ELF'te tanımlı simge de tanımsız sayılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Derleyiciyle::test_ayni_birimde_tanimli_abort_kabul_edilmez",
+      "find": "                                       shndx == 0 and bool(adi)))",
+      "replace": "                                       bool(adi)))",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_c_adi",
+      "desc": "GK-D4 kalem 1: ad eşlemesi tablonun işlevi yerine baştaki alt çizgileri atar",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_ad_eslemesi_tablonun_islevi_ve_nesnenin_bicimi",
+      "find": "    c = imza_tablosu.c_adi(ham_ad, tablo_bicimi)",
+      "replace": "    c = ham_ad.lstrip(\"_\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_bicim",
+      "desc": "GK-D4 kalem 1: biçim nesneden okunmaz (hep Mach-O sayılır)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4DonmezHedef::test_ad_eslemesi_tablonun_islevi_ve_nesnenin_bicimi",
+      "find": "    tablo_bicimi = _NESNE_IMZA_BICIMI.get(bicim)",
+      "replace": "    tablo_bicimi = imza_tablosu.BICIM_MACHO",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_bagli_yuva",
+      "desc": "GK-D4 kalem 1: bağlı kipte özgünün yuvası denetlenmez (ad haritası kanıt sayılır)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Bagli::test_ad_haritasindan_gelen_ad_kanit_degil",
+      "find": "    return yuva is not None and cozucu._yuva_es(yuva, r.hedef.ad)",
+      "replace": "    return True",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_bagli_ham_ad",
+      "desc": "GK-D4 kalem 1: bağlı kipte yuvanın adı adayın ham adıyla karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Bagli::test_ad_haritasi_saplamayi_gosterse_de_yuva_adi_denetlenir",
+      "find": "    return yuva is not None and cozucu._yuva_es(yuva, r.hedef.ad)",
+      "replace": "    return yuva is not None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd4_bagli_adres",
+      "desc": "GK-D4 kalem 1: bağlı kipte özgünün dal hedefi yanlış hesaplanır (komutun yeri eklenmez)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD4Bagli::test_kabul",
+      "find": "    yuva = cozucu.yuva_adi(ozgun.adres + r.ofset + 4 * imm)",
+      "replace": "    yuva = cozucu.yuva_adi(ozgun.adres + 4 * imm)",
       "expect": "killed"
     }
   ]
