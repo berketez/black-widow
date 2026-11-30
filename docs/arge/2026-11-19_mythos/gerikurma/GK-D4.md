@@ -13,7 +13,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKD4.md`. Taban main `2f06699b`
 | 5. Dondurulmuş kümeler | bitti (11:58 – 12:05; aşağıda "Ölçüm yolu"ndaki sapma) |
 | 6. A kümesi | bitti (12:05 – 12:09) |
 | 7. Mutasyon | bitti (82 / 82 öldü, 12:13; ilk koşuda 81 / 82, düzeltme `3158f9fc`) |
-| 8. Tam takım | sürüyor (12:14'te başladı) |
+| 8. Tam takım | bitti (11 935 / 28 / 0; 12:13 – 12:24) |
 
 ## Kalemler
 
@@ -117,7 +117,7 @@ Dondurulmuş kümelerde 0 hücre (nesne ↔ nesne kipi saplama çözmüyor); A k
 ## H7 — test
 
 - `tests/test_gk_d_k1.py`: **149 → 179 test** (+30: kalem 4 için 6, kalem 1 için 24; `test_saplama_taramasi`'na bir satır eklendi), hepsi yeşil. Derleyicili testler yalnız `clang -c` ve `-dynamiclib` bağlama yapar; hiçbir çıktı çalıştırılmaz.
-- Tam takım: sürüyor (beklenen 11 905 + 30 = 11 935 geçti / 28 atlandı / 0 kaldı; `DURUM.md`'nin son ara kaydı: birleşik main `42a6124a` 11 905 / 28 / 0; tabanım `2f06699b` ile `42a6124a` arasında kod / test farkı yok, GK-E1 tabanımda değil).
+- **Tam takım (bir kez, sonda; 12:13:38 – 12:24:39): 11 935 geçti / 28 atlandı / 0 kaldı** (152 seçim dışı; 658,9 sn; `uptime` 12:13 yük 12,13 / 8,40 / 7,62, 12:24 yük 5,33 / 7,71 / 7,91; yük altında) = 11 905 + 30. Beklenen sayıyla aynı: `DURUM.md`'nin son ara kaydı birleşik main `42a6124a` için 11 905 / 28 / 0 veriyor; tabanım `2f06699b` ile `42a6124a` arasında kod / test farkı yok, GK-E1 tabanımda değil. Komut: `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider` (HEAD `3158f9fc`, karşılaştırıcı `451a94bd…`). Çıktı `GKD4/tam_takim.log`. Geçici bağlar (`vendor`, `scripts/node_modules`, `sigs`, `sigs_macos_system.json`, `signatures.lmdb`, üç `signatures_homebrew*.json`) koşudan önce ana ağaca sembolik bağ olarak kuruldu, commit'lenmedi, koşudan sonra kaldırıldı; `git status` temiz.
 
 ## Beklentiyle karşılaştırma (`GK-D4_on_kayit.md`)
 
@@ -132,7 +132,7 @@ Dondurulmuş kümelerde 0 hücre (nesne ↔ nesne kipi saplama çözmüyor); A k
 | H5a: kuralın belirlediği hücre 0–30 | 0 | tuttu |
 | H5b: ≥ 30 hedefli, kabul 0 | 68 / 77 / 119, kabul 0 | tuttu |
 | H6: kalem 1 ≥ 6, kalem 4 ≥ 1 mutant; hepsi ölür; eski 65 ölür | 15 + 2; 82 / 82 (ilk koşuda eski `gkd3_i8_br` hayatta kaldı, test düzeltildi) | tuttu (ilk koşuda tutmadı) |
-| H7 | sürüyor | — |
+| H7: K1 testleri yeşil; tam takım 11 905 + yeni / 28 / 0 | 179 yeşil; 11 935 / 28 / 0 | tuttu |
 | Y: kalem 4 değişim 0; kalem 1 yalnız sonlandırıcı hücreleri; `geçmedi` → `geçti` 0 | aynı | tuttu |
 | S: saplama düzeltmesinin A kümesinde etkisi 0 | 0 | tuttu |
 
@@ -146,4 +146,16 @@ Dondurulmuş kümelerde 0 hücre (nesne ↔ nesne kipi saplama çözmüyor); A k
 
 - Değişen depo dosyaları (hepsi izin listesinde): `karadul/reconstruction/gerikurma/karsilastir_komut.py` (sonlandırıcı kuralı çevresi, `yuva_adi` saplama taraması; zorunlu veri için iki alan ve iki okuyucu satırı — yukarıda), `tests/test_gk_d_k1.py`, `scripts/measurement/mutation_specs_gk_d.json`; yeni `GK-D4.md`, `GK-D4_on_kayit.md`. `imza_tablosu.py` yalnız içe aktarıldı; `k1_olc.py` değişmedi.
 - `karsilastir_komut.py` sha256: önce `8b7c656d0cd9cf84af8877b10c36bffde05fef3101abb997a4879d49e7603ccc`, **sonra `451a94bdf3b5ab5772ea11742ba5375ab93ae541fbb0662ad648451eca39e2a5`**.
-- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKD4/` (betikler `kos_kucuk.sh`, `kos_son.sh`, `kos_aday.sh`, `gecis_olc.py`, `ozet.py`, `kalan.py`, `izle.py`, `mutant_ekle.py`, `m_k1.json`, `m_k4.json`; ölçümler `olcum_{sinama,gelistirme,ek}.json`, `kucuk_son.json`, `gecis_{kucuk,sinama,gelistirme,ek,aday}.json`, `ozet.json`; günlükler; karşılaştırıcının üç sürümü `surumler/`; `deneme/` kalem 1 yazılırken derlenen küçük örnekler). A kümesi çıktısı `GKD/gkd4_aday/` (62 MB). `GKD/` altındaki var olan hiçbir dosya değişmedi.
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKD4/` (betikler `kos_kucuk.sh`, `kos_son.sh`, `kos_aday.sh`, `gecis_olc.py`, `ozet.py`, `kalan.py`, `izle.py`, `mutant_ekle.py`, `m_k1.json`, `m_k4.json`; ölçümler `olcum_{sinama,gelistirme,ek}.json`, `kucuk_son.json`, `gecis_{kucuk,sinama,gelistirme,ek,aday}.json`, `ozet.json`; günlükler; karşılaştırıcının üç sürümü `surumler/`; `deneme/` kalem 1 yazılırken derlenen küçük örnekler). Boyut 788 KB. A kümesi çıktısı `GKD/gkd4_aday/` (62 MB; küçük sınamanın `debian/cat`'i de aynı köke yazıldı, tam koşu üstüne yazdı). `GKD/` altındaki var olan hiçbir dosya değişmedi.
+
+## Kapanış (12:25)
+
+**İlk satır (gerçek sayı):** N1 / N2 kabulü sınama **0 / 740** ve **0 / 218**, geliştirme **0 / 707** ve **0 / 142**, ek **0 / 1 098** ve **0 / 283**; P(c)'de geri kazanılan hücre sınama **136**, geliştirme **98**, ek **187**; A kümesi mac/tmux **253**, Debian **184** (değişmedi).
+
+- H1 tuttu; H2 tuttu (kalanların nedeni kısmen); H3 tuttu; H4 tuttu; H5a sayımı beklenenden çok (tutmadı), kuralın belirlediği N1 hücresi 0 (gücü küçük; yukarıda dürüst okuma), H5b tuttu (145 ayrı hedefli mutant, kabul 0); H6 tuttu (82 / 82; ilk koşuda `gkd3_i8_br` hayatta kaldı, test düzeltildi); H7 tuttu (179 K1 testi; tam takım 11 935 / 28 / 0); Y ve S tuttu.
+- Doğrulanmayan / kalan: kalan bedelin çoğu "işlevin kendi soğuk parçasına `bl`"si (öneri 1; yeni kabul kuralı, yapılmadı). Kalem 4 yalnız yapay saplamayla sınandı; gerçek arm64e ikilisiyle **ölçülmedi** (A kümesinde arm64e yok). Kuralın kabul yolu N1 mutantlarıyla sınanmıyor (kuralın belirlediği hücre 0); doğruluğu "belgeli dönmez işlev dönmez" varsayımına ve hedef kimliği denetimlerine (testler + mutantlar) dayanır.
+- Sapmalar: (1) dosyanın izin verilen bölgesinin dışında iki alan ve iki okuyucu satırı (zorunlu veri; yukarıda); (2) ilk arka plan ölçüm koşusu yavaş dosya açmada durduruldu, resmî sayılar ön planda alındı; (3) küçük sınamanın `debian/cat` çıktısı izinli `GKD/gkd4_aday/` köküne yazıldı (ayrı dizin açılmadı).
+
+Commit'ler (bu dal, `2f06699b`'den sonra; sırayla): `369b90b4` ön kayıt · `a108a9b7` kalem 4 · `1d4a7920` kalem 1 · `256f732e` belge · `3158f9fc` test (İ-8 br) · `498baf46` belge (ölçüm sonuçları) · bu kapanış commit'i.
+
+## PAKET BİTTİ
