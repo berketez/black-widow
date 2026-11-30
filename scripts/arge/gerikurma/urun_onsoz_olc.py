@@ -299,8 +299,10 @@ def bicim(g: Girdi) -> str | None:
 def bilinen_tipler(kol: str, g: Girdi) -> frozenset[str]:
     if kol == "K1":
         return OO.onsoz_kipi_tipleri()
-    if kol in ("K2", "K3"):
+    if kol == "K2":
         return T.tip_kumesi((g.proje / "include" / "types.h").read_text(encoding="utf-8", errors="replace"))
+    if kol in TABLOLU_KOLLAR:   # K3: K2'nin tip kümesi (GK-KT)
+        return bilinen_tipler("K2", g)
     raise ValueError(kol)
 
 
