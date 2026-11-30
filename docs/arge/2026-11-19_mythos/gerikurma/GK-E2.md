@@ -87,3 +87,55 @@ Aday derlemesi (12:03; `GKE2/derle_k2.json`): örneklemin 200 birimi K2 profiliy
 
 - **Sonuç:** 32 `fark_var`'ın 7'si adayın gerçekten farklı davrandığı satır (2 decompile, 5 ürün / önsöz); 25'i davranışça aynı olup modelin ayırdığı satır (10 yükleme sırası + tuzak sınıfı, 15 dönmez çağrı). Motor ya da çözücü hatası bulunmadı; ölçüm yenilenmedi.
 - **"Dönmez çağrı" neden bu pakette düzeltilmedi:** düzeltme ya belgeli dönmez hedef tablosudur ya da "özgünün `bl X`'i gövdenin son komutuysa adayın `b X`'i eş" kuralıdır; ikisi de yeni KABUL kuralıdır (A-48: ayrı ön kayıt + N1). Ön kayıttaki dar kural bilerek bunu kapsamıyor.
+
+## Sıra 7 — testler ve mutasyon (12:16 – 12:21)
+
+- `tests/test_gk_e2_urun_yolu.py`: **24 test**. Ghidra'sız 17 (A-46 durağan: yeni dosyalarda süreç başlatan / `dlopen` / `ctypes` / jit / qemu / unicorn / hata ayıklayıcı yok; zincirli düzeltme 4 saf test: yeniden konumlama + bağlama, PTR_64 üst bayt, desteklenmeyen biçim, okunamayan yuva; ELF `.rela` türleri; tmux ve cat gerçek görüntüsü 4; ürün çözücüsü 3: program adı, İ-3 ham ad + GOT yuvası, tek yer / kopya; aday tabanının menzili; kuyruk kuralının bütün dalları; koşul kodu ve kapsam özeti 2), öykünücülü 7 (`KARADUL_OYKUN_TESTI=1`): yazılabilir görüntü verisi devir 0'da ilk değer / çağrıdan sonra tembel, salt okunur görüntüye yazma tuzak, dizgi tek yer ↔ kopya hükümsüz, çözülemeyen yuvadan okuma hükümsüz, K1 bayt eşit iki işlev (mac + Debian) `fark_var` vermez ve iki koşu birebir, kuyruk kuralı motorda, kapsam kaydı motorda. Gerçek ikili isteyen 6 test ölçüm kökü yoksa atlanır.
+- GK-E1'in test dosyalarına test eklenmedi (yeni testler ayrı dosyada). Öykünücüyle son koşu, son kodla (12:21): E1 + E2 **80 / 80**.
+- `scripts/measurement/mutation_specs_gk_e2.json`: **19 mutant, 19 / 19 öldü** (`KARADUL_OYKUN_TESTI=1`; öykünücülü 4 mutant dahil); `GKE2/mutasyon_e2.log`.
+- GK-E1'in 17 mutantı yeniden: **17 / 17 öldü** (`GKE2/mutasyon_e1.log`). Bayatlayan bir tanım düzeltildi (`gke1_tuzak_salt_okunur`: `find` / `replace` metni, anlamı aynı: kod bölgesine yazma tuzak olmaz). `oykun.py` / `yerlestir.py`'ye bakan başka tanım dosyası yok.
+- `git diff` temiz (mutasyon sonrası).
+
+## GK-E3 için notlar (ölçümden; öneri, karar değil)
+
+1. **Dönmez çağrı en büyük yanlış ret sınıfı** (Ölçüm 2'de 32 `fark_var`'ın 15'i). Özgünün derleyicisi çağrılanı dönmez saymış (son komut `bl X` ya da `bl X` sonrası başka blok); çıktının bildirimi `noreturn` taşımıyor. İki yol: belgeli dönmez hedef tablosu (`abort`, `exit`, `__assert_fail`, `___assert_rtn`, `__stack_chk_fail`, `err*`, …; içe aktarılan adlar için GK-KT'nin tablosuyla birlikte) ya da "özgün `bl X` gövdenin son komutu ↔ aday `b X`" eşliği. İkisi de kabul kuralıdır: ön kayıt + N1 (A-48).
+2. **Tuzak sınıfı ayrımı (10 / 32):** iki taraf da tuzağa düşüyor ama ilk geçersiz erişim farklı işaretçiden (C'de belirsiz değerlendirme sırası) → boş sayfa ↔ eşlenmemiş. Tuzağı tek sınıf saymak bu satırları kapatır; boş işaretçi tuzağının G-5 gerekçesi (S4) korunarak yazılmalı. Kabul yönlü: ön kayıt + N1.
+3. **Ürüne ve GK-C'ye giden iki bulgu (yanlış davranan aday, gerçek):** (a) `code` tipi `types.h`'de (ve GK-0 önsözünde) işlev İŞARETÇİSİ olarak tanımlı (`typedef void (*code)(void)`); Ghidra'nın `(**(code **)X)()` yazımı işlev tipi varsayar → aday bir kat fazla çözüyor (4 `fark_var`; sqlite3'ün üç örneği de yöntem tablosundan dolaylı kuyruk çağrısı). Düzeltme önerisi `typedef void code(void);` (GK-B'nin sahası). (b) GK-C önsözü veri adını dizi bildiriyor (`extern undefined1 DAT_…[]`); çıktı skaler kullanırsa adres karşılaştırılıyor (1). Ayrıca çıktıdaki "OPAQUE_PRED: always-false — DEAD CODE" yorumu bu örnekte yanlış.
+4. **Gerçek decompile hatası olarak görülen tek sınıf `void` imza** (dönüş değeri kayıp; 2). Bu sınıf G-3'te (çağıranların çağrıdan sonra x0'ı okuyup okumadığı) özgün ikiliden çıkarılabilir: imza düzeltmesi decompile tarafında, K2 yalnız gösterir.
+5. **Kapsam:** Ölçüm 2'de 25 `fark_yok` çiftinde komut kapsamı < 0,5; koşullu içeren `fark_yok`'larda iki yönlü pay ortanca 0,4–0,6. G-8 kapısı yokken `fark_yok` zayıf kanıt; özgün görüntünün yazılabilir verisi devir 0'da sabit ilk değer verdiği için genel durum girdiyle çeşitlenmiyor (üreteç için G-6'nın kapsamı).
+6. **`fark_var_arayuz` 40 / 200** (kanal d 23: çoğu `x1`; kanal b 17): G-3'ün hedefi.
+7. **Çözücü:** mac'te içe aktarılan işlevler çıktının `import_thunks` başlıkları üstünden ad haritasından saplamaya çözülüyor; İ-3'ün ham eşitlik kolu yalnız Debian'da (70 başvuru) ve mac'te bir `hükümsüz`de çalıştı. "Özgünde birden çok yerde" içerik (boş dizgi gibi) kopya → `hükümsüz` (Ölçüm 1'de 3, Ölçüm 2'de 3): kanonikleştirme sonraki dilim.
+8. **Süre engel değil:** ürün yolunda çift başına ortanca 0,17–0,22 sn (yük altında; görüntü bir kez okunur, sayfalar ilk erişimde yazılır).
+
+## Yapılmayanlar (gönderimin sonraki dilime bıraktıkları)
+
+- G-1 / G-2 (çerçeve nesnesinin içeriği), G-3 (arayüzün özgün ikiliden çıkarılması), kapsam KAPISI (G-8; yalnız kayıt var), tanıklı zemin, eşik.
+- Dönmez çağrı ve tuzak sınıfı kuralları (yeni kabul kuralı; ön kayıt + N1 ister).
+- Özgün tarafta gövde dışına sürme yolunun ayrı öykünücülü testi yok (Ölçüm 2'de tmux `FUN_0018d270`'te çalıştığı görüldü: adayın başvurmadığı hedefe dal görüntüde sürdü ve `getenv` çağrısı olay oldu).
+- arm64e zincirli biçimler ve eski `LC_DYLD_INFO` çözülmüyor (ölçülen ikililerde yok; payı 0).
+
+## Sıra 8 — tam takım (sonda)
+
+- **Birinci koşu (12:21:31 – 12:32:06; 633 sn; yük 7,8 / 8,4 / 8,1): 11 958 geçti / 53 atlandı / 2 kaldı.** Kalan iki test bu paketin dosyalarına bakmıyor: `test_p02_anti_debug_mimari.py::test_gercek_pozitif_evrensel_macos` ve `test_p20b_webpack_harita.py::test_real_fiddle_main_matches_independent_count`. İkisi de dış ölçüm köküne bağlı (`~/karadul_olcum/runs/onarim-2026-11-18/P02/pozitif`, P20 Fiddle örneği); kök koşu sırasında silindi (toplama anında vardı, test anında içerik yoktu; koşudan sonra `runs/onarim-2026-11-18` yok). Tek başına yeniden koşulunca ikisi de "ölçüm kökü yok" gerekçesiyle atlanıyor.
+- **İkinci koşu (12:32:55 – 12:44:12; 675 sn; yük 2,9 / 3,8 / 5,7, bitişte 5,1 / 5,9 / 6,1; yük altında): 11 958 geçti / 55 atlandı / 0 kaldı** (152 seçim dışı). Komut `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider -rs`; çıktı `GKE2/tam_takim2.log` (birinci `tam_takim.log`).
+- Beklenen (brif): 11 948 + 17 = 11 965 geçti; 41 + 7 (öykünücülü E2 testleri) = 48 atlandı. Toplam aynı (12 013); **7 test geçmek yerine atlandı**. Dış kök yokluğu gerekçeli atlananlar 8: P02 pozitif seti 2 (`test_p02_anti_debug_mimari`, `test_p02_packer_giris`), hazır Ghidra çıktısı `urun-yeni2-f30ac9a` 2 (`test_p02b_cagri_yeri`), GK0 `urun_s8` / `onsoz` kökü 2 (`test_gk_derlenebilirlik`), P20 Fiddle örneği 1, "HEAD koşusu yok" 1 (`test_saglamlik_denetle`); 7 fark bunların içinde (hangisinin tabanda da atlandığı doğrulanmadı; ayrıntı `tam_takim2.log` `SKIPPED` satırları). Bu paketin değiştirdiği hiçbir dosyaya bağlı değiller; taban sayısının ölçüldüğü andan beri kökler silinmiş görünüyor (DOĞRULANMADI: tabanın atlananlar listesi elimde yok).
+- Geçici bağlar (`vendor`, `scripts/node_modules`, `sigs`, `sigs_macos_system.json`, `signatures.lmdb`, üç `signatures_homebrew*.json`) koşudan önce kuruldu, commit'lenmedi, koşudan sonra kaldırıldı.
+
+## Kapanış (12:4x)
+
+**İlk satır (gerçek sayı):** Ölçüm 1'de `fark_var` **0 / 200** (mac 0 / 100, Debian 0 / 100), `hükümsüz` mac **%6**, Debian **%2**. Ölçüm 2 (`fark_var` / `fark_var_arayuz` / `fark_yok` / `hükümsüz`): mac/tmux **7 / 12 / 75 / 6**, Debian (7 ikili) **25 / 28 / 34 / 13**.
+
+Kabul (gönderim metni): Ölçüm 1'de `fark_var` 0 — **tuttu**; iki koşu birebir (Ölçüm 1 `dd8077ad…`, Ölçüm 2 `27616796…`) — **tuttu**; A-46 testleri (E1'in beş koşul testi + E2'nin durağan testi) — **geçti**; incelenen `fark_var`'ların sınıflaması (13 elle; 32'nin hepsi sınıflı) — **yazılı**. K2 damga yazmadı; `fark_yok` bir kanıt satırıdır, "eşdeğer" demek değildir.
+
+Doğrulanmayan / dikkat:
+
+- Elle incelenmeyen 19 `fark_var` ayrıntı kalıbıyla sınıflandı (TAHMİN).
+- Ölçüm 1 Debian'da içe aktarılan ad yolunu yalnız 3 başvuruyla, mac'te hiç sınamadı (mac'te içe aktarılan işlevler ad haritası üstünden saplamaya çözülüyor).
+- Özgün tarafta "görüntüde sürer" yolunun ayrı testi yok; Ölçüm 2'de bir çiftte çalıştığı görüldü.
+- Tam takımın taban sayısından farkı (7 atlanan) dış köklerin yokluğuyla açıklandı ama tabanın atlananlar listesiyle karşılaştırılmadı.
+
+Commit'ler (bu dal, `848aefa4`'ten sonra): `ef430ed6` görüntü yükleyici · `46778198` ürün çözücüsü · `b1da4f2f` motor (ürün yolu, kuyruk kuralı, kapsam) · `11d41d6a` testler · `eba66376` ölçüm betiği · `981ceda2` **ön kayıt** · `73a54d9a` belge (Ölçüm 1) · `46f21f6d` belge (Ölçüm 2, sınıflama) · `4c2904a0` E2 mutasyon · `d1f637ad` E1 mutasyon tanımı düzeltmesi · `67057833` belge düzeltmesi · bu kapanış commit'i.
+
+Koşu kökleri: `~/karadul_olcum/runs/dalga1-2026-11-23/GKE2/` — 1,1 MB (`ozet/` Ölçüm 1 / 2 ve N1 sonuçları, `derle_k2.json`, `incele/` inceleme aracı + çıktısı, `duman/`, mutasyon ve tam takım günlükleri); `GKD/gke2_aday/` — 0,8 MB (200 K2 nesnesi). Depoya üçüncü taraf kaynağı, nesne dosyası ya da ikili girmedi. Ana ağaca yazılmadı; push yapılmadı.
+
+## PAKET BİTTİ
