@@ -587,5 +587,5 @@ Berke (10:0x): "kaldığımız yerden devam edelim"; (10:2x) "aynı anda 4 ajan 
 6. Yazılacak gönderimler: GK-VT2 (önsöz `ghidra_data.json`'u kullanır), GK-DÖ (açık int ↔ işaretçi dönüşümü), ÇA-E, ÇA-F (çalışma alanının `reports/` raporları ÇA-D'de değişmedi), GK-H ön işi. Gönderim metnindeki her yol `ls` ile denetlenir.
 7. S8 tabanını bugünkü ürünle yenile.
 
-**Push:** Berke'nin onayıyla (14:1x) yapıldı; ayrıntı aşağıdaki satırda.
+**Push:** Berke'nin onayıyla (14:1x) yapıldı: `98462fd7..639b34ad` (159 commit); bu satırın commit'i ayrıca gönderildi. main = origin/main.
 
