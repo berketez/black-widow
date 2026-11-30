@@ -491,3 +491,13 @@ Berke (10:0x): "kaldığımız yerden devam edelim"; (10:2x) "aynı anda 4 ajan 
 - **Yoklama (GK-KT için):** S8'de önsözün `imza_bilinmiyor` diye yazmadığı 4 872 çağrı çiftinin %27,7'si `__stack_chk_fail`; ilk 10 ad %46,8, ilk 100 ad %78,6; 448 tekil ad (`scripts/arge/gerikurma/imza_yoklama.py`).
 - **Gönderilen paketler (hepsi Opus `xhigh`, ayrı worktree; bekçi kurulu):** GK-D3 (K1 sertleştirme; 10:25), ÇA-B (adres ↔ dosya dizini; 10:30), GK-KT (kitaplık imza tablosu, ilk dilim; 10:33). Dosya kümeleri ayrık (ORTAK_D1 §10).
 - **Ana oturumun arka plan koşusu:** GK-A kapısının tabanı GK-B sonrası çıktıyla yenileniyor (`ANA/dogrulama/gka_taban_gkb/`).
+
+**Ara kayıt 10:5x (aynı oturum):**
+
+- **Onuncu Adam turu bitti → A-47:** K2 (öykünme) şimdilik **damga yazmaz**; çıktıları `fark_var` (karşı örnekle; kesin ret), `fark_yok` (kanıt satırı), `hükümsüz`. Gerekçe: v1'in üç ölçüm bacağı aynı gözlem modelini paylaşıyor; altı yanlış kabul sınıfı somut gösterildi (S6'yı ana oturum Ghidra'nın tanım dosyasından doğruladı: `fmax` ve `fmaxnm` aynı P-code). Sekiz zorunlu değişiklik `gerikurma/GK-E_ON_TASARIM.md` §9'da; rapor özeti `GK-E_ONUNCU_ADAM.md`. GK-E dört dilime bölündü.
+- **Engel sayımı** (`gerikurma/ENGEL_SAYIMI.md`): S8'de derlenmeyen 5 422 dosyanın 2 685'i **yalnız** üç şeye takılıyor (eksik işlev bildirimi 288, tamsayı ↔ işaretçi dönüşümü 804, argüman sayısı 664; birleşimleriyle 2 685) → üçü kalkarsa üst sınır 4 390 / 7 127 (%61,6). C hattında GK-G'den önce bu üç kalem. Ollama'da (Go) asıl engel Ghidra'nın yazmaç değişkenleri ve sözdizimi (GK-G / GK-L).
+- **Dördüncü paket gönderildi:** GK-E1 (Opus; öykünme motorunun ilk dilimi + küçük sınama + S1–S6 yapay çiftleri; 10:45). Çalışan dört ajan: GK-D3, ÇA-B, GK-KT, GK-E1.
+- **Hazır bekleyen metin:** GK-AS0 (argüman sayısı tutarlılığı yoklaması: iki geçişli decompile; yalnız `cat` ve `tree`; Ghidra kuyruğu).
+- **Kaynak taraması ikinci tur, ilk dilim** (`KAYNAK_TARAMASI.md` §6; özet düzeyi): BLEX ve IMF-SIM (öykünmeyle işlev benzerliği), çalıştırarak decompiler sınama, komut düzeyinde çeviri doğrulama.
+- **GK-A taban yenilemesi:** S8 ürün kipi ölçüldü (GK-B'nin sayılarıyla aynı: mac/tmux 299, debian/tmux 243, zstd 164 …); Ollama tam ölçümü sürüyor.
+- **Berke'ye sorulan (cevap bekliyor; A-47 c):** K2'nin "sınandı" damgasını açabilmek için bağımsız ölçüm zemini: (i) kendi derlediğimiz açık kaynak programların (tree, zstd, sqlite3, redis) test takımını korumalı kabukta çalıştırmak (A-23'e istisna), (ii) ispat aracı kurmak (CBMC / alive2), (iii) ikinci saf yorumlayıcı. Cevap GK-E4'ten önce gerekir; bugünkü dilimleri durdurmaz.
