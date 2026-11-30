@@ -174,3 +174,4 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | Paket | Yazabileceği dosyalar (tam liste gönderim metninde) |
 |---|---|
 | GK-D3 | `karadul/reconstruction/gerikurma/karsilastir_komut.py`, `tests/test_gk_d_k1.py`, `scripts/measurement/mutation_specs_gk_d.json`, `scripts/arge/gerikurma/k1_olc.py`, yeni `docs/arge/2026-11-19_mythos/gerikurma/GK-D3*.md` |
+| ÇA-B | `karadul/reconstruction/c_project_builder.py` (yalnız `build`, `_BuildLedger`, `_check_placement`, dizin yazımı), `karadul/pipeline/steps/project_build.py` (iki sayaç), `karadul/reconstruction/cikti_agaci.py` (yalnız köken okuyucusu eklenecekse), yeni `tests/test_ca_b_dizin.py`, `scripts/measurement/{dizin_olc.py,mutation_specs_ca_b.json}`, yeni `docs/arge/2026-11-19_mythos/cikti/{CA-B,on_kayit_CA_B}.md` |
