@@ -1107,6 +1107,9 @@ class TestGKD3Yuva:
         assert self._cozucu([adrp_x16, 0xF9400630, br_x16]).yuva_adi(0x100002000) is None
         # br'den sonra gelen ldr saplamanın parçası değil
         assert self._cozucu([adrp_x16, br_x16, ldr_x16_x16]).yuva_adi(0x100002000) is None
+        # GK-D4: br x16 sayfa yazmacını da okuduğu için yukarıdaki satırı kalem 4'ün ara komut denetimi de
+        # yakalıyor; br'nin kendi denetimi, sayfa yazmacına dokunmayan br x17 ile ayrıca sınanır
+        assert self._cozucu([adrp_x16, 0xD61F0220, ldr_x16_x16]).yuva_adi(0x100002000) is None
 
 
 class TestGKD3Yazilabilirlik:
