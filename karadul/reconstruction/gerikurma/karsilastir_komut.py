@@ -95,6 +95,7 @@ BILINMIYOR = "bilinmiyor"
 ES, FARKLI, BELIRSIZ = "eş", "farklı", "belirsiz"
 
 _ICERIK_DERINLIGI = 4
+OKUNMAYAN_BASVURU_TURLERI = (9, 19, 0x40000014)   # ELF SHT_REL, SHT_RELR, SHT_CREL (İ-4)
 DIZGI_OGELERI = (1, 2, 4)    # dizgi bölümünde desteklenen öğe genişlikleri (İ-2)
 
 
@@ -131,6 +132,7 @@ class IslevGoruntusu:
     adres: int = 0
     # derleyicinin işlevden ayırdığı parçalar: ((dalın işlev içi ofseti, parçanın görüntüsü), …)
     parcalar: tuple = ()
+    okunmayan_basvuru: bool = False       # bölümüne okunmayan biçimde başvuru uygulanıyor (İ-4)
 
 
 @dataclass(frozen=True)
@@ -156,6 +158,7 @@ class Bolum:
     ek2: int = 0
     basvurular: list = field(default_factory=list)   # [(adres, tür, simge_no | None, ek, uzunluk)]
     oge: int = 1                          # dizgi bölümünde öğe genişliği (ELF ``sh_entsize``; İ-2)
+    okunmayan_basvuru: bool = False       # okunmayan biçimde başvuru bölümü uygulanıyor (İ-4)
 
     def icerir(self, adres: int) -> bool:
         return self.adres <= adres < self.adres + self.boyut
@@ -347,6 +350,11 @@ class Nesne:
         if simge_tablosu is not None:
             self._elf_simgeler(basliklar, simge_tablosu)
         for i, b in enumerate(basliklar):
+            if b[1] in OKUNMAYAN_BASVURU_TURLERI:
+                # SHT_REL / SHT_RELR / SHT_CREL okunmuyor: uygulandığı ayrılmış bölüm işaretlenir (İ-4)
+                if 0 < b[7] < len(basliklar) and basliklar[b[7]][2] & 2:
+                    self.bolumler[b[7]].okunmayan_basvuru = True
+                continue
             if b[1] != 4:
                 continue
             if self.bagli:
@@ -452,7 +460,7 @@ class Nesne:
         başvuru ``eksik`` yapar.
         """
         b = self.bolumler[bolum]
-        if not b.icerir(adres):
+        if not b.icerir(adres) or b.okunmayan_basvuru:
             return None, (), True, 0
         bas_adres = self._onceki_sinir(bolum, adres) if nesne_basi is None else nesne_basi
         ek = adres - bas_adres
@@ -582,7 +590,7 @@ class Nesne:
                 if (r.tur == DAL26 and r.hedef.ek == 0 and r.hedef.ad != ad and parca_adi_mi(ad, r.hedef.ad)
                         and r.hedef.ad in sinirlar):
                     parcalar.append((r.ofset, self.goruntu(r.hedef.ad, *sinirlar[r.hedef.ad], None, derinlik - 1)))
-        return IslevGoruntusu(ad, baytlar, basv, metin, bas, tuple(parcalar))
+        return IslevGoruntusu(ad, baytlar, basv, metin, bas, tuple(parcalar), b.okunmayan_basvuru)
 
     def islev(self, ad: str, komutlar: dict[int, str] | None = None) -> IslevGoruntusu | None:
         sinir = self.islev_sinirlari().get(ad)
@@ -603,7 +611,8 @@ class Nesne:
         metin: tuple[str | None, ...] = ()
         if komutlar is not None:
             metin = tuple(komutlar.get(a) for a in range(adres, adres + boyut - 3, 4))
-        return IslevGoruntusu(f"{adres:x}", baytlar, (), metin, adres)
+        okunmayan = self.bolumler[self.bolum_bul(adres)].okunmayan_basvuru
+        return IslevGoruntusu(f"{adres:x}", baytlar, (), metin, adres, (), okunmayan)
 
 
 # ---------------------------------------------------------------- çözme (objdump)
@@ -734,6 +743,8 @@ def bayt_es(a: IslevGoruntusu, b: IslevGoruntusu) -> Hukum:
     parca = _parcalari_karsilastir(a, b)
     if parca is not None:
         return parca
+    if a.okunmayan_basvuru or b.okunmayan_basvuru:
+        return Hukum(HUKUMSUZ, _OKUNMAYAN)
     if disari_dal(a) or disari_dal(b):
         return Hukum(HUKUMSUZ, _DISARI_DAL)
     return Hukum(GECTI, "bayt eşit")
@@ -828,6 +839,7 @@ def disari_dal(g: IslevGoruntusu) -> bool:
 
 _DISARI_DAL = "işlev dışına başvurusuz dal: hedef karşılaştırılamaz"
 _SOGUK_PARCA = "işlevin ayrılmış parçası karşılaştırılmadı"
+_OKUNMAYAN = "okunmayan başvuru biçimi"
 
 
 def parca_adi_mi(islev_adi: str, hedef_adi: str) -> bool:
@@ -1161,6 +1173,8 @@ def bayt_es_bagli(aday: IslevGoruntusu, ozgun: IslevGoruntusu, cozucu: BagliCozu
         return Hukum(HUKUMSUZ, neden)
     if _soguk_parca(aday):
         return Hukum(HUKUMSUZ, _SOGUK_PARCA)
+    if aday.okunmayan_basvuru or ozgun.okunmayan_basvuru:
+        return Hukum(HUKUMSUZ, _OKUNMAYAN)
     if disari_dal(aday):
         return Hukum(HUKUMSUZ, _DISARI_DAL)
     return Hukum(GECTI, "bayt eşit")

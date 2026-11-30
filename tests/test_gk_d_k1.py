@@ -885,3 +885,48 @@ class TestGKD3IceAktarilan:
         ikili, ozgun = t._ozgun(yuvalar={0x100002000: "__tolower"})
         cozucu = kk.BagliCozucu(ikili, simge_oneki="_")
         assert kk.bayt_es_bagli(t._aday(cagri="_tolower"), ozgun, cozucu).hukum == kk.GECMEDI
+
+
+def _elf_bolum_turu_degistir(yol: Path, bolum_adi: str, yeni_tur: int) -> None:
+    """ELF64 nesnesinde adı verilen bölümün ``sh_type``ını yerinde değiştirir (yalnız okunacak kopya)."""
+    v = bytearray(yol.read_bytes())
+    shoff, = struct.unpack_from("<Q", v, 0x28)
+    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", v, 0x3A)
+    adlar = struct.unpack_from("<Q", v, shoff + shstrndx * shentsize + 24)[0]
+    for i in range(shnum):
+        o = shoff + i * shentsize
+        ad = struct.unpack_from("<I", v, o)[0]
+        if v[adlar + ad:].split(b"\0", 1)[0].decode() == bolum_adi:
+            struct.pack_into("<I", v, o + 4, yeni_tur)
+            yol.write_bytes(bytes(v))
+            return
+    raise AssertionError(bolum_adi)
+
+
+class TestGKD3OkunmayanBasvuru:
+    """İ-4: SHT_RELA dışındaki başvuru bölümü ayrılmış bölüme uygulanıyorsa o bölümün işlevleri hükümsüz."""
+
+    def test_sahte_bolum_isaretli_islev_hukumsuz(self):
+        metin = struct.pack("<II", ADD_X9, RET)
+        b = kk.Bolum(".text", 0, 8, "metin", False, metin, okunmayan_basvuru=True)
+        n = _sahte_nesne([b], [kk.Simge("f", 0, 0, True, False, True, 8)], bicim="elf")
+        g = n.islev("f")
+        assert g.okunmayan_basvuru
+        h = kk.bayt_es(g, g)
+        assert h.hukum == kk.HUKUMSUZ and h.neden == "okunmayan başvuru biçimi"
+        d = kk.Bolum(".data", 0x100, 8, "veri", False, bytes(8), okunmayan_basvuru=True)
+        m = _sahte_nesne([d], [kk.Simge("v", 0x100, 0, False, False)], bicim="elf")
+        assert m.hedef_kur(0, 0).eksik                       # içerik de eksik
+
+    @pytest.mark.skipif(not CLANG.is_file(), reason="clang yok")
+    @pytest.mark.parametrize("tur", [9, 19, 0x40000014])
+    def test_derlenmis_elf_okunmayan_tur(self, tmp_path, tur):
+        c = tmp_path / "r.c"
+        c.write_text("extern int g(int);\nint f(int a) { return g(a) + 1; }\n")
+        o = tmp_path / "r.o"
+        subprocess.run([str(CLANG), "-c", *INCELEME_ELF, *INCELEME_ORTAK, "-o", str(o), str(c)], check=True,
+                       stdin=subprocess.DEVNULL, capture_output=True)
+        assert kk.bayt_es(kk.Nesne.oku(o).islev("f"), kk.Nesne.oku(o).islev("f")).hukum == kk.GECTI
+        _elf_bolum_turu_degistir(o, ".rela.text", tur)
+        g = kk.Nesne.oku(o).islev("f")
+        assert g.okunmayan_basvuru and kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
