@@ -74,3 +74,11 @@ Benzetim ürün kipinde de tuttu: E 253 / 5 / 25, H 244 / 14 / 25. E'nin genişl
 - **Süre (yük altında; geçiş / köprünün Ghidra adımları toplamı, oran):** cat 2,0 / 11,2 (1,18), sort 4,8 / 14,9 (1,32), tree 3,5 / 12,4 (1,28), sqlite3 13,4 / 30,8 (1,43), htop 3,7 / 21,2 (1,18), debian/tmux 8,5 / 60,6 (1,14), zstd 17,8 / 85,8 (1,21), mac/tmux 9,5 / 60,4 (1,16) sn.
 - **`__stack_chk_fail` (ham decompile, S8 toplamı):** K0 1 392 çağrının 1 220'si argüman sayısı uyuşmaz; E 1 216 (thunk işlenmediği için beklenen; tablo kolu E+T'de).
 - **Doğruluk, Debian tree (ELF / GCC, dbgsym DWARF, Ghidra tabanı +0x100000; `ozet/dogruluk_debian_tree_KE.json`):** tanım 97 / 1 / 11 (109) K = E; çağrı noktası K 230 / 5 / 16 → E **246 / 5 / 0** (251); doğru → yanlış **0**, yanlış → doğru 16.
+- **Doğruluk, Debian'ın 7 ikilisi (ELF / GCC; dbgsym DWARF, build-id ile eşlendi: `ozet/dbgsym_esleme.json`; derleyici klonları (`.part` / `.constprop` / `.isra` / `.cold`, dbgsym simge tablosundan) ve değişken argümanlı çağrılan dışarıda; `ozet/dogruluk_elf_KE_toplam.json`):**
+
+  | | tanım doğru / fazla / eksik (4 127) | çağrı noktası doğru / fazla / eksik (14 052) | çağrı doğru → yanlış | yanlış → doğru | tanım doğru → yanlış | yanlış → doğru |
+  |---|---|---|---|---|---|---|
+  | K0 | 3 733 / 43 / 351 (%90,5) | 12 153 / 423 / 1 476 (%86,5) | — | — | — | — |
+  | E | 3 802 / 90 / 235 (%92,1) | 13 039 / 574 / 439 (%92,8) | **201** | 1 087 | 46 | 115 |
+
+  İkili başına: cat çağrı 93 → 106 (bozulan 0), sort 360 → 394 (0), tree 230 → 246 (0), sqlite3 617 → 657 (0), htop 1 570 → 1 702 (0), debian/tmux 7 104 → 7 376 (176), zstd 2 179 → 2 558 (25). Bozulanların hepsi tmux ve zstd'de; tanım düzeyinde "fazla" 43 → 90 (genişletme: çağıranların ortak sayısı kaynağınkinden büyükse tanım fazlaya çekiliyor).

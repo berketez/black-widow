@@ -660,6 +660,54 @@ def komut_stack_chk(args) -> int:
     return 0
 
 
+def komut_dogruluk_topla(args) -> int:
+    """``ozet/dogruluk_<ad>__*.json``'ları kol kol toplar (ikili başına satır + toplam)."""
+    satir, toplam = {}, {}
+    for p in sorted((KOK / "ozet").glob(f"dogruluk_{args.ad}__*.json")):
+        d = _json(p)
+        ikili = p.stem.split("__", 1)[1]
+        satir[ikili] = {}
+        for kol, v in d["kollar"].items():
+            s = {"tanim": v["tanim"], "cagri": v["cagri_noktasi"]}
+            for duzey in ("cagri", "tanim"):
+                if f"{duzey}_K_karsi" in v:
+                    s[f"{duzey}_gecis"] = {x: v[f"{duzey}_K_karsi"][x] for x in ("dogru_to_yanlis", "yanlis_to_dogru")}
+            satir[ikili][kol] = s
+            t = toplam.setdefault(kol, {})
+            for alan, deger in s.items():
+                tt = t.setdefault(alan, {})
+                for x, y in deger.items():
+                    tt[x] = tt.get(x, 0) + y
+    _yaz(KOK / "ozet" / f"dogruluk_{args.ad}_toplam.json", {"ikili": satir, "toplam": toplam})
+    for ikili, s in satir.items():
+        print(ikili, json.dumps(s, ensure_ascii=False))
+    print("TOPLAM", json.dumps(toplam, ensure_ascii=False))
+    return 0
+
+
+def komut_govde(args) -> int:
+    """İki kökte işlev kümesi ve gövde boyu (``ghidra_functions.json``: adres → boy) farkı.
+
+    Tablo kolunun "gövde adres kümesi değişen işlev" sayısının yaklaşığı: aynı adreste boyu değişen
+    ya da yalnız bir kolda olan işlev (gövdenin adres kümesi dökümde yok; boy değişmeden küme
+    değişen işlev bu sayıma girmez).
+    """
+    sonuc = {}
+    for anahtar in S8:
+        sa, sb = _statik_dizin(args.a, anahtar), _statik_dizin(args.b, anahtar)
+        if sa is None or sb is None:
+            continue
+        fa = {f["address"]: f.get("size") for f in _json(sa / "ghidra_functions.json")["functions"]}
+        fb = {f["address"]: f.get("size") for f in _json(sb / "ghidra_functions.json")["functions"]}
+        sonuc[anahtar] = {"islev": [len(fa), len(fb)],
+                          "boyu_degisen": sum(1 for a in set(fa) & set(fb) if fa[a] != fb[a]),
+                          "yalniz_a": len(set(fa) - set(fb)), "yalniz_b": len(set(fb) - set(fa))}
+    _yaz(KOK / "ozet" / f"govde_{args.ad}.json", sonuc)
+    for k, v in sonuc.items():
+        print(k, v)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -692,6 +740,12 @@ def main() -> int:
     p.add_argument("--b", required=True, type=Path)
     p.add_argument("--ad", required=True)
     p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("dogruluk_topla")
+    p.add_argument("--ad", required=True)
+    p = alt.add_parser("govde")
+    p.add_argument("--a", required=True, type=Path)
+    p.add_argument("--b", required=True, type=Path)
+    p.add_argument("--ad", required=True)
     p = alt.add_parser("stack_chk")
     p.add_argument("--kol", action="append", required=True, help="AD=<S8 kökü>")
     p.add_argument("--ad", required=True)
@@ -705,7 +759,8 @@ def main() -> int:
     return {"benzetim": komut_benzetim, "kos": komut_kos, "baslat": komut_baslat,
             "esitlik": komut_esitlik, "derle": komut_derle, "sayim": komut_sayim,
             "dosya_fark": komut_dosya_fark, "dogruluk": komut_dogruluk, "ad": komut_ad,
-            "stack_chk": komut_stack_chk}[args.komut](args)
+            "stack_chk": komut_stack_chk, "govde": komut_govde,
+            "dogruluk_topla": komut_dogruluk_topla}[args.komut](args)
 
 
 if __name__ == "__main__":
