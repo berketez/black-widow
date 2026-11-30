@@ -379,12 +379,17 @@ def test_a46_4_butce_adim(oyk, tmp_path):
 
 @oykunucu_gerek
 @clang_gerek
-def test_ayni_derleme_fark_yok_ve_belirlenimci(oyk, tmp_path):
+def test_ayni_derleme_fark_yok_ve_belirlenimci(oyk, tmp_path, monkeypatch):
     kaynak = ("extern int dis(const char*, int); struct s { int a; long b; };\n"
               "int f(struct s *p, int n){ int t = 0; for (int i = 0; i < n && i < 9; i++) t += p->a * i;"
               " p->b = t; return dis(\"x\", t) + (int)p->b; }")
     a = _derle(tmp_path, kaynak, "a", "-O2")
     b = _derle(tmp_path, kaynak, "b", "-O2")
+
+    def patla(*a, **k):
+        raise AssertionError("öykünme sırasında süreç başlatıldı (A-46 5)")
+    monkeypatch.setattr(subprocess, "run", patla)
+    monkeypatch.setattr(subprocess, "Popen", patla)
     h1 = O.nesne_cifti(oyk, a, "_f", b, "_f")
     h2 = O.nesne_cifti(oyk, a, "_f", b, "_f")
     assert h1.hukum == O.FARK_YOK, h1.sozluk()
