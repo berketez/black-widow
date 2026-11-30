@@ -139,6 +139,10 @@ def _yamala_adimlar(monkeypatch, *, dusen: set[str], fonksiyon: int = 2, decompi
         "total_structures": 0, "total_enums": 0, "total_typedefs": 0}))
     monkeypatch.setattr(GhidraHeadless, "_extract_xrefs", adim("xrefs", {"statistics": {
         "total_functions": 0, "total_strings_with_xrefs": 0, "total_globals_with_xrefs": 0}}))
+    # GK-VT1: veri simgesi tip dökümü (boş döküm).
+    monkeypatch.setattr(GhidraHeadless, "_extract_data", adim("data", {
+        "sema": "karadul-ghidra-data/1", "program": "sahte", "durum": "tamam", "kayit_sayisi": 0,
+        "kume_sayilari": {}, "tur_sayilari": {}, "kayitlar": []}))
     monkeypatch.setattr(GhidraHeadless, "_extract_pcode_stats_only", adim("pcode", {
         "total_functions": 0, "mode": "stats_only"}))
     monkeypatch.setattr(GhidraHeadless, "_write_pcode_jsonl", adim("pcode", {

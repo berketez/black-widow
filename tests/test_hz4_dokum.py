@@ -876,6 +876,10 @@ def kopru_hz4(monkeypatch, tmp_path, request):
         {"success": 0, "failed": 0, "total_attempted": 0, "functions": []}))
     monkeypatch.setattr(GhidraHeadless, "_extract_types", sabit(
         {"total_structures": 0, "total_enums": 0, "total_typedefs": 0}))
+    # GK-VT1: veri simgesi tip dökümü (bu sınamanın konusu değil; boş döküm).
+    monkeypatch.setattr(GhidraHeadless, "_extract_data", sabit(
+        {"sema": "karadul-ghidra-data/1", "program": "sahte", "durum": "tamam",
+         "kayit_sayisi": 0, "kume_sayilari": {}, "tur_sayilari": {}, "kayitlar": []}))
     monkeypatch.setattr(GhidraHeadless, "_extract_pcode_stats_only", sabit(
         {"total_functions": 0, "mode": "stats_only"}))
     monkeypatch.setattr(GhidraHeadless, "_write_pcode_jsonl", sabit({"total_functions": 0}))
