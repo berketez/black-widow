@@ -9,7 +9,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKD3.md`. Taban main `0616c7da`
 | 0. Sekiz durum kırmızı test + ön kayıt | bitti (`e9aedf84`, 10:29; 8 / 8 bugünkü kodla `geçti`) |
 | 1–9. Kalemler | bitti (`4164f204` … `8e906f69`, 10:32 – 10:41; her kalem ayrı commit) |
 | Küçük sınama | bitti (10:42 – 10:44; aşağıda) |
-| Dondurulmuş kümeler (H2) | sürüyor (`GKD3/kos_son.sh`, `GKD3/kos_gecis.sh`) |
+| Dondurulmuş kümeler (H2) | `8e906f69` ile ölçüldü (ara); son sürümle (`3b88fa06`) yeniden ölçülüyor |
 | A kümesi (H3) | sürüyor (`kos_son.sh` sonunda; çıktı `GKD/gkd3_aday/`) |
 | Mutasyon (H4) | — |
 | Tam takım (H5) | — |
@@ -25,6 +25,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKD3.md`. Taban main `0616c7da`
 - **Kalem 7 — İ-7 (`819b74cf`, 10:39).** `_bagli_hedefler`: her `adrp`'nin hedef yazmacı (Rd) saklanır; sayfa içi başvurunun tabanı (Rn, bit 9:5) eşlendiği `adrp`'lerin Rd'si değilse `belirsiz` ("sayfa çifti kurulamadı"). Ad tabanlı yedek eşleme yalnız adın tek sayfası VARSA ve Rn o adın `adrp`'lerinden birinin Rd'siyse (eski koşul + yeni koşul; gevşetme yok). Hesaplanan adresin sayfası `adrp`'nin sayfası değilse `belirsiz` ("sayfa çifti tutarsız"). Test +3, mutant +3 (3 / 3 öldü).
 - **Kalem 8 — İ-8 (`dce924be`, 10:40).** `_elf_yuvalar`: `GLOB_DAT` / `JUMP_SLOT` kaydının eki sıfır değilse yuva adlandırılmaz. `yuva_adi` saplama taraması: ilk koşulsuz yazmaç dalında (`br` / `blr` / `ret` ailesi, `0xD6…`/`0xD7…` sınıfı) durur; `ldr`'nin tabanı (Rn) o saplamadaki `adrp`'nin Rd'si değilse `None`. Test +2, mutant +3 (3 / 3 öldü).
 - **Kalem 9 — İ-9 (`8e906f69`, 10:41).** `Hedef.yazilabilir` (YEREL ve OZEL veri hedefinde bölümden). OZEL hedef yazılabilir bölümde ya da `sifir` türündeyse `eksik` (simgesiz kayıt dahil). YEREL veri hedefinde iki tarafın yazılabilirliği farklıysa `farklı`. Bağlı Mach-O'da yazılabilirlik kesimin `initprot` yazma bitinden (nesne dosyasında kesim adı kuralı aynen; nesnenin tek kesimi rwx). Test +3 (bağlı dylib'de `__DATA_CONST` artık yazılabilir), mutant +3 (3 / 3 öldü).
+- **Kalem 5 eki (`3b88fa06`, 10:57).** Ara ölçüm (`8e906f69` ile; aşağıda) P(a)'da 6 çiftin (sınama 3, ek 3) `geçmedi` → `hükümsüz` olduğunu gösterdi: çok parçalı işlevde ilk parça İ-5'le `hükümsüz` olunca `_parcalari_karsilastir` döngüden çıkıyor, sonraki parçanın farkı (`geçmedi`) görünmüyordu. Yön kuralını bozmuyor ama ön kaydın "bugün `geçmedi` olan `geçmedi` kalır" niyetine aykırı (bilgi kaybı). Düzeltme: önce bütün parçalarda `geçmedi` aranır, `hükümsüz` sonra. Test +1, mutant +1 (öldü). Aynı commit: eski üç mutantın (`gkd_bagli_yazilabilir`, `gkd_bagli_yuva`, `gkd_bagli_bilinmeyen`) bayatlayan `find` metni (İ-1 ve İ-3'ün değiştirdiği satırlar) düzeltildi. Dondurulmuş kümeler ve A kümesi bu son sürümle yeniden ölçülüyor; `8e906f69` sonuçları `GKD3/ara_8e906f69/`'da.
 
 ## Küçük sınama (A-42; 10:42 – 10:44)
 
