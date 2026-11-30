@@ -105,8 +105,8 @@
       "desc": "hükümsüz parça geçti sayılır",
       "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
       "test": "tests/test_gk_d_k1.py::TestBaytEs::test_ayrilmis_parca_isleviyle_birlikte_karsilastirilir",
-      "find": "        if h.hukum == HUKUMSUZ:\n            return Hukum(HUKUMSUZ, f\"ayrılmış parça hükümsüz: {h.neden}\")",
-      "replace": "        if False:\n            return Hukum(HUKUMSUZ, f\"ayrılmış parça hükümsüz: {h.neden}\")",
+      "find": "        if h.hukum == HUKUMSUZ and hukumsuz is None:\n            hukumsuz = Hukum(HUKUMSUZ, f\"ayrılmış parça hükümsüz: {h.neden}\")",
+      "replace": "        if False:\n            hukumsuz = Hukum(HUKUMSUZ, f\"ayrılmış parça hükümsüz: {h.neden}\")",
       "expect": "killed"
     },
     {
