@@ -573,12 +573,18 @@ class TestSaflik:
 
     def test_cekirdek_urunden_cagrilmiyor(self):
         # ÇA-B (2026-11-30): çekirdeği yalnız proje kurucusu çağırır (function_index.json);
-        # başka hiçbir ürün dosyası çağırmaz.
+        # başka hiçbir ürün dosyası çağırmaz. ÇA-C: ``config.py`` çekirdeği içe aktarmaz ama
+        # bayrağın adını (``cikti_agaci_duzeni``) ve belge atfını taşır; orada yalnız içe
+        # aktarma yasaktır.
         izinli = {"cikti_agaci.py", "c_project_builder.py"}
         for yol in (KOK / "karadul").rglob("*.py"):
             if yol.name in izinli:
                 continue
-            assert "cikti_agaci" not in yol.read_text(encoding="utf-8", errors="replace"), yol
+            metin = yol.read_text(encoding="utf-8", errors="replace")
+            if yol.name == "config.py":
+                assert "import cikti_agaci" not in metin and "cikti_agaci import" not in metin, yol
+                continue
+            assert "cikti_agaci" not in metin, yol
 
 
 class TestKokenUyarlayici:
