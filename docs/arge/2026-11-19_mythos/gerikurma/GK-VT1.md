@@ -7,13 +7,39 @@
 | Sıra | Kalem | Durum |
 |---|---|---|
 | 1 | Köprüyü oku, şemayı yaz | bitti (bu dosya, aşağıda) |
-| 2 | Ön kayıt | yazılıyor |
-| 3 | Adım + testler | başlamadı (A kolu bitmeden `headless.py`'ye dokunulmaz) |
-| 4 | Küçük sınama (cat) | başlamadı |
-| 5 | S8 8 ikili (A taban, B yeni) | A kolu 11:30'da kuyruğa girdi (`s8_A_14dc9d88/`, ürün ağacı = bu worktree, `headless.py` değişmeden) |
-| 6 | Doğruluk (kendi derlediğimiz tree) | başlamadı |
-| 7 | Mutasyon | başlamadı |
+| 2 | Ön kayıt | bitti, `9d185d7f` |
+| 3 | Adım + testler | bitti, `e23c9677` (+ ad düzeltmesi `4b5341c2`, ölçüm betiği `0c273983`) |
+| 4 | Küçük sınama (cat) | bitti (aşağıda): süre %0,72, eşitlik 1 / 1, kapsam birebir %80,0 (öneki ile %94,7) → 8 ikiliye geçildi |
+| 5 | S8 8 ikili (A taban, B yeni) | A bitti (11:30–11:44, 8 / 8 çıkış 0). B 11:50'de kuyruğa girdi (`s8_B/`), ardından H2 (`h2_cat_B2/`) ve simgesiz tree (`tree_simgesiz_B/`); TAHMİN bitiş 12:10 |
+| 6 | Doğruluk (kendi derlediğimiz tree) | derleme bitti (`tree_derleme/`); döküm B ile birlikte koşuyor |
+| 7 | Mutasyon | tanım yazıldı (`mutation_specs_gk_vt1.json`, 15 mutant); B bitince koşulacak (ürün koşuları worktree'nin `headless.py`'sini okuyor) |
 | 8 | Tam takım | başlamadı |
+
+### Küçük sınama (A-42; `debian/coreutils/cat`, 11:47, yük altında: `load averages: 5.39 6.97 6.76`)
+
+Ön kayıtlı ölçümün ilk koşusu (ad düzeltmesinden ÖNCEKİ kodla; sonuç `ozet/kapsam_kucuk_cat*.json`):
+
+| Ölçü | Değer | Beklenti |
+|---|---|---|
+| Süre | `ghidra.data` 0,091 sn / Ghidra adımları 12,642 sn = %0,72 | E6 < %3: tuttu |
+| Eşitlik (A ↔ B) | 320 dosya (296 `.c`) bayt farkı 0 olan kümede; 7 JSON yalnız zaman / mutlak yol alanında farklı (s8_esitlik'in `HARIC_ALANLAR`'ı) | H1 için: tuttu (bu ikilide) |
+| Kapsam, birebir | 60 / 75 (%80,0) | E1 ikili tabanı ≥ %80: sınırda tuttu |
+| Kapsam, `_` önekiyle | +11 → 71 / 75 (%94,7) | E2 ≥ %95: tutmadı (sınırda) |
+| Bulunanda `tanimsiz` | 54 / 71 (%76,1) | E3 %50–%80: tuttu |
+| Boyut bilinen | 41 / 71 (%57,7) | E4 %20–%60: tuttu |
+| `tanimsiz` + boyutsuzda erişim genişliği | 12 / 30 (%40,0) | E5 ≥ %50: tutmadı |
+
+Dökümde olmayan 4 ad:
+- 2 ad **yazım farkı**: veritabanında `PTR_s_Multi-call_invocation_…`, decompile çıktısında `PTR_s_Multi_call_invocation_…`. S8 taban çıktısında aynı kural `.` için de görüldü (`PTR_s__archive_____Manage_SQL_archives_…`, sqlite3). Hüküm 2 ("ad, decompile çıktısındaki addır") gereği düzeltildi (`4b5341c2`): `ad` = belirteç dışı her karakter `_`; farklıysa veritabanı adı `ghidra_adi`'nda. Kural iki karakterle (`-`, `.`) gözlendi; öbür karakterler için kanıt S8 ölçümünden gelecek (yanlışsa "adres_var_ad_farkli" sütununda görünür).
+- 2 ad **`uRam<adres>`**: decompile'ın, veritabanında başvurusu olmayan adrese verdiği ad (`0x120090`, `0x120288`). Adres veritabanında ne tanımlı veri ne başvuru hedefi; döküm onu bilemez (uydurulmadı).
+
+`_` önekli 11 ad (`_DAT_…`, `_stderr`, `_optind`, `___stack_chk_guard` …): decompile çıktısı aynı adrese farklı genişlikte erişimde adın önüne `_` koyuyor (GK-C'nin "örtüşme öneki"). Dökümde öneksiz kayıt var; öneklisi için ayrı kayıt uydurulmadı. GK-VT2 `_` + ad ↔ ad eşlemesini yapmalı.
+
+Karar (A-42): süre ve eşitlik tuttu, kapsam ikili tabanında tuttu → 8 ikili koşuldu. E2 / E5 tutmadı; silinmez, S8'de yeniden yazılır.
+
+### ELF'te içe aktarılan veri
+
+Ghidra ELF'te içe aktarılan veri simgelerini (`stderr`, `stdout`, `optind`, `__stack_chk_guard` …) programın içinde `EXTERNAL` adlı bir bellek bloğuna yerleştiriyor; bu yüzden cat'te (c) kümesi 0, bu simgeler (b) kümesinde (`blok: EXTERNAL`) ve erişim genişlikleriyle geliyor (`stderr` okuma 8 × 10, `optind` okuma 4 × 1).
 
 ### A kolu (taban) notu
 

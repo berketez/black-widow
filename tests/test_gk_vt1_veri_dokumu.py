@@ -246,9 +246,10 @@ def _k(ad, adres, tur="temel", kume="tanimli"):
 
 def test_dokum_adres_sirasinda_dis_simgeler_sonda_sayimlar_tam() -> None:
     d = veri_dokumu("p", [_k("b", "00010000"), _k("dis", "EXTERNAL:00000010", "tanimsiz",
-                                                  "ice_aktarilan"), _k("a", "0000fff0"),
+                                                  "ice_aktarilan"), _k("y", "fff0"),
                           _k("c", "00010000", "isaretci")])
-    assert [k["ad"] for k in d["kayitlar"]] == ["a", "b", "c", "dis"]
+    # sayısal adres sırası (dizgi sırası değil: "fff0" < "00010000"), eşitlikte ad
+    assert [k["ad"] for k in d["kayitlar"]] == ["y", "b", "c", "dis"]
     assert d["sema"] == VERI_DOKUMU_SEMASI and d["durum"] == "tamam" and d["kayit_sayisi"] == 4
     assert d["kume_sayilari"] == {"tanimli": 3, "basvurulan_tanimsiz": 0, "ice_aktarilan": 1}
     assert list(d["tur_sayilari"]) == list(VERI_TURLERI)
