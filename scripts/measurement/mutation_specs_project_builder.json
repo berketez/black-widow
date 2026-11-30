@@ -166,8 +166,8 @@
    "desc": "Defter yolları harf katlamadan tutar",
    "module": "karadul/reconstruction/c_project_builder.py",
    "test": "tests/test_c_project_builder_saglamlik.py::test_defter_harf_duyarsiz",
-   "find": "        key = rel.casefold()\n        path.write_text(text)",
-   "replace": "        key = rel\n        path.write_text(text)"
+   "find": "        key = rel.casefold()\n        path.write_text(text, encoding=encoding)",
+   "replace": "        key = rel\n        path.write_text(text, encoding=encoding)"
   },
   {
    "id": "pb_birlesik_bolme_yok",

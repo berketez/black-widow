@@ -1,0 +1,131 @@
+{
+ "_comment": "ÇA-B dizin dosyası (function_index.json) mutasyon koruması: kurucunun dizin yazımı, köken okuyucusu, kodda-uygulanmış denetimi, dizin değişmezi, adım sayaçları. Her mutant ilgili testte KIRMIZI olmalı (killed). find dosyada tekil, replace farklı uzunlukta (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ca_b.json",
+ "mutants": [
+  {
+   "id": "cab_ad_kodda_denetimi",
+   "desc": "kodda tanımlı olmayan ad da dizine yazılır",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestKokenOkuyucu::test_ad_kodda_yoksa_yazilmaz_sayilir",
+   "find": "            if records[address].ad not in defined:",
+   "replace": "            if records[address].ad is None and not defined:",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_adres_yazimi",
+   "desc": "adres başlıktaki yazım yerine baş sıfırsız onaltılık",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestDizinYazimi::test_adres_basliktaki_yazimla_bas_sifirlar_korunur",
+   "find": "                entry[\"adres\"] = header_text[address]",
+   "replace": "                entry[\"adres\"] = f\"{address:x}\"",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_yol_defterden",
+   "desc": "birleşik dosyada ilk yazış yerine yanlış yol (birimin ilk dosyası değil kökü)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestDizinYazimi::test_her_birim_tam_bir_kez_dosyasi_diskte_ve_basligi_tutuyor",
+   "find": "            kume_yollari[address] = placed[-1]",
+   "replace": "            kume_yollari[address] = \"src/\" + key + \".c\"",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_iterasyon_sirasi",
+   "desc": "src_iterN yinelemeleri sayısal değil yazımca sıralanır (src_iter10 < src_iter2)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestKokenOkuyucu::test_olcum_betigiyle_adres_basina_ayni_kayit",
+   "find": "        key=lambda p: (int(p.name[len(yineleme_oneki):])\n                       if p.name[len(yineleme_oneki):].isdigit() else -1),",
+   "replace": "        key=lambda p: p.name,",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_karar_ezer",
+   "desc": "birleştirici kararları okunmaz (yalnız c_namer)",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestKokenOkuyucu::test_olcum_betigiyle_adres_basina_ayni_kayit",
+   "find": "    decision_paths += sorted(reconstructed.glob(\"name_merger_provenance*.json\"))",
+   "replace": "    decision_paths += []",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_degismez_eksik",
+   "desc": "dizinde olmayan adres ihlal sayılmaz",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestDizinDegismezi",
+   "find": "        absent = sorted(f\"{a:x}\" for a in expected if not by_address.get(a))",
+   "replace": "        absent = []",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_degismez_yanlis_dosya",
+   "desc": "dizinin dosyası yerleşimle karşılaştırılmaz",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestDizinDegismezi::test_ihlal_bildirilir",
+   "find": "                       if len(by_address.get(a, ())) == 1 and by_address[a][0] != path)",
+   "replace": "                       if len(by_address.get(a, ())) == 9 and by_address[a][0] != path)",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_degismez_tekrar",
+   "desc": "dizinde iki kez geçen adres ihlal sayılmaz",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestDizinDegismezi::test_ihlal_bildirilir",
+   "find": "        repeated = sorted(f\"{a:x}\" for a, paths in by_address.items() if len(paths) > 1)",
+   "replace": "        repeated = sorted(f\"{a:x}\" for a, paths in by_address.items() if len(paths) > 2)",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_dizin_denetlenmez",
+   "desc": "build dizini _check_placement'a vermez",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestDizinDegismezi::test_kurulum_dizin_ihlalini_basarisiz_sayar",
+   "find": "            file_contents, ledger, src_dir, index,\n        )",
+   "replace": "            file_contents, ledger, src_dir, None,\n        )",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_tembel_decompile_edilen",
+   "desc": "decompile edilmiş tembel satırı da dosyasız listelenir",
+   "module": "karadul/reconstruction/c_project_builder.py",
+   "test": "tests/test_ca_b_dizin.py::TestTembelKip::test_decompile_edilmeyen_dosya_null_ve_neden",
+   "find": "        if address is None or not isinstance(status, str) or status == _LAZY_DECOMPILED:",
+   "replace": "        if address is None or not isinstance(status, str):",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_sayac_adim",
+   "desc": "adım dizin sayacını rapora taşımaz",
+   "module": "karadul/pipeline/steps/project_build.py",
+   "test": "tests/test_ca_b_dizin.py::TestAdimSayaclari::test_iki_sayac_rapora_gecer",
+   "find": "    \"index_functions\": \"project_index_functions\",",
+   "replace": "    \"index_function\": \"project_index_functions\",",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_koken_sonraki_kazanir",
+   "desc": "aynı adrese iki anahtarda ilk anahtar kalır (son değil)",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_b_dizin.py::TestKokenOkuyucu::test_olcum_betigiyle_adres_basina_ayni_kayit",
+   "find": "            anahtarli[anahtar] = (adres, c_namer_kaydi(yeni, koken_genel.get(anahtar)))",
+   "replace": "            anahtarli.setdefault(anahtar, (adres, c_namer_kaydi(yeni, koken_genel.get(anahtar))))",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_koken_yer_tutucu",
+   "desc": "adı değişmeyen (yeni = anahtar) satır da kayıt olur",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_b_dizin.py::TestKokenOkuyucu::test_olcum_betigiyle_adres_basina_ayni_kayit",
+   "find": "                    or yeni == anahtar or not anahtar.startswith(C_NAMER_YER_TUTUCU_ONEKLERI)):",
+   "replace": "                    or not anahtar.startswith(C_NAMER_YER_TUTUCU_ONEKLERI)):",
+   "expect": "killed"
+  },
+  {
+   "id": "cab_koken_karar_adresi",
+   "desc": "kararın adres alanı okunmaz (yalnız FUN_ anahtarı)",
+   "module": "karadul/reconstruction/cikti_agaci.py",
+   "test": "tests/test_ca_b_dizin.py::TestKokenOkuyucu::test_olcum_betigiyle_adres_basina_ayni_kayit",
+   "find": "            adres = adres_coz(karar.get(KARAR_ADRES))",
+   "replace": "            adres = None",
+   "expect": "killed"
+  }
+ ]
+}

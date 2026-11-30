@@ -235,6 +235,7 @@ class TestTembelKip:
         satirlar = [{"a": "00101000", "b": "B1", "s": "KENDI", "d": "decompile_edildi"},
                     {"a": "00107000", "b": "B3", "s": "KENDI", "d": "ertelendi:secilmedi"},
                     {"a": 0x108000, "b": "B3", "s": "KENDI", "d": "ertelendi:butce"},
+                    {"a": "00109000", "b": "B1", "s": "KENDI", "d": "decompile_edildi"},
                     {"a": "00101000", "d": "ertelendi:butce"}]
         (st / "tembel_sira.jsonl").write_text(
             "\n".join(json.dumps(s) for s in satirlar) + "\nbozuk satır\n", encoding="utf-8")
@@ -246,6 +247,9 @@ class TestTembelKip:
         assert _kayit(d, "108000")["neden"] == "ertelendi:butce"
         assert _kayit(d, "00101000")["dosya"] == "src/subsystem_misc/FUN_00101000.c"
         assert d["sayim"]["tembel_dosyasiz"] == 2 and d["sayim"]["fonksiyon"] == 1
+        # decompile edilmiş satır dosyasız listelenmez (gövdesi ağaçta değilse bile)
+        assert 0x109000 not in _read_lazy_states(st)
+        assert not [k for k in d["fonksiyonlar"] if int(k["adres"], 16) == 0x109000]
 
     def test_tembel_durum_yoksa_kayit_yok(self, tmp_path):
         (tmp_path / "static").mkdir()
