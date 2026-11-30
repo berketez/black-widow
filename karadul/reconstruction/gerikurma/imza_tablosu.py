@@ -249,6 +249,11 @@ _KAYITLAR: tuple[Kayit, ...] = (
        "BSD libc kılavuzu strlcat(3) (OpenBSD 2.4); POSIX.1-2024", _S),
     _k("strtonum", "long long", ("const char *", "long long", "long long", "const char **"), AILE_BSD,
        "BSD libc kılavuzu strtonum(3) (OpenBSD 3.6)", _S),
+
+    # (e) ileti çevirisi
+    _k("gettext", "char *", ("const char *",), AILE_GETTEXT, _GETTEXT, _B),
+    _k("dgettext", "char *", ("const char *", "const char *"), AILE_GETTEXT, _GETTEXT, _B),
+    _k("dcgettext", "char *", ("const char *", "const char *", "int"), AILE_GETTEXT, _GETTEXT, _B),
 )
 
 #: C adı → kayıt (salt okunur).
