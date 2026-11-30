@@ -1896,7 +1896,8 @@ class CProjectBuilder:
             if flat_names[name.casefold()] > 1 or name.casefold() in taken:
                 digest = hashlib.sha1(group.encode("utf-8", "surrogatepass")).hexdigest()
                 name = f"{stem}-{digest[:_ca.DIZIN_OZET_BOYU]}.h"
-            out.append((name, group, f"{_ca.KAYNAK_KOKU}/{group}", units))
+            # Etiket (koruma makrosunun kaynağı) başlığın dosya adıdır: başlıklar arasında tekil.
+            out.append((name, name[:-len(".h")], f"{_ca.KAYNAK_KOKU}/{group}", units))
         return sorted(out, key=lambda item: item[0])
 
     def _build_index_map(self, index: dict[str, Any]) -> str:
