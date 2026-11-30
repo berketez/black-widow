@@ -19,7 +19,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/CAB.md`; tanım `cikti/CIKTI_AG
 | 3 | Küçük sınama (cat) | bitti: H1 / H2 / H4 tuttu; H5 TAHMİN'i TUTMADI (2; neden ayrıldı, aşağıda) | `cdb307bd` |
 | 4 | 8 + Ollama (H1–H5) + okuyucu kıyası + ÇA-A'nın öbür beş girdisi | bitti: H1–H4 9 / 9 tuttu; H5 TUTMADI (S8'de 14, hepsi `doğrulanmadı`; uygun etiketli 0); H-ek-1 14 / 14 kök fark 0 | (bu commit) |
 | 5 | Mutasyon | bitti: 14 / 14 öldü; eski tanımlar aşağıda | (bu commit) |
-| 6 | Tam takım | | |
+| 6 | Tam takım | bitti: 11 812 geçti / 28 atlandı / 1 kaldı (beklenen tek kırmızı: yamalı test) | (bu commit) |
 
 ## Taban yeniden oynatması (kod değişmeden önce; 10:34)
 
@@ -149,3 +149,17 @@ Kurucu sabitleri taşınmadı. `tests/test_ca_a_yol.py::TestSaflik::test_kurucu_
 2. `dosya: null` kayıtlar (Ollama kabul 5) birimsizdir; GK birim listesinde atlanmalı. `birlesik: true` kayıtların dosyası birden çok işlev taşır (`import_thunks*`, `thunks_and_stubs*`): GK'nin "dosya başına bir işlev" değişmezinin dışındadır (S8'de taslak 3 213 işlev, Ollama 535; `sayim.yol_kaynagi`).
 3. Bağlama denetimi (GK-H) için: kayıtta `ad` varsa o birimin kodunda tanımlanan işlevin adıdır (ÇA-B denetliyor); `ad` yoksa koddaki ad Ghidra adıdır (`birim`'in son parçası). Yani dizin, simge adı → adres eşlemesini bütün dosyalı kayıtlar için verir.
 4. `ad_yazilmadi: ad_kodda_yok` olan kayıtlar (S8'de 14) koddaki adla köken kaydının adı arasındaki farkın kaydıdır; biçimleyicinin `not_in_code` adaylarıyla 14 / 14 aynı adres.
+
+## Kalem 6 — tam takım (10:52:14–11:03:29)
+
+`PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`, worktree kökünden, ORTAK_D1 §6'nın geçici bağlarıyla (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` ×3, `sigs_macos_system.json`, `scripts/node_modules`; commit'lenmedi, koşudan sonra kaldırıldı, kaldırıldığı denetlendi). Ölçülen kod `48b20905` (ürün + testler; sonraki commit'ler yalnız belge). **11 812 geçti / 28 atlandı / 1 kaldı** (152 seçilmedi; 672,6 sn; yük altında: `uptime` başta 5,67 / 6,83 / 6,20, sonda 4,54 / 6,25 / 6,53; başka ajanlar da koşuyor olabilir). Taban 11 788 / 28 / 0 + bu paketin 25 testi = 11 813: geçen + kalan = 11 813, atlanan aynı. Kalan tek test `tests/test_ca_a_yol.py::TestSaflik::test_cekirdek_urunden_cagrilmiyor`: ÇA-A'nın "çekirdek üründen çağrılmaz" kilidi, bu paketin bağlamasıyla bilerek bozuldu; yaması `docs/arge/2026-11-23_dalga1/yamalar/CAB__test_ca_a_yol.py.patch` (uygulanmadı; `git apply --check` geçiyor). Yama uygulanınca beklenen 11 813 / 28 / 0. `test_p18_cikti_agaci.py`, `test_c_project_builder_saglamlik.py` ve `test_ca_a_yol.py::TestSaflik::test_kurucu_sabitleriyle_esit` değişmeden geçti. Günlük `ozet/tam_takim.log`.
+
+## Kapanış
+
+- **İlk satır:** dokuz girdide `function_index.json` dışında değişen dosya **0**; dizindeki işlev = `project_functions_total`: cat 296 / 296, sort 625 / 625, tree 250 / 250, sqlite3 1 144 / 1 144, htop 1 148 / 1 148, debian/tmux 2 588 / 2 588, zstd 1 444 / 1 444, mac/tmux 2 821 / 2 821, Ollama kabul 13 688 / 13 688.
+- **Ön kayıt** `f12caeff`. Tuttu: H1, H2, H3, H4 (9 / 9), H6 (14 / 14; korunan iki test dosyası değişmeden geçti), H-ek-1 (14 kök, fark 0), H-ek-2 (Ollama 5, S8 0, tembel 0). **Tutmadı:** H5 (`ad_kodda_yok` TAHMİN 0; ölçülen S8 toplam 14, ÇA-A'nın yedi girdisinde zstd 2; hepsi `doğrulanmadı`, uygun etiketli 0; 14 / 14 biçimleyicinin `not_in_code` adayı) ve küçük sınamanın aynı satırı (cat 2).
+- **Ölçülmeyen / doğrulanmayan:** tembel kip gerçek koşuda (`tembel_durum.py` ürün kodunda yok; yalnız birim testi); aynı adresli iki birim ve adressiz birim gerçek girdide 0 (yalnız birim testi / sayım); Windows; Ollama'daki 5 dosyasız uygun kaydın nedeni (ÇA-A'dan beri incelenmedi); kurulum süresine etkisi (yük altında Ollama 14,9 → 21,0 sn tek ölçüm; süre hükmü yok).
+- **Koşu kökü** `~/karadul_olcum/runs/dalga1-2026-11-23/CAB/`, **823 MB** (`taban/` 200 MB, `sonra/` 210 MB, `sonra2/` 210 MB, `ek/` 182 MB ara üründür, A-35; `ozet/` 21 MB: kıyas / sayım JSON'ları, günlükler, yardımcı betikler, 14 dizin dosyası `ozet/indeks/`). Dizin dosyaları ad taşır: depoya girmez.
+- **Commit'ler:** `f12caeff` ön kayıt; `1e8aa80f` çekirdek birleştirici; `3a9b2806` kurucu (dizin, denetim, sayaçlar); `e5930fda` testler + ölçüm betiği + yama; `cdb307bd` küçük sınama; `121c507b` mutasyon tanımı + bayat tanım; `da99683d` ölçüm sonuçları; `48b20905` betik testleri; `d14b035d` notlar; son commit bu kalem.
+
+## PAKET BİTTİ
