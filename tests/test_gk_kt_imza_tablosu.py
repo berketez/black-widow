@@ -401,3 +401,64 @@ def test_uctan_uca_onsozle_cagiran_derlenir(tmp_path):
         sonuc[ad] = _derle(tipler + on.metin + birimler["src/a.c"], tmp_path)
     assert sonuc["acik"][0] == 0, sonuc["acik"][1]
     assert sonuc["kapali"][0] != 0
+
+
+# ---------------------------------------------------------------------------
+# Ölçüm betiğinin K3 kolu (scripts/arge/gerikurma/urun_onsoz_olc.py)
+# ---------------------------------------------------------------------------
+def _olc():
+    import sys
+    ad = "gk_kt_urun_onsoz_olc_sinama"
+    if ad in sys.modules:
+        return sys.modules[ad]
+    spec = importlib.util.spec_from_file_location(
+        ad, DEPO / "scripts" / "arge" / "gerikurma" / "urun_onsoz_olc.py")
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[ad] = mod   # dataclass'lar modülü sys.modules'ta arar
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _k3_girdi(tmp_path, bicim_metni: str, ad: str):
+    import json
+    olc = _olc()
+    proje = tmp_path / "proje"
+    (proje / "src" / "import_thunks").mkdir(parents=True)
+    (proje / "include").mkdir()
+    (proje / "include" / "types.h").write_text("typedef unsigned long size_t;\n", encoding="utf-8")
+    (proje / "src" / "import_thunks" / "t.c").write_text(
+        _birim(ad, "00001000", f"void {ad}(void)\n{{\n  {ad}();\n}}"), encoding="utf-8")
+    (proje / "src" / "a.c").write_text(
+        _birim("caller", "00002000", f"void caller(void)\n{{\n  {ad}();\n}}"), encoding="utf-8")
+    statik = tmp_path / "static"
+    statik.mkdir()
+    (statik / "ghidra_functions.json").write_text(json.dumps({"functions": [
+        _ghidra(ad, "00001000", thunk=True), _ghidra("caller", "00002000", "void")]}), encoding="utf-8")
+    (statik / "symbols.json").write_text(json.dumps({"symbols": []}), encoding="utf-8")
+    (statik / "ghidra_combined_results.json").write_text(json.dumps(
+        {"program_info": {"executable_format": bicim_metni}}), encoding="utf-8")
+    return olc, olc.Girdi("yapay/k3", proje, statik)
+
+
+def test_uret_k3_tablo_acik_k2_kapali(tmp_path):
+    olc, g = _k3_girdi(tmp_path, "Mac OS X Mach-O", "___stack_chk_fail")
+    assert olc.bicim(g) == I.BICIM_MACHO
+    birimler = olc.OO.birimleri_oku(g.proje)
+    k2, k3 = olc.uret("K2", g, birimler), olc.uret("K3", g, birimler)
+    assert k2.evren.islevler["___stack_chk_fail"].neden == B.NEDEN_IMZA_BILINMIYOR
+    k = k3.evren.islevler["___stack_chk_fail"]
+    assert (k.kaynak, k.bildirim) == (B.KAYNAK_IMZA_TABLOSU, "_Noreturn void ___stack_chk_fail(void);")
+    assert k3.evren.bilinen_tipler == k2.evren.bilinen_tipler
+    oz = olc.tablo_ozeti(k3, I.BICIM_MACHO)
+    assert oz["kapanan_cift_aile"] == {I.AILE_CALISMA_ZAMANI: 2}   # taslağın kendine çağrısı + çağıran
+    assert oz["imza_bilinmiyor_kalan_ad"] == {}
+
+
+def test_k3_bicim_dokumden_okunur(tmp_path):
+    """ELF dökümünde aynı ad (`___stack_chk_fail`) C adı sayılmaz: tablo bildirmez."""
+    olc, g = _k3_girdi(tmp_path, "Executable and Linking Format (ELF)", "___stack_chk_fail")
+    assert olc.bicim(g) == I.BICIM_ELF
+    k3 = olc.uret("K3", g, olc.OO.birimleri_oku(g.proje))
+    assert k3.evren.islevler["___stack_chk_fail"].neden == B.NEDEN_IMZA_BILINMIYOR
+    assert olc.tablo_ozeti(k3, I.BICIM_ELF)["imza_bilinmiyor_kalan_ad"] == {"___stack_chk_fail": 2}
