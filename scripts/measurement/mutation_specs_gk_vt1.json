@@ -1,0 +1,140 @@
+{
+  "_comment": "GK-VT1 veri simgesi tip dökümü (karadul/ghidra/headless.py: veri_tipi_betimi, erisim_ozeti, veri_kaydi, veri_dokumu, _komut_erisimi, decompile_adi, GhidraHeadless._extract_data ve köprü bağlantısı) mutasyon koruması. Her mutant bir kuralı bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_vt1.json",
+  "mutants": [
+    {
+      "id": "gkvt1_adim_listede_yok",
+      "desc": "veri adımı GHIDRA_ADIMLARI'ndan düşer (süre kaydı ve olay sözleşmesi dışında kalır)",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_adim_xref_ile_pcode_arasinda",
+      "find": "    ADIM_DATA, ADIM_PCODE, ADIM_CFG,",
+      "replace": "    ADIM_PCODE, ADIM_CFG,",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_islev_isaretcisi_typedef_cozulmez",
+      "desc": "işaretçinin gösterdiği tip typedef ise işlev işaretçisi tanınmaz",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_islev_isaretcisi_typedef_uzerinden",
+      "find": "        out[\"tur\"] = (\"islev_isaretcisi\" if isinstance(hedef_taban, s.FunctionDefinition)",
+      "replace": "        out[\"tur\"] = (\"islev_isaretcisi\" if isinstance(hedef, s.FunctionDefinition)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_birlik_yapi_sayilir",
+      "desc": "birlik yapı diye sınıflanır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_tip_sinifi",
+      "find": "        out[\"tur\"] = \"birlik\"",
+      "replace": "        out[\"tur\"] = \"yapi\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_gosterilen_tip_kosulsuz",
+      "desc": "genel işaretçide gösterilen tip yokken de yazılmaya çalışılır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_isaretci_gosterilen_tip_ve_genel_isaretci",
+      "find": "        if hedef is not None:\n            out[\"gosterilen_tip\"]",
+      "replace": "        if True:\n            out[\"gosterilen_tip\"]",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_erisim_sifir_genislik",
+      "desc": "0 baytlık erişim genişliği sayılır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_erisim_ozeti_sayar_gecersizi_atar",
+      "find": "not isinstance(genislik, int) or genislik <= 0:",
+      "replace": "not isinstance(genislik, int) or genislik < 0:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_erisim_tanimsiz_disinda",
+      "desc": "erişim genişliği tipi bilinen kayda da yazılır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_kayit_alan_sirasi_ve_erisim_yalniz_tanimsizda",
+      "find": "    if betim[\"tur\"] == \"tanimsiz\" and erisim:",
+      "replace": "    if erisim:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_kesildi_yarim_liste",
+      "desc": "bütçe dolunca yarım kayıt listesi yazılır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_kesilen_dokum_yarim_liste_yazmaz",
+      "find": "\"tur_sayilari\": {t: 0 for t in VERI_TURLERI}, \"kayitlar\": []})",
+      "replace": "\"tur_sayilari\": {t: 0 for t in VERI_TURLERI}, \"kayitlar\": list(kayitlar)})",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_siralama_ada_gore",
+      "desc": "kayıtlar adres yerine ada göre sıralanır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_dokum_adres_sirasinda_dis_simgeler_sonda_sayimlar_tam",
+      "find": "    sirali = sorted(kayitlar, key=lambda k: (_address_sort_key(k[\"adres\"]), k[\"ad\"]))",
+      "replace": "    sirali = sorted(kayitlar, key=lambda k: k[\"ad\"])",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_akis_basvurusu_sayilir",
+      "desc": "akış (çağrı / atlama) başvurusu veri başvurusu sayılır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_akis_hedefi_kod_ve_tanimli_ic_adres_kayit_olmaz",
+      "find": "                if ref.getReferenceType().isFlow():",
+      "replace": "                if ref.getReferenceType().isFlow() and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_tanimli_ic_adres_kayit",
+      "desc": "tanımlı verinin içine düşen adres ayrı tanımsız kayıt olur",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_akis_hedefi_kod_ve_tanimli_ic_adres_kayit_olmaz",
+      "find": "                continue  # tanımlı verinin içi (kaydı başındaki öğe)",
+      "replace": "                pass  # tanımlı verinin içi (kaydı başındaki öğe)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_cok_bellek_basvurulu_komut",
+      "desc": "birden çok bellek başvurusu olan komutun genişliği de bağlanır",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_uc_kume_ve_alanlar",
+      "find": "    if len(bellek) != 1:",
+      "replace": "    if len(bellek) > 9:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_dis_islev_kayda_girer",
+      "desc": "dış işlev simgesi veri kaydı olur",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_uc_kume_ve_alanlar",
+      "find": "            if not s.veri_simgesi_mi(sym):",
+      "replace": "            if s.veri_simgesi_mi(sym) is None:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_static_kopya_dosyasiz",
+      "desc": "kayıt yazımı düşse de döküm scripts_output'a (static/ghidra_data.json) girer",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_kopru_kayit_yazimi_duserse_static_kopyasi_da_yok",
+      "find": "                    self._save_output(output_dir, \"data.json\", veri_dokumu_)\n                    scripts_output[\"data\"] = veri_dokumu_",
+      "replace": "                    scripts_output[\"data\"] = veri_dokumu_  # once\n                    self._save_output(output_dir, \"data.json\", veri_dokumu_)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_butce_hatasi_yazilmaz",
+      "desc": "bütçe dolduğunda step_errors[data] yazılmaz",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_kopru_butce_dolunca_kesildi_ve_adim_hatasi",
+      "find": "                    _butce_doldu(\"data\", den)",
+      "replace": "                    pass  # _butce_doldu",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt1_decompile_adi_nokta",
+      "desc": "decompile yazımında '.' korunur (çıktıda '_')",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_gk_vt1_veri_dokumu.py::test_ad_decompile_yazimi_ozgun_ad_ayri_alanda",
+      "find": "_BELIRTEC_DISI = re.compile(r\"[^A-Za-z0-9_]\")",
+      "replace": "_BELIRTEC_DISI = re.compile(r\"[^A-Za-z0-9_.]\")",
+      "expect": "killed"
+    }
+  ]
+}

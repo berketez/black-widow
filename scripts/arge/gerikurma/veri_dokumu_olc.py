@@ -419,8 +419,43 @@ def tip_cozumu(dies: dict[int, dict], konum: int | None, derinlik: int = 0) -> t
     return _sayi(die["oz"].get("DW_AT_byte_size")), False
 
 
+def _soy(dies: dict[int, dict], konum: int | None, derinlik: int = 0) -> int | None:
+    """Typedef / niteleyici zincirini atlayıp tipin kendisine in."""
+    while konum is not None and konum in dies and dies[konum]["etiket"] in _SARMAL and derinlik < 64:
+        konum = _tip_ref(dies[konum])
+        derinlik += 1
+    return konum
+
+
+def ilk_oge_zinciri(dies: dict[int, dict], konum: int | None) -> list[tuple[int | None, bool]]:
+    """Bileşik tipte adresin başındaki öğelerin zinciri: dizi → öğesi, yapı → 0. ofsetteki üye.
+
+    Her düzey için (boyut, işaretçi mi). Ghidra'nın tanımlı verisi bazen nesnenin tamamı yerine
+    ilk öğesini taşır (işaretçi tablosunda ilk işaretçi); bu zincir o durumu ayırmak içindir.
+    """
+    zincir: list[tuple[int | None, bool]] = []
+    konum = _soy(dies, konum)
+    for _ in range(16):
+        if konum is None or konum not in dies:
+            break
+        die = dies[konum]
+        if die["etiket"] == "DW_TAG_array_type":
+            konum = _soy(dies, _tip_ref(die))
+        elif die["etiket"] in ("DW_TAG_structure_type", "DW_TAG_union_type"):
+            uye = next((dies[c] for c in die["cocuk"] if dies[c]["etiket"] == "DW_TAG_member"
+                        and (_sayi(dies[c]["oz"].get("DW_AT_data_member_location")) or 0) == 0),
+                       None)
+            if uye is None:
+                break
+            konum = _soy(dies, _tip_ref(uye))
+        else:
+            break
+        zincir.append(tip_cozumu(dies, konum))
+    return zincir
+
+
 def dwarf_degiskenleri(dies: dict[int, dict]) -> list[dict]:
-    """Adresi olan (``DW_OP_addr``) değişkenler: {adres, ad, boyut, isaretci}."""
+    """Adresi olan (``DW_OP_addr``) değişkenler: {adres, ad, boyut, isaretci, ilk_oge}."""
     out = []
     for konum, die in dies.items():
         if die["etiket"] != "DW_TAG_variable":
@@ -436,7 +471,8 @@ def dwarf_degiskenleri(dies: dict[int, dict]) -> list[dict]:
                 tip_die = dies[int(r.group(1), 16)]
         boyut, isaretci = tip_cozumu(dies, _tip_ref(tip_die))
         ad = (die["oz"].get("DW_AT_name") or tip_die["oz"].get("DW_AT_name") or "").strip('"')
-        out.append({"adres": int(m.group(1), 16), "ad": ad, "boyut": boyut, "isaretci": isaretci})
+        out.append({"adres": int(m.group(1), 16), "ad": ad, "boyut": boyut, "isaretci": isaretci,
+                    "ilk_oge": [list(z) for z in ilk_oge_zinciri(dies, _tip_ref(tip_die))]})
     return sorted(out, key=lambda d: (d["adres"], d["ad"]))
 
 
@@ -454,18 +490,29 @@ def dogruluk(gercek: list[dict], kayitlar: list[dict]) -> tuple[dict, list[dict]
         if k is None:
             b, i = "kayit_yok", "kayit_yok"
         else:
+            ilk = [tuple(z) for z in g.get("ilk_oge", [])]
             if g["boyut"] is None:
                 b = "gercek_bilinmiyor"
             elif k.get("boyut") is None:
                 b = "bilinmiyor"
+            elif k["boyut"] == g["boyut"]:
+                b = "dogru"
+            elif any(k["boyut"] == z[0] for z in ilk):
+                b = "yanlis_ilk_oge_boyu"   # Ghidra nesnenin başındaki öğeyi taşıyor
             else:
-                b = "dogru" if k["boyut"] == g["boyut"] else "yanlis"
+                b = "yanlis"
             if k["tur"] == "tanimsiz":
                 i = "bilinmiyor"
             else:
                 tahmin = k["tur"] in ("isaretci", "islev_isaretcisi")
-                i = ("dogru_isaretci" if g["isaretci"] else "yanlis_isaretci") if tahmin else (
-                    "yanlis_isaretci_degil" if g["isaretci"] else "dogru_isaretci_degil")
+                if tahmin and g["isaretci"]:
+                    i = "dogru_isaretci"
+                elif tahmin and ilk and ilk[-1][1]:
+                    i = "isaretci_ilk_oge"     # nesne bileşik, başındaki öğe işaretçi
+                elif tahmin:
+                    i = "yanlis_isaretci"
+                else:
+                    i = "yanlis_isaretci_degil" if g["isaretci"] else "dogru_isaretci_degil"
         boyut[b] += 1
         isaretci[i] += 1
         satirlar.append({**g, "kayit_tur": None if k is None else k["tur"],
