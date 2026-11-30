@@ -1,0 +1,141 @@
+{
+ "_comment": "ÇA-D (biçimleyici ve raporlar çıktı ağacını tanır): output_tree bölümü (sayim seçimi, şema, dusus_nedeni, yol), HTML kartı, README bölümü ve dil ağaçları, compile_commands.json directory düzeltmesi (A-43 Ç-4). Koşu: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ca_d.json",
+ "mutants": [
+  {
+   "id": "cad_dusus_nedeni_bolume_girmez",
+   "desc": "Dizindeki dusus_nedeni output_tree bölümüne taşınmaz (istenen düzenin uygulanmadığı görünmez)",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDususVeDilAgaci::test_dusus_nedeni_uc_yerde_gorunur",
+   "find": "        if index.get(\"dusus_nedeni\"):",
+   "replace": "        if index.get(\"dusus_nedeni_yok\"):"
+  },
+  {
+   "id": "cad_sayim_varsayilan_sifir",
+   "desc": "Dizinde olmayan sayim alanı 0 diye yazılır (sahte sayı)",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestBolumDizindenGelir::test_report_json_output_tree_dizin_sayimina_esit",
+   "find": "\"sayim\": {k: counts[k] for k in OUTPUT_TREE_COUNT_FIELDS if k in counts},",
+   "replace": "\"sayim\": {k: counts.get(k, 0) for k in OUTPUT_TREE_COUNT_FIELDS},"
+  },
+  {
+   "id": "cad_sema_denetlenmez",
+   "desc": "Tanınmayan şemalı dizin dosyası da bölüm üretir",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDizinsiz::test_tanimadik_sema_uyari_bolum_yok",
+   "find": "or index.get(\"sema\") != tree_rules.SEMA",
+   "replace": "or index.get(\"sema\") is None"
+  },
+  {
+   "id": "cad_json_bos_bolum",
+   "desc": "Dizin yokken report.json'a boş output_tree yazılır",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDizinsiz::test_dizinsiz_ciktida_bolum_yok",
+   "find": "        if output_tree is not None:\n            report[\"output_tree\"] = output_tree",
+   "replace": "        if True:\n            report[\"output_tree\"] = output_tree or {}"
+  },
+  {
+   "id": "cad_dizin_dosyasi_yolu",
+   "desc": "output_tree'deki dizin dosyası yolu çıktıya göre değil (src/ öneki düşer)",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestBolumDizindenGelir::test_report_json_output_tree_dizin_sayimina_esit",
+   "find": "\"dizin_dosyasi\": f\"{src_dir.name}/{FUNCTION_INDEX_NAME}\",",
+   "replace": "\"dizin_dosyasi\": FUNCTION_INDEX_NAME,"
+  },
+  {
+   "id": "cad_html_her_zaman",
+   "desc": "HTML'de Output Tree kartı dizin yokken de basılır",
+   "module": "karadul/core/report_generator.py",
+   "test": "tests/test_ca_d_rapor.py::TestDizinsiz::test_dizinsiz_ciktida_bolum_yok",
+   "find": "        if self._output_tree is not None:\n            parts.append(self._output_tree_section())",
+   "replace": "        if True:\n            parts.append(self._output_tree_section())"
+  },
+  {
+   "id": "cad_html_dusus_gorunmez",
+   "desc": "HTML kartı dusus_nedeni'ni göstermez",
+   "module": "karadul/core/report_generator.py",
+   "test": "tests/test_ca_d_rapor.py::TestDususVeDilAgaci::test_dusus_nedeni_uc_yerde_gorunur",
+   "find": "        if \"dusus_nedeni\" in tree:",
+   "replace": "        if \"dusus_nedeni_yok\" in tree:"
+  },
+  {
+   "id": "cad_readme_dusus_satiri",
+   "desc": "README tablosunda dusus_nedeni satırı yok",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDususVeDilAgaci::test_dusus_nedeni_uc_yerde_gorunur",
+   "find": "        if \"dusus_nedeni\" in section:\n            reason = ",
+   "replace": "        if \"dusus_nedeni_yok\" in section:\n            reason = "
+  },
+  {
+   "id": "cad_readme_bolum_cagrilmaz",
+   "desc": "README'ye Output Tree Layout bölümü eklenmez",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestBolumDizindenGelir::test_readme_bolumu_ve_adres_satiri",
+   "find": "        if output_tree is not None:\n            lines.extend(self._output_tree_readme_lines(output_tree))",
+   "replace": "        if output_tree is None:\n            lines.extend(self._output_tree_readme_lines(output_tree))"
+  },
+  {
+   "id": "cad_readme_adres_satiri",
+   "desc": "README'de 'bir işlevi adresinden bul' satırı bozulur",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestBolumDizindenGelir::test_readme_bolumu_ve_adres_satiri",
+   "find": "            f\"Find a function by its address: `{index_path}` maps each address (`adres`) \"",
+   "replace": "            f\"Index: `{index_path}` maps each address (`adres`) \""
+  },
+  {
+   "id": "cad_dil_dizin_sayisi",
+   "desc": "Dil ağacında dizin sayısı paket yolu yerine dil kökünden sayılır",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDususVeDilAgaci::test_ad_duzeninde_dil_agaci_dizin_kayitlarindan",
+   "find": "dirs.setdefault(parts[1], set()).add(\"/\".join(parts[:-1]))",
+   "replace": "dirs.setdefault(parts[1], set()).add(\"/\".join(parts[:2]))"
+  },
+  {
+   "id": "cad_dil_agaci_her_duzende",
+   "desc": "Dil ağacı satırları kume düzeninde de yazılır",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDususVeDilAgaci::test_kume_duzeninde_dil_agaci_yazilmaz",
+   "find": "        if index[\"duzen\"] == tree_rules.DUZEN_AD:",
+   "replace": "        if index[\"duzen\"]:"
+  },
+  {
+   "id": "cad_directory_cevrilmez",
+   "desc": "compile_commands.json directory eski (ara ağaç) yolda kalır",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDerlemeVeritabani::test_directory_temiz_ciktinin_src_yolu",
+   "find": "            entry[\"directory\"] = new",
+   "replace": "            entry[\"directory\"] = old"
+  },
+  {
+   "id": "cad_cagri_yanlis_dizin",
+   "desc": "Düzeltme temiz çıktının src/'si yerine üst dizinde aranır (hiç uygulanmaz)",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDerlemeVeritabani::test_directory_temiz_ciktinin_src_yolu",
+   "find": "        self._rebase_compile_commands(src_dir)\n        return files_written",
+   "replace": "        self._rebase_compile_commands(src_dir.parent)\n        return files_written"
+  },
+  {
+   "id": "cad_kanit_denetimi_yok",
+   "desc": "file'ı kopyalanan ağaçta olmayan kayıtta da directory çevrilir (kanıtsız)",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDerlemeVeritabani::test_kanit_yoksa_dokunulmaz_uyari[dosya_yok]",
+   "find": "if not isinstance(rel, str) or os.path.isabs(rel) or not (src_dir / rel).is_file():",
+   "replace": "if not isinstance(rel, str) or os.path.isabs(rel):"
+  },
+  {
+   "id": "cad_iki_kok_kabul",
+   "desc": "Kayıtlarda iki farklı directory varken biri seçilip çevrilir",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDerlemeVeritabani::test_kanit_yoksa_dokunulmaz_uyari[iki_kok]",
+   "find": "old = next(iter(roots)) if len(roots) == 1 else None",
+   "replace": "old = sorted(roots, key=str)[0] if roots else None"
+  },
+  {
+   "id": "cad_arguments_cevrilmez",
+   "desc": "arguments içindeki eski kök çevrilmez",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_ca_d_rapor.py::TestDerlemeVeritabani::test_mutlak_file_ve_arguments_cevrilir",
+   "find": "entry[\"arguments\"] = [rebase(a) for a in entry[\"arguments\"]]",
+   "replace": "entry[\"arguments\"] = list(entry[\"arguments\"])"
+  }
+ ]
+}
