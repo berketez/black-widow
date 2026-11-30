@@ -864,3 +864,24 @@ class TestGKD3Dizgi:
         assert not m.hedef_kur(None, 0x300).eksik
         h = m._icerik(0, 0x302, 1, 0x302)                     # hizasız başlangıç
         assert h[0] is None and h[2]
+
+
+class TestGKD3IceAktarilan:
+    """İ-3: içe aktarılan adda yuvanın simgesi adayın ham simge adına eşit olmalı."""
+
+    def test_derlenmis_durumlar_gecmez(self, inceleme):
+        for durum in ("İ-3 bağlı/macho _g", "İ-3 bağlı/macho _t"):
+            h = inceleme[durum]
+            assert h.hukum == kk.GECMEDI and h.neden.startswith("hedef farklı"), (durum, h)
+
+    def test_onekli_ad_ayni_sayilmaz(self):
+        t = TestBagli()
+        ikili, ozgun = t._ozgun(yuvalar={0x100002000: "_tolower"})
+        cozucu = kk.BagliCozucu(ikili, simge_oneki="_")
+        assert kk.bayt_es_bagli(t._aday(cagri="_tolower"), ozgun, cozucu).hukum == kk.GECTI
+        # C'de ``_tolower`` → simge ``__tolower``: özgünün çağırdığı ``_tolower`` değil
+        assert kk.bayt_es_bagli(t._aday(cagri="__tolower"), ozgun, cozucu).hukum == kk.GECMEDI
+        # öbür yön: yuva ``__tolower``, aday C'de ``tolower`` (simge ``_tolower``)
+        ikili, ozgun = t._ozgun(yuvalar={0x100002000: "__tolower"})
+        cozucu = kk.BagliCozucu(ikili, simge_oneki="_")
+        assert kk.bayt_es_bagli(t._aday(cagri="_tolower"), ozgun, cozucu).hukum == kk.GECMEDI

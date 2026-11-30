@@ -378,6 +378,24 @@
       "find": "            if n not in DIZGI_OGELERI or bas % n:",
       "replace": "            if bas % n:",
       "expect": "killed"
+    },
+    {
+      "id": "gkd3_i3_iki_yon",
+      "desc": "İ-3: içe aktarılan adda önekli / öneksiz iki yönlü kabul geri gelir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3IceAktarilan::test_onekli_ad_ayni_sayilmaz",
+      "find": "        return yuva == ham_ad\n",
+      "replace": "        return yuva == ham_ad or yuva == ham_ad[1:] or ham_ad == yuva[1:]\n",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i3_ciplak",
+      "desc": "İ-3: yuva adayın çıplak (C) adıyla karşılaştırılır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3IceAktarilan::test_derlenmis_durumlar_gecmez",
+      "find": "                return ES if self._yuva_es(yuva, hedef.ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ",
+      "replace": "                return ES if self._yuva_es(yuva, ad) and hedef.ek == 0 else FARKLI\n            return BELIRSIZ",
+      "expect": "killed"
     }
   ]
 }
