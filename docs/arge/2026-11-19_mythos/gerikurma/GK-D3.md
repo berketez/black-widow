@@ -13,3 +13,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKD3.md`. Taban main `0616c7da`
 | A kümesi (H3) | — |
 | Mutasyon (H4) | — |
 | Tam takım (H5) | — |
+
+## Kalemler
+
+- **Kalem 1 — İ-1 (10:45).** İçerik nesnenin başından (simgenin adresi; simgesiz kayıtta ve ELF bölüm simgesinde önceki sınır: dizgide önceki sonlandırıcının ardı, sabitte öğe sınırı, öbür bölümlerde önceki simge) sıradaki sınıra kadar; ek `Hedef.ek`'te (OZEL dahil) ve `hedef_karsilastir`'da ayrıca karşılaştırılır. Ek negatif / nesnenin dışında → `eksik`. Kısmen örtüşen iç başvuru → `eksik`. Bağlı kip: özgün `adres − ek`'ten tam boyla okunur. `Simge.bolum_simgesi` alanı eklendi (ELF STT_SECTION). Sekiz durumdan dördü (İ-1) artık `geçmedi`. Test +6 (H1'in 8'i dahil değil), mutant +5 (5 / 5 öldü).

@@ -771,3 +771,72 @@ class TestK1Inceleme:
         h = inceleme[durum]
         assert not h.gecti, (durum, h)
         assert h.hukum == kk.GECMEDI, (durum, h)
+
+
+def _sahte_nesne(bolumler, simgeler=(), bicim="macho"):
+    """Nesne dosyası okuyucusunun elle kurulmuş hâli (bölümler + simgeler)."""
+    n = object.__new__(kk.Nesne)
+    n.veri, n.yol, n.bolumler, n.simgeler = b"", "", list(bolumler), list(simgeler)
+    n.bagli, n.bicim, n.dolayli, n.yuva_adlari, n.adres_farki = False, bicim, [], {}, 0
+    n._hedef_onbellegi, n._sinirlar, n._bolum_adresleri = {}, None, {}
+    for s in n.simgeler:
+        if s.bolum >= 0:
+            n._bolum_adresleri.setdefault(s.bolum, []).append(s.adres)
+    for adresler in n._bolum_adresleri.values():
+        adresler.sort()
+    return n
+
+
+TABLO = struct.pack("<4i", 1, 2, 3, 4)
+
+
+class TestGKD3Icerik:
+    """İ-1: veri hedefinin içeriği nesnenin başından; ek ayrıca karşılaştırılır."""
+
+    def test_derlenmis_durumlar_icerik_farkiyla_gecmez(self, inceleme):
+        for durum in ("İ-1 nesne/macho _f", "İ-1 nesne/macho _s", "İ-1 nesne/elf s"):
+            assert inceleme[durum].hukum == kk.GECMEDI, (durum, inceleme[durum])
+
+    def test_icerik_simgenin_adresinden(self):
+        n = _sahte_nesne([kk.Bolum("__TEXT,__const", 0x100, 32, "veri", False, TABLO + bytes(16))],
+                         [kk.Simge("_tab", 0x100, 0, False, False), kk.Simge("_diger", 0x110, 0, False, False)])
+        h = n.hedef_kur(0, 8)
+        assert (h.sinif, h.ek, h.icerik, h.eksik) == (kk.YEREL, 8, TABLO, False)
+        # ek nesnenin dışında (bölümün içinde: sıradaki nesnenin başı) ya da negatif
+        assert n.hedef_kur(0, 16).eksik and n.hedef_kur(1, -4).eksik
+
+    def test_simgesiz_dizgi_onceki_sinirdan(self):
+        n = _sahte_nesne([kk.Bolum("__TEXT,__cstring", 0x200, 10, "dizgi", False, b"xy\0abcdef\0")])
+        h = n.hedef_kur(None, 0x205)
+        assert (h.sinif, h.ek, h.icerik, h.eksik) == (kk.OZEL, 2, b"abcdef\0", False)
+
+    def test_kismen_ortusen_ic_basvuru_eksik(self):
+        b = kk.Bolum("__DATA,__const", 0x100, 16, "veri", False, bytes(16))
+        b.basvurular.append((0x104, kk.MUTLAK, 1, 0, 8))                     # 0x104–0x10c: A'yı aşıyor
+        n = _sahte_nesne([b], [kk.Simge("_a", 0x100, 0, False, False), kk.Simge("_g", 0, -1, True, False),
+                               kk.Simge("_b", 0x108, 0, False, False)])
+        assert n.hedef_kur(0, 0).eksik and n.hedef_kur(2, 0).eksik
+
+    def test_ozel_hedefte_ek_karsilastirilir(self):
+        a = kk.Hedef(kk.OZEL, "", 2, "dizgi", b"abcdef\0")
+        b = kk.Hedef(kk.OZEL, "", 3, "dizgi", b"abcdef\0")
+        assert kk.hedef_karsilastir(a, b) == kk.FARKLI and kk.hedef_karsilastir(a, a) == kk.ES
+
+    def test_bagli_kipte_ozgun_nesnenin_basindan_okunur(self):
+        # özgün: adrp x8, 0x100004000; add x8, x8, #0x12 → "abcdef" + 2 (dizgi 0x100004010'da)
+        sozcukler = [0xF0000008, 0x91004908, RET]
+        metin = b"".join(struct.pack("<I", w) for w in sozcukler)
+        taban = TestBagli.TABAN
+        ikili = _sahte_ikili([kk.Bolum("__TEXT,__text", taban, len(metin), "metin", False, metin),
+                              kk.Bolum("__TEXT,__cstring", 0x100004000, 0x20, "dizgi", False,
+                                       bytes(0x10) + b"abcdef\0" + bytes(9))])
+        ozgun = ikili.bagli_goruntu(taban, 12)
+
+        def aday(icerik, ek):
+            h = kk.Hedef(kk.OZEL, "", ek, "dizgi", icerik)
+            return goruntu([ADRP_X8, ADD_X8_0, RET], [kk.Basvuru(0, kk.SAYFA21, h), kk.Basvuru(4, kk.SAYFA_ICI12, h)])
+        cozucu = kk.BagliCozucu(ikili)
+        assert kk.bayt_es_bagli(aday(b"abcdef\0", 2), ozgun, cozucu).hukum == kk.GECTI
+        assert kk.bayt_es_bagli(aday(b"XYcdef\0", 2), ozgun, cozucu).hukum == kk.GECMEDI
+        # içerik aynı, ek farklı: özgün bir bayt önceden okunur ("\0abcdef") → farklı
+        assert kk.bayt_es_bagli(aday(b"abcdef\0", 3), ozgun, cozucu).hukum == kk.GECMEDI

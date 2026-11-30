@@ -306,6 +306,51 @@
       "find": "        govde = bytearray(b.veri[bas:son])\n        if len(govde) != son - bas:\n            return None, (), True",
       "replace": "        govde = bytearray(b.veri[bas:bas + 0])\n        if False:\n            return None, (), True",
       "expect": "killed"
+    },
+    {
+      "id": "gkd3_i1_nesne_basi",
+      "desc": "İ-1: içerik başvurunun gösterdiği noktadan alınır (nesnenin önü karşılaştırılmaz)",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Icerik::test_icerik_simgenin_adresinden",
+      "find": "        bas_adres = self._onceki_sinir(bolum, adres) if nesne_basi is None else nesne_basi",
+      "replace": "        bas_adres = adres",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i1_ek_karsilastir",
+      "desc": "İ-1: özel hedefin eki karşılaştırılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Icerik::test_ozel_hedefte_ek_karsilastirilir",
+      "find": "    if a.bolum != b.bolum or a.ek != b.ek:",
+      "replace": "    if a.bolum != b.bolum or False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i1_bagli_bas",
+      "desc": "İ-1: bağlı kipte özgün başvurunun adresinden okunur",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Icerik::test_bagli_kipte_ozgun_nesnenin_basindan_okunur",
+      "find": "            bas = adres - hedef.ek",
+      "replace": "            bas = adres - 0",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i1_kismen",
+      "desc": "İ-1: dilimle kısmen örtüşen iç başvuru sessizce atlanır",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Icerik::test_kismen_ortusen_ic_basvuru_eksik",
+      "find": "                eksik = True                         # dilimle kısmen örtüşen başvuru",
+      "replace": "                pass",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i1_ek_disi",
+      "desc": "İ-1: eki nesnenin dışına düşen hedef eksik sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Icerik::test_icerik_simgenin_adresinden",
+      "find": "        eksik = not 0 <= ek < son - bas",
+      "replace": "        eksik = False",
+      "expect": "killed"
     }
   ]
 }

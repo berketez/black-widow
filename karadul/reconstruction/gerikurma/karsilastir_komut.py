@@ -168,6 +168,7 @@ class Simge:
     ozel: bool          # derleyicinin özel etiketi
     islev: bool = False
     boyut: int = 0
+    bolum_simgesi: bool = False   # ELF bölüm simgesi (STT_SECTION): nesnenin başı değil, bölümün başı
 
 
 # ---------------------------------------------------------------- nesne okuyucu
@@ -376,7 +377,7 @@ class Nesne:
             if tip == 3 and tanimli:
                 adi = adi or self.bolumler[bolum].ad
             ozel = tanimli and bag == 0 and (tip == 3 or adi.startswith(".L") or adi.startswith("$"))
-            self.simgeler.append(Simge(adi, adres, bolum, bag != 0, ozel, tanimli and tip == 2, boyut))
+            self.simgeler.append(Simge(adi, adres, bolum, bag != 0, ozel, tanimli and tip == 2, boyut, tip == 3))
 
     def _elf_yuvalar(self, basliklar, b) -> None:
         """Bağlı ELF: GOT yuvası → içe aktarılan ad (JUMP_SLOT, GLOB_DAT)."""
@@ -417,39 +418,74 @@ class Nesne:
         k = bisect.bisect_right(adresler, adres)
         return min(adresler[k], son) if k < len(adresler) else son
 
-    def _icerik(self, bolum: int, adres: int, derinlik: int) -> tuple[bytes | None, tuple, bool]:
-        """(içerik, iç başvurular, eksik). ``adres`` bölüm içinde olmalı."""
+    def _onceki_sinir(self, bolum: int, adres: int) -> int:
+        """Simgesiz başvuruda (ya da bölüm simgesinde) ``adres``i içeren nesnenin başı (İ-1).
+
+        Dizgi bölümünde: ``adres``ten önceki son sonlandırıcının ardı; sabit bölümünde: öğe
+        sınırı; öbür bölümlerde: ``adres``e eşit ya da ondan küçük son simge adresi.
+        """
+        b = self.bolumler[bolum]
+        bas = adres - b.adres
+        if b.tur == "dizgi":
+            k = bas
+            while k > 0 and b.veri[k - 1:k] != b"\0":
+                k -= 1
+            return b.adres + k
+        if b.tur.startswith("sabit"):
+            n = int(b.tur[5:])
+            return b.adres + (bas // n) * n
+        adresler = self._bolum_adresleri.get(bolum, [])
+        k = bisect.bisect_right(adresler, adres)
+        return max(adresler[k - 1], b.adres) if k else b.adres
+
+    def _icerik(self, bolum: int, adres: int, derinlik: int, nesne_basi: int | None = None
+                ) -> tuple[bytes | None, tuple, bool, int]:
+        """(içerik, iç başvurular, eksik, ek). ``adres`` bölüm içinde olmalı.
+
+        İçerik nesnenin başından (``nesne_basi``; verilmezse önceki sınır) sıradaki sınıra
+        kadardır; ``ek`` = ``adres`` − nesnenin başı ve ayrıca karşılaştırılır (İ-1). Ek
+        negatifse ya da nesnenin dışına düşüyorsa ``eksik``. Dilimle kısmen örtüşen iç
+        başvuru ``eksik`` yapar.
+        """
         b = self.bolumler[bolum]
         if not b.icerir(adres):
-            return None, (), True
+            return None, (), True, 0
+        bas_adres = self._onceki_sinir(bolum, adres) if nesne_basi is None else nesne_basi
+        ek = adres - bas_adres
+        if not b.icerir(bas_adres) or ek < 0:
+            return None, (), True, ek
+        bas = bas_adres - b.adres
         if b.tur == "sifir":
-            return bytes(self._sonraki_sinir(bolum, adres) - adres), (), False
-        bas = adres - b.adres
+            boy = self._sonraki_sinir(bolum, bas_adres) - bas_adres
+            return bytes(boy), (), not 0 <= ek < boy, ek
         if b.tur == "dizgi":
             son = b.veri.find(b"\0", bas)
             if son < 0:
-                return None, (), True
+                return None, (), True, ek
             son += 1
         elif b.tur.startswith("sabit"):
             n = int(b.tur[5:])
             son = (bas // n + 1) * n
         else:
-            son = self._sonraki_sinir(bolum, adres) - b.adres
+            son = self._sonraki_sinir(bolum, bas_adres) - b.adres
         govde = bytearray(b.veri[bas:son])
         if len(govde) != son - bas:
-            return None, (), True
+            return None, (), True, ek
         ic = []
-        eksik = False
-        for r_adres, tur, simge, ek, uz in b.basvurular:
-            if not b.adres + bas <= r_adres < b.adres + son:
+        eksik = not 0 <= ek < son - bas
+        for r_adres, tur, simge, r_ek, uz in b.basvurular:
+            if r_adres + uz <= b.adres + bas or r_adres >= b.adres + son:
+                continue
+            if not (b.adres + bas <= r_adres and r_adres + uz <= b.adres + son):
+                eksik = True                         # dilimle kısmen örtüşen başvuru
                 continue
             if derinlik <= 0 or tur != MUTLAK:
                 eksik = True
                 continue
             yer = r_adres - b.adres - bas
             govde[yer:yer + uz] = bytes(uz)
-            ic.append((yer, tur, self.hedef_kur(simge, ek, derinlik - 1)))
-        return bytes(govde), tuple(ic), eksik
+            ic.append((yer, tur, self.hedef_kur(simge, r_ek, derinlik - 1)))
+        return bytes(govde), tuple(ic), eksik, ek
 
     def hedef_kur(self, simge_no: int | None, ek: int, derinlik: int = _ICERIK_DERINLIGI) -> Hedef:
         anahtar = (simge_no, ek, derinlik)
@@ -471,8 +507,8 @@ class Nesne:
             bolum = self.bolum_bul(ek)
             if bolum < 0 or self.bolumler[bolum].tur == "metin":
                 return Hedef(BILINMIYOR, eksik=True)
-            icerik, ic, eksik = self._icerik(bolum, ek, derinlik)
-            return Hedef(OZEL, "", 0, self.bolumler[bolum].tur, icerik, ic, eksik or icerik is None)
+            icerik, ic, eksik, ofset = self._icerik(bolum, ek, derinlik)
+            return Hedef(OZEL, "", ofset, self.bolumler[bolum].tur, icerik, ic, eksik or icerik is None)
         if not 0 <= simge_no < len(self.simgeler):
             return Hedef(BILINMIYOR, eksik=True)
         s = self.simgeler[simge_no]
@@ -483,11 +519,13 @@ class Nesne:
             if s.ozel:
                 return self._metin_ici(s.bolum, s.adres + ek)
             return Hedef(YEREL, s.ad, ek, "metin")
-        icerik, ic, eksik = self._icerik(s.bolum, s.adres + ek, derinlik)
+        # içerik nesnenin başından (simgenin adresi; bölüm simgesinde önceki sınır), ek ayrıca (İ-1)
+        icerik, ic, eksik, ofset = self._icerik(s.bolum, s.adres + ek, derinlik,
+                                                None if s.bolum_simgesi else s.adres)
         if self.bicim == "elf" and s.ozel and b.tur in ("veri", "sifir"):
             eksik = True                             # bölüm + ofset: nesnenin sınırı bilinmiyor
         if s.ozel:
-            return Hedef(OZEL, "", 0, b.tur, icerik, ic, eksik or icerik is None)
+            return Hedef(OZEL, "", ofset, b.tur, icerik, ic, eksik or icerik is None)
         return Hedef(YEREL, s.ad, ek, b.tur, icerik, ic, eksik or icerik is None)
 
     def islev_sinirlari(self) -> dict[str, tuple[int, int, int]]:
@@ -629,7 +667,7 @@ def hedef_karsilastir(a: Hedef, b: Hedef) -> str:
             return FARKLI
         if a.bolum == "metin":
             return ES
-    if a.bolum != b.bolum:
+    if a.bolum != b.bolum or a.ek != b.ek:          # ek: başvurunun nesne içindeki yeri (İ-1)
         return FARKLI
     if a.icerik is None or b.icerik is None:
         return BELIRSIZ
@@ -995,10 +1033,12 @@ class BagliCozucu:
         if hedef.icerik is None or hedef.ic:
             return BELIRSIZ
         if hedef.sinif == OZEL and hedef.bolum in ("dizgi", "sabit4", "sabit8", "sabit16", "veri"):
-            bi = self.ozgun.bolum_bul(adres)
-            if bi < 0 or self.ozgun.bolumler[bi].yazilabilir or self.ozgun.bolumler[bi].tur == "sifir":
+            # özgün, nesnenin başından (adres − ek) içeriğin tam boyuyla okunur (İ-1)
+            bas = adres - hedef.ek
+            bi = self.ozgun.bolum_bul(bas)
+            if hedef.ek < 0 or bi < 0 or self.ozgun.bolumler[bi].yazilabilir or self.ozgun.bolumler[bi].tur == "sifir":
                 return BELIRSIZ
-            ozgun = self.ozgun.bayt_oku(adres, len(hedef.icerik))
+            ozgun = self.ozgun.bayt_oku(bas, len(hedef.icerik))
             if ozgun is None:
                 return BELIRSIZ
             return ES if ozgun == hedef.icerik else FARKLI
