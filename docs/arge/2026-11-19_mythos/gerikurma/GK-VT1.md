@@ -13,7 +13,7 @@
 | 5 | S8 8 ikili (A taban, B yeni) | bitti: A 11:30–11:44, B 11:50–12:03 (8 / 8 çıkış 0), H2 12:04; sonuç aşağıda ("S8 sonuçları") |
 | 6 | Doğruluk (kendi derlediğimiz tree) | bitti (12:04 koşu, ölçüm aşağıda) |
 | 7 | Mutasyon | bitti: yeni tanım 15 / 15; `headless.py`'ye bakan eski tanımlar 127 / 127 öldü, bayat `find` 0 (aşağıda) |
-| 8 | Tam takım | başlamadı |
+| 8 | Tam takım | bitti (12:14–12:24; aşağıda) |
 
 ### Küçük sınama (A-42; `debian/coreutils/cat`, 11:47, yük altında: `load averages: 5.39 6.97 6.76`)
 
@@ -213,3 +213,42 @@ Yeni adım köprünün adım listesine ve sahte köprülerin çağırdığı yol
 | `GKVT1__test_p16a_ghidra_sonuc.py.patch` | `_yamala_adimlar`'a boş dökümlü `_extract_data` | 1 test kırmızı (`set(step_errors) == {...}`) |
 
 Yamalı kopyada köprüyü koşan bütün test dosyaları (hz1, hz4, ol1, ol2, p16a × 2, p16c, pdb, gk_vt1): 190 geçti.
+
+## Tam takım (12:14:4x – 12:24:4x, bir kez)
+
+- Önce ORTAK_D1 §6'daki geçici bağlar (`sigs`, `vendor`, `signatures.lmdb`, `signatures_homebrew*.json` (3), `sigs_macos_system.json`, `scripts/node_modules` → ana ağaç); commit'lenmedi, bitince kaldırıldı (`git status` temiz).
+- Komut: `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider --continue-on-collection-errors` (yamasız; `--continue-on-collection-errors` çünkü `test_hz1_olcum_kancasi.py` yamasız toplanırken düşüyor ve pytest öbür testleri koşmadan kesiliyordu).
+- **Sonuç: 11 838 geçti / 30 atlandı / 4 kaldı / 3 toplama hatası** (152 seçilmedi), 612,7 sn, yük altında (`uptime` 12:14 10,19 / 8,46 / 7,69; 12:24 5,23 / 7,65 / 7,88). Günlük `GKVT1/ozet/tam_takim.log`.
+- Kırmızıların hepsi yamalardaki beklenen kırmızı: 3 toplama hatası `test_hz1_olcum_kancasi.py`, `test_ol1_kopru_bekci.py`, `test_ol2_adim_butcesi.py` (92 test; `set(SURE) == set(GHIDRA_ADIMLARI)`); 4 kalan `test_hz4_dokum.py` × 3 ve `test_p16a_ghidra_sonuc.py` × 1 (`step_errors["data"]`: sahte programda gerçek `_extract_data`). Başka kırmızı yok.
+- Atlanan 30 = taban 28 + 2: `test_gk_derlenebilirlik.py:441` "ölçüm kökü yok: …/ANA/s8_taban_534e252b/debian/coreutils/cat/out/src" (×2; ortam: o kök bugün yok). Bu paketten değil.
+- Sağlama: taban (ORTAK_D1 §10 11:2x eki, birleşik main için beklenen) 11 905 geçti; − 92 (toplanamayan üç modül) − 4 (kalan) − 2 (ortamdan atlanan) + 31 (bu paketin testleri) = 11 838: **gözlenenle aynı.** Yamalar uygulanınca beklenen: 11 905 + 31 = **11 936 geçti** (bugünkü ortamda 2'si atlanır: 11 934 / 30 / 0). Yamalı test kopyasında köprüyü koşan bütün dosyalar 190 / 190 geçti (yukarıda).
+
+## Koşu kökü
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/GKVT1/` — **2,5 GB** (`ozet/` 256 KB). İçerik: `s8_A_14dc9d88/` (A kolu), `s8_B/` (B kolu), `kucuk_cat_B/` (küçük sınama, ad düzeltmesinden önceki kod), `h2_cat_B2/` (H2), `tree_derleme/` (kendi derlediğimiz tree: kaynak kopyası, `.o`, simgeli / simgesiz ikili, `.dSYM`), `tree_simgesiz_B/` (doğruluk koşusu), `mut_harness/` ve `yama_*` (yamalı test kopyaları), koşu betikleri (`kos_s8.sh`, `kos_b.sh`, `kos_mutasyon*.sh`), `ozet/` (bütün sayım JSON'ları, ad listeleri, mutasyon çıktıları, tam takım günlüğü). Çalışma alanları (`ws/`, `out/`, `cache/`) ara üründür (A-35).
+
+Koşuların ağaç künyesi (`kosu_kunyesi.json`): A son yazımda `9d185d7f` (A sürerken yalnız belge commit'i girdi; `karadul/` A bitene kadar `14dc9d88` ile aynıydı), B ve H2 `66270e63` (ürün kodu `4b5341c2`), küçük sınama `e23c9677`; hepsinde `kirli: []`, `karadul` bu worktree'den yüklendi.
+
+## Commit listesi (dal `worktree-agent-a61f2d322e1e9e0f0`, taban `14dc9d88`)
+
+- `9d185d7f` Belge: ön kayıt ve ilerleme dosyası (ölçümden önce)
+- `e23c9677` Özellik: veri simgesi tip dökümü (`headless.py`, test, hz1 test yaması)
+- `4b5341c2` Bug: döküm adı decompile yazımıyla
+- `0c273983` Ölçüm: `veri_dokumu_olc.py`
+- `66270e63` Belge: küçük sınama
+- `d1aa46b8` Test: mutasyon tanımı; doğruluk ölçümünde ilk öğe ayrımı
+- `f4a68c94` Belge: S8 sonuçları, ön kaydın hükmü
+- `b3ce6fad` Belge: GK-VT2 notları
+- `cc750593` Test: hz4 / p16a test yamaları
+- `63aa4802` Belge: mutasyon ve yamalar
+- (bu commit) Belge: tam takım, koşu kökü, kapanış
+
+## Bilinen sınırlar / doğrulanmayan
+
+- Ad kuralı (belirteç dışı karakter → `_`) 20 adla ve 11 farklı karakterle gözlendi; ASCII dışı harfler ve öbür karakterler sınanmadı.
+- Erişim genişliği yalnız p-code `LOAD` / `STORE`'dan; tek bellek başvurulu komutla sınırlı (çok başvurulu komutta atlanır; tanımsız + boyutsuz adların %28,5'inde dolu).
+- (c) kümesi yalnız Mach-O'da dolu (mac/tmux 10); ELF'te içe aktarılan veri Ghidra'nın `EXTERNAL` bloğunda ve (b) kümesinde.
+- Doğruluk yalnız bir programda (tree, Mach-O, kendi derlememiz); Debian ELF'te DWARF karşılaştırması yapılmadı.
+- `config.py`'ye bayrak eklenmedi (adım öntanımda açık; kapatma gerekmedi, büyük ikilide süreyi ÖL-2 bütçesi sınırlar). Büyük ikilide (Ollama) süre ölçülmedi (gönderim hükmü 7: ana oturumun ölçümü).
+
+## PAKET BİTTİ
