@@ -977,3 +977,40 @@ class TestGKD3Sonlandirici:
         aday = goruntu([ADD_X9, BL | 0x10], [kk.Basvuru(4, kk.DAL26, genel("_FUN_100001004"))])
         h = kk.bayt_es_bagli(aday, ozgun, kk.BagliCozucu(ikili))
         assert h.hukum == kk.HUKUMSUZ and h.neden == "işlev sonlandırıcıyla bitmiyor"
+
+
+class TestGKD3Degismez:
+    """İ-6: başvurusuz ``adr`` / ``ldr`` (değişmez) işlev dışını gösteriyorsa hükümsüz; başvurusuz ``adrp`` hükümsüz."""
+
+    @staticmethod
+    def _disari(w, basvurular=()):
+        return kk.disari_dal(goruntu([w, RET, 0, 0], basvurular))      # 16 bayt: [0, 16)
+
+    def test_adr(self):
+        assert not self._disari(0x10000049)            # adr x9, +8
+        assert self._disari(0x10000209)                # adr x9, +0x40
+        assert self._disari(0x10FFFFE9)                # adr x9, -4
+        assert not self._disari(0x70000009)            # adr x9, +3 (immlo = 3): içeride
+        assert kk.disari_dal(goruntu([RET, 0x70FFFFC9]))   # adr x9, -5 (+4'ten): dışarıda
+        assert self._disari(0x10000089 | 0x60000000)   # adr x9, +0x13: bayt ofseti 16 + 3 → dışarıda
+
+    def test_adrp_basvurusuz_hukumsuz(self):
+        assert self._disari(ADRP_X8)
+        assert not self._disari(ADRP_X8, [kk.Basvuru(0, kk.SAYFA21, genel("_v"))])
+        g = goruntu([ADRP_X8, RET])
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+
+    @pytest.mark.parametrize("taban, boy", [(0x18000009, 4), (0x58000009, 8), (0x98000009, 4), (0xD8000000, 0),
+                                            (0x1C000009, 4), (0x5C000009, 8), (0x9C000009, 16)])
+    def test_degismez_yukleme(self, taban, boy):
+        # ldr w / x, ldrsw, prfm, ldr s / d / q (değişmez); +8'den boy kadar okunur
+        icerde = taban | (2 << 5)
+        assert self._disari(icerde) == (8 + max(boy, 1) > 16)
+        assert self._disari(taban | (4 << 5))             # +16: işlevin sonu
+        assert self._disari(taban | (0x7FFFF << 5))       # -4
+        g = goruntu([taban | (0x10 << 5), RET, 0, 0])
+        assert kk.bayt_es(g, g).hukum == kk.HUKUMSUZ
+        assert not self._disari(taban | (2 << 5), [kk.Basvuru(0, kk.DESTEKSIZ, genel("_v"))])
+
+    def test_ayrilmamis_degismez_hukumsuz(self):
+        assert self._disari(0xDC000049)                    # V=1, opc=11: ayrılmamış

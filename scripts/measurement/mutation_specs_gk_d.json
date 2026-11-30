@@ -459,6 +459,42 @@
       "find": "            or (w & 0xFFFFF800) == 0xD71F0800            # braa / brab Xn, Xm",
       "replace": "            or (w & 0xFFDFF800) == 0xD71F0800  # braa / brab Xn, Xm",
       "expect": "killed"
+    },
+    {
+      "id": "gkd3_i6_adr",
+      "desc": "İ-6: başvurusuz adr işlev dışını gösterse de hüküm verilir",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Degismez::test_adr",
+      "find": "        elif (w & 0x9F000000) == 0x10000000:                                     # adr (İ-6)",
+      "replace": "        elif (w & 0x9F000000) == 0x10000001:  # adr (İ-6)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i6_adrp",
+      "desc": "İ-6: başvurusuz adrp hükümsüz yapmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Degismez::test_adrp_basvurusuz_hukumsuz",
+      "find": "        elif (w & 0x9F000000) == 0x90000000:                                     # adrp: başvurusuz olmaz\n            return True",
+      "replace": "        elif (w & 0x9F000000) == 0x90000000:                                     # adrp: başvurusuz olmaz\n            continue",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i6_ldr",
+      "desc": "İ-6: başvurusuz değişmez yüklemesinin hedefi denetlenmez",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Degismez::test_degismez_yukleme",
+      "find": "            if boy is None or not (0 <= hedef and hedef + max(boy, 1) <= n):",
+      "replace": "            if boy is None:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkd3_i6_boy",
+      "desc": "İ-6: değişmez yüklemesinin okuduğu boy hesaba katılmaz",
+      "module": "karadul/reconstruction/gerikurma/karsilastir_komut.py",
+      "test": "tests/test_gk_d_k1.py::TestGKD3Degismez::test_degismez_yukleme",
+      "find": "hedef + max(boy, 1) <= n",
+      "replace": "hedef + 1 <= n",
+      "expect": "killed"
     }
   ]
 }

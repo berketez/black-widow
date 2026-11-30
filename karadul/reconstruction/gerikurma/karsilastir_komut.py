@@ -812,7 +812,8 @@ def cagri_iceriyor(g: IslevGoruntusu) -> bool:
 
 
 def disari_dal(g: IslevGoruntusu) -> bool:
-    """Başvuru kaydı taşımayan doğrudan dal / çağrı işlevin bayt aralığının dışına çıkıyor mu.
+    """Başvuru kaydı taşımayan doğrudan dal / çağrı, ``adr`` ya da değişmez yüklemesi (``ldr`` /
+    ``ldrsw`` / ``prfm``; İ-6) işlevin bayt aralığının dışını gösteriyor mu. Başvurusuz ``adrp`` → ``True``.
 
     Böyle bir dalın hedefi (aynı bölümdeki başka işlev, işlevin başka yere konmuş
     parçası) bayt eşitliğiyle denetlenemez: hüküm ``hükümsüz`` olur.
@@ -832,11 +833,33 @@ def disari_dal(g: IslevGoruntusu) -> bool:
         elif (w & 0x7E000000) == 0x36000000:                                     # tbz / tbnz
             imm = (w >> 5) & 0x3FFF
             imm -= (imm & 0x2000) << 1
+        elif (w & 0x9F000000) == 0x10000000:                                     # adr (İ-6)
+            # 0 immlo[30:29] 10000 immhi[23:5] Rd: bayt ofseti = immhi:immlo (21 bit, işaretli)
+            imm = ((w >> 5) & 0x7FFFF) << 2 | (w >> 29) & 3
+            imm -= (imm & 0x100000) << 1
+            if not 0 <= i + imm < n:
+                return True
+            continue
+        elif (w & 0x9F000000) == 0x90000000:                                     # adrp: başvurusuz olmaz
+            return True
+        elif (w & 0x3B000000) == 0x18000000:                                     # ldr / ldrsw / prfm (değişmez)
+            # opc[31:30] 011 V[26] 00 imm19[23:5] Rt: hedef = komut + 4 × imm19 (işaretli)
+            imm = (w >> 5) & 0x7FFFF
+            imm -= (imm & 0x40000) << 1
+            boy = _DEGISMEZ_BOYU.get(((w >> 26) & 1, w >> 30))
+            hedef = i + 4 * imm
+            if boy is None or not (0 <= hedef and hedef + max(boy, 1) <= n):
+                return True
+            continue
         else:
             continue
         if not 0 <= i + 4 * imm < n:
             return True
     return False
+
+
+# PC'ye bağıl değişmez yüklemesinin okuduğu bayt: (V, opc) → boy (PRFM 0; V=1, opc=11 ayrılmamış)
+_DEGISMEZ_BOYU = {(0, 0): 4, (0, 1): 8, (0, 2): 4, (0, 3): 0, (1, 0): 4, (1, 1): 8, (1, 2): 16}
 
 
 _DISARI_DAL = "işlev dışına başvurusuz dal: hedef karşılaştırılamaz"
