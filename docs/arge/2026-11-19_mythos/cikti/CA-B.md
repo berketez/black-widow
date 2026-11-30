@@ -65,6 +65,7 @@ Komutlar: `dizin_olc.py oynat --kol sonra` (`PYTHONHASHSEED=0`), `oynat --kol so
 - **H-ek-2 tuttu:** `dosya: null` Ollama kabul 5 (`agacta_adres_basligi_yok`), S8 0; tembel kip kaydı 0 (girdilerin hiçbirinde `static/tembel_durum.json` yok; dal yalnız birim testiyle sınandı).
 - **H-ek-3 (bilgi):** dizin Ollama kabul 8 159 935 bayt (TAHMİN 6–10 MB içinde), S8 çıktıları 73 933 – 873 657 bayt (< 2 MB).
 - Adressiz birim 0, aynı adresli ikinci birim 0 (dokuz girdide).
+- **Ürün çıktısıyla ek kıyas (bilgi; `ozet/urun_kiyas.py`):** sonra kolunun `src/**/*.c` ve `include/` başlıkları (types.h hariç: ANA kökleri GK-B'den önceki ürün) ANA koşusunun kendi `reconstructed/project` ağacıyla dokuz girdide bayt eşit (cat 126 / 126 … Ollama 13 242 / 13 242; farklı 0).
 - `files_written` / `project_files` her girdide tam 1 arttı (cat 137 → 138 … Ollama 13 253 → 13 254); ön kayıtta yazılı.
 
 ### Okuyucu kıyası (H-ek-1; 10:44)
@@ -91,3 +92,60 @@ Komutlar: `dizin_olc.py oynat --kol sonra` (`PYTHONHASHSEED=0`), `oynat --kol so
 | `mutation_specs_yerlesim.json` | 69 / 69 öldü |
 
 `pb_defter_harf_katlama` düzeltilmiş metinle yeniden: **1 / 1 öldü**. Mutasyonlardan sonra ürün dosyalarında `git diff` temiz (yalnız bu paketin commit'lenmemiş belge / test / tanım değişiklikleri).
+
+## Uygulama özeti (ne yazıldı, nerede)
+
+- `karadul/reconstruction/cikti_agaci.py`: yeni saf işlev `koken_kayitlari_kur(c_namer_katmanlari, karar_bolumleri)` + alan sabitleri (`KOKEN_BIRLESTIRICI`, `KOKEN_KARARLAR`, `KARAR_ADRES`, `C_NAMER_YER_TUTUCU_ONEKLERI`, `ADRESLI_ANAHTAR_ONEKI`); modül belgesindeki "ürüne bağlı değildir" satırı güncellendi. Var olan işlevlere dokunulmadı.
+- `karadul/reconstruction/c_project_builder.py`:
+  - `_read_name_records(reconstructed)`: köken kaydını OKUYAN tek yardımcı (dosya bulma `output_formatter` / `agac_olc` ile aynı: `src`, `src_iter<N>` sayısal sıra, kardeş `naming_provenance.json`, `name_merger_provenance*.json`); kural çekirdekte. `global` ve dosya adı `naming_labels.PROVENANCE_GLOBAL` / `NAMING_PROVENANCE_FILE`'dan. `naming_labels`'ta `name_merger` / `decisions` / `adres` için sabit yok (biçimleyici de düz yazıyor): çekirdekte tek yerde.
+  - `_read_lazy_states(static_dir)`, `_build_function_index(...)`, `_header_address_text`, `_check_function_index` (yeni yardımcılar); `build` 7b adımı (README'den sonra, değişmez denetiminden önce; GK-B'nin `build` sırasına dokunulmadı); `_check_placement`'a isteğe bağlı `index` (eski üç argümanlı çağrı aynen çalışır); `_BuildLedger.write`'a isteğe bağlı `encoding` (dizin UTF-8; öbür dosyalar eskisi gibi).
+  - `CProjectBuildResult`'a iki alan (`index_functions`, `named_files`): sayaçları adıma taşımanın tek yolu (gönderimdeki işlev listesinin dışında kalan tek ek; yalnız alan tanımı).
+  - Dizin yazılamazsa (istisna) ağaç yine durur, neden `errors`'a yazılır, sayaçlar `None` (0 yazılmaz).
+- `karadul/pipeline/steps/project_build.py`: `_BUILD_COUNTERS`'a iki satır (`project_index_functions`, `project_named_files`).
+- Yeni: `tests/test_ca_b_dizin.py` (25 test), `scripts/measurement/dizin_olc.py`, `scripts/measurement/mutation_specs_ca_b.json`; yama `docs/arge/2026-11-23_dalga1/yamalar/CAB__test_ca_a_yol.py.patch` (uygulanmadı; `git apply --check` geçiyor).
+
+## Dizin dosyasının şeması: bu paketin okumaları ve ekleri (`karadul-function-index/1`; tasarım §6'ya dokunulmadı)
+
+Gönderim hükmü 5'in onayladığı dört okuma (ÇA-A notu 7; çekirdekte zaten böyle, `kume` düzeninde yalnız sonuncusu görünür):
+
+1. Kurucunun ayrılmış adına (`main`, `thunks_and_stubs[_partN]`) inen addan türemiş gövde her dizinde adres eki alır (`kurucu_adi`).
+2. Dizin adı harf çakışmasında bugünkü ağaçta da olan dizin eksiz kalır.
+3. Yol sınırı (200) çakışma ekinden sonra ölçülür.
+4. `kume` alanı kümenin dizinidir (`subsystem_<küme>`; giriş için `.`, taslak için `import_thunks`), `grup` `src/`'ye göre ve kökü `.`; ek alan `guven`.
+
+Bu paketin ekledikleri (kurucu yazar; şema sürümü değişmedi):
+
+- `adres`: dosyası olan kayıtta birimin `// Address:` başlığındaki yazım (küçük harf, `0x`'siz; **ELF'te baş sıfırlar korunur**: `00103340`), hüküm 8 / K-10 d. Çekirdeğin `dizin_kur`'u baş sıfırsız yazıyor (`103340`); kurucu başlıktaki yazımla değiştiriyor. Dosyası olmayan kayıtta (başlık yok) baş sıfırsız onaltılık. Liste her durumda sayısal adres sırasında.
+- `ad_yazilmadi: "ad_kodda_yok"`: köken kaydının adı o birimin kodunda tanımlanan işlevin adı değil (`definition_signatures`); `ad` / `etiket` / `guven` / `kanal` / `ozgun_ad` alanları yazılmaz ve kayıt yol kararına da girmez (ÇA-C'de de yerinde kalır).
+- `neden` (dosyası olmayan kayıtta): `agacta_adres_basligi_yok` (çekirdek) ya da ÖL-10'un sıra dosyasındaki durum (`ertelendi:secilmedi`, `ertelendi:butce`, `ertelendi:istek_bekliyor`, `basarisiz`).
+- `sayim` ekleri: `ad_kodda_yok`, `ad_kodda_yok_uygun` (bunların uygun etiketli olanı), `tembel_dosyasiz`, `adressiz_birim`, `ayni_adresli_birim` (dizine giremeyen birimler; ikisi de dokuz girdide 0).
+
+**Tembel kip alan eşlemesi (hüküm 7; OL10_TASARIM §4.1):** `static/tembel_durum.json` varsa sıra dosyası `sira_dosyasi` alanından (yoksa `tembel_sira.jsonl`); satır `{"a": adres, "b": basamak, "s": sınıf, "d": durum}`. Dizin: `adres` ← `a` (onaltılık dizgi ya da tamsayı), `neden` ← `d`; `d = decompile_edildi` olan satır dizine dosyasız girmez; gövdesi ağaçta olan adres zaten dosyalı kayıttır. `b` / `s` dizine yazılmadı (yola ve GK'ye girdi değil; gerekirse ÇA-G). `tembel_durum.py` bugün ürün kodunda yok (OL10-E yazılmadı): dal yalnız birim testiyle sınandı; gerçek tembel koşu **ölçülmedi**.
+
+## Hüküm 6 (tek tanım ÇA-C'nin)
+
+Kurucu sabitleri taşınmadı. `tests/test_ca_a_yol.py::TestSaflik::test_kurucu_sabitleriyle_esit` geçiyor (kurucu değişikliğinden sonra koşulan dosya koşusunda ve tam takımda). Kurucu çekirdeği yalnız işlev içinden (tembel) içe aktarıyor: çekirdek yüklenirken kurucu yüklenmiyor, döngü yok.
+
+## Ana oturuma: hüküm 9 ile çelişki (`project_files`)
+
+`function_index.json` kurulum defterinden yazıldığı için `files_written` ve rapordaki `project_files` 1 artıyor (dokuz girdide ölçüldü). Bunu bilerek yaptım: `tests/test_c_project_builder_saglamlik.py` (`files_written == diskteki dosya sayısı`, değişmeden geçmesi gereken dosya) ve `scripts/measurement/saglamlik_denetle.py` (`proje_dosya`: rapor = disk) bu eşitliği bekliyor; dizini sayaç dışı bırakmak rapor ile diski ayırırdı (yalan sayaç). Var olan başka rapor alanı değişmedi. Biçimleyicinin `out/` dosya sayımı da (kopyalama) aynı nedenle 1 artar (biçimleyiciye dokunulmadı).
+
+## Yama (uygulanmadı)
+
+`docs/arge/2026-11-23_dalga1/yamalar/CAB__test_ca_a_yol.py.patch`: `TestSaflik::test_cekirdek_urunden_cagrilmiyor` ÇA-A'nın "çekirdek üründen çağrılmaz" durumunu kilitliyordu; ÇA-B'nin işi tam olarak bağlamak. Yama izinli listeye `c_project_builder.py`'yi ekler (başka ürün dosyası çağıramaz kuralı sürer). Tam takım yamasız koşuldu: beklenen tek kırmızı bu test.
+
+## ÇA-C için notlar
+
+1. **Tek giriş noktası `_build_function_index`.** Bugün `kume_yollari`'nı yerleşim defterinden (`ledger.placements[birim][-1]`) alıyor; `ad` düzeninde defter yeni yolları tutacağı için `kume_yolu` ayrıca (yazımdan önce, kümeleme bütün işlevlerde hesaplandıktan sonra) tutulmalı ve `dizin_kur(..., duzen="ad")`'a o verilmeli; `dosya` alanı defterle `_check_function_index` üstünden denetlenmeye devam eder (denetim düzen bilmiyor: "dizindeki dosya = birimin yazıldığı dosya").
+2. **Adres yazımı** kurucuda düzeltiliyor (çekirdek baş sıfırsız yazar). `ad` düzeninde çakışma eki `_<adres>` çekirdekte `f"{adres:x}"` (baş sıfırsız): dizindeki `adres` alanıyla (başlık yazımı) ELF'te aynı metin değil. Karar ÇA-C'nin: ya ek de başlık yazımını alır ya da belge "ek = sayısal adres" der.
+3. **`ad_kodda_yok`** kayıtları kayıt sözlüğünden çıkarılıyor: `ad` düzeninde de yolu belirlemezler. S8'de 14 kayıt (hepsi `doğrulanmadı`), uygun etiketli 0: bugün yol planını etkilemiyor.
+4. Tek tanım (ÇA-A notu 6) yapılmadı; kurucu çekirdeği işlev içinden içe aktarıyor. Modül üstüne taşınabilir (çekirdek kurucuyu içe aktarmıyor). Taşınınca `CAB__test_ca_a_yol.py.patch`'in yaptığı izin satırı yeterli.
+5. Dizin yazılamazsa ağaç durur (bilinçli): `ad` düzeninde dizin yolun kaynağı olacağı için bu ilke yeniden düşünülmeli (dizin yoksa `ad` düzeni `kume`'ye mi düşer, kurulum mu başarısız?).
+6. Ölçüm aracı hazır: `dizin_olc.py oynat / kiyas / denetle` aynı yolda kurup taşıyor; ÇA-C'nin "bayrak kapalıyken ağaç ÇA-B'ninkiyle bayt eşit" satırı `kiyas --taban sonra --sonra <ÇA-C kolu>` ile verilebilir (taban kolu = bu paketin `CAB/sonra/`'sı; A-35 silinmediyse).
+
+## GK hattı (GK-H, GK-I) için notlar
+
+1. `function_index.json` proje kökünde (`reconstructed/project/`, kopyası `out/src/`); adres başına tam bir kayıt; `adres` = `// Address:` başlığındaki yazım (ELF'te `00103340`). `geri_kurma.json` aynı yazımı kullanırsa iki dosya metin eşitliğiyle birleşir.
+2. `dosya: null` kayıtlar (Ollama kabul 5) birimsizdir; GK birim listesinde atlanmalı. `birlesik: true` kayıtların dosyası birden çok işlev taşır (`import_thunks*`, `thunks_and_stubs*`): GK'nin "dosya başına bir işlev" değişmezinin dışındadır (S8'de taslak 3 213 işlev, Ollama 535; `sayim.yol_kaynagi`).
+3. Bağlama denetimi (GK-H) için: kayıtta `ad` varsa o birimin kodunda tanımlanan işlevin adıdır (ÇA-B denetliyor); `ad` yoksa koddaki ad Ghidra adıdır (`birim`'in son parçası). Yani dizin, simge adı → adres eşlemesini bütün dosyalı kayıtlar için verir.
+4. `ad_yazilmadi: ad_kodda_yok` olan kayıtlar (S8'de 14) koddaki adla köken kaydının adı arasındaki farkın kaydıdır; biçimleyicinin `not_in_code` adaylarıyla 14 / 14 aynı adres.
