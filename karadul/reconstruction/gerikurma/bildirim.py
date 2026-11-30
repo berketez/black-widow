@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from karadul.reconstruction.c_project_builder import definition_signatures
 
@@ -48,6 +48,7 @@ KAYNAK_TANIM = "tanimdan"            # projedeki tanımın başlığı (P18)
 KAYNAK_GHIDRA = "ghidra_imzasi"      # taslak işlev: Ghidra'nın imzası (tanımla aynı)
 KAYNAK_UST_VERI = "ust_veri"         # dinamik simge tablosundaki ad (symbols.json)
 KAYNAK_VERI_ADI = "ghidra_veri_adi"  # adresi adında taşıyan Ghidra veri adı (DAT_<adres> …)
+KAYNAK_IMZA_TABLOSU = "imza_tablosu"  # GK-KT: belgeli kitaplık imza tablosu (yalnız `imza_bilinmiyor` yerine)
 
 NEDEN_CELISKI = "celiski"                  # iki kaynak farklı imza söylüyor
 NEDEN_IMZA_BILINMIYOR = "imza_bilinmiyor"  # taslak; Ghidra imzayı bilmiyor
@@ -353,6 +354,7 @@ def evren_kur(
     ghidra_islevleri: Iterable[Mapping],
     semboller: Iterable[Mapping],
     bilinen_tipler: Iterable[str],
+    imza_tablosu: Callable[[str, frozenset[str]], Any] | None = None,
 ) -> Evren:
     """Projenin bildirim evreni.
 
@@ -361,6 +363,9 @@ def evren_kur(
     ``semboller``: ``static/symbols.json`` ``symbols`` listesi.
     ``bilinen_tipler``: bildirimin yazılacağı kipte tanımlı tip adları
     (`struct X` biçimi dahil); dışındaki bir tipi anan bildirim yazılmaz.
+    ``imza_tablosu``: GK-KT; ``(koddaki ad, bilinen tipler) → TabloCevabi | None``
+    (``imza_tablosu.Arayici``). Yalnız ``imza_bilinmiyor`` kararında sorulur; öntanım
+    ``None`` = kapalı (önsöz bugünküyle aynı).
     """
     tipler = frozenset(bilinen_tipler)
     tanimlar: dict[str, list[Tanim]] = {}
@@ -380,7 +385,7 @@ def evren_kur(
 
     kararlar: dict[str, IslevKarari] = {}
     for ad in sorted(tanimlar):
-        kararlar[ad] = _islev_karari(ad, tanimlar[ad], adrese, ada, tipler)
+        kararlar[ad] = _islev_karari(ad, tanimlar[ad], adrese, ada, tipler, imza_tablosu)
 
     ghidra_disi = 0
     for ad in sorted(ada):
@@ -413,6 +418,7 @@ def evren_kur(
 def _islev_karari(
     ad: str, tanimlar: list[Tanim], adrese: Mapping[int, Mapping],
     ada: Mapping[str, list[Mapping]], tipler: frozenset[str],
+    imza_tablosu: Callable[[str, frozenset[str]], Any] | None = None,
 ) -> IslevKarari:
     def yazilmaz(neden: str, kaynak: str = "", eksik: tuple[str, ...] = ()) -> IslevKarari:
         return IslevKarari(ad=ad, kaynak=kaynak, bildirim=None, neden=neden, tip_eksik=eksik)
@@ -444,7 +450,14 @@ def _islev_karari(
     kaynak = KAYNAK_TANIM
     if taslak:
         if not bilgili:
-            return yazilmaz(NEDEN_IMZA_BILINMIYOR, KAYNAK_GHIDRA)
+            # GK-KT bağlanma noktası: Ghidra imzayı bilmiyor; belgeli tablo kaydı varsa
+            # bildirim tablodan yazılır (tip kuralı tablonun cevabında), yoksa eskisi gibi.
+            cevap = imza_tablosu(ad, tipler) if imza_tablosu is not None else None
+            if cevap is None:
+                return yazilmaz(NEDEN_IMZA_BILINMIYOR, KAYNAK_GHIDRA)
+            if cevap.tip_eksik:
+                return yazilmaz(NEDEN_TIP_EKSIK, KAYNAK_IMZA_TABLOSU, tuple(cevap.tip_eksik))
+            return IslevKarari(ad=ad, kaynak=KAYNAK_IMZA_TABLOSU, bildirim=cevap.satir, neden=None)
         kaynak = KAYNAK_GHIDRA
     imza = tanimlar[0].imza
     eksik = tuple(a for a in imzadaki_tip_adlari(imza, ad) if a not in tipler)

@@ -259,3 +259,145 @@ def test_belge_kayitlari_kendi_basina_derlenir(tmp_path):
     kod, hatalar = _derle(metin, tmp_path)
     hatali = {kayitlar[s - satir0].ad for s in _hatali_satirlar(hatalar) if s >= satir0}
     assert kod == 0 and not hatali, (hatali, hatalar[:6])
+
+
+# ---------------------------------------------------------------------------
+# Bağlanma noktası (hüküm 8): bildirim.evren_kur(…, imza_tablosu=…)
+# ---------------------------------------------------------------------------
+from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
+
+TIPLER = frozenset({"undefined", "undefined8", "uint", "size_t", "FILE", "va_list"})
+
+
+def _birim(ad: str, adres: str, govde: str) -> str:
+    return f'#include "types.h"\n\n// Function: {ad}\n// Address:  {adres}\n\n{govde}\n'
+
+
+def _ghidra(ad, adres, donus="undefined", parametreler=(), thunk=False):
+    return {"name": ad, "address": adres, "return_type": donus, "is_thunk": thunk, "is_external": False,
+            "param_count": len(parametreler),
+            "parameters": [{"name": f"p{i}", "type": t, "ordinal": i} for i, t in enumerate(parametreler)]}
+
+
+def _proje(taslak_adi: str, cagri: str):
+    """Bilgisiz taslak (``void f(void)``) + onu çağıran birim."""
+    birimler = {
+        "src/import_thunks/t.c": _birim(taslak_adi, "00001000",
+                                        f"void {taslak_adi}(void)\n{{\n  {taslak_adi}();\n}}"),
+        "src/a.c": _birim("caller", "00002000", f"void caller(void *s)\n{{\n  {cagri};\n}}"),
+    }
+    ghidra = [_ghidra(taslak_adi, "00001000", thunk=True), _ghidra("caller", "00002000", "void", ("void *",))]
+    return birimler, ghidra
+
+
+class _Casus:
+    """Çağrıldığı adları kaydeden arayıcı (tablonun sorulmaması gereken yerleri sınamak için)."""
+
+    def __init__(self, bicim):
+        self.ic = I.Arayici(bicim)
+        self.sorulan: list[str] = []
+
+    def __call__(self, ad, tipler):
+        self.sorulan.append(ad)
+        return self.ic(ad, tipler)
+
+
+def test_tablo_kapali_karar_degismez():
+    birimler, ghidra = _proje("__stack_chk_fail", "__stack_chk_fail()")
+    kapali = B.evren_kur(birimler, ghidra, [], TIPLER)
+    acik_none = B.evren_kur(birimler, ghidra, [], TIPLER, imza_tablosu=None)
+    assert kapali == acik_none
+    k = kapali.islevler["__stack_chk_fail"]
+    assert (k.neden, k.kaynak, k.bildirim) == (B.NEDEN_IMZA_BILINMIYOR, B.KAYNAK_GHIDRA, None)
+    o = B.birim_onsozu(birimler["src/a.c"], kapali)
+    assert ("__stack_chk_fail", B.NEDEN_IMZA_BILINMIYOR) in o.yazilmayan
+
+
+def test_tablo_acik_bilgisiz_taslak_tablodan_yazilir():
+    birimler, ghidra = _proje("__stack_chk_fail", "__stack_chk_fail()")
+    evren = B.evren_kur(birimler, ghidra, [], TIPLER, imza_tablosu=I.Arayici(I.BICIM_ELF))
+    k = evren.islevler["__stack_chk_fail"]
+    assert (k.neden, k.kaynak) == (None, B.KAYNAK_IMZA_TABLOSU)
+    assert k.bildirim == "_Noreturn void __stack_chk_fail(void);"
+    o = B.birim_onsozu(birimler["src/a.c"], evren)
+    assert "_Noreturn void __stack_chk_fail(void); /* imza_tablosu */" in o.metin
+    assert not o.yazilmayan
+
+
+def test_tablo_tip_eksik_kaynakli():
+    birimler, ghidra = _proje("__fprintf_chk", '__fprintf_chk(s, 1, "x", 2)')
+    evren = B.evren_kur(birimler, ghidra, [], TIPLER - {"FILE"}, imza_tablosu=I.Arayici(I.BICIM_ELF))
+    k = evren.islevler["__fprintf_chk"]
+    assert (k.neden, k.kaynak, k.tip_eksik, k.bildirim) == (B.NEDEN_TIP_EKSIK, B.KAYNAK_IMZA_TABLOSU,
+                                                            ("FILE",), None)
+
+
+def test_tablo_ghidranin_bildigi_imzanin_onune_gecmez():
+    birimler = {
+        "src/import_thunks/t.c": _birim("err", "00001000", "void err(int p0,char *p1,...)\n{\n  err(p0, p1);\n}"),
+        "src/a.c": _birim("caller", "00002000", 'void caller(void)\n{\n  err(1, "x");\n}'),
+    }
+    ghidra = [_ghidra("err", "00001000", "void", ("int", "char *"), thunk=True),
+              _ghidra("caller", "00002000", "void")]
+    casus = _Casus(I.BICIM_ELF)
+    evren = B.evren_kur(birimler, ghidra, [], TIPLER, imza_tablosu=casus)
+    assert evren.islevler["err"].kaynak == B.KAYNAK_GHIDRA
+    assert evren.islevler["err"].bildirim == "void err(int p0,char *p1,...);"
+    assert "err" not in casus.sorulan
+
+
+def test_tablo_program_tanimina_sorulmaz():
+    """Taslak olmayan (programın kendi) tanımı tablo adıyla aynı olsa da tanımdan yazılır."""
+    birimler = {
+        "src/a.c": _birim("strlcpy", "00001000", "uint strlcpy(char *d,char *s,uint n)\n{\n  return 0;\n}"),
+        "src/b.c": _birim("caller", "00002000", 'void caller(void)\n{\n  strlcpy(0, "x", 1);\n}'),
+    }
+    ghidra = [_ghidra("strlcpy", "00001000"), _ghidra("caller", "00002000", "void")]
+    casus = _Casus(I.BICIM_ELF)
+    evren = B.evren_kur(birimler, ghidra, [], TIPLER, imza_tablosu=casus)
+    assert evren.islevler["strlcpy"].kaynak == B.KAYNAK_TANIM
+    assert casus.sorulan == []
+
+
+def test_tablo_disi_ad_imza_bilinmiyor_kalir():
+    birimler, ghidra = _proje("sqlite3_free", "sqlite3_free(s)")
+    evren = B.evren_kur(birimler, ghidra, [], TIPLER, imza_tablosu=I.Arayici(I.BICIM_ELF))
+    k = evren.islevler["sqlite3_free"]
+    assert (k.neden, k.kaynak) == (B.NEDEN_IMZA_BILINMIYOR, B.KAYNAK_GHIDRA)
+
+
+def test_macho_simge_adi_ve_bicim():
+    birimler, ghidra = _proje("___stack_chk_fail", "___stack_chk_fail()")
+    mac = B.evren_kur(birimler, ghidra, [], TIPLER, imza_tablosu=I.Arayici(I.BICIM_MACHO))
+    assert mac.islevler["___stack_chk_fail"].bildirim == "_Noreturn void ___stack_chk_fail(void);"
+    elf = B.evren_kur(birimler, ghidra, [], TIPLER, imza_tablosu=I.Arayici(I.BICIM_ELF))
+    assert elf.islevler["___stack_chk_fail"].neden == B.NEDEN_IMZA_BILINMIYOR
+
+
+def test_eksik_etiket_tamamlanmamis_bildirimle():
+    birimler, ghidra = _proje("getpwuid", "getpwuid(0)")
+    evren = B.evren_kur(birimler, ghidra, [], TIPLER | {"uid_t"}, imza_tablosu=I.Arayici(I.BICIM_ELF))
+    assert evren.islevler["getpwuid"].bildirim == "struct passwd; struct passwd *getpwuid(uid_t);"
+
+
+@pytest.mark.skipif(_SDK_YOK, reason="clang yok")
+def test_uctan_uca_onsozle_cagiran_derlenir(tmp_path):
+    """Tablo açıkken çağıran birim derlenir; kapalıyken bildirimsiz çağrı hatadır."""
+    tipler = "typedef unsigned long size_t;\ntypedef struct _IO_FILE FILE;\ntypedef unsigned int uint;\n"
+    govde = ('void caller(FILE *s)\n{\n  __fprintf_chk(s, 1, "%d", 2);\n  if (s == 0) {\n'
+             '    __stack_chk_fail();\n  }\n}\n')
+    birimler = {
+        "src/import_thunks/t.c": _birim("__fprintf_chk", "00001000", "void __fprintf_chk(void)\n{\n  return;\n}")
+        + _birim("__stack_chk_fail", "00001100", "void __stack_chk_fail(void)\n{\n  return;\n}"),
+        "src/a.c": "// Function: caller\n// Address:  00002000\n\n" + govde,
+    }
+    ghidra = [_ghidra("__fprintf_chk", "00001000", thunk=True), _ghidra("__stack_chk_fail", "00001100", thunk=True),
+              _ghidra("caller", "00002000", "void", ("FILE *",))]
+    kume = frozenset({"size_t", "FILE", "uint"})
+    sonuc = {}
+    for ad, tablo in (("acik", I.Arayici(I.BICIM_ELF)), ("kapali", None)):
+        evren = B.evren_kur(birimler, ghidra, [], kume, imza_tablosu=tablo)
+        on = B.birim_onsozu(birimler["src/a.c"], evren)
+        sonuc[ad] = _derle(tipler + on.metin + birimler["src/a.c"], tmp_path)
+    assert sonuc["acik"][0] == 0, sonuc["acik"][1]
+    assert sonuc["kapali"][0] != 0
