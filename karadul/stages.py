@@ -2950,6 +2950,9 @@ class ReconstructionStage(Stage):
         # requires alanlari birbirine zincirli (semantic_naming_... ->
         # flow_simplify_... -> ...).
 
+        # GK-M1: derleme birimi adımı yalnız bayrak açıkken listeye girer (kapalı: çıktı bayt eşit).
+        from karadul.pipeline.steps.geri_kurma import acik_mi as _geri_kurma_acik
+
         try:
             runner_phase3 = PipelineRunner(steps=[
                 "inline_detection",
@@ -2959,6 +2962,7 @@ class ReconstructionStage(Stage):
                 "capa_annotation",
                 "engineering_annotation",
                 "project_build",
+                *(["geri_kurma"] if _geri_kurma_acik(context.config) else []),
                 "engineering_analysis",
                 "deep_tracing",
                 "finalize",

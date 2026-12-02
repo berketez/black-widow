@@ -141,7 +141,7 @@
       "desc": "K3 kolu tabloyu açmaz",
       "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
       "test": "tests/test_gk_kt_imza_tablosu.py::test_uret_k3_tablo_acik_k2_kapali",
-      "find": "    tablo = I.Arayici(bicim(g)) if kol in TABLOLU_KOLLAR else None",
+      "find": "    tablo = I.Arayici(bicim(g), c_adlari(g)) if kol in TABLOLU_KOLLAR else None",
       "replace": "    tablo = None",
       "expect": "killed"
     },
