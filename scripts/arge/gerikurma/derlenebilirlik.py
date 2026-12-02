@@ -90,7 +90,7 @@ ONSOZ_METNI = """\
 typedef uint8_t undefined; typedef uint8_t undefined1; typedef uint16_t undefined2;
 typedef uint32_t undefined3; typedef uint32_t undefined4; typedef uint64_t undefined5;
 typedef uint64_t undefined6; typedef uint64_t undefined7; typedef uint64_t undefined8;
-typedef void code(void);
+typedef void code();
 typedef intptr_t addr; typedef uintptr_t uaddr;
 typedef uint8_t byte; typedef int8_t sbyte; typedef uint8_t uchar;
 typedef uint16_t word; typedef int16_t sword; typedef uint16_t ushort;

@@ -597,7 +597,7 @@ def test_gk0_onsozu_code_islev_tipi_ve_iki_arac_ayni():
     assert len(set(metinler.values())) == 1
     for yol, metin in metinler.items():
         satirlar = [s for s in metin.splitlines() if re.search(r"\bcode\b", s)]
-        assert satirlar == ["typedef void code(void);"], (yol, satirlar)
+        assert satirlar == ["typedef void code();"], (yol, satirlar)
 
 
 @needs_clang
