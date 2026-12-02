@@ -218,11 +218,11 @@ def test_elf_onek_ve_dogrudan_yazim_tablodan():
     ev = _evren(birimler, ELF_SEMBOLLER, I.Arayici(I.BICIM_ELF))
     o = B.birim_onsozu(birimler["src/a.c"], ev)
     satir = {b.ad: (b.satir, b.kaynak) for b in o.bildirimler if b.tur == "veri"}
-    assert satir["_stderr"] == ("extern FILE *_stderr;", B.KAYNAK_IMZA_TABLOSU)
-    assert satir["stderr"] == ("extern FILE *stderr;", B.KAYNAK_IMZA_TABLOSU)
-    assert satir["_optind"] == ("extern int _optind;", B.KAYNAK_IMZA_TABLOSU)
+    assert satir["_stderr"] == ("extern FILE *_stderr;", B.KAYNAK_VERI_TABLOSU)
+    assert satir["stderr"] == ("extern FILE *stderr;", B.KAYNAK_VERI_TABLOSU)
+    assert satir["_optind"] == ("extern int _optind;", B.KAYNAK_VERI_TABLOSU)
     assert satir["_cur_term"] == ("extern undefined1 _cur_term[];", B.KAYNAK_UST_VERI)   # tablo dışı
-    assert "extern FILE *_stderr; /* imza_tablosu */" in o.metin
+    assert "extern FILE *_stderr; /* veri_tablosu */" in o.metin
     # Kullanım sayımı tablo dalında da sürer.
     assert {v.ad for v in o.veri_kullanimi} == {"_stderr", "stderr", "_optind", "_cur_term"}
 
@@ -234,7 +234,7 @@ def test_programin_kendi_verisi_tablodan_yazilmaz():
     ev = _evren(birimler, semboller, I.Arayici(I.BICIM_ELF))
     assert ev.veri_tablosu == {}
     o = B.birim_onsozu(birimler["src/a.c"], ev)
-    assert all(b.kaynak != B.KAYNAK_IMZA_TABLOSU for b in o.bildirimler)
+    assert all(b.kaynak != B.KAYNAK_VERI_TABLOSU for b in o.bildirimler)
 
 
 def test_yuva_yazimi_kural_disi():
@@ -277,7 +277,7 @@ def test_dokumle_kural_tablo_ve_satir_aynidir():
         od, o = B.birim_onsozu(birimler[k], ev_d), B.birim_onsozu(birimler[k], ev)
         assert od.metin == o.metin
         assert [(v.ad, v.kural, v.kaynak, v.bicim) for v in od.veri_bicimleri] == \
-            [("_stderr", B.KURAL_VERI_TABLOSU, B.KAYNAK_IMZA_TABLOSU, B.BICIM_TEKIL)]
+            [("_stderr", B.KURAL_VERI_TABLOSU, B.KAYNAK_VERI_TABLOSU, B.BICIM_TEKIL)]
     # Tablo kapalıyken GK-VT2'nin kararı (kural 4: `undefined8`) duruyor.
     kapali = _evren(birimler, ELF_SEMBOLLER, None, tipler=frozenset({"FILE", "undefined8"}), dokum=dokum)
     assert "extern undefined8 _stderr;" in B.birim_onsozu(birimler["src/a.c"], kapali).metin

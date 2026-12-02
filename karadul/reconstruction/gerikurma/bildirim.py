@@ -46,7 +46,8 @@ Uydurma yok (tasarım §9.2 risk 2; gönderim hükmü 2)
   (``stderr``; ELF'te ``_stderr``; Mach-O'da ham simge ya da C adı) ve simgenin C adı
   belgeli veri tablosundaysa (``imza_tablosu.VERI_TABLOSU``; çağıranın ``imza_tablosu``
   aracının ``veri`` arayüzü) bildirim tablodan yazılır (``extern FILE *_stderr;``, kaynak
-  ``imza_tablosu``); döküm verilsin verilmesin aynı satır. Yuva yazımı (``PTR_<simge>_…``)
+  ``veri_tablosu``: işlev tablosunun ``imza_tablosu`` etiketinden ayrı, çünkü o etiketi okuyan
+  araçlar satırı işlev kaydı sayar); döküm verilsin verilmesin aynı satır. Yuva yazımı (``PTR_<simge>_…``)
   ve programın kendi verisi kural dışı (ön kayıt ``gerikurma/GK-VT3_on_kayit.md`` §2).
 
 Belirlenimcilik: aynı girdiden aynı metin (bildirimler ada göre sıralı).
@@ -68,6 +69,7 @@ KAYNAK_GHIDRA = "ghidra_imzasi"      # taslak işlev: Ghidra'nın imzası (tanı
 KAYNAK_UST_VERI = "ust_veri"         # dinamik simge tablosundaki ad (symbols.json)
 KAYNAK_VERI_ADI = "ghidra_veri_adi"  # adresi adında taşıyan Ghidra veri adı (DAT_<adres> …)
 KAYNAK_IMZA_TABLOSU = "imza_tablosu"  # GK-KT: belgeli kitaplık imza tablosu (yalnız `imza_bilinmiyor` yerine)
+KAYNAK_VERI_TABLOSU = "veri_tablosu"  # GK-VT3: imza_tablosu.VERI_TABLOSU (içe aktarılan kitaplık verisi)
 
 NEDEN_CELISKI = "celiski"                  # iki kaynak farklı imza söylüyor
 NEDEN_IMZA_BILINMIYOR = "imza_bilinmiyor"  # taslak; Ghidra imzayı bilmiyor
@@ -945,9 +947,9 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
             tablo = evren.veri_tablosu.get(ad) if kaynak == KAYNAK_UST_VERI else None
             if tablo is not None and tablo.satir is not None:
                 # GK-VT3: içe aktarılan kitaplık verisi, tipi belgeli tablodan (kullanım biçimi satırı değiştirmez).
-                bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=KAYNAK_IMZA_TABLOSU, satir=tablo.satir))
+                bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=KAYNAK_VERI_TABLOSU, satir=tablo.satir))
                 if vkarar is not None:
-                    veri_bicimleri.append(VeriBicimi(ad=ad, bicim=BICIM_TEKIL, kaynak=KAYNAK_IMZA_TABLOSU,
+                    veri_bicimleri.append(VeriBicimi(ad=ad, bicim=BICIM_TEKIL, kaynak=KAYNAK_VERI_TABLOSU,
                                                      kural=KURAL_VERI_TABLOSU,
                                                      deger_istiyor=vkarar.deger_istiyor(vk)))
             elif vkarar is None:
