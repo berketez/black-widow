@@ -67,3 +67,6 @@ Betik: `scripts/arge/gerikurma/zemin_olc.py` (`klon`, `kur`, `yoklama`, `kapsam`
 ## Sıra 4–5 — tanık üretimi (08:41 – sürüyor)
 
 - 08:41: `zemin_olc.py tanik --etiket ana --bas 0 --adet 320` arka planda (4 işçi; TAHMİN bitiş 09:00–09:10). Aynı anda Ghidra kuyruğunda K2 küçük sınaması (`k2 --kosu duman`; o anda dosyada olan tanıklar).
+- K2 küçük sınaması (08:41, 9 tanık, 3,5 sn): mutant düzeyi `fark_var` 3, `fark_yok` 1 (`ZSTD_getcBlockSize`, `<` → `<=`), hükümsüz 5; hücre hükümsüzlerinin 10 / 12'si "yerleştirme: işlevden ayrılmış parça" (clang −O1 / −O2'de `.cold.N` parçaları), 2'si SIMD. K1 `geçti` 0. Yol çalışıyor.
+- Nesne denetimi (saf Python, `karsilastir_komut.Nesne`): mutantın −O2 nesnesinde değişen işlevler mutasyonlu işlev ve onu satır içine alanlar; zstd'de kaynak yolu göreli verildiği için (`lib/…`, çalışma dizini kopyanın kökü) `__FILE__` dizgisi özgünle mutantta aynı (assert iletileri K2'de sahte fark üretmez). sqlite3'te yollar mutlak: mutant `-ffile-prefix-map=<işçi>=<kaynak>` ile derleniyor.
+- 08:45: sqlite3 sürücüsü yazıldı, ön kayıt eki 2 commit'lendi (`6d38cdb9`) — sqlite3'te hiçbir mutant koşulmadan önce.
