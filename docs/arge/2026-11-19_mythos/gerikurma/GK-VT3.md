@@ -70,3 +70,27 @@ Araç `veri_tablosu_olc.py kiyas` → `GKVT3/ozet/kiyas_taban9f.json`.
 
 - V6 (SDK sınaması): kalem 3'te; **tuttu.**
 - V7 (belirlenimcilik): `urun_onsoz_olc.py belirlenimci` (cat, zstd, mac/tmux; K1–K4 önsöz kümesi özeti iki bağımsız üretimde): üçünde de eşit (`ozet/belirlenimcilik_v7.json`). **Tuttu.**
+
+### İmza işleme açık kökler (`GKAS2/s8_E`, `GKAS2/s8_EV2`; GK-AS2'nin ürünü, GK-MÖ1'den ÖNCE) — önce 12:47–12:58 (`--is 2`), sonra 12:57–13:06 (`--is 2`; `kos_sonra2.sh`)
+
+| Kök | K4 önce → sonra (düşen) | K5 önce → sonra (düşen / yeni) | K5 dönüşüm önce → sonra | `veri_simgesi_degeri` önce → sonra | tablo adlarına yazılan |
+|---|---|---|---|---|---|
+| taban (`9f346e41`, bayrak kapalı) | 1 847 → **1 914** (3) | 2 826 → **2 826** (0 / 0) | 22 137 → **17 692** | 5 374 → 932 | 4 476 → 34 |
+| E (`kanit`) | 2 661 → **2 782** (3) | 3 234 → **3 234** (0 / 0) | 13 264 → **8 774** | 5 486 → 1 001 | 4 507 → 22 |
+| EV2 (`kanit_v1`) | 3 021 → **3 149** (3) | 3 795 → **3 796** (0 / 1) | 14 527 → **10 038** | 5 495 → 1 011 | 4 507 → 23 |
+
+- EV2'nin "önce"si gönderimdeki sayılarla birebir (K4 3 021, K5 3 795).
+- Üç kökte de K4'te düşen aynı 3 dosya (`return _program_invocation_short_name;` + Ghidra'nın `uint64_t` dönüş tipi); üçü de K5'te geçiyor.
+- Kazancın çoğu zstd'de (taban +61, E +115, EV2 +121); mac/tmux değişmiyor (yuva yazımı).
+- Tablo adlarına kalan dönüşümler (taban 34): 15 + 1 + 1 `uVar = _stderr;` (Ghidra'nın tamsayı yereline atama: işaretçi → tamsayı), 2 çağrı argümanı (tamsayı parametreli işleve `_stderr`), 1 `return _program_invocation_short_name;` (`GKVT3/kesif/kalan_donusum.py`). Hepsi Ghidra'nın yerel / parametre / dönüş tipinden: bildirim doğru, karşı taraf tamsayı.
+
+### K2 (öykünme; kuyruk `GKVT3 k2:orneklem`, 12:59:35 kuyruğa girdi, 13:04:2x başladı, 8,6 sn; yük 13,9 / 13,2 / 11,3; motor bugünkü main `b8513c67`, GK-E4a dahil; hüküm imzası `6a915f4c…`; `ozet/k2_150.json`, `ozet/k2_kiyas_150.json`)
+
+| | çift | `fark_var` | arayüz | `fark_yok` | `hükümsüz` |
+|---|---|---|---|---|---|
+| önce (main'in K5 gölgesi + önsözü) | 131 | 0 | 0 | 0 | **131** (içe aktarılan ad eşlenemedi 129, hedef içeriği çıkarılamadı 1, aday nesnesi yok 1) |
+| sonra (bu paketin önsözü) | 131 | 0 | 0 | 0 | **131** (aynı dağılım) |
+
+- Çift çift: 131 / 131 `hükümsüz → hükümsüz`; **yeni `fark_var` 0** (V5 tuttu). `hükümsüz` payı %100 → %100 (V4: "azalmaz" beklentisi tuttu; kazanç yok).
+- **K2 körlüğünün nedeni koddan doğrulandı:** örnek aday nesnesi (`debian/zstd` `FUN_001e1c80`, sonra kolu) `/usr/bin/nm -u`: `U _stderr`; özgün ikilinin `symbols.json`'ında `stderr` var, `_stderr` yok. Bu paket bildirimin TİPİNİ düzeltti, ADI değil: aday nesne hâlâ `_stderr` simgesine başvuruyor ve K2'nin yerleştiricisi bu adı özgünün içe aktarımıyla eşleyemiyor. Önce kolunda da aynı (dönüşüm de adı değiştirmez). Çare bu pakette değil: (a) ürün tarafında ad bağlama (ELF'te Ghidra'nın `_` örtüşme önekli içe aktarılan veri adı → C adı; GK-MÖ1'in Mach-O dalına benzer bir ELF dalı ya da önsözde `extern FILE *_stderr __asm__("stderr");`), ya da (b) K2 yerleştiricisinde `_X` → `X` eşlemesi (ELF, `X` içe aktarılan veri). `oykun.py` / `yerlestir.py`'ye dokunulmadı.
+- Örneklem havuzu 131 (zstd 113): gönderimin "≥ 150"si sağlanamadı. Havuzun yapısı gereği (dönüşümü azalan dosyaların neredeyse hepsi `_stderr`'li) bu örneklemde K2'nin dönüşüm öncesi / sonrası davranış farkını gösterebileceği tek bir çift yok.
