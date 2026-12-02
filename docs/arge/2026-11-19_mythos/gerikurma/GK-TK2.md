@@ -78,3 +78,28 @@
   - Sağlama: dört işlevin değişiklik yapılmamış varyantı aynı `fark_var`'ı aynı ayrıntıyla verdi (deney düzeni tutarlı).
   - **Hüküm: dördünde de prototip suçlu değil** (argüman tipleri birebir yazılmış prototipli işlev işaretçisiyle derlenen `.text` baytları prototipsizle aynı; dört argüman da tamsayı / işaretçi, yükseltme yok) **ve dönüşüm suçlu değil** (dört dosyada `islev_adresi` hiçbir şey yazmadı). Bu dört `fark_var` dosyalar derlenebilir olunca görünür hâle gelen, decompile çıktısının (deyim sırası) ve K2 kolu önsözünün (veri bildirimi) kusurlarıdır.
 - **P4 — dört çift** (`k2_derle` / `k2_olc`, üç önsöz kolu; `ozet/k2_derle.json`, `ozet/k2_olc.json`): eski önsözle 7 / 7 derlendi ve 7 / 7 GK-E2 nesnesiyle bayt eşit (sağlama); `code(void)` ve `code()` 5 / 7 derlendi (önsöz kipinde dönüşüm yok: `Action_setBindings`, `FUN_1000582e4` yine derlenmiyor); **5 / 5 nesne `code(void)` ↔ `code()` bayt eşit**. Dört çift: `fark_var` → `fark_var_arayuz` (GK-TK) → **`fark_var_arayuz` (kanal b)**: sqlite3 `FUN_0010c720` x0, x2; `FUN_0010c6a0` x0, x2; `FUN_0010c5a0` x0, x4; debian/tmux `FUN_0016fdc0` x1. Prototipsiz tip argüman **aktarmıyor**: Ghidra çağrıyı argümansız yazmış (`(**(code **)(…))();`), aktarılacak argüman metinde yok. `code()` kolunda yeni `fark_var` 0.
+
+### Sıra 8 — GK-A kapısı (P6; 09:09'dan beri, `--is 1`, yük altında)
+
+(sonuç aşağıda, kapı bitince)
+
+### Sıra 9 — mutasyon (09:44:44–09:48:38; yük 4,0 → 9,4; `GKTK2/ozet/mutasyon/`)
+
+- Yeni `scripts/measurement/mutation_specs_gk_tk2.json` (commit `95c967bd`): **16 tanım** — ürün `code` satırı `(void)`'e (derleyicili ve satır biçimi testi), iki aracın önsöz satırı `(void)`'e, standart (`_compile_flags` `-std=gnu23`, CMake `C_STANDARD 23`), `islev_adresi`: dolaylı yuva dalı kapalı, tek işlenen denetimi gevşek, değişken dalı tipe bakmıyor, `*v` dalı yanlış küme, ilk değer dalı kapalı, parametre dalı ters konum, yorum / dizgi temizlenmiyor, gölge denetimi yok, `sizeof` prototip sanılıyor, çelişen prototip kullanılıyor. **16 / 16 öldü.**
+- `mutation_specs_gk_b.json`: GK-TK'nin 6 tanımı bayatladı (`find` metni `code(void)`); `find` `code()` yapıldı, `replace` aynı (`(*code)(void)` / `code(int)`). **gk_b 22 / 22 öldü.** (`code(int)` mutantı artık `_Static_assert` ile değil "too few / too many arguments" ile ölüyor: `void (*)(int)` prototipsiz `void (*)()` ile uyumlu.)
+- Dokunulan dosyalara bakan eski tanımlar (`grep -l`: `c_project_builder.py`, `derlenebilirlik.py`, `gk_derlenebilirlik.py`): gk_a 13 / 13, p18 13 / 13, ca_b 14 / 14, ca_c 15 / 15, project_builder 39 / 39, yerlesim 69 / 69. Bayatlayan başka tanım yok.
+- **Toplam 201 / 201 öldü**, 0 hayatta, 0 hata; bitişte `git diff`'te yalnız bu ilerleme dosyasının o an commit'lenmemiş satırları (mutasyon artığı yok).
+- **P7 tuttu** (yeni mutant 16 ≥ 8, hepsi öldü; gk_b'nin 22'si yine öldü, bayatlayan 6 düzeltildi).
+
+### Sıra 10 — tam takım (09:52'de başladı)
+
+(sonuç aşağıda)
+
+## Öneriler (bu pakette yazılmadı)
+
+1. **Çıplak `(code)C`** (S8'de 1 geçiş: sort `FUN_00104020.c:1266`, `*(code *)(E + 1) == (code)0x0`): Ghidra `code`'u boyutu 1 olan bir DEĞER gibi karşılaştırıyor. Karşılığı `*(uint8_t *)(E + 1) == (uint8_t)0x0` (1 baytlık okuma). `islev_adresi` gibi dar bir metin geçişi: yalnız `*(code *)X ==|!= (code)C` biçimi (C tamsayı sabiti) → `*(uint8_t *)X ==|!= C`. Dosya bugün başka 768 hatayla düşüyor: tek başına geçen dosya kazandırmaz.
+2. **`islev_adresi`'nin `parametre` dalı birim önsözünü de görmeli:** T2'de kalan 31 tanının hepsi işlev adının, prototipi önsözde olan işlevin işlev işaretçisi parametresine geçmesi. Hedef `code *` ise dönüşüm çözer; imzalı işlev işaretçisiyse çözmez (ayrı sınıf). Girdi olarak birim önsözünün prototipleri verilirse kapsam ölçülebilir.
+3. **Standart tek yerde değil:** `c_project_builder.py`'de `-std=c11` dört üretim noktasında (`_compile_flags`, CMake `C_STANDARD 11`, iki `.vscode` dosyası, `.clangd`). Prototipsiz `code` C23'te `(void)`'e döner; tek sabit (`C_STANDARD = "c11"`) ve CMake'te `CMAKE_C_EXTENSIONS OFF` önerilir. Bugün dördü testle sabit (`test_derleme_standardi_dort_noktada_c11`).
+4. **`c_project_builder._declared_names()`** işlev tipi typedef'inden adı çıkaramıyor (`code(void)` için `void` döndürüyordu); `code()` ile yine `code` döndürüyor, ama kural `onsoz_olc`'deki gibi işlev tipi typedef'ini tanımalı (yama değil öneri; dosyanın o kısmı bu paketin değil).
+5. **K2 kolu veri bildirimi** (`FUN_1000a0114` DUR incelemesi): işaretçi değerli genel değişkenin `extern undefined1 X[];` bildirilmesi davranışı bozuyor (döngü değer yerine adresle başlıyor); GK-VT2'nin K4 kolu bu sınıfı kapatıyor. Davranış ölçümlerinin K4 zinciriyle tekrarı önerilir.
+6. **Deyim sırası / ilk tuzak** (htop `FUN_00119880`, `FUN_00119680`, ortak `FUN_00119560`): decompile çıktısının okuma sırası özgünden farklı; rastgele girdide ilk tuzak farklı adreste. Bu K2'de kesin fark sayılıyor; kanal a'nın "iki taraf da tuzağa düştü, adres farklı" alt sınıfı GK-E3'ün kural alanı.
