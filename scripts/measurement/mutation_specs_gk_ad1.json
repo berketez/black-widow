@@ -1,0 +1,157 @@
+{
+  "_comment": "GK-AD1: imza işlemesinden gelen parametrede type_based / dataflow parametre dalı kanıt satırı yazar (işçide ve ana süreçte), yerel ad çakışma ekinin sırası depolama kimliğinden. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_ad1.json",
+  "mutants": [
+    {
+      "id": "gkad1_kapi_ters",
+      "desc": "imza işleme raporu varken kapı kapalı sayılır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "self._imza_isleme_acik = _static_yolu(functions_json, IMZA_ISLEME_RAPORU) is not None",
+      "replace": "self._imza_isleme_acik = _static_yolu(functions_json, IMZA_ISLEME_RAPORU) is None"
+    },
+    {
+      "id": "gkad1_islev_bayragi_yok",
+      "desc": "işlevlere imza işleme bayrağı işlenmez",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "                info.imza_isleme = True",
+      "replace": "                info.imza_isleme = bool(0)"
+    },
+    {
+      "id": "gkad1_kapi_veya",
+      "desc": "bayrak kapalıyken de kanal kanıta iner",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "return bool(func_info.imza_isleme) and strategy in IMZA_PARAM_KANIT_KANALLARI",
+      "replace": "return bool(func_info.imza_isleme) or strategy in IMZA_PARAM_KANIT_KANALLARI"
+    },
+    {
+      "id": "gkad1_dataflow_kumede_yok",
+      "desc": "dataflow kanıt kanalları kümesinden düşer",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "frozenset({\"type_based\", \"dataflow\"})",
+      "replace": "frozenset({\"type_based\"})"
+    },
+    {
+      "id": "gkad1_isci_aday_donusmez",
+      "desc": "işçide kanıt adayı yerine ad adayı kalır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "                strategy=STRATEGY_IMZA_PARAM_KANIT,\n                reason=f\"{cand.strategy}: {cand.reason}\",",
+      "replace": "                strategy=cand.strategy,\n                reason=f\"{cand.strategy}: {cand.reason}\","
+    },
+    {
+      "id": "gkad1_ayirma_yok",
+      "desc": "kanıt adayı ad adaylarından ayrılmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "            self._candidates[key] = [c for c in cands if c.strategy != STRATEGY_IMZA_PARAM_KANIT]",
+      "replace": "            self._candidates[key] = list(cands)"
+    },
+    {
+      "id": "gkad1_koken_bolumu_yazilmaz",
+      "desc": "köken kaydında kanıt bölümü yazılmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "            out[\"imza_param_kanit\"] = self.imza_param_kanit",
+      "replace": "            out[\"imza_param_kanit_x\"] = self.imza_param_kanit"
+    },
+    {
+      "id": "gkad1_koken_bolumu_hep",
+      "desc": "bayrak kapalı koşunun köken kaydına da kanıt bölümü girer",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "            if getattr(self, \"_imza_isleme_acik\", False):\n                prov.imza_param_kanit = imza_kanit",
+      "replace": "            if True:\n                prov.imza_param_kanit = imza_kanit"
+    },
+    {
+      "id": "gkad1_ana_surec_kapisi_yok",
+      "desc": "ana süreçte kapı uygulanmaz (eski işçi kodu)",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "                if param_dali and c.strategy in IMZA_PARAM_KANIT_KANALLARI:",
+      "replace": "                if param_dali and c.strategy in ():"
+    },
+    {
+      "id": "gkad1_ana_surec_yerel_dataflow",
+      "desc": "ana süreç kapısı dataflow'un yerel dalını da çevirir",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "                    c.strategy == \"dataflow\" and c.reason.startswith(\"Usage pattern in \"))",
+      "replace": "                    c.strategy == \"dataflow\")"
+    },
+    {
+      "id": "gkad1_ana_surec_islev_bayragi_yok",
+      "desc": "ana süreç kapısı işlevin bayrağına bakmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "            if info is None or not info.imza_isleme or not old_name.startswith(\"param_\"):",
+      "replace": "            if info is None or not old_name.startswith(\"param_\"):"
+    },
+    {
+      "id": "gkad1_kimlik_paylasilan",
+      "desc": "paylaşılan yazmaç kimlik alır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "if y is not None and sayac[y] == 1}",
+      "replace": "if y is not None and sayac[y] >= 1}"
+    },
+    {
+      "id": "gkad1_kimlik_ayni_ad_iki_yer",
+      "desc": "aynı adın iki depolaması ilkiyle kimlik alır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "                    yerler[g] = None if g in yerler else yer",
+      "replace": "                    yerler.setdefault(g, yer)"
+    },
+    {
+      "id": "gkad1_kimlik_unique_alan",
+      "desc": "unique alan kimliğe girer",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "                    if m and m.group(1) in YEREL_KIMLIK_ALANLARI:",
+      "replace": "                    if m:"
+    },
+    {
+      "id": "gkad1_ek_sirasi_kimliksiz",
+      "desc": "ek sırası kimliğe bakmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "                return (0, yer[0], yer[1], i) if yer is not None else (1, \"\", 0, i)",
+      "replace": "                return (1, \"\", 0, i)"
+    },
+    {
+      "id": "gkad1_ek_sirasi_tekli_grup",
+      "desc": "hiçbir grup yeniden sıralanmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "            if len(konumlar) < 2:",
+      "replace": "            if len(konumlar) < 99:"
+    },
+    {
+      "id": "gkad1_ek_sirasi_ilk_aday",
+      "desc": "grup en iyi aday yerine ilk adayın adıyla kurulur",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "            best = max(cands, key=lambda c: c.confidence)\n            gruplar.setdefault(",
+      "replace": "            best = cands[0]\n            gruplar.setdefault("
+    },
+    {
+      "id": "gkad1_ek_sirasi_secimde_yok",
+      "desc": "seçim döngüsü yerel anahtarları bugünkü sırayla alır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "        ordered_keys += self._yerel_ek_sirasi(\n            [k for k in self._candidates if self._is_local_name_key(k)],\n        )",
+      "replace": "        ordered_keys += [k for k in self._candidates if self._is_local_name_key(k)]"
+    },
+    {
+      "id": "gkad1_static_yolu_deob",
+      "desc": "deobfuscated/ yanında static/ aranmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "    for kok in (ust, ust.parent / \"static\"):",
+      "replace": "    for kok in (ust,):"
+    }
+  ]
+}

@@ -30,7 +30,7 @@
       "desc": "AD-08: genel ve yerel anahtarlar eski karışık sırayla (genel ad yerel addan sonra gelirse ek alır)",
       "module": "karadul/reconstruction/c_namer.py",
       "test": "tests/test_p12a_yerel_ad.py::test_sezgisel_genel_ad_tabani_alir_yerel_ad_ek_alir",
-      "find": "        ordered_keys = [k for k in self._candidates if not self._is_local_name_key(k)]\n        ordered_keys += [k for k in self._candidates if self._is_local_name_key(k)]\n",
+      "find": "        ordered_keys = [k for k in self._candidates if not self._is_local_name_key(k)]\n        # GK-AD1: yerel anahtarlar işlev içinde depolama kimliği sırasıyla (ek, Ghidra adının\n        # sırasını değil değişkeni izlesin); kimliği kurulamayan bugünkü sırayla sonra.\n        ordered_keys += self._yerel_ek_sirasi(\n            [k for k in self._candidates if self._is_local_name_key(k)],\n        )\n",
       "replace": "        ordered_keys = list(self._candidates)\n"
     },
     {

@@ -260,6 +260,9 @@ def _eski_isci_adaylari(n: cn.CVariableNamer) -> None:
                                          "Auto-var usage in FUN_00101000"), func_name="FUN_00101000")
     n._add_candidate(cn._NamingCandidate("param_2", "len", 0.4, "body_param", "x"),
                      func_name="FUN_00101000")
+    # parametre dalı olmayan dataflow gerekçesi (yerel dal) çevrilmez
+    n._add_candidate(cn._NamingCandidate("param_3", "idx", 0.5, "dataflow",
+                                         "Local usage in FUN_00101000"), func_name="FUN_00101000")
 
 
 def test_ana_surec_kapisi_imza_islemede_cevirir():
