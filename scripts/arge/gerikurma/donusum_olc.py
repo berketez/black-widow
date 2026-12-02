@@ -14,6 +14,8 @@ Gönderim ``docs/arge/2026-11-23_dalga1/gonderim/GKDO1.md``; ön kayıt
 ``zorla``    Hüküm 7'nin örneklemi ve derlemesi: kuralın reddettiği sınıflarda dönüşüm ZORLA yazılır.
 ``k2``       K2 (P-code öykünmesi) — ``aday`` / ``zorla`` çıktısındaki nesneler ↔ özgün ikili.
              Ghidra kuyruğundan: ``~/karadul_olcum/ghidra_kuyruk.sh GKDO1 <etiket> python … k2 …``.
+``arayuz``   Ölçüm 2 eki — K2'nin kanal b kayıtlarında (çağrıda argüman yazmacı farkı) farklı yazmaç,
+             dönüşüm yazılan argümanın yazmacı mı (kesin kanallar argüman değerini görmez).
 
 Hiçbir ikili ya da nesne işlemcide çalıştırılmaz (A-46): derleme ``clang -c`` / ``-fsyntax-only``,
 K1 bayt karşılaştırması, K2 yalnız P-code yorumlama. K2 damga yazmaz (A-47); motor taban hâliyle
@@ -669,7 +671,9 @@ def komut_k2(a: argparse.Namespace) -> int:
                                 int(k["adres"], 16), k["boyut"])
         sonuc.append({**{x: k.get(x) for x in ("kume", "cikti", "dosya", "islev", "adres", "boyut", "dallar",
                                                "ifade_turleri", "donusum", "zorlanan", "zorlanan_ifade")},
-                      "k1": (k.get("k1") or {}).get("hukum"), **h.sozluk()})
+                      "k1": (k.get("k1") or {}).get("hukum"), **h.sozluk(),
+                      # kanal b / d kayıtlarının tamamı (``sozluk`` ilk 8'i verir): `arayuz` komutu kullanır
+                      "arayuz_tam": [list(x) for x in h.arayuz]})
         print(f"{k['kume']} {e} {k['islev']} {h.hukum} {h.neden[:60]} ({h.sure_sn:.2f} sn)", flush=True)
     imza = json.dumps([(k["kume"], k["cikti"], k["dosya"], k["islev"], k["hukum"], k["neden"], k["kanal"], k["girdi"],
                         k["olay"], k["ayrinti"]) for k in sonuc], ensure_ascii=False)
@@ -695,9 +699,117 @@ def komut_k2(a: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Ölçüm 2 eki — dönüşen argümanın yazmacında fark (K2 kanal b)
+# ---------------------------------------------------------------------------
+def arguman_no(maske: str, bas: int) -> int:
+    """Argümanın çağrıdaki sırası (0 tabanlı): saran ayraçtan ``bas``'a kadar üst düzey virgül sayısı."""
+    d, i, n = 0, bas - 1, 0
+    while i >= 0:
+        c = maske[i]
+        if c in ")]":
+            d += 1
+        elif c in "([":
+            if d == 0:
+                return n if c == "(" else -1
+            d -= 1
+        elif c == "," and d == 0:
+            n += 1
+        elif c in ";{}" and d == 0:
+            return -1
+        i -= 1
+    return -1
+
+
+def b_kaydi_coz(ayrinti: str) -> tuple[str, set[int]]:
+    """K2 kanal b ayrıntısı (``hedef:x1,x3_32``) → (hedef, farklı tamsayı argüman yazmaçlarının numaraları)."""
+    hedef, _, yazmaclar = ayrinti.rpartition(":")
+    nolar = set()
+    for y in yazmaclar.split(","):
+        y = y.strip().split("_")[0]
+        if y[:1] in ("x", "w") and y[1:].isdigit():
+            nolar.add(int(y[1:]))
+    return hedef, nolar
+
+
+def hedef_eslesir(hedef: str, cagrilan: str, ad_adresi: dict[str, int], addan_adres) -> bool:
+    """K2 olayının hedefi (``değer:0x…`` ya da içe aktarılan ad) kaynaktaki çağrılan adıyla aynı mı."""
+    if hedef.startswith("değer:"):
+        try:
+            adres = int(hedef.split(":", 1)[1], 16)
+        except ValueError:
+            return False
+        return adres in (addan_adres(cagrilan), ad_adresi.get(cagrilan))
+    return hedef.lstrip("_") == cagrilan.lstrip("_")
+
+
+def komut_arayuz(a: argparse.Namespace) -> int:
+    """K2'nin kanal b kayıtlarında (çağrıda argüman yazmacı farkı) farklı yazmaç, dönüşüm yazılan
+    argümanın yazmacı mı? Kesin kanallar (a, c, e) argüman DEĞERİNİ görmez: yanlış değer geçiren bir
+    dönüşüm önce burada görünür. Yazmaç eşlemesi: i. tamsayı / işaretçi argüman ↔ ``x<i>`` (kayan
+    noktalı argümanı olan çağrıda kayar: kör nokta)."""
+    K2 = _k2_betigi()
+    olcum = a.olcum.expanduser().resolve()
+    k2 = _json(a.k2)
+    ciftler = [k for k in k2["kayitlar"] if k["kume"] == KUME_DONUSUMLU]
+    ortam: dict[str, tuple] = {}
+    sonuc = []
+    for k in ciftler:
+        e = k["cikti"]
+        if e not in ortam:
+            g = UO.girdiler(a.ana, [e], a.s8_taban)[0]
+            birimler = UO.OO.birimleri_oku(g.proje)
+            ortam[e] = (g, birimler, UO.uret(UO.DONUSUM_TABAN_KOLU, g, birimler), UO.veri_modeli_oku(g),
+                        Cikti(e, a.s8_taban, K2))
+        g, birimler, u, model, c = ortam[e]
+        d = k["dosya"]
+        dosya = g.proje / d
+        ek = ["-include", str(g.proje / "include" / "types.h"), "-include",
+              str(UO._onsoz_yolu(olcum / UO.DONUSUM_TABAN_KOLU / e.replace("/", "__") / "onsoz", d))]
+        metin = birimler[d]
+        maske = DN.kod_maskesi(metin)
+        tanilar = DN.tanilari_coz(UO.aralikli_derle(dosya, g.proje, ek, a.dosya_zaman_asimi), str(dosya))
+        donusen = [(x.cagrilan, arguman_no(maske, x.bas), x.dal, x.ifade_turu, x.satir)
+                   for x in DN.gecisleri_cikar(metin, tanilar, DN.baglam_kur(u.evren, u.onsozler[d], model))
+                   if x.karar == DN.KARAR_KABUL and x.yer == DN.YER_ARGUMAN]
+        b_kayitlari = {x[2] for x in k.get("arayuz_tam") or [] if x[1] == "b"}
+        suclanan = set()
+        for ayr in sorted(b_kayitlari):
+            hedef, nolar = b_kaydi_coz(ayr)
+            for cag, no, dal, tur, satir in donusen:
+                if no in nolar and hedef_eslesir(hedef, cag, c.ad_adresi, K2.kk.addan_adres):
+                    suclanan.add((cag, no, dal, tur, satir, ayr))
+        sonuc.append({"cikti": e, "dosya": d, "islev": k["islev"], "adres": k["adres"], "hukum": k["hukum"],
+                      "kanal": k["kanal"], "donusen_arguman": len(donusen), "b_kaydi": sorted(b_kayitlari),
+                      "donusen_argumanin_yazmacinda_fark": sorted(suclanan)})
+    isaretli = [x for x in sonuc if x["donusen_argumanin_yazmacinda_fark"]]
+    ozet = {
+        "cift": len(sonuc), "donusen_argumanli_cift": sum(1 for x in sonuc if x["donusen_arguman"]),
+        "donusen_arguman": sum(x["donusen_arguman"] for x in sonuc),
+        "b_kaydi_olan_cift": sum(1 for x in sonuc if x["b_kaydi"]),
+        "isaretli_cift": len(isaretli),
+        "isaretli_donusum": sum(len({y[:5] for y in x["donusen_argumanin_yazmacinda_fark"]}) for x in isaretli),
+        "isaretli_dal": dict(collections.Counter(y[2] for x in isaretli for y in {z[:5] for z in x["donusen_argumanin_yazmacinda_fark"]})),
+        "isaretli_ifade_turu": dict(collections.Counter(y[3] for x in isaretli for y in {z[:5] for z in x["donusen_argumanin_yazmacinda_fark"]})),
+        "isaretli_hukum": dict(collections.Counter(x["hukum"] for x in isaretli)),
+        "kayitlar": sonuc,
+    }
+    _yaz(a.cikti, ozet)
+    print({k: v for k, v in ozet.items() if k != "kayitlar"})
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
+    ar = alt.add_parser("arayuz")
+    ar.add_argument("--ana", required=True, type=Path)
+    ar.add_argument("--s8-taban", required=True, type=Path)
+    ar.add_argument("--olcum", required=True, type=Path)
+    ar.add_argument("--k2", required=True, type=Path, help="`k2` çıktısı (arayuz_tam alanıyla)")
+    ar.add_argument("--cikti", required=True, type=Path)
+    ar.add_argument("--dosya-zaman-asimi", type=int, default=D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
+    ar.set_defaults(islem=komut_arayuz)
     ky = alt.add_parser("kiyas")
     ky.add_argument("--olcum", required=True, type=Path)
     ky.add_argument("--cikti", required=True, type=Path)

@@ -629,6 +629,26 @@ def test_orantili_adet_en_buyuk_kalan():
     assert sum(M.orantili_adet({"a": 7, "b": 7, "c": 7}, 10).values()) == 10
 
 
+def test_arguman_no_ve_kanal_b_eslesmesi():
+    """Ölçüm 2 eki: K2 kanal b kaydındaki yazmaç, dönüşüm yazılan argümanın yazmacı mı."""
+    M = _betik("donusum_olc")
+    metin = 'x = f(a, g(b, c), "d,e", h[1, 2], k);\ny = z;\n'
+    maske = DN.kod_maskesi(metin)
+    assert [M.arguman_no(maske, metin.index(s)) for s in ("a,", "g(b", '"d,e"', "h[1", "k)")] == [0, 1, 2, 3, 4]
+    assert M.arguman_no(maske, metin.index("b, c")) == 0 and M.arguman_no(maske, metin.index("c)")) == 1
+    assert M.arguman_no(maske, metin.index("z;")) == -1 and M.arguman_no(maske, metin.index("2]")) == -1
+    assert M.b_kaydi_coz("değer:0x162c20:x4") == ("değer:0x162c20", {4})
+    assert M.b_kaydi_coz("__fprintf_chk:x3,x4_32,d1") == ("__fprintf_chk", {3, 4})
+    adres = {"window_pane_resize": 0x1B11A4}
+    addan = lambda ad: int(ad[4:], 16) if ad.startswith("FUN_") else None   # noqa: E731
+    assert M.hedef_eslesir("değer:0x162c20", "FUN_00162c20", adres, addan)
+    assert M.hedef_eslesir("değer:0x1b11a4", "window_pane_resize", adres, addan)
+    assert not M.hedef_eslesir("değer:0x1b11a4", "FUN_00162c20", adres, addan)
+    assert M.hedef_eslesir("__fprintf_chk", "__fprintf_chk", adres, addan)
+    assert M.hedef_eslesir("_strcmp", "strcmp", adres, addan) and not M.hedef_eslesir("fputs", "fputc", adres, addan)
+    assert not M.hedef_eslesir("değer:bozuk", "FUN_00162c20", adres, addan)
+
+
 @clang_gerek
 def test_k4_k5_kiyasi(tmp_path):
     U, M = _betik("urun_onsoz_olc"), _betik("donusum_olc")
