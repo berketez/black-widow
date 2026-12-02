@@ -243,3 +243,9 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 **09:2x güncellemesi (taban):** GK-E3 main'e girdi (`51685be6`; K2'de dönmez çağrı kuralları D-tablo / D-son ve bellek tuzağı kuralı; yeni kanıt satırı `fark_yok:iki_taraf_tuzak`; `k2_aday_olc.py`'de `--kurallar acik|kapali`; ajanın tam takımı 12 140 / 66 / 0; ana oturumun doğrulaması sürüyor). Öykünücülü testler `KARADUL_OYKUN_TESTI=1` yokken atlanır: tam takımda atlanan sayısı 55 → 66. Beklenen birleşik (GK-VT2 + GK-TK + GK-E3): 12 126 + 35 + 4 + 14 = 12 179 geçti / 66 atlandı / 0 kaldı (henüz koşulmadı).
 
 **09:3x güncellemesi (taban):** TS-1 main'e girdi (`fbde6faa`; dış örnekler `~/karadul_olcum/test_ornekleri/`'nde, yol `tests/_dis_ornek.py`'de; tam takımda atlanan 6 azalır). Beklenen birleşik (GK-VT2 + GK-TK + GK-E3 + TS-1): 12 126 + 35 + 4 + 14 + 6 = 12 185 geçti / 60 atlandı / 0 kaldı (henüz koşulmadı).
+
+**09:5x güncellemesi (taban):** OP-1 (`opaque_predicate.py`; öntanımda çıktıdan 1 219 yanlış yorum kalkar) ve GK-Z1 (yalnız yeni dosyalar: `zemin_korumali.py`, `zemin_olc.py`) main'e girdi; ikisi de ana oturumca doğrulandı. Beklenen birleşik tam takım (GK-VT2 + GK-TK + GK-E3 + TS-1 + OP-1 + GK-Z1): 12 126 + 35 + 4 + 14 + 6 + 124 + 16 = 12 325 geçti / 60 atlandı / 0 kaldı (henüz koşulmadı).
+
+| Paket (09:5x'ten sonra) | Yazabileceği dosyalar |
+|---|---|
+| GK-E4a (**Mythos**) | `karadul/reconstruction/gerikurma/{oykun,yerlestir,goruntu}.py`, `scripts/arge/gerikurma/{k2_aday_olc,k2_kucuk_olc,zemin_olc,zemin_korumali}.py`, `tests/test_gk_e{1_oykun,2_urun_yolu,3_kurallar}.py`, `tests/test_gk_z1_zemin.py`, yeni `tests/test_gk_e4a_uretec.py`, `scripts/measurement/mutation_specs_gk_e{1,2,3,4a}.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-E4a*.md`. Ghidra kuyruğuna girer; A-49 istisnasını kullanır (yalnız zstd ve sqlite3 test takımları, korumalı kabukta) |
