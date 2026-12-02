@@ -142,6 +142,13 @@ class TestPlan:
         assert p.renames == {}
         assert p.conflicts == {"_exit": IMPORT_CONFLICT_RESERVED, "__exit": IMPORT_CONFLICT_CODE_NAME}
 
+    def test_sabit_nokta_ikinci_tur(self):
+        # 1. tur: `_a` → `a` kodda yerel ad: düşer; 2. tur: `_a` artık kalıyor, `__a` → `_a` de düşer
+        birimler = {"f": "void f(void) { int a = 0; _a(a); __a(); }"}
+        p = plan_import_renames(birimler, frozenset({"_a", "__a"}), MACHO, frozenset())
+        assert p.renames == {}
+        assert p.conflicts == {"_a": IMPORT_CONFLICT_CODE_NAME, "__a": IMPORT_CONFLICT_CODE_NAME}
+
     def test_c_adi_tek_tanim(self, monkeypatch):
         cagrilar = []
 

@@ -61,3 +61,20 @@ Araç: `baglama_yokla.py olc` (K4 + `-c` + `nm`; değiştirilmedi), iki kol (ön
 - Önce kolu S8 tabanından 7 dosya fazla geçiyor: tabandan sonra main'e giren `code` tipi değişikliği (GK-TK / GK-TK2); kıyas önce ↔ sonra aynı kodla yapıldı.
 - **(R)'de düşen 13 dosyanın 13'ü** "call to undeclared function" (`eksik_bildirim_islev`): K4 aracının imza tablosu araması (`imza_tablosu.Arayici`, Mach-O'da koddaki adın başındaki `_`'yi atar) C adıyla yazılmış adı bulamıyor; tabloya dayanan 23 içe aktarılan adın bildirimi yazılmıyor. (R)'de imza tutarsızlığının 4 → 0 inmesi de aynı nedenden (tablodan bildirim yazılmadığı için karşılaştırılacak bildirim yok): iyileşme değil.
 - **(Y) tüketici yaması:** `imza_tablosu.ara_cikti` / `Arayici(bicim, c_adlari)` + `cikti_c_adlari(dizin)`; `urun_onsoz_olc.c_adlari(g)` adları projenin `function_index.json`'ındaki `c_adi` alanından okur, aramaya ve tablo özetine verir. Eski çıktıda (`c_adi` yok) davranış aynı: önce kolu (Y) = önce kolu (R), sayılar birebir. Yama `veri_bildirimi_olc.py`'nin (GK-VT2) `Arayici` çağrısını kapsamıyor: o araç Mach-O çıktısında aynı yamayı ister (bildirildi, yazılmadı).
+
+## Kalem 6 — K1, ad hattı (mac/tmux; 10:56–10:59, yük 13,66 → 17,30; yük altında)
+
+**K1 (`bayt_eş`, A kümesi):** `macho_onek_olc.py k1` = `k1_olc.aday_koku` (değiştirilmeden; GK-C önsözü, beş düzey, özgün ikili salt okunur) + başvuru çözüm yolu sayacı (`BagliCozucu.esle` sarıldı, hüküm asıl yöntemden) + eşzamanlı derleme 3 (aracın öntanımı 4) + korumalı yazma kökü bu koşunun kökü (`cift_kumesi.KOK` öntanımı `GKD/`: dokunulmadı). Özgün ikili çalıştırılmadı.
+
+| mac/tmux | önce (yeniden oynatma) | sonra |
+|---|---|---|
+| işlev / derlenebilen | 2 821 / 554 | 2 821 / 554 |
+| `geçti` / `geçmedi` / `hükümsüz` | 259 / 295 / 0 | **261** / 293 / 0 |
+| hüküm geçişi (işlev işlev) | | `geçmedi → geçti` 2; **geriye giden 0** |
+| başvuru çözüm yolu | ad haritası 224 eş, addan adres 205 eş, içerik 63 eş, **İ-3 ham yuva 4 farklı** | ad haritası 20 eş, addan adres 205 eş, içerik 63 eş, **İ-3 ham yuva 214 eş** |
+
+- GK-D3'ün 253'ü `s8_taban_534e252b` ürünüyle ölçülmüştü; bugünkü ürün (`82595172`) + taban kodu (`df8fa8f4`) ile önce kolu 259. Kıyas önce ↔ sonra aynı girdiyle.
+- **İçe aktarılan ad yolu artık kullanılıyor:** önce mac/tmux'ta içe aktarılan işlev ya ad haritası üstünden saplama adresine çözülüyordu (çıktının `import_thunks` başlıkları) ya da İ-3'ün ham eşitliğinde `farklı` çıkıyordu (4 başvuru: aday `__X` simgesine bağlıydı); sonra 214 başvuru özgün ikilinin içe aktarım yuvasına HAM simge eşitliğiyle (`_X` = `_X`) `eş`. Ad haritasının payı 224 → 20.
+- Yeni `geçti` 2: ikisi de önce `geçmedi` (biri "hedef farklı": İ-3'ün `_bzero` çağıranı, öbürü "boyut farklı"); sonra aday, özgünün çağırdığı simgeyi çağırıyor. Yeni bir kabul kuralı yok; kabul yolu var olan ham eşitlik.
+
+**M7 — ad hattı:** dönüşüm kurucuda; `naming_map.json` (ad hattı, çıktının kökünde) kurucudan önce yazılıyor ve değişmiyor: **değişen kayıt 0** (yapım gereği; yeniden oynatma onu üretmiyor, ürün koşusuyla ayrıca ölçülmedi). Çıktıdaki işlev tanım adları (mac/tmux, `ozet/m7_mac__tmux.json`): giden 216 adın 216'sı içe aktarım tablosunda, gelen 216 adın 216'sı onların C adı; **içe aktarılan dışında değişen tanım adı 0**. `function_index.json`: `c_adi` dışında değişen kayıt 0.

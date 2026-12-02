@@ -341,6 +341,154 @@ def kiyas(once: Path, sonra: Path, cikti: Path) -> dict:
     return ozet
 
 
+def _betik(ad: str):
+    import importlib.util
+    yol = Path(__file__).resolve().parent / f"{ad}.py"
+    spec = importlib.util.spec_from_file_location(f"gkmo1_{ad}", yol)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = m
+    spec.loader.exec_module(m)
+    return m
+
+
+def k1(girdi: Path, cikti: Path, etiket: str, is_sayisi: int) -> dict:
+    """K1 A kümesi (``k1_olc.aday_koku``, değiştirilmeden) + başvuru çözüm yolu sayacı.
+
+    ``BagliCozucu.esle`` sarılır (hüküm aynen asıl yöntemden); her başvurunun hangi yoldan
+    çözüldüğü sayılır: ``ad_haritasi`` / ``addan_adres`` / ``yuva_ham`` (İ-3 ham simge eşitliği) /
+    ``got_yuva`` / ``icerik`` / ``belirsiz``. Eşzamanlı derleme ``is_sayisi``'yla sınırlanır.
+    """
+    import concurrent.futures
+    import functools
+    import threading
+
+    K1 = _betik("k1_olc")
+    O, CK = K1._betik_yukle("onsoz_olc"), K1._betik_yukle("cift_kumesi")
+    kk = K1.kk
+    sayac: collections.Counter = collections.Counter()
+    kilit = threading.Lock()
+    asil = kk.BagliCozucu.esle
+
+    def esle(self, hedef, adres, got=False):
+        sonuc = asil(self, hedef, adres, got)
+        yol = "icerik"
+        if hedef.sinif == kk.BILINMIYOR or hedef.eksik:
+            yol = "belirsiz"
+        elif hedef.sinif in (kk.ADLI_GENEL, kk.YEREL) and (hedef.bolum == "metin" or hedef.sinif == kk.ADLI_GENEL):
+            ad = self._ciplak(hedef.ad)
+            if got:
+                yol = "got_yuva"
+            elif kk.addan_adres(ad) is not None:
+                yol = "addan_adres"
+            elif ad in self.ad_adresi:
+                yol = "ad_haritasi"
+            elif self.yuva_adi(adres) is not None:
+                yol = "yuva_ham"
+            else:
+                yol = "belirsiz"
+        with kilit:
+            sayac[f"{yol}:{sonuc}"] += 1
+        return sonuc
+
+    kk.BagliCozucu.esle = esle
+    # Korumalı derlemenin yazma kökü bu koşunun kökü (`cift_kumesi.KOK` öntanımı GKD/: dokunulmaz)
+    CK.KOK = cikti
+    havuz_asil = concurrent.futures.ThreadPoolExecutor
+    K1.concurrent.futures.ThreadPoolExecutor = functools.partial(havuz_asil, max_workers=is_sayisi)
+    (CK.KOK / "tmp").mkdir(parents=True, exist_ok=True)
+    cikti.mkdir(parents=True, exist_ok=True)
+    try:
+        o = K1.aday_koku(etiket, girdi, cikti, O, CK)
+    finally:
+        kk.BagliCozucu.esle = asil
+        K1.concurrent.futures.ThreadPoolExecutor = havuz_asil
+    o["cozum_yolu"] = dict(sorted(sayac.items()))
+    (cikti / f"k1_{etiket.replace('/', '__')}.json").write_text(json.dumps(o, ensure_ascii=False, indent=1),
+                                                                encoding="utf-8")
+    return o
+
+
+def k1_kiyas(once: Path, sonra: Path, cikti: Path) -> dict:
+    """İki K1 koşusunun ``islevler.jsonl``'ı işlev işlev: ``bayt_eş`` hüküm geçişleri."""
+    def oku(y: Path) -> dict:
+        return {(r["adres"]): r for r in (json.loads(s) for s in y.read_text(encoding="utf-8").splitlines() if s)}
+    a, b = oku(once), oku(sonra)
+    gecis: collections.Counter = collections.Counter()
+    for adr in sorted(a.keys() | b.keys()):
+        ha = a.get(adr, {}).get("bayt_eş", {}).get("hukum", "derlenmedi") if adr in a else "yok"
+        hb = b.get(adr, {}).get("bayt_eş", {}).get("hukum", "derlenmedi") if adr in b else "yok"
+        if ha != hb:
+            gecis[f"{ha} → {hb}"] += 1
+    der = collections.Counter((a[k]["derlenebilen"], b[k]["derlenebilen"]) for k in a.keys() & b.keys())
+    ozet = {"islev_once": len(a), "islev_sonra": len(b),
+            "gecti_once": sum(1 for r in a.values() if r.get("bayt_eş", {}).get("hukum") == "geçti"),
+            "gecti_sonra": sum(1 for r in b.values() if r.get("bayt_eş", {}).get("hukum") == "geçti"),
+            "gecis": dict(gecis), "derlenebilen_gecis": {f"{x}→{y}": n for (x, y), n in der.items()}}
+    cikti.write_text(json.dumps(ozet, ensure_ascii=False, indent=1), encoding="utf-8")
+    return ozet
+
+
+def k2(kok: Path, k1_kok: Path, aday_kok: Path, ornek: Path, cikti: Path, n: int) -> dict:
+    """K2 Ölçüm 2'nin mac grubu (``k2_aday_olc``'un ``Cikti`` / ``orneklem`` / derleme / ``urun_cifti``
+    yolu; araç değiştirilmeden, yalnız kökleri bu koşuya yönlendirilerek).
+
+    ``kok``: S8 biçimli kök (``mac/tmux/out/src`` + ``ws``); ``k1_kok``: ``k1`` alt komutunun çıktısı
+    (A kümesi kayıtları, GK-0 önsözü, birim önsözleri); ``aday_kok``: K2 nesnelerinin yazıldığı
+    korumalı kök. ``ornek`` yoksa K1 ``geçmedi`` havuzundan tohumlu örneklem çekilip yazılır; varsa
+    AYNI (dosya, işlev, adres) çiftleri kullanılır (önce ↔ sonra aynı çiftler). Hiçbir nesne
+    çalıştırılmaz: işlevler P-code yorumlayıcısında yürür (A-46); K2 damga yazmaz (A-47).
+    """
+    K2 = _betik("k2_aday_olc")
+    K2.S8, K2.A_KUMESI, K2.ADAY_KOKU = kok, k1_kok, aday_kok
+    K2.kurallari_ayarla("acik")
+    CK, ON = K2._betik("cift_kumesi"), K2._betik("onsoz_olc")
+    O, kk = K2.O, K2.kk
+    e = "mac/tmux"
+    c = K2.Cikti(e)
+    adrese = {k["adres"]: k for k in c.kayitlar}
+    if ornek.is_file():
+        secim = json.loads(ornek.read_text(encoding="utf-8"))
+        secilen = [adrese[s["adres"]] for s in secim]
+    else:
+        secilen = [k for _e, k in K2.orneklem({e: c}, K2.gecmedi, n)]
+        ornek.write_text(json.dumps([{"dosya": k["dosya"], "islev": k["islev"], "adres": k["adres"]}
+                                     for k in secilen], ensure_ascii=False, indent=1), encoding="utf-8")
+    (aday_kok / "tmp").mkdir(parents=True, exist_ok=True)
+    derleme: dict[str, bool] = {}
+    for k in secilen:
+        if k["dosya"] in derleme:
+            continue
+        ek = ["--target=arm64-apple-macos", *K2.K2_PROFILI[1:], *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI,
+              f"-I{c.proje / 'include'}", f"-D{ON.D.TYPES_H_KORUMASI}",
+              "-include", str(c.a_kok / "gk0_onsoz.h"),
+              "-include", str(c.a_kok / "onsoz" / f"{K2.birim_adi(k['dosya'])}.h"), "-std=c11"]
+        tamam, _hata, _sure = CK.derle(aday_kok, c.proje, CK.CLANG, K2.K2_PROFILI[0], [], k["dosya"],
+                                       c.k2_nesnesi(k), tuple(ek))
+        derleme[k["dosya"]] = tamam
+    oyk = O.Oykunucu()
+    nesneler: dict[str, Any] = {}
+    kayitlar = []
+    for k in secilen:
+        yol = c.k2_nesnesi(k)
+        if str(yol) not in nesneler:
+            nesneler[str(yol)] = kk.Nesne.oku(yol) if yol.is_file() else None
+        nes = nesneler[str(yol)]
+        if nes is None:
+            h, coz = O.CiftHukmu(O.HUKUMSUZ, "aday nesnesi yok"), None
+        else:
+            h, coz = O.urun_cifti(oyk, nes, c.onek + k["islev"], c.goruntu, c.ad_adresi, c.onek,
+                                  int(k["adres"], 16), k["boyut"])
+        kayitlar.append({"grup": "mac", "cikti": e, "dosya": k["dosya"], "islev": k["islev"], "adres": k["adres"],
+                         "k1": k["bayt_eş"]["hukum"] if k.get("derlenebilen") else "derlenmedi",
+                         **h.sozluk(), "cozum": dict(coz.cozum) if coz else {}})
+    ozet = {"cift": len(kayitlar), "derlenen_birim": sum(derleme.values()), "birim": len(derleme),
+            "mac": K2._ozet(kayitlar),
+            "cozum_toplam": dict(sum((collections.Counter(k["cozum"]) for k in kayitlar), collections.Counter())),
+            "uptime": os.getloadavg()}
+    cikti.write_text(json.dumps({**ozet, "kayitlar": kayitlar}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return ozet
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -355,9 +503,34 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--once", type=Path, required=True)
     k.add_argument("--sonra", type=Path, required=True)
     k.add_argument("--cikti", type=Path, required=True)
+    j = alt.add_parser("k1")
+    j.add_argument("--girdi", type=Path, required=True)
+    j.add_argument("--cikti", type=Path, required=True)
+    j.add_argument("--etiket", default="mac/tmux")
+    j.add_argument("--is-sayisi", type=int, default=3)
+    jk = alt.add_parser("k1-kiyas")
+    jk.add_argument("--once", type=Path, required=True)
+    jk.add_argument("--sonra", type=Path, required=True)
+    jk.add_argument("--cikti", type=Path, required=True)
+    m = alt.add_parser("k2")
+    m.add_argument("--kok", type=Path, required=True)
+    m.add_argument("--k1-kok", type=Path, required=True)
+    m.add_argument("--aday-kok", type=Path, required=True)
+    m.add_argument("--ornek", type=Path, required=True)
+    m.add_argument("--cikti", type=Path, required=True)
+    m.add_argument("--n", type=int, default=100)
     a = ap.parse_args(argv)
     if a.komut == "say":
         r = say(a.girdi.expanduser(), a.cikti.expanduser())
+    elif a.komut == "k2":
+        r = k2(a.kok.expanduser().resolve(), a.k1_kok.expanduser().resolve(), a.aday_kok.expanduser().resolve(),
+               a.ornek.expanduser(), a.cikti.expanduser(), a.n)
+    elif a.komut == "k1":
+        r = k1(a.girdi.expanduser().resolve(), a.cikti.expanduser().resolve(), a.etiket, a.is_sayisi)
+        r = {k: v for k, v in r.items() if k in ("cikti", "birim", "islev", "derlenebilen", "bayt_eş", "cozum_yolu",
+                                                   "sure_sn")}
+    elif a.komut == "k1-kiyas":
+        r = k1_kiyas(a.once.expanduser(), a.sonra.expanduser(), a.cikti.expanduser())
     elif a.komut == "oynat":
         r = oynat(a.girdi.expanduser().resolve(), a.hedef.expanduser().resolve(), a.calisma.expanduser().resolve())
     else:

@@ -1,0 +1,117 @@
+{
+  "_comment": "GK-MÖ1 (Mach-O içe aktarım adı C adıyla) mutasyon koruması. Her mutant kuralın bir dalını bozar; tests/test_gk_mo1_macho_onek.py KIRMIZI olmalı. Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_mo1.json",
+  "mutants": [
+    {
+      "id": "gkmo1_tablo_kosulu_yok",
+      "desc": "İçe aktarım tablosu koşulu kalkar: kodda geçen her ad aday (programın kendi `_helper`'ı da dönüşür)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "    for symbol in sorted(imports & code_names):\n",
+      "replace": "    for symbol in sorted(code_names):\n"
+    },
+    {
+      "id": "gkmo1_U_turu_yok",
+      "desc": "Tablo yalnız `U` değil: tanımlı (`T`) simge de içe aktarım sayılır",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "        if isinstance(record, dict) and record.get(\"type\") == _IMPORT_SYMBOL_TYPE\n",
+      "replace": "        if isinstance(record, dict) and record.get(\"type\") is not None\n"
+    },
+    {
+      "id": "gkmo1_bicim_kosulu_yok",
+      "desc": "Biçim koşulu kalkar: ELF'te de `_` atılır (bayt eşitlik bozulur)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "    if fmt != imza_tablosu.BICIM_MACHO or not imports:\n",
+      "replace": "    if not imports:\n"
+    },
+    {
+      "id": "gkmo1_ayrilmis_ad_yok",
+      "desc": "Ayrılmış ad (anahtar sözcük, types.h adı) çakışması denetlenmez",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "        elif c_name in reserved or c_name in ghidra_names:\n",
+      "replace": "        elif c_name in ghidra_names:\n"
+    },
+    {
+      "id": "gkmo1_ghidra_adi_yok",
+      "desc": "Ghidra'nın taslak olmayan işlev adıyla çakışma denetlenmez",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "        elif c_name in reserved or c_name in ghidra_names:\n",
+      "replace": "        elif c_name in reserved:\n"
+    },
+    {
+      "id": "gkmo1_kodda_ad_yok",
+      "desc": "Kodda dönüşmeyen adla çakışma denetlenmez",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "            if c_name in staying:\n",
+      "replace": "            if c_name in staying and False:\n"
+    },
+    {
+      "id": "gkmo1_sabit_nokta_yok",
+      "desc": "Sabit nokta yinelenmez: ilk düşüşten sonra döngü biter (zincirin ikinci halkası dönüşür)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "                del candidates[symbol]\n                changed = True\n",
+      "replace": "                del candidates[symbol]\n"
+    },
+    {
+      "id": "gkmo1_c_adi_kopya",
+      "desc": "C adı `imza_tablosu.c_adi` yerine yerel kopyayla hesaplanır (tek tanım bozulur)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "        c_name = imza_tablosu.c_adi(symbol, fmt)\n",
+      "replace": "        c_name = symbol[1:]\n"
+    },
+    {
+      "id": "gkmo1_yorum_dizgi_korunmaz",
+      "desc": "Yorum / dizgi / önişlemci satırı da belirteç sayılır (`// Function:` başlığı ve dizgi değişir)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "    code = _C_PREPROCESSOR_RE.sub(blank, _C_NONCODE_RE.sub(blank, content))\n    found: list[tuple[str, int, int]] = []\n",
+      "replace": "    code = content\n    found: list[tuple[str, int, int]] = []\n"
+    },
+    {
+      "id": "gkmo1_uye_korunmaz",
+      "desc": "Üye adı (`.` / `->` sonrası) belirteç sayılır",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "        if not member and not tag:\n",
+      "replace": "        if not tag:\n"
+    },
+    {
+      "id": "gkmo1_etiket_korunmaz",
+      "desc": "`struct` / `union` / `enum` etiketi belirteç sayılır",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "        if not member and not tag:\n",
+      "replace": "        if not member:\n"
+    },
+    {
+      "id": "gkmo1_dizin_c_adi_yok",
+      "desc": "Dizinde dönüşen taslağın `c_adi` alanı yazılmaz",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "            entries.append({**entry, INDEX_C_NAME_FIELD: c_name} if c_name is not None else entry)\n",
+      "replace": "            entries.append(entry)\n"
+    },
+    {
+      "id": "gkmo1_kurucu_donusturmez",
+      "desc": "Kurucu planı kurar ama birimlere uygulamaz",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "                file_contents[stem] = rename_identifiers(file_contents[stem], import_plan.renames)\n",
+      "replace": "                file_contents[stem] = file_contents[stem]\n"
+    },
+    {
+      "id": "gkmo1_types_h_ayrilmis_degil",
+      "desc": "types.h adları ayrılmış sayılmaz (`sigaction` tip adına rağmen `_sigaction` dönüşür)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_mo1_macho_onek.py",
+      "find": "        reserved = C_ANAHTAR_SOZCUKLER | frozenset(\n            name for name, _start, _end in code_identifiers(types_content))\n",
+      "replace": "        reserved = C_ANAHTAR_SOZCUKLER\n"
+    }
+  ]
+}
