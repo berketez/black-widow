@@ -200,3 +200,98 @@ def test_a49_program_listesi():
     O = _olc()
     assert set(O.A49_PROGRAMLARI) == {"tree", "zstd", "sqlite3"}       # redis YOK (A-49 koşul 1)
     assert all("redis" not in v for v in O.A49_PROGRAMLARI.values())
+
+
+# ------------------------------------------------------------- yazma kotası (GK-E4a; program çalıştırmaz)
+def test_kota_karari_kok_ve_cagri():
+    mb = 1024 * 1024
+    assert Z.kota_karari(10 * mb, 0, 10, None) == ""                 # sınırda aşım yok
+    assert Z.kota_karari(10 * mb + 1, 0, 10, None) == "kok"
+    assert Z.kota_karari(0, 5 * mb + 1, 10, 5) == "cagri"
+    assert Z.kota_karari(11 * mb, 6 * mb, 10, 5) == "kok"            # kök önce
+    assert Z.kota_karari(10**12, 10**12, None, None) == ""           # iki denetim de kapalı
+    assert Z.kota_karari(10**12, 0, None, 5) == ""
+
+
+def test_olcum_gerekli_hizli_yazani_yakalar():
+    mb = 1024 * 1024
+    assert not Z.olcum_gerekli(8 * mb, 2 * mb, 10)
+    assert Z.olcum_gerekli(8 * mb, 2 * mb + 1, 10)
+    assert not Z.olcum_gerekli(10**12, 10**12, None)
+
+
+def test_dizin_boyu_alt_dizinleri_sayar_bagi_izlemez(tmp_path):
+    kok = tmp_path / "kok"
+    (kok / "a" / "b").mkdir(parents=True)
+    (kok / "a" / "b" / "buyuk").write_bytes(b"x" * (3 << 20))
+    (kok / "kucuk").write_bytes(b"y" * 4096)
+    disari = tmp_path / "disari"
+    disari.mkdir()
+    (disari / "dev").write_bytes(b"z" * (8 << 20))
+    (kok / "bag").symlink_to(disari)
+    boy = Z.dizin_boyu(kok)
+    assert (3 << 20) + 4096 <= boy < (4 << 20)                       # bağın gösterdiği 8 MB sayılmadı
+
+
+def test_kok_olcumu_onbellegi_ve_zorlama(tmp_path):
+    an1, boy1 = Z.kok_olcumu(tmp_path, zorla=True)
+    (tmp_path / "yeni").write_bytes(b"x" * (1 << 20))
+    an2, boy2 = Z.kok_olcumu(tmp_path)                               # taze ölçüm paylaşılır
+    assert (an2, boy2) == (an1, boy1)
+    an3, boy3 = Z.kok_olcumu(tmp_path, zorla=True)
+    assert an3 > an1 and boy3 >= boy1 + (1 << 20)
+
+
+def test_calistir_dolu_kokte_surec_baslatmaz(tmp_path, monkeypatch):
+    (tmp_path / "dolu").write_bytes(b"x" * (2 << 20))
+
+    def patla(*a, **k):
+        raise AssertionError("kota dolu kökte süreç başlatıldı")
+    monkeypatch.setattr(Z.subprocess, "Popen", patla)
+    s = Z.calistir(tmp_path, ["/usr/bin/true"], tmp_path, kota_mb=1)
+    assert s.kota_asimi == "kok" and s.kod is None and s.kok_boyu_mb >= 2.0
+
+
+def test_kota_ontanimlari_5gb_kuralinin_altinda():
+    import inspect
+    assert 0 < Z.CAGRI_YAZMA_KOTASI_MB <= Z.KOK_KOTASI_MB < 5 * 1024
+    imza = inspect.signature(Z.calistir)
+    assert imza.parameters["kota_mb"].default == Z.KOK_KOTASI_MB
+    assert imza.parameters["yazma_mb"].default == Z.CAGRI_YAZMA_KOTASI_MB
+
+
+def test_komut_sonucu_ve_sinif_kota():
+    O = _olc()
+    assert O.komut_sonucu(None, False, False, "kok") == "kota_asimi"
+    assert O.komut_sonucu(None, False, False, "cagri") == "kota_asimi"
+    taban = {"a": "gecti", "b": "gecti"}
+    assert O.mutant_sinifi({"a": "kota_asimi", "b": "gecti"}, taban, {"a", "b"}) == O.ZAMAN_ASIMI
+    assert O.mutant_sinifi({"a": "kota_asimi", "b": "kaldi"}, taban, {"a", "b"}) == O.OLDU
+
+
+def test_iki_kosuda_ayni_testle_olum():
+    O = _olc()
+    taban = {"a": "gecti", "b": "gecti", "c": "gecti"}
+    k = {"a", "b", "c"}
+    assert O.olduren_testler({"a": "kaldi", "b": "sinyal", "c": "gecti"}, taban, k) == ["a"]
+    assert O.iki_kosuda_oldu({"a": "kaldi", "b": "gecti"}, {"a": "kaldi"}, taban, k)
+    assert not O.iki_kosuda_oldu({"a": "kaldi", "b": "gecti"}, {"a": "sinyal"}, taban, k)     # çökmeye döndü
+    assert not O.iki_kosuda_oldu({"a": "kaldi", "b": "gecti"}, {"a": "gecti", "b": "kaldi"}, taban, k)
+    assert not O.iki_kosuda_oldu({"a": "kaldi"}, {"a": "kaldi"}, taban, {"b"})               # kararsız test
+
+
+def test_agaci_sil_kok_disini_reddeder(tmp_path):
+    O = _olc()
+    with pytest.raises(ValueError):
+        O.agaci_sil(tmp_path)
+
+
+def test_kok_gkz1_degil_ve_sinama_tohumu_ayri():
+    O = _olc()
+    assert O.KOK.name != "GKZ1" and O.GKZ1_OZET.parent.name == "GKZ1"
+    assert O.GKE4A_SINAMA_TOHUMU != O.GKZ1_TOHUM
+    islevler = [{"dosya": "d.c", "islev": f"f{i}", "sayim": 1, "simge": True, "satirlar": [i]} for i in range(20)]
+    hepsi = O.secim_sirasi(islevler, 1)
+    kalan = O.secim_sirasi(islevler, 1, "zstd", frozenset({("d.c", "f3"), ("d.c", "f7")}))
+    assert [k["islev"] for k in kalan] == [k["islev"] for k in hepsi if k["islev"] not in ("f3", "f7")]
+    assert [k["islev"] for k in O.secim_sirasi(islevler, 2)] != [k["islev"] for k in hepsi]

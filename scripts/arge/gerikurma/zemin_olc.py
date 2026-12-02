@@ -34,6 +34,8 @@ import os
 import queue
 import random
 import re
+import shutil
+import stat
 import sys
 import threading
 import time
@@ -45,7 +47,12 @@ import mutasyon_c  # noqa: E402  (GK-D'nin N1 üreteci; değiştirilmeden içe a
 import zemin_korumali as Z  # noqa: E402
 from karadul.reconstruction.gerikurma.karsilastir_komut import TANIMSIZ_DAVRANIS_BAYRAKLARI  # noqa: E402
 
-KOK = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23/GKZ1"
+# Koşu kökü (GK-E4a): ortam değişkeni ya da ``--kok``; öntanım GK-E4a'nın kökü. ``GKZ1/`` salt okunurdur
+# (GK-Z1'in özetleri oradan yalnız okunur: ``GKZ1_OZET``).
+KOK_DEGISKENI = "KARADUL_ZEMIN_KOKU"
+OLCUM_KOKU = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23"
+GKZ1_OZET = OLCUM_KOKU / "GKZ1" / "ozet"
+KOK = Path(os.environ.get(KOK_DEGISKENI) or OLCUM_KOKU / "GKE4A")
 OZET = KOK / "ozet"
 KAYNAK_KOKU = Path.home() / "karadul_olcum/kimlik_v1"
 A49_PROGRAMLARI = {"tree": "x_tree/tree-2.2.1", "zstd": "x_libzstd/zstd-1.5.7", "sqlite3": "x_sqlite3/sqlite3-3.46.1"}
@@ -54,8 +61,10 @@ CP = "/bin/cp"
 LLVM_PROFDATA = "/Library/Developer/CommandLineTools/usr/bin/llvm-profdata"
 LLVM_COV = "/Library/Developer/CommandLineTools/usr/bin/llvm-cov"
 UCLU = "arm64-apple-macos"
-ES_ZAMANLI = 4                       # eşzamanlı derleme / test işi (ORTAK_D1 §11)
-GKZ1_TOHUM = 20261202                     # ön kayıtta
+ES_ZAMANLI = 3                       # eşzamanlı derleme / test işi (GK-E4a gönderimi: en çok 3; GK-Z1'de 4)
+GKZ1_TOHUM = 20261202                     # ön kayıtta (GK-Z1; GK-E4a'nın GELİŞTİRME kümesi)
+GKE4A_SINAMA_TOHUMU = 20261207            # GK-E4a ön kaydında: SINAMA kümesi (dondurmadan sonra, bir kez)
+SQLITE_DOSYA_MB = 256                # sqlite3 testlerinde dosya boyu sınırı (GK-Z1'in önerisi; 5 GB olayı)
 TEST_PROFILI = "-O2"                 # test takımının koştuğu derleme = K2'nin -O2 nesnesi
 K2_PROFILLERI = ("-O1", "-O2")       # = k2_kucuk_olc.N1_PROFILLERI (GK-E1'in N1 hücreleri)
 DENEME = 4                           # işlev başına denenen aday mutasyon (cift_kumesi'nin öntanımı)
@@ -208,13 +217,15 @@ OLDU, YASADI, ZAMAN_ASIMI, COKME, DERLENMEDI = "öldü", "yaşadı", "zaman_aş�
 SINIFLAR = (OLDU, YASADI, ZAMAN_ASIMI, COKME, DERLENMEDI)
 
 
-def komut_sonucu(kod: int | None, zaman_asimi: bool, bellek_asimi: bool) -> str:
+def komut_sonucu(kod: int | None, zaman_asimi: bool, bellek_asimi: bool, kota_asimi: str = "") -> str:
     """Tek test komutunun sonucu: ``gecti`` / ``kaldi`` (takımın kendi bildirdiği başarısızlık) /
-    ``sinyal`` (işaretle sonlandı: çökme, assert) / ``zaman_asimi`` / ``bellek_asimi``."""
+    ``sinyal`` (işaretle sonlandı: çökme, assert) / ``zaman_asimi`` / ``bellek_asimi`` / ``kota_asimi``."""
     if zaman_asimi:
         return "zaman_asimi"
     if bellek_asimi:
         return "bellek_asimi"
+    if kota_asimi:
+        return "kota_asimi"
     if kod is None or kod < 0:
         return "sinyal"
     return "gecti" if kod == 0 else "kaldi"
@@ -231,9 +242,38 @@ def mutant_sinifi(sonuclar: dict[str, str], taban: dict[str, str], kararli: set[
         return YASADI
     if any(s == "kaldi" for s in farkli.values()):
         return OLDU
-    if any(s in ("zaman_asimi", "bellek_asimi") for s in farkli.values()):
+    if any(s in ("zaman_asimi", "bellek_asimi", "kota_asimi") for s in farkli.values()):
         return ZAMAN_ASIMI
     return COKME
+
+
+def olduren_testler(sonuclar: dict[str, str], taban: dict[str, str], kararli: set[str]) -> list[str]:
+    """Mutantı öldüren kararlı testler: tabandan farklı ve takımın kendi bildirdiği başarısızlık."""
+    return sorted(t for t, s in sonuclar.items() if t in kararli and s != taban.get(t) and s == "kaldi")
+
+
+def iki_kosuda_oldu(ilk: dict[str, str], ikinci: dict[str, str], taban: dict[str, str], kararli: set[str]) -> bool:
+    """GK-E4a'nın sıkı tanık tanımı: mutant iki koşunun ikisinde de AYNI kararlı testle ölmeli."""
+    return bool(set(olduren_testler(ilk, taban, kararli)) & set(olduren_testler(ikinci, taban, kararli)))
+
+
+def agaci_sil(yol: Path) -> None:
+    """Koşu kökünün içindeki bir ara ürün dizinini siler (süreç başlatmaz). sqlite3'ün bir testi dosyaya
+    değişmezlik bayrağı koyuyor (GK-Z1): bayrak kaldırılıp yeniden denenir."""
+    yol = Path(os.path.realpath(yol))
+    if KOK.resolve() not in yol.parents:
+        raise ValueError(f"kök dışı silme reddedildi: {yol}")
+
+    def hata(islev, hedef, _bilgi):
+        try:
+            os.chflags(hedef, 0, follow_symlinks=False)
+            os.chflags(os.path.dirname(hedef), 0, follow_symlinks=False)
+            os.chmod(hedef, stat.S_IRWXU)
+            islev(hedef)
+        except OSError:
+            pass
+    if yol.exists():
+        shutil.rmtree(yol, onerror=hata)
 
 
 def testi_kos(calisma: Path, bin_dizini: Path, ad: str, komut: list[str], sure_sn: float, bellek_mb: int,
@@ -242,7 +282,9 @@ def testi_kos(calisma: Path, bin_dizini: Path, ad: str, komut: list[str], sure_s
     s = Z.calistir(KOK, [str(bin_dizini / komut[0]), *komut[1:]], calisma, sure_sn=sure_sn, bellek_mb=bellek_mb,
                    ortam=ortam, cikti_oneki=calisma / ad)
     cikti = Path(s.stdout).read_text(errors="replace") + Path(s.stderr).read_text(errors="replace")
-    return {"komut": komut, "kod": s.kod, "sonuc": komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi),
+    return {"komut": komut, "kod": s.kod,
+            "sonuc": komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi, s.kota_asimi),
+            "yazilan_mb": s.yazilan_mb,
             "sure_sn": s.sure_sn, "tepe_bellek_mb": s.tepe_bellek_mb, "kalan_surec": len(s.kalan_surec),
             "test_satiri": len(re.findall(r"(?m)^test\s*\d+\s*:", cikti)),
             "son_satir": cikti.strip().splitlines()[-1][:200] if cikti.strip() else ""}
@@ -350,12 +392,23 @@ def kapsam(a: argparse.Namespace) -> None:
 
 
 # ------------------------------------------------------------- tanık üretimi
-def secim_sirasi(islevler: list[dict], tohum: int) -> list[dict]:
-    """Kapsanan + simgeli işlevlerin tohumlu sırası (ön kayıt): işlev adına göre sıralı, sonra karışık."""
+def secim_sirasi(islevler: list[dict], tohum: int, program: str = "zstd",
+                 disla: frozenset[tuple[str, str]] = frozenset()) -> list[dict]:
+    """Kapsanan + simgeli işlevlerin tohumlu sırası (ön kayıt): işlev adına göre sıralı, sonra karışık.
+    ``disla``: (dosya, işlev) çiftleri sıradan çıkarılır (sınama kümesi geliştirme örneklemine girmez)."""
     uygun = sorted((k for k in islevler if k["sayim"] > 0 and k["simge"] and k["satirlar"]),
                    key=lambda k: (k["dosya"], k["islev"]))
-    random.Random(f"{tohum}:gkz1:zstd").shuffle(uygun)
-    return uygun
+    random.Random(f"{tohum}:gkz1:{program}").shuffle(uygun)
+    return [k for k in uygun if (k["dosya"], k["islev"]) not in disla]
+
+
+def dislanacaklar(yollar: list[str]) -> frozenset[tuple[str, str]]:
+    """Verilen tanık dosyalarında (``*_tanik_*.json``) denenmiş her işlev: (dosya, işlev)."""
+    kume = set()
+    for y in yollar or []:
+        for m in json.loads(Path(y).read_text())["mutant"]:
+            kume.add((m["dosya"], m["islev"]))
+    return frozenset(kume)
 
 
 def aday_sirasi(metin: list[str], dosya: str, islev: str, satirlar: list[int], tohum: int) -> list:
@@ -389,7 +442,7 @@ def tanik(a: argparse.Namespace) -> None:
                   for ad in ZSTD_TANIK_KOMUTLARI}
     sure_siniri = {ad: round(max(5 * s + 20, 60), 1) for ad, s in taban_sure.items()}
     islevler = json.loads((pk / "islevler.json").read_text())
-    sira = secim_sirasi(islevler, a.tohum)[a.bas:a.bas + a.adet]
+    sira = secim_sirasi(islevler, a.tohum, "zstd", dislanacaklar(a.disla))[a.bas:a.bas + a.adet]
     cikti_yolu = OZET / f"zstd_tanik_{a.etiket}.json"
     onceki = json.loads(cikti_yolu.read_text()) if cikti_yolu.exists() else {"mutant": []}
     bitmis = {(m["dosya"], m["islev"]) for m in onceki["mutant"]}
@@ -461,6 +514,12 @@ def tanik(a: argparse.Namespace) -> None:
                 d["test"] = kosular
                 d["sinif"] = mutant_sinifi(sonuclar, taban, kararli)
                 if d["sinif"] == OLDU:
+                    # sıkı tanık tanımı (GK-E4a): öldüren kararlı testler bir kez daha koşar
+                    ikinci = {ad: testi_kos(md / "kosu2" / ad, bin_dizini, ad, ZSTD_TANIK_KOMUTLARI[ad],
+                                            sure_sn=sure_siniri[ad], bellek_mb=a.bellek)["sonuc"]
+                              for ad in olduren_testler(sonuclar, taban, kararli)}
+                    d["ikinci"] = ikinci
+                    d["iki_kosu"] = iki_kosuda_oldu(sonuclar, ikinci, taban, kararli)
                     # K2'nin -O1 hücresi: mutant metin yeniden uygulanır, -O1 nesnesi derlenir, geri alınır
                     yol.write_bytes("\n".join(yeni).encode(errors="surrogateescape"))
                     try:
@@ -469,6 +528,10 @@ def tanik(a: argparse.Namespace) -> None:
                         yol.write_bytes(ozgun)
                     d["o1_derlendi"] = ok
                 d["maliyet_sn"] = round(time.time() - t0, 1)
+                for ara in ("bin", "kosu", "kosu2"):          # ara ürün: yalnız K2'nin nesneleri kalır
+                    agaci_sil(md / ara)
+                if d["sinif"] != OLDU:
+                    agaci_sil(md)
                 kayit["deneme"].append(d)
                 break
         finally:
@@ -478,6 +541,7 @@ def tanik(a: argparse.Namespace) -> None:
             DERLENMEDI if son and son["sinif"] == DERLENMEDI else "bayt_es_atildi" if son else "aday_yok")
         if kayit["sinif"] == OLDU:
             kayit["kimlik"] = son["kimlik"]
+            kayit["iki_kosu"] = son["iki_kosu"]
         return kayit
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
@@ -684,10 +748,11 @@ def sqlite_yoklama(a: argparse.Namespace) -> None:
         calisma = pk / "yoklama" / f"k{tekrar}" / ad
         calisma.mkdir(parents=True, exist_ok=True)
         s = Z.calistir(KOK, [str(insa / "testfixture"), str(kaynak / "test" / f"{ad}.test")], calisma,
-                       sure_sn=a.sure, bellek_mb=a.bellek, cikti_oneki=calisma / ad)
+                       sure_sn=a.sure, bellek_mb=a.bellek, cikti_oneki=calisma / ad, dosya_mb=SQLITE_DOSYA_MB)
         cikti = Path(s.stdout).read_text(errors="replace") + Path(s.stderr).read_text(errors="replace")
         m = re.search(r"(\d+) errors out of (\d+) tests", cikti)
-        return tekrar, ad, {"kod": s.kod, "sonuc": komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi),
+        return tekrar, ad, {"kod": s.kod, "sonuc": komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi, s.kota_asimi),
+                            "yazilan_mb": s.yazilan_mb,
                             "sure_sn": s.sure_sn, "hata": int(m.group(1)) if m else None,
                             "test": int(m.group(2)) if m else None,
                             "son_satir": cikti.strip().splitlines()[-1][:200] if cikti.strip() else ""}
@@ -742,21 +807,23 @@ def sqlite_derle(bag: dict, dosya: str, cikti: Path, profil: str, ek: tuple[str,
 
 
 def sqlite_testleri(bin_yolu: Path, calisma: Path, sure_siniri: dict | None, bellek_mb: int,
-                    ortam: dict | None = None) -> dict:
+                    ortam: dict | None = None, testler: tuple[str, ...] | list[str] | None = None) -> dict:
     pk = program_koku("sqlite3")
     sonuc = {}
-    for ad in SQLITE_TESTLER:
+    for ad in (SQLITE_TESTLER if testler is None else testler):
         c = calisma / ad
         c.mkdir(parents=True, exist_ok=True)
         s = Z.calistir(KOK, [str(bin_yolu), str(pk / "kaynak" / "test" / f"{ad}.test")], c,
-                       sure_sn=(sure_siniri or {}).get(ad, 600), bellek_mb=bellek_mb, ortam=ortam, cikti_oneki=c / ad)
+                       sure_sn=(sure_siniri or {}).get(ad, 600), bellek_mb=bellek_mb, ortam=ortam, cikti_oneki=c / ad,
+                       dosya_mb=SQLITE_DOSYA_MB)
         cikti = Path(s.stdout).read_text(errors="replace") + Path(s.stderr).read_text(errors="replace")
         m = re.search(r"(\d+) errors out of (\d+) tests", cikti)
-        r = komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi)
+        r = komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi, s.kota_asimi)
         if r == "gecti" and (m is None or int(m.group(1)) > 0):
             r = "kaldi"
-        sonuc[ad] = {"sonuc": r, "kod": s.kod, "sure_sn": s.sure_sn,
+        sonuc[ad] = {"sonuc": r, "kod": s.kod, "sure_sn": s.sure_sn, "yazilan_mb": s.yazilan_mb,
                      "hata": int(m.group(1)) if m else None, "test": int(m.group(2)) if m else None}
+        agaci_sil(c)                                   # test veritabanları ara üründür (GK-Z1: 12 GB olayı)
     return sonuc
 
 
@@ -841,10 +908,7 @@ def sqlite_tanik(a: argparse.Namespace) -> None:
     sure_siniri = {ad: round(max(5 * max(k["k1"]["sure_sn"], k["k2"]["sure_sn"]) + 20, 60), 1)
                    for ad, k in yok["kosu"].items()}
     islevler = json.loads((pk / "islevler.json").read_text())
-    uygun = sorted((k for k in islevler if k["sayim"] > 0 and k["simge"] and k["satirlar"]),
-                   key=lambda k: (k["dosya"], k["islev"]))
-    random.Random(f"{a.tohum}:gkz1:sqlite3").shuffle(uygun)
-    sira = uygun[a.bas:a.bas + a.adet]
+    sira = secim_sirasi(islevler, a.tohum, "sqlite3", dislanacaklar(a.disla))[a.bas:a.bas + a.adet]
     cikti_yolu = OZET / f"sqlite3_tanik_{a.etiket}.json"
     onceki = json.loads(cikti_yolu.read_text()) if cikti_yolu.exists() else {"mutant": []}
     bitmis = {(m["dosya"], m["islev"]) for m in onceki["mutant"]}
@@ -907,9 +971,20 @@ def sqlite_tanik(a: argparse.Namespace) -> None:
                 r = sqlite_testleri(md / "testfixture", md / "kosu", sure_siniri, a.bellek)
                 d["test"] = {x: {"sonuc": v["sonuc"], "kod": v["kod"], "hata": v["hata"], "sure_sn": v["sure_sn"]}
                              for x, v in r.items()}
-                d["sinif"] = mutant_sinifi({x: v["sonuc"] for x, v in r.items()}, taban, kararli)
+                ilk = {x: v["sonuc"] for x, v in r.items()}
+                d["sinif"] = mutant_sinifi(ilk, taban, kararli)
+                if d["sinif"] == OLDU:
+                    # sıkı tanık tanımı (GK-E4a): öldüren kararlı testlerin en çok ikisi bir kez daha koşar
+                    r2 = sqlite_testleri(md / "testfixture", md / "kosu2", sure_siniri, a.bellek,
+                                         testler=olduren_testler(ilk, taban, kararli)[:2])
+                    d["ikinci"] = {x: v["sonuc"] for x, v in r2.items()}
+                    d["iki_kosu"] = iki_kosuda_oldu(ilk, d["ikinci"], taban, kararli)
                 d["maliyet_sn"] = round(time.time() - t0, 1)
                 (md / "testfixture").unlink(missing_ok=True)       # 10+ MB; tekrar için yeniden bağlanır
+                for ara in ("kosu", "kosu2"):
+                    agaci_sil(md / ara)
+                if d["sinif"] != OLDU:
+                    agaci_sil(md)
                 kayit["deneme"].append(d)
                 break
         finally:
@@ -918,6 +993,7 @@ def sqlite_tanik(a: argparse.Namespace) -> None:
         kayit["sinif"] = son["sinif"] if son else "aday_yok"
         if kayit["sinif"] == OLDU:
             kayit["kimlik"] = son["kimlik"]
+            kayit["iki_kosu"] = son["iki_kosu"]
         return kayit
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
@@ -1098,6 +1174,7 @@ def main() -> None:
     k.add_argument("--bas", type=int, default=0)
     k.add_argument("--adet", type=int, default=10)
     k.add_argument("--bellek", type=int, default=8192)
+    k.add_argument("--disla", action="append", default=[], help="bu tanık dosyalarındaki işlevler sıradan çıkar")
     k.set_defaults(islem=sqlite_tanik)
     k = alt.add_parser("sqlite-yoklama")
     k.add_argument("--sure", type=float, default=600)
@@ -1113,6 +1190,7 @@ def main() -> None:
     k.add_argument("--bas", type=int, default=0)
     k.add_argument("--adet", type=int, default=10)
     k.add_argument("--bellek", type=int, default=8192)
+    k.add_argument("--disla", action="append", default=[], help="bu tanık dosyalarındaki işlevler sıradan çıkar")
     k.set_defaults(islem=tanik)
     a = ap.parse_args()
     a.islem(a)

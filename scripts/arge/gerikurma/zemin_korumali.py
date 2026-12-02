@@ -12,6 +12,10 @@ takımları yalnız ölçüm için korumalı kabukta çalıştırılabilir. Bu m
   ortama konan koşu işareti (``setsid`` + çift ``fork`` ile yetim kalan süreç de bulunur).
 * Bellek sınırı: ağacın yerleşik bellek toplamı yoklanır; sınırı aşınca ağaç öldürülür.
   Dosya boyu sınırı ``RLIMIT_FSIZE``; çekirdek dökümü kapalı.
+* Yazma kotası (GK-E4a; GK-Z1'de tek mutant 12 GB yazdı): kök başına toplam bayt (``KOK_KOTASI_MB``;
+  kökün gerçek boyu yoklanır) ve çağrı başına süreç ağacının mantıksal yazması
+  (``CAGRI_YAZMA_KOTASI_MB``; ``proc_pid_rusage``). Aşan ağaç öldürülür, sonuç ``kota_asimi``; kök
+  kotayı zaten aşmışsa süreç hiç başlatılmaz.
 * Bu modülde süreç başlatan tek çağrı ``subprocess.Popen``'dır ve komutun ilk öğesi her zaman
   ``/usr/bin/sandbox-exec``'tir (durağan sınama: ``tests/test_gk_z1_zemin.py``).
 
@@ -32,6 +36,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -47,6 +52,11 @@ OLAGAN_SURE_SN = 600.0
 OLAGAN_BELLEK_MB = 4096
 DOSYA_BOYU_SINIRI_MB = 2048
 YOKLAMA_ARALIGI_SN = 0.05
+# yazma kotası (GK-E4a): kök başına toplam (5 GB kuralının altında) ve tek çağrının mantıksal yazması
+KOK_KOTASI_MB = 4096
+CAGRI_YAZMA_KOTASI_MB = 1024
+KOTA_YOKLAMA_SN = 2.0               # kök boyu en çok bu yaşta bir ölçümle karşılaştırılır
+KOTA_YOKLAMA_KATI = 10.0            # ölçüm pahalıysa aralık = kat × son ölçümün süresi
 ISARET_DEGISKENI = "GKZ1_KOSU_ISARETI"
 SISTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 EV = Path.home()
@@ -112,6 +122,84 @@ def yerlesik_bellek(pid: int) -> int:
     b = _GorevBilgisi()
     n = _LIBPROC.proc_pidinfo(pid, _PROC_PIDTASKINFO, ctypes.c_uint64(0), ctypes.byref(b), ctypes.sizeof(b))
     return int(b.yerlesik) if n == ctypes.sizeof(b) else 0
+
+
+class _KaynakBilgisi4(ctypes.Structure):
+    """``rusage_info_v4``: 16 baytlık uuid + 35 adet 64 bit alan; 27. alan ``ri_logical_writes``."""
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(f"a{i}", ctypes.c_uint64) for i in range(35)]
+
+
+_MANTIKSAL_YAZMA_ALANI = "a27"
+_RUSAGE_INFO_V4 = 4
+
+
+def mantiksal_yazma(pid: int) -> int:
+    """Sürecin yaşamı boyunca dosyalara yazdığı bayt (önbellek dahil; süreç başlatmaz). Okunamazsa 0."""
+    b = _KaynakBilgisi4()
+    if _LIBPROC.proc_pid_rusage(pid, _RUSAGE_INFO_V4, ctypes.byref(b)) != 0:
+        return 0
+    return int(getattr(b, _MANTIKSAL_YAZMA_ALANI))
+
+
+def dizin_boyu(kok: Path) -> int:
+    """Kökün altındaki dosyaların diskte tuttuğu bayt (``st_blocks`` × 512; bağ izlenmez).
+    APFS klonları tam boyuyla sayılır (kota korunumlu taraftadır)."""
+    toplam, sira = 0, [str(kok)]
+    while sira:
+        d = sira.pop()
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            sira.append(e.path)
+                        else:
+                            toplam += e.stat(follow_symlinks=False).st_blocks * 512
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return toplam
+
+
+_KOK_OLCUM: dict[str, tuple[float, int, float]] = {}      # kök → (ölçüm anı, bayt, ölçümün süresi)
+_KOK_KILIDI = threading.Lock()
+
+
+def kok_olcumu(kok: Path, zorla: bool = False) -> tuple[float, int]:
+    """(ölçüm anı, kökün boyu). Taze ölçüm varsa (``KOTA_YOKLAMA_SN``; ölçüm pahalıysa ``KOTA_YOKLAMA_KATI`` ×
+    süresi) onu döner: eşzamanlı çağrılar tek ölçümü paylaşır. ``zorla``: her durumda yeniden ölçer."""
+    anahtar = str(kok)
+    with _KOK_KILIDI:
+        onceki = _KOK_OLCUM.get(anahtar)
+        simdi = time.monotonic()
+        if (not zorla and onceki is not None
+                and simdi - onceki[0] <= max(KOTA_YOKLAMA_SN, KOTA_YOKLAMA_KATI * onceki[2])):
+            return onceki[0], onceki[1]
+        boy = dizin_boyu(kok)
+        bitti = time.monotonic()
+        _KOK_OLCUM[anahtar] = (bitti, boy, bitti - simdi)
+        return bitti, boy
+
+
+def kok_boyu(kok: Path, zorla: bool = False) -> int:
+    return kok_olcumu(kok, zorla)[1]
+
+
+def olcum_gerekli(kok_bayt: int, olcumden_beri_yazilan: int, kok_kotasi_mb: int | None) -> bool:
+    """Son kök ölçümünden beri bu çağrının yazdığı bayt eklendiğinde kota aşılıyor mu (saf işlev)?
+    Aşılıyorsa kök hemen yeniden ölçülür: hızlı yazan süreç yoklama aralığının arkasına saklanamaz."""
+    return kok_kotasi_mb is not None and kok_bayt + olcumden_beri_yazilan > kok_kotasi_mb * 1024 * 1024
+
+
+def kota_karari(kok_bayt: int, cagri_bayt: int, kok_kotasi_mb: int | None, cagri_kotasi_mb: int | None) -> str:
+    """Kota aşımı kararı (saf işlev): ``"kok"`` (kökün toplamı kotayı geçti), ``"cagri"`` (bu çağrının
+    süreç ağacı kotasından çok yazdı) ya da ``""`` (aşım yok). ``None`` kota = o denetim kapalı."""
+    if kok_kotasi_mb is not None and kok_bayt > kok_kotasi_mb * 1024 * 1024:
+        return "kok"
+    if cagri_kotasi_mb is not None and cagri_bayt > cagri_kotasi_mb * 1024 * 1024:
+        return "cagri"
+    return ""
 
 
 def tum_surecler() -> list[int]:
@@ -184,6 +272,9 @@ class Sonuc:
     kalan_surec: list[int] = field(default_factory=list)
     stdout: str = ""
     stderr: str = ""
+    kota_asimi: str = ""             # "" / "kok" / "cagri" (GK-E4a yazma kotası)
+    yazilan_mb: float = 0.0          # çağrının süreç ağacının mantıksal yazması (görülen en büyük toplam)
+    kok_boyu_mb: float = 0.0         # son ölçülen kök boyu
 
     def sozluk(self) -> dict:
         return asdict(self)
@@ -199,11 +290,14 @@ def _sinirlar(dosya_mb: int):
 
 def calistir(kok: Path, komut: list[str], cwd: Path, *, sure_sn: float = OLAGAN_SURE_SN,
              bellek_mb: int = OLAGAN_BELLEK_MB, ortam: dict[str, str] | None = None,
-             cikti_oneki: Path | None = None, dosya_mb: int = DOSYA_BOYU_SINIRI_MB) -> Sonuc:
+             cikti_oneki: Path | None = None, dosya_mb: int = DOSYA_BOYU_SINIRI_MB,
+             kota_mb: int | None = KOK_KOTASI_MB, yazma_mb: int | None = CAGRI_YAZMA_KOTASI_MB) -> Sonuc:
     """``komut``'u korumalı kabukta çalıştırır. Yazma yalnız ``kok`` altına; ``cwd`` kökün içinde olmalı.
 
     stdout / stderr ``cikti_oneki``.{out,err} dosyalarına (kökün içinde) yazılır; verilmezse
     kökteki ``.kabuk/`` altına. Dönüş: çıkış kodu (öldürüldüyse None), süre, sınır aşımları.
+    Yazma kotası: kökün toplam boyu ``kota_mb``'yi ya da bu çağrının süreç ağacının yazdığı bayt
+    ``yazma_mb``'yi geçerse ağaç öldürülür (``kota_asimi``); kök baştan kotanın üstündeyse süreç başlatılmaz.
     """
     kok = Path(os.path.realpath(kok))
     cwd = Path(os.path.realpath(cwd))
@@ -228,6 +322,15 @@ def calistir(kok: Path, komut: list[str], cwd: Path, *, sure_sn: float = OLAGAN_
     zaman_asimi = bellek_asimi = False
     tepe = 0
     gorulen: set[int] = set()
+    yazma: dict[int, int] = {}       # pid → görülen en büyük mantıksal yazma
+    olcum_ani, kok_bayt = kok_olcumu(kok, zorla=True) if kota_mb is not None else (0.0, 0)
+    yazma_olcumde = 0                # son kök ölçümü anında bu çağrının toplam yazması
+    kota = kota_karari(kok_bayt, 0, kota_mb, None)
+    if kota:                         # kök zaten dolu: hiçbir süreç başlatılmaz
+        out_yol.write_bytes(b"")
+        err_yol.write_text(f"kota: kok {kok_bayt} bayt > {kota_mb} MB; surec baslatilmadi\n")
+        return Sonuc(None, 0.0, False, False, 0.0, [], [], str(out_yol), str(err_yol), kota, 0.0,
+                     round(kok_bayt / 2**20, 1))
     with open(out_yol, "wb") as out, open(err_yol, "wb") as err:
         p = subprocess.Popen(komut_dizisi(kok, komut), cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
                              stdout=out, stderr=err, start_new_session=True, preexec_fn=_sinirlar(dosya_mb))
@@ -241,6 +344,16 @@ def calistir(kok: Path, komut: list[str], cwd: Path, *, sure_sn: float = OLAGAN_
             if rss > bellek_mb * 1024 * 1024:
                 bellek_asimi = True
                 break
+            for x in simdi:
+                yazma[x] = max(yazma.get(x, 0), mantiksal_yazma(x))
+            yazilan = sum(yazma.values())
+            if kota_mb is not None:
+                an, boy = kok_olcumu(kok, zorla=olcum_gerekli(kok_bayt, yazilan - yazma_olcumde, kota_mb))
+                if an != olcum_ani:
+                    olcum_ani, kok_bayt, yazma_olcumde = an, boy, yazilan
+            kota = kota_karari(kok_bayt, yazilan, kota_mb, yazma_mb)
+            if kota:
+                break
             if time.monotonic() > bitis:
                 zaman_asimi = True
                 break
@@ -252,9 +365,10 @@ def calistir(kok: Path, komut: list[str], cwd: Path, *, sure_sn: float = OLAGAN_
         except subprocess.TimeoutExpired:
             pass
     kalan = sorted(isaretli_surecler(isaret) | {x for x in gorulen if _canli(x) and x != p.pid})
-    kod = None if (zaman_asimi or bellek_asimi) else p.returncode
+    kod = None if (zaman_asimi or bellek_asimi or kota) else p.returncode
     return Sonuc(kod, round(time.monotonic() - t0, 3), zaman_asimi, bellek_asimi, round(tepe / 2**20, 1),
-                 oldurulen, kalan, str(out_yol), str(err_yol))
+                 oldurulen, kalan, str(out_yol), str(err_yol), kota, round(sum(yazma.values()) / 2**20, 1),
+                 round(kok_bayt / 2**20, 1))
 
 
 # ------------------------------------------------------------- kendi sınaması
@@ -319,6 +433,20 @@ int main(int argc, char **argv) {
     pid_t g3; read(boru2[0], &g3, sizeof g3);
     fprintf(f, "%d\n", g3); fclose(f);
     uyu();
+  }
+  if (!strcmp(argv[1], "doldur")) {              /* argv[2]: dosya öneki, argv[3]: MB; 8 MB'lık dosyalar */
+    long hedef = argc > 3 ? atol(argv[3]) : 0;
+    static char blok[1 << 20];
+    memset(blok, 0x5a, sizeof blok);
+    for (long i = 0; i < hedef; i++) {
+      char ad[1024]; snprintf(ad, sizeof ad, "%s_%ld", argv[2], i / 8);
+      int fd = open(ad, O_WRONLY | O_CREAT | O_APPEND, 0644);
+      if (fd < 0) return 5;
+      if (write(fd, blok, sizeof blok) != (ssize_t)sizeof blok) return 6;
+      close(fd);
+      usleep(2000);
+    }
+    printf("DOLDU %ld\n", hedef); return 0;
   }
   if (!strcmp(argv[1], "bellek")) {              /* argv[2]: MB; 32 MB'lık parçalarla dokunarak ayır */
     long hedef = atol(argv[2]);
@@ -402,7 +530,40 @@ def sina(kok: Path) -> dict:
     sonuc["s4_bellek"] = {"bellek_asimi": s.bellek_asimi, "tepe_bellek_mb": s.tepe_bellek_mb,
                           "sure_sn": s.sure_sn, "kalan_surec": s.kalan_surec,
                           "tuttu": s.bellek_asimi and not s.kalan_surec}
-    sonuc["tuttu"] = all(sonuc[k]["tuttu"] for k in ("s1_yazma", "s2_ag", "s3_sure", "s4_bellek"))
+    # (5) yazma kotası (GK-E4a): (a) çağrı kotası 16 MB, 512 MB yazmak isteyen süreç; (b) kök kotası =
+    # kökün şimdiki boyu + 32 MB, çağrı kotası kapalı; (c) kotası dolu kökte süreç hiç başlamaz
+    doldur = kok / "doldur"
+    doldur.mkdir(exist_ok=True)
+
+    def _temizle() -> int:
+        b = dizin_boyu(doldur)
+        for y in doldur.iterdir():
+            y.unlink()
+        _KOK_OLCUM.pop(str(kok), None)
+        return b
+    _temizle()
+    s = calistir(kok, [ikili, "doldur", str(doldur / "a"), "512"], kok, sure_sn=60, yazma_mb=16)
+    a_ = {"kota_asimi": s.kota_asimi, "kod": s.kod, "yazilan_mb": s.yazilan_mb, "sure_sn": s.sure_sn,
+          "kalan_surec": s.kalan_surec, "diskte_mb": round(_temizle() / 2**20, 1)}
+    simdiki_mb = dizin_boyu(kok) // 2**20
+    s = calistir(kok, [ikili, "doldur", str(doldur / "b"), "512"], kok, sure_sn=60, kota_mb=simdiki_mb + 32,
+                 yazma_mb=None)
+    b_ = {"kota_asimi": s.kota_asimi, "kod": s.kod, "kok_kotasi_mb": simdiki_mb + 32, "kok_boyu_mb": s.kok_boyu_mb,
+          "sure_sn": s.sure_sn, "kalan_surec": s.kalan_surec, "diskte_mb": round(dizin_boyu(doldur) / 2**20, 1)}
+    _KOK_OLCUM.pop(str(kok), None)
+    s = calistir(kok, [ikili, "yaz", str(kok / "kota_sonrasi.txt")], kok, sure_sn=30, kota_mb=simdiki_mb + 32)
+    c_ = {"kota_asimi": s.kota_asimi, "kod": s.kod, "dosya_var": (kok / "kota_sonrasi.txt").exists()}
+    _temizle()
+    s = calistir(kok, [ikili, "doldur", str(doldur / "d"), "8"], kok, sure_sn=60)      # olumlu denetim
+    d_ = {"kota_asimi": s.kota_asimi, "kod": s.kod, "diskte_mb": round(_temizle() / 2**20, 1)}
+    sonuc["s5_kota"] = {"cagri": a_, "kok": b_, "dolu_kok": c_, "olumlu_denetim": d_,
+                        "tuttu": a_["kota_asimi"] == "cagri" and a_["kod"] is None and a_["diskte_mb"] < 256
+                        and not a_["kalan_surec"]
+                        and b_["kota_asimi"] == "kok" and b_["kod"] is None and b_["diskte_mb"] < 256
+                        and not b_["kalan_surec"]
+                        and c_["kota_asimi"] == "kok" and not c_["dosya_var"]
+                        and d_["kota_asimi"] == "" and d_["kod"] == 0 and d_["diskte_mb"] >= 8}
+    sonuc["tuttu"] = all(sonuc[k]["tuttu"] for k in ("s1_yazma", "s2_ag", "s3_sure", "s4_bellek", "s5_kota"))
     sonuc["zaman"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     return sonuc
 
