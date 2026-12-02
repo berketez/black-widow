@@ -301,7 +301,7 @@ def komut_kiyas(args: argparse.Namespace) -> int:
 VT3_ORNEK_TOHUM = 20261202
 VT3_N_ISLEV = 150
 KUME_ONCE = "once_donusumlu"     # önce: K5 gölgesi (dönüşümlü metin) + main'in K4 önsözü
-KUME_SONRA = "sonra_tablolu"     # sonra: özgün metin + bu paketin K4 önsözü (dönüşümsüz)
+KUME_SONRA = "sonra_tablolu"     # sonra: bu paketin K4 önsözü; metin özgün (dönüşüm kalmadıysa) ya da sonra K5 gölgesi
 
 
 def _do():
@@ -315,7 +315,7 @@ def _do():
 
 
 def komut_aday(args: argparse.Namespace) -> int:
-    """Havuz: önce K5'te dönüşümle geçen (K4'te geçmeyen) VE sonra K4'te dönüşümsüz geçen dosyaların
+    """Havuz: önce ve sonra K5'te geçen, sonra dönüşüm sayısı azalan dosyaların
     işlevleri. Tohumlu örneklem; her işlev iki nesneyle (önce / sonra) derlenir; K1 hükmü."""
     import concurrent.futures
     import time
@@ -328,10 +328,18 @@ def komut_aday(args: argparse.Namespace) -> int:
     etiketler = [e for e in UO.S8_ETIKETLERI if not args.yalniz or e in args.yalniz]
     ciktilar = {e: DO.Cikti(e, args.s8_taban, K2) for e in etiketler}
     havuz: dict[str, list[dict]] = {}
+    sonra_golge: dict[tuple[str, str], bool] = {}
     for e, c in ciktilar.items():
-        o4, o5, s4 = DO._kol(once, "K4", e), DO._kol(once, "K5", e), DO._kol(sonra, "K4", e)
-        dosyalar = sorted((DO._gecen(o5) - DO._gecen(o4)) & DO._gecen(s4))
+        o5, s5 = DO._kol(once, "K5", e), DO._kol(sonra, "K5", e)
+        # Dönüşümü kalkan: önce K5'te dönüşümle geçen, sonra K5'te de geçen ve dönüşüm sayısı azalan dosya
+        # (sonra K4'te dönüşümsüz geçenler dahil: onlarda sonra dönüşüm 0).
+        dosyalar = sorted(d for d in DO._gecen(o5) & DO._gecen(s5)
+                          if (o5[d].get("donusum") or {}).get("uygulanan", 0)
+                          > (s5[d].get("donusum") or {}).get("uygulanan", 0))
+        for d in dosyalar:
+            sonra_golge[(e, d)] = bool((s5[d].get("donusum") or {}).get("uygulanan", 0))
         ek = {d: {"donusum": o5[d]["donusum"]["uygulanan"],
+                  "donusum_sonra": (s5[d].get("donusum") or {}).get("uygulanan", 0),
                   "ifade_turleri": sorted({x["ifade_turu"] for x in o5[d]["donusum"]["kayitlar"]}),
                   "dallar": sorted({x["kural"] for x in o5[d]["donusum"]["kayitlar"]})} for d in dosyalar}
         havuz[e] = DO._islev_havuzu(c, dosyalar, KUME_ONCE, ek)
@@ -350,7 +358,8 @@ def komut_aday(args: argparse.Namespace) -> int:
         if kume == KUME_ONCE:
             kaynak, onsoz = once / "K5" / a / UO.GOLGE_DIZINI / dosya, UO._onsoz_yolu(once / "K4" / a / "onsoz", dosya)
         else:
-            kaynak, onsoz = c.proje / dosya, UO._onsoz_yolu(sonra / "K4" / a / "onsoz", dosya)
+            kaynak = (sonra / "K5" / a / UO.GOLGE_DIZINI / dosya) if sonra_golge[(e, dosya)] else c.proje / dosya
+            onsoz = UO._onsoz_yolu(sonra / "K4" / a / "onsoz", dosya)
         return b, DO.birimi_derle(CK, K2, c, kok, kume, dosya, kaynak, onsoz, profiller)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.is_sayisi) as h:
