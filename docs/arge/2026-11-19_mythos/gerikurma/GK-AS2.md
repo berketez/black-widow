@@ -13,9 +13,10 @@
 | 5 | S8 E kolu, `derle_E.json` (Y2) | bitti 08:24–08:41 (koşu), 08:41–08:44 (derleme): Y2 TUTTU, birebir |
 | 6 | `void` engeli işlevlerinin gerçek dönüş dağılımı (Y3) | bitti 08:37: 375 işlevin 349'u (%93,1) kaynakta değer döndürüyor; klon olmayan 327'nin 315'i (%96,3) → V1 yazıldı |
 | 7 | V1 + testler | bitti (aşağıda) |
-| 8 | `cat` EV, S8 EV (Y4–Y6) | `cat` EV bitti 08:41–08:43 (Y7b TUTTU); S8 EV 08:44'te başladı; 08:52'de 5 / 8 bitti, yük yüksek (`uptime` 08:51 19,18 / 17,83 / 14,03), TAHMİN bitiş 09:05 |
-| 9 | Mutasyon | bitti: yeni 23 / 23, GK-AS1'in 20'si 20 / 20 |
-| 10 | Tam takım | bitti 08:44–09:00 (`9d2f7095`'in kodu): 12 202 geçti / 55 atlandı / 0 kaldı; V1'in son biçiminden sonra yeniden koşulacak |
+| 8 | `cat` EV, S8 EV / EV2 (Y4–Y6) | bitti: EV 08:44–09:06, EV2 09:23–09:41 (aşağıda) |
+| 9 | Mutasyon | bitti: yeni 26 / 26, GK-AS1'in 20'si 20 / 20 (son kodda) |
+| 10 | Tam takım | bitti: `9d2f7095` 12 202 / 55 / 0; son kod `16aa3a5e` 12 206 geçti / 55 atlandı / 1 kaldı (ağa bağlı test, aşağıda) |
+| 11 | Koşu kökü temizliği | bitti (aşağıda) |
 
 ## Kalem 1 — ürün ayarı nereden okuyor, başlatıcı neden etkisiz
 
@@ -140,3 +141,89 @@ S8'in **E ve EV kollarının ürün çıktıları silinmez** (8 ikili; `out/src`
 - **Küçük sınama (`sort`; A-42):** kendi denetimi `tamam`. V1 ile işlenen 33 (8 bayt 26, 4 bayt 6, 1 bayt 1), 16 bayt okunan 1 işlevde engel kaldı (`donus_islenmedi` 1), **ikinci işlemede tip kilidi 33 / 33**. GK-AS1'in örneği `FUN_00113a44`: veritabanı `void *`, tanım `void *` (EV'de `undefined8` ↔ `void *`: çelişki kalktı). Derlenebilirlik `sort`: geçen K 93 / E 94 / **EV2 95**; K'da geçip düşen E 8 → EV2 7, yeni geçen 9 (`ozet/derle_sort_EV2.json`, `ozet/dosya_fark_K_sort_EV2.json`). İki koşu: decompile ve dökümler eşit, yalnız BSim dosyaları (5) farklı (ikinci koşu taze önbellekle: OL2'nin "boş depoda sorgu atla" davranışı; bu paketle ilgisiz); `cat` ile ayrı belirlenimcilik koşusu S8 EV2'den sonra.
 - **Koşu dizini notu:** küçük sınamanın ilk koşusu yanlışlıkla `cat_EV2/` köküne yazıldı (orada EV'nin ikinci `cat` koşusu da duruyor; `cat`'in `BITTI`'si olduğu için yeniden koşulmadı, kökün `kosu_kunyesi.json`'ı EV2'ninkiyle değişti). İkinci koşu `cat_EV2b/`.
 - **S8 EV2** 09:23'te başladı (TAHMİN bitiş 09:45, yük altında); ardından taze kökte bir `cat` EV2 (Y7'). Tam takım `16aa3a5e`'nin koduyla yeniden koşuluyor.
+
+## Kalem 8e — S8 EV2 (V1'in son biçimi, `f77d5104`; koşu 09:23–09:41, derleme 09:41–09:44; yük altında: `uptime` 09:25 16,60 / 14,06 / 13,57)
+
+- Kendi denetimi 8 / 8 `tamam`, politika `kanit_v1`. V1 ile işlenen **483** (8 bayt 365, 4 bayt 117, 1 bayt 1); 8 bayttan geniş okunan 28 işlevde engel kaldı; **ikinci işlemede tip kilidi 483 / 483**; farklı boy okunan 17; işleme hatası E ile aynı (debian/tmux 1, zstd 3) (`ozet/sayim_EV2.json`).
+- **Derlenebilirlik (`ozet/derle_EV2.json`): geçen 2 068** (E 1 978: +90), argüman hatalı dosya 1 317, `-Wint-conversion` 2 447 (E 2 390). K'da geçip düşen **168**, yeni geçen 531 (`ozet/dosya_fark_K_EV2.json`). E ↔ EV2: düşen 16, yeni geçen **106** (`ozet/dosya_fark_E_EV2.json`).
+
+  | ikili | geçen K / E / EV / EV2 |
+  |---|---|
+  | debian/cat | 41 / 41 / 41 / 41 |
+  | debian/sort | 93 / 94 / 94 / 95 |
+  | debian/tree | 19 / 22 / 22 / 22 |
+  | debian/sqlite3 | 80 / 84 / 84 / 84 |
+  | debian/htop | 142 / 207 / 207 / 217 |
+  | debian/tmux | 418 / 451 / 444 / 448 |
+  | debian/zstd | 350 / 369 / 345 / 384 |
+  | mac/tmux | 562 / 710 / 701 / 777 |
+  | **toplam (7 127)** | **1 705 / 1 978 / 1 938 / 2 068** |
+
+  - E'de geçip EV2'de düşen 16: "incompatible pointer to integer conversion returning" / atama 14 (tanımın dönüşü tamsayı, gövde işaretçi döndürüyor: geçiş 2'nin dönüş tipi gövdeyle uyuşmuyor), üye erişimi 1, `eksik_bildirim_islev` 1.
+- **Doğruluk (Debian 7 ikili, dbgsym; `ozet/dogruluk_elf_KEEV2_toplam.json`):** tanım ve çağrı noktası EV2 = E (geçiş 0 / 0). **Dönüş: doğru 3 598 / fazla 55 / eksik 445 (4 098); E → EV2 yanlış → doğru 291, doğru → yanlış 10.**
+- Ad hattı E ↔ EV2 (`ozet/ad_E_EV2.json`): işlev adı değişen **0**, yerel ad kaydı değişen işlev 1, gövde değişen 1 050 / 10 316, tanımlayıcı kümesi değişen 680.
+- **Y7': TUTTU.** `cat` EV2, iki taze kök (`s8_EV2` ve `cat_EV2c`): 324 dosya fark 0, ad haritası eşit (`ozet/esitlik_Y7_cat_EV2_iki.json`).
+- GK-E2'nin iki örneği EV2'de de `void` (doğrudan çağıranları yok).
+
+## Bulgu — "çelişki"nin asıl sınıfı (ön kayıtta yok; bilgi; `ozet/celiski_sinifi.txt`, betik `ozet/betikler/celiski_sinifi.py`)
+
+EV2'de bile K'da geçip düşen 168 dosyanın 116'sı "yalnız `eksik_bildirim_islev`". Örnek (sort `FUN_0010a040.c` → `FUN_00109f44`): veritabanı `ulong FUN_00109f44(undefined8 *, undefined8 *)` = ham decompile; ama ürün projesindeki tanım (`out/src`) `ulong FUN_00109f44(uint64_t *array, uint64_t *array_2)`: yeniden kurma `undefined8 *` → `uint64_t *` yazıyor, `bildirim.py` veritabanı imzası ↔ proje tanımını birebir karşılaştırıyor → "çelişki", bildirim yazılmıyor. K'da veritabanı imzası bilgisiz (`undefined`, parametre yok) olduğu için karşılaştırma hiç yapılmıyor.
+
+Ürün projesindeki tanımlar ↔ bilgili Ghidra imzası (`bildirim`'in kendi ayrıştırıcısıyla; thunk olmayan işlevler):
+
+| kol | bilgili imzalı tanım | çelişki | yalnız `undefined…` tipi yeniden kurmada değişmiş | dönüş `undefined` ↔ tanım `void` | öteki |
+|---|---|---|---|---|---|
+| K | 0 | 0 | 0 | 0 | 0 |
+| E | 6 338 | 3 618 | **3 370** | 242 | 6 |
+| EV | 6 396 | 3 676 | 3 670 | 0 | 6 |
+| EV2 | 6 379 | 3 503 | **3 495** | 2 | 6 |
+
+- **GK-AS1'in "baskın sınıf `void` engeli" yorumu yanlıştı:** E'de çelişkili tanımların %6,7'si (242 / 3 618) `void` ↔ `undefined`; %93'ü yeniden kurmanın `undefined…` tiplerini değiştirmesi. V1 `void` sınıfını kapattı (242 → 2) ve E'de de K'da da geçmeyen 106 dosyayı geçirdi; K'da geçip düşenlerin asıl nedeni önsöz tarafında.
+- **Öneri (karar ana oturumun; bu paketin dosyası değil):** önsöz (`bildirim.py`) Ghidra imzasındaki `undefined…` konumlarını "bilgisiz" saysın (tanımın o konumdaki tipi geçerli) ya da karşılaştırmayı ürün projesinin yeniden yazdığı imzayla yapsın. Bu, K'da geçip E / EV2'de düşen dosyaların çoğunu geri getirmeli (TAHMİN; ölçülmedi).
+
+## Sonuç
+
+**İlk satır: S8'de geçen dosya / argüman hatalı dosya / K'da geçip düşen dosya — K 1 705 / 2 746 / — → E (yeniden üretim) 1 978 / 1 317 / 155 → EV (V1 ilk biçim) 1 938 / 1 317 / 194 → EV2 (V1 son biçim) 2 068 / 1 317 / 168 (7 127 dosya).**
+
+### Hüküm tablosu (S8, ürün kipi)
+
+| | K | E | EV | EV2 |
+|---|---|---|---|---|
+| geçen | 1 705 | 1 978 | 1 938 | **2 068** |
+| argüman hatalı dosya (hata) | 2 746 (6 960) | 1 317 (3 376) | 1 317 (3 376) | 1 317 (3 376) |
+| `-Wint-conversion` dosyası | 3 767 | 2 390 | 2 417 | 2 447 |
+| K'da geçip düşen / yeni geçen | — | 155 / 428 | 194 / 427 | 168 / 531 |
+| ELF tanım doğru / fazla / eksik (4 127) | 3 733 / 43 / 351 | 3 802 / 90 / 235 | = E | = E |
+| ELF çağrı noktası doğru / fazla / eksik (14 052) | 12 153 / 423 / 1 476 | 13 039 / 574 / 439 | = E | = E |
+| ELF dönüş doğru / fazla / eksik | 3 292 / 45 / 779 (4 116) | 3 316 / 45 / 757 (4 118) | 3 592 / 57 / 444 (4 093) | **3 598 / 55 / 445** (4 098) |
+| E'ye göre dönüş yanlış → doğru / doğru → yanlış | — | — | 288 / 12 | 291 / 10 |
+| işlev adı değişen (E'ye göre) | — | — | 0 | 0 |
+| V1 ile işlenen / engel kalan | — | — (511 engel) | 511 / 0 | 483 / 28 |
+
+### Ön kaydın hükmü
+
+- **Y1: TUTTU.** `cat` E ≠ K (37 dosya, geçiş raporu var); E'nin sayıları GK-AS1'inkiyle birebir.
+- **Y2: TUTTU, birebir.** 1 978 / 1 317 / 155 (fark 0); düşen ve yeni geçen dosyalar ikili ikili aynı; K 1 705 de birebir.
+- **Y3: yön TUTTU, aralık TUTMADI.** Klon olmayan 327 işlevin %96,3'ü kaynakta değer döndürüyor (beklenti %70 – %95; üstünde). Kural (`void` payı ≤ %50) → V1 yazıldı.
+- **Y4: TUTMADI.** EV 194, EV2 168 (beklenti 20 – 70; ek ön kayıttaki Y4' de tutmadı). Neden: düşenlerin asıl sınıfı `void` değil, önsözün `undefined…` ↔ yeniden kurma tipi karşılaştırması (yukarıda).
+- **Y5: EV TUTMADI (1 938), EV2 TUTTU (2 068; Y5' 2 050 – 2 200).** Argüman hatalı dosya 1 317 ≤ 1 330: üç kolda da tuttu.
+- **Y6:** çağrı noktası ve tanım E'ye eşit (EV, EV2: geçiş 0) — TUTTU; dönüş doğrusu arttı (3 316 → 3 592 / 3 598) — TUTTU; "eksik en az %50 azalır" — **TUTMADI** (757 → 444 / 445, −%41); `fazla` artışı ≤ Y3'ün kaynakta `void` sayısı (12): EV +12, EV2 +10 — TUTTU. Y6' (EV2 dönüş doğru ≥ 3 572): TUTTU.
+- **Y7: TUTTU.** (a) bu dalın bayraksız `cat`'i ANA tabanıyla bayt eşit (322 dosya); (b) EV iki koşu `cat` bayt eşit (324); Y7' EV2 iki koşu `cat` bayt eşit (324).
+- **Y8: TUTTU.** Yeni tanım 26 / 26 (≥ 6); GK-AS1'in 20 tanımı 20 / 20 (V1'in bayatlattığı iki `find` düzeltildi).
+- Ek: GK-E2'nin iki örneği E'nin `void` engeli listesinde değil (doğrudan çağıranı yok; V1 dokunmadı, EV / EV2'de tanım `void`) — beklenti tuttu. Farklı boy okunan `void` engeli işlevi Debian'da 15 / 375 (%4,0; TAHMİN %0 – %10 tuttu); S8 EV2'de 17. İşlev adı değişen E ↔ EV / EV2: 0 (TAHMİN 0 – 5 tuttu).
+
+### Test, mutasyon, tam takım
+
+- Yeni test: `tests/test_gk_as2_baslatici.py` 51, `tests/test_gk_as2_v1.py` 21 (toplam 72). Bayatlayan: `tests/test_gk_as1_imza_isleme.py` (sahte varnode boyu, çağrı kaydı beklentisi), `tests/test_gk_as1_imza_karari.py` (`POLITIKALAR`).
+- Mutasyon: `mutation_specs_gk_as2.json` **26 / 26 öldü** (`ozet/mutasyon_gk_as2_son.txt`); `mutation_specs_gk_as1.json` **20 / 20** (`ozet/mutasyon_gk_as1_son.txt`). Dokunulan dosyalara bakan başka tanım dosyası yok (yalnız `gk_as1` ve `gk_as2`).
+- Tam takım (geçici veri bağlarıyla; `config.py` yamasız): `9d2f7095` (V1 ilk biçim) **12 202 geçti / 55 atlandı / 0 kaldı** (928 sn, yük altında: `uptime` 08:44 16,75); son kod `16aa3a5e` **12 206 geçti / 55 atlandı / 1 kaldı** (754 sn, yük altında: `uptime` 09:25 16,60). Kalan tek test `tests/test_source_matcher_core.py::TestIntegration::test_resolve_and_fingerprint_highlight_js`: ağdan `unpkg.com`'u okuyor, "read operation timed out" — ağa bağlı, ilk koşuda geçti, bu paketin dosyalarıyla ilgisi yok (yeniden koşulmadı: ağa çıkıyor). Beklenen toplam 12 126 + 72 yeni + 9 (`POLITIKALAR`'a eklenen `kanit_v1` ile parametreli GK-AS1 testleri) = 12 207.
+- Yama: `docs/arge/2026-11-23_dalga1/yamalar/GKAS2__config.py.patch` (yalnız yorum: politika listesine `kanit_v1`; uygulanabilirlik denetimi geçiyor; uygulanmadı).
+
+### Sapmalar
+
+- **V1 iki biçimde ölçüldü.** Gönderimdeki V1 (EV, `9d2f7095`) geçeni düşürdü; ikinci işlemede dönüş tip kilidi ve 8 bayt sınırı eklenen son biçim (EV2, `f77d5104`) ek ön kayıtla (`03276715`, EV'den sonra, EV2'den önce) ölçüldü. Son biçimde ikinci işleme geçiş 2'nin dönüş tipini işliyor: bu, gönderimdeki "tip iddiası değil, boy" ilkesinden sapmadır (dönüşte de parametrelerdeki tip kilidinin aynısı; tip decompile'ın kendi kullanım çıkarımı). Ürün kodunda yalnız son biçim var.
+- Ölçüm kaydı (`void_engeli_islevler`, `Cagri.donus_boy`) ürün koduna, ölçümden önce, V1'den ayrı commit'te girdi (kararı değiştirmez; Y3'ün işlev kümesi için).
+- Küçük sınamanın ilk `sort` koşusu yanlışlıkla `cat_EV2/` köküne yazıldı (kalem 8d).
+- Tam takım iki kez koşuldu (V1'in son biçiminden sonra kod değişti).
+- S8 EV2'nin ürün çıktısı da silinmedi (ana oturumun E / EV istisnasına ek; V1'in son biçimi olduğu için K4 ölçümünde gerekebilir). Gerekmiyorsa ana oturum siler.
+- Ad bağı kayma ölçümü bu pakette yok (gönderim hükmü 7).
