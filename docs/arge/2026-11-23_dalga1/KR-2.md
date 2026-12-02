@@ -14,7 +14,7 @@
 | 7 | Ölçüm önce → sonra | yeniden oynatma bitti (aşağıda); ürün koşuları: sqlite3, redis-check-rdb, kendi derleme bitti; libcrypto "sonra" ürün koşusu sürüyor (11:14'te başladı, TAHMİN 11:40) |
 | 8 | S8 öntanım farkı | bitti (aşağıda) |
 | 9 | Mutasyon | bitti: `mutation_specs_kr2.json` 30 / 30; eski `mutation_specs_kripto.json` 21 / 21 (bir test liste karşılaştırmasına çevrildi), `mutation_specs_p06.json` 19 / 19 — `e2348d2b` |
-| 10 | Tam takım | sürüyor (11:15'te başladı) |
+| 10 | Tam takım | bitti: `e2348d2b` ağacında 11:14–11:26, **12 693 geçti / 60 atlandı / 0 kaldı** (729 sn, yük 9–13). Çalışma verisi bağları geçici symlink olarak kuruldu (izin verildi), koşudan sonra kaldırıldı. Ağa çıkan `test_source_matcher_core.py::…highlight_js` bu koşuda kırmızıya dönmedi. Bu paketin testleri: `test_kr2_kripto_onarim.py` 78 (yeni), `test_c_algorithm_id_sabit.py` 94 (13 beklenti güncellendi), `test_step_algorithm_id.py` 6 (+1) |
 
 ## Ne değişti (ürün)
 
