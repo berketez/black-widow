@@ -602,4 +602,5 @@ Berke (07:5x): "kaldığımız yerden devam edebiliriz … aynı anda 4 ajan ça
   - **GK-VT2:** önsözde veri bildirimi veri dökümünden ve kullanım biçiminden; dizi bildirilip değer kullanılan ad kalkar. 3. işin ikinci yarısı + 6. işten GK-VT2.
   - **GK-E3:** K2'de dönmez çağrı ve bellek tuzağı kuralları (kabul yönlü: ön kayıt + N1; 7 gerçek fark `fark_var` kalmalı). 4. iş.
 - **Sırada (ajan boşaldıkça):** atlanan 7 testin örnekleri (5. iş), ad bağı kayma ölçümü (GK-AS3; GK-AS2'den sonra), GK-DÖ, ÇA-E, ÇA-F, GK-H ön işi.
-- **Berke'den beklenen (30 Kasım'dan):** K2'nin bağımsız ölçüm zemini (A-47 c).
+- **Berke'den beklenen (30 Kasım'dan):** K2'nin bağımsız ölçüm zemini (A-47 c). → **Cevaplandı (08:2x): "olur tamamdır onayladım" → A-49** (seçenek (i): kendi derlediğimiz tree / zstd / sqlite3'ün test takımları korumalı kabukta; yalnız ölçüm; altı koşul karar tablosunda). Sınanmış damgası hâlâ kapalı; ilk dilim GK-Z1 (`gonderim/GKZ1.md`: sarmalayıcı, test takımı yoklaması, ≥ 50 tanık, tanıklarda K2 hükmü), ilk boşalan yuvaya girer; TS-1 ondan sonra.
+- **08:1x:** dört ajan gönderildi (GK-AS2, GK-TK, GK-VT2, GK-E3; hepsi `developer` + Opus `xhigh`, kayıtta `claude-opus-5-5`; taban `dd2dda14`; sert son 11:00, GK-TK 10:30); bekçi kurulu. Bu oturum için ilan edilen toplam ajan üst sınırı 8, aynı anda en çok 4.
