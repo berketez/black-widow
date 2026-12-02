@@ -282,7 +282,9 @@ def ghidra_yer(depo: str | None) -> tuple[str, int] | None:
 
 
 _OP_REG = re.compile(r"^DW_OP_reg(\d+)\b[^,]*\)?$")
-_OP_REGX = re.compile(r"^DW_OP_regx\s+(?:0x)?([0-9a-fA-F]+)\b[^,]*\)?$")
+#: ``DW_OP_regx``: dwarfdump numara yerine yazmaç adını basar (AArch64'te 64–95 → ``B0`` … ``B31``).
+_OP_REGX_AD = re.compile(r"^DW_OP_regx\s+B(\d+)\)?$")
+_OP_REGX_SAYI = re.compile(r"^DW_OP_regx\s+(0x[0-9a-fA-F]+|\d+)\)?$")
 _OP_FBREG = re.compile(r"^DW_OP_fbreg\s+(-?\d+)\)?$")
 
 
@@ -297,10 +299,10 @@ def dwarf_yer(ifade: str) -> tuple[str, int] | None:
     n = None
     if m:
         n = int(m.group(1))
-    else:
-        m = _OP_REGX.match(s)
-        if m:
-            n = int(m.group(1), 16) if s.split()[1].startswith("0x") else int(m.group(1))
+    elif (m := _OP_REGX_AD.match(s)):
+        n = DWARF_V_TABAN + int(m.group(1))
+    elif (m := _OP_REGX_SAYI.match(s)):
+        n = int(m.group(1), 0)
     if n is not None:
         if 0 <= n < X_SAYI:
             return ("x", n)

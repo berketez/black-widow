@@ -12,9 +12,9 @@ Bu paket ölçümdür: ürün koduna dokunmaz, ürün koşusu yapmaz, Ghidra kuy
 | 2 | Ön kayıt | bitti, `0d566bff` |
 | 3 | Betik + testler | bitti (aşağıda): test 21, mutant 17 / 17 öldü |
 | 4 | A-42 küçük sınama: `cat`, `sort` | bitti 10:43–10:47 (aşağıda): elle sağlamada çelişki 0 → S8'e geçildi |
-| 5 | S8 yapısal sayım | — |
-| 6 | Debian 7 ikilide doğruluk | — |
-| 7 | "Kaydı" örneklerinin elle incelemesi | — |
+| 5 | S8 yapısal sayım | bitti 10:48–10:49 (aşağıda): K ↔ EV2 kaydı **58** / 14 208; K ↔ E 61 |
+| 6 | Debian 7 ikilide doğruluk | bitti 10:51–10:52 (aşağıda): DIE başına doğru → yanlış 96, yanlış → doğru 24 (gevşek) |
+| 7 | "Kaydı" örneklerinin elle incelemesi | bitti (aşağıda): 58 / 58 incelendi; gerçekten başka değişken 49 |
 | 8 | Karar tablosu | — |
 | 9 | İkinci koşu, mutasyon | — |
 | 10 | Tam takım | — |
@@ -60,3 +60,91 @@ Bu paket ölçümdür: ürün koduna dokunmaz, ürün koşusu yapmaz, Ghidra kuy
 - **DWARF eşlemesi (cat, elle; dbgsym dökümünde DIE'yi açarak):** `FUN_001041c8` `param_1` x0 → girişte `DW_OP_reg0` olan 1. parametre; `param_3` x2 → girişte `DW_OP_reg2` olan parametre; `param_8` x7 → girişte `DW_OP_reg7` olan parametre; `FUN_001025e0` `param_2` x1 → girişte `DW_OP_reg1` olan parametre; `local_13c` `(stack, −0x13c)` → `DW_OP_fbreg -316` olan değişken. **5 / 5 doğru eşlendi.** Taban +0x100000 (GK-AS2 ile aynı).
 - **Doğruluk küçük sınaması (cat; K / E / EV2; gevşek ölçüt):** eşlenen bağ K 107 / E 191 / EV2 192; doğru 13 / 12 / 12. DIE geçişi K → EV2: doğru → yanlış 3, yanlış → doğru 0, yok → yanlış 80, yok → doğru 2. Artışın kaynağı: E / EV2'de parametrelere tip işlendiği için R2'nin `type_based` kanalı 69 parametreye ad veriyor (K'da 0).
 - Hüküm: ön kaydın A-42 beklentisi tuttu (uçtan uca koşu, 6 bağ + 5 eşleme elle, çelişki 0) → S8.
+
+## Kalem 5 — S8 yapısal sayım (10:48–10:49, yük altında: `uptime` 10:48 9,18 / 8,72 / 9,10; çıktı `kosu1/ozet/yapisal_K_{E,EV2}.json`)
+
+**Bağ sayısı:** K 38 635 (R1 1 423 + R2 37 212; aynı (işlev, anahtar) iki kayıtta 4), E 44 116, EV2 44 405.
+
+| K bağı başına sınıf (8 ikili) | K ↔ E | K ↔ EV2 |
+|---|---|---|
+| korundu (aynı anahtar, aynı ad, aynı kimlik) | 14 319 | 14 150 |
+| korundu, anahtar değişti (aynı kimlik, aynı ad, başka Ghidra adı) | 1 267 | 1 307 |
+| **kaydı** (aynı anahtar, aynı ad, kimlik farklı) | **61** | **58** |
+| adı değişti (aynı kimlik, başka ad) | 4 696 | 4 736 |
+| düştü | 4 277 | 4 389 |
+| belirsiz (kimlik bir tarafta kurulamıyor) | 14 015 | 13 995 |
+| toplam K bağı | 38 635 | 38 635 |
+| eklendi (kol bağı; payda kol bağları) | 9 802 / 44 116 | 10 203 / 44 405 |
+
+- **Kayan bağ payı (B1'in paydası = kimliği iki kolda da kurulan aynı anahtarlı aynı adlı bağ = korundu + kaydı):** K ↔ EV2 **58 / 14 208 (%0,41)**; K ↔ E 61 / 14 380 (%0,42). Kimliği K'da kurulan bütün bağa göre 58 / 23 135.
+- **Kayıt ve tür (K ↔ EV2):** R1 (parametre) kaydı **0** (korundu 142, adı değişti 79, düştü 1 193, belirsiz 9; eklendi 73); R2 kaydı 58 (korundu 14 008, anahtar değişti 1 307, adı değişti 4 657, düştü 3 196, belirsiz 13 986; eklendi 10 130). Parametre: kaydı **0** (korundu 6 651, adı değişti 3 485, düştü 1 210, belirsiz 17; eklendi 5 923). Yerel: kaydı **58** (korundu 7 499, anahtar değişti 1 307, adı değişti 1 251, düştü 3 179, belirsiz 13 978; eklendi 4 280).
+- **Kanal (K ↔ EV2'de kayanlar):** R2 `local_var` 57, R2 `dataflow` 1; 58'in 58'inde iki kolun köken gerekçesi ve stratejisi **aynı** (`naming_provenance.json` `reason` / `strategy`; ör. "Usage pattern: field_ptr" iki tarafta). Depolama: yazmaç → yazmaç 57, yığın → yığın 1. İkili: debian/tmux 26, mac/tmux 17, zstd 10, sqlite3 4, htop 1; cat, sort, tree 0.
+- **Kimliği kurulabilen bağ payı (B4; K tarafı):** **23 135 / 38 635 (%59,9)**. Parametre 11 296 / 11 363 (%99,4; kurulamayan: depolama çözülemedi 42, işlev adı çok adresli 13, işlev dökümde yok 12). Yerel 11 839 / 27 272 (%43,4; kurulamayan: paylaşılan yazmaç 11 257, `unique` 4 077, depolama çözülemedi 77, `VARIABLE` 16, çok adresli 6). Kol tarafı EV2 28 096 / 44 405 (%63,3).
+- **Belirsizin alt sütunu (K ↔ EV2, 13 995):** iki kolda temsilci varnode'u aynı 9 703, farklı 942, temsilci yok 3 350. "Aynı anahtar, aynı ad, farklı temsilci" alt kümesi kaymanın görünmeyen payının üst sınırına ipucu verir; kimlik kurulamadığı için sayılmadı.
+- **İşlev adları (hüküm 5; `islev_adi_K_{E,EV2}.json`):** K ↔ E **3**, K ↔ EV2 **3**, aynı üçü: debian/tmux 2 kazanıldı, mac/tmux 1 kaybedildi; üçü de `string_context/oz_ad` kanalı (GK-AS1 / GK-AS2 ile aynı; E ↔ EV2 0).
+
+## Kalem 7 — "kaydı" örneklerinin elle incelemesi (K ↔ EV2, 58 / 58; `tmp/kayan_incele.py`: iki kolun köken gerekçesi, anahtarın tanım satırları, K'nın depolamasını kolda taşıyan anahtar ve onun tanım satırı)
+
+Ölçüt: aynı Ghidra anahtarının iki koldaki **tanım ifadeleri** (`anahtar = …` satırları; öbür değişken adları normalleştirilerek okundu). Ayrıca K'daki depolamayı EV2'de hangi anahtarın taşıdığı ve onun tanımı.
+
+| Elle sınıf | Sayı | Örnek (Ghidra adlarıyla) |
+|---|---|---|
+| **gerçekten başka değişken** (aynı anahtar EV2'de başka değeri taşıyor; K'daki değer EV2'de başka anahtarda) | **49** | tmux `FUN_001a4160`: K'da `lVar3 = *(long *)(param_1 + 0x18)`, EV2'de bu tanım `lVar4`'te, `lVar3` artık `*(long *)(lVar5 + 0x18)`; tmux `FUN_00180460` `uVar3` … `uVar9`: yedi alan yüklemesi EV2'de birer kaydı (yeni bir değişken numaralandırmayı kaydırdı); tmux `FUN_0019e720`: `uVar6` ↔ `uVar7` yer değiştirdi |
+| bölme / birleştirme, ad aynı değerde kaldı | 3 | sqlite3 `FUN_0011a820` `uVar5` (EV2'de sayaçla başka bir tanım birleşti; sayaç hâlâ bu değişkende), tmux `FUN_0016994c` `puVar3` (K'da birleşik, EV2'de yalnız ayırma sonucu), mac/tmux `FUN_10008ab58` `lVar16` (iki tanımdan biri ortak) |
+| aynı değişken, yalnız temsilci varnode'u farklı | 5 | sqlite3 `FUN_0012e084` `iVar1`, mac/tmux `FUN_100048074` `lVar1`, `FUN_10007dba8` `uVar3`, `FUN_100093254` `uVar16` (tanımlar iki kolda birebir), tmux `FUN_0012f800` `local_458` (aynı dizi; temsilci dizinin başka bir öğesi, dizi tipi büyüdü) |
+| elle karar verilemeyen | 1 | mac/tmux `FUN_10008ab58` `lVar17` (EV2'de tanım satırı yok) |
+
+- **Gerçekten başka değişkene giden pay: 49 / 58 (%84,5).** Kaymanın düzeneği: R2'nin `local_var` / `dataflow` kanalları adı **her kolda o kolun decompile'ından yeniden** türetiyor (gerekçe iki kolda aynı desen: `field_ptr`, `next_ptr`, `accumulator`, `status`, `idx` …); aynı desene uyan birkaç değişkene çakışma ekiyle (`_2`, `_3`) verilen adlar Ghidra anahtarının sırasını izliyor. İmza işleme bir değişken ekleyince / çıkarınca numaralandırma kayıyor ve ekli ad komşu değişkene geçiyor. Eski koldan taşınan (bayat) bir ad yok: 58'in 58'inde gerekçe EV2'nin kendi değişkeni için de doğru.
+- **Kayan bağların doğruluğu (Debian'daki 41'i; `tmp/kayan_dog.py`):** K'da yanlış 14 / yargılanamayan 27 / doğru 0; EV2'de yanlış 10 / yargılanamayan 31 / doğru 0. Kayma, kaynakta doğru olan bir adı yanlış değişkene taşımadı (ölçülebilen kısımda).
+
+## Kalem 6 — Debian 7 ikilide doğruluk (10:51–10:52, yük altında: `uptime` 10:51 12,36 / 9,51 / 9,27; `kosu1/ozet/dogruluk_KEEV2.json`)
+
+Ölçüt (ön kayıt §4): birincil **gevşek** (`function_f1.match_lenient`), ikincil **tam + biçim** (`ad_bicimi.harf_tam`); ayrıca birebir. Taban +0x100000 (7 / 7). Okuyucu düzeltmesi (ölçümden önce, ilk koşu hatayla durdu): `dwarfdump` `DW_OP_regx`'i yazmaç adıyla basıyor (`B15` = v15); ayrıştırıcı ve testi düzeltildi.
+
+**Bağ başına (7 ikili; payda = kolun bağları):**
+
+| | K | E | EV2 |
+|---|---|---|---|
+| bağ | 25 790 | 29 340 | 29 534 |
+| eşlenen (yargılanan) | 8 432 | 10 979 | 11 018 |
+| gevşek doğru / yanlış | **597** / 7 835 (%7,1) | 582 / 10 397 (%5,3) | **582** / 10 436 (%5,3) |
+| tam + biçim doğru | 230 | 214 | 214 |
+| birebir doğru | 202 | 193 | 193 |
+| yargılanamayan | 17 358 | 18 361 | 18 516 |
+| satır: parametre eşlenen / gevşek doğru | 5 895 / 522 | 8 357 / 505 | 8 357 / 505 |
+| satır: yığındaki yerel | 707 / 54 | 737 / 53 | 747 / 53 |
+| satır: yazmaçtaki yerel (zayıf vekil) | 1 830 / 21 | 1 885 / 24 | 1 914 / 24 |
+
+Yargılanamayanın nedenleri (K): paylaşılan yazmaç 6 809, GCC klonu 3 062, `unique` 2 443, yerel adayların adı birden çok 2 383, yerel adayı yok 1 566, DWARF adı yok 449, param adayı yok 243, yer yok 238, öbür 165.
+
+**Kaynak değişkeni (DIE) başına geçişler, K → EV2:**
+
+| | gevşek | tam + biçim |
+|---|---|---|
+| doğru kaldı | 497 | 201 |
+| **doğru → yanlış** | **96** | **26** |
+| **yanlış → doğru** | **24** | **4** |
+| doğru → yok | 3 | 3 |
+| yok → doğru | 59 | 9 |
+| yanlış → yok | 117 | 117 |
+| **yok → yanlış** | **2 490** | 2 540 |
+| yanlış kaldı | 7 274 | 7 660 |
+| doğru DIE K → EV2 | **596 → 580 (−16)** | 230 → 214 (−16) |
+| yanlış DIE K → EV2 | 7 415 → 9 860 (+2 445) | 7 781 → 10 226 |
+
+K → E aynı tablo: gevşek doğru → yanlış 96, yanlış → doğru 24, yok → yanlış 2 475, doğru DIE 596 → 580.
+
+**Kanal kanal (gevşek, K → EV2; geçişin kanalı = EV2'de DIE'ye eşlenen bağın kanalı):**
+
+| kanal | doğru → yanlış | yanlış → doğru | yok → doğru | yok → yanlış | doğru kaldı |
+|---|---|---|---|---|---|
+| R2 `dataflow` | 40 | 5 | 1 | 405 | 17 |
+| R2 `type_based` | 36 | 4 | 26 | 1 560 | 0 |
+| R2 `body_param` | 12 | 9 | 17 | 336 | 289 |
+| R2 `local_var` | 8 | 4 | 2 | 144 | 27 |
+| R1 `call_graph_propagation` | 0 | 2 | 0 | 32 | 7 |
+| R2 `passthrough` | 0 | 0 | 12 | 12 | 20 |
+| R2 `api_param` | 0 | 0 | 1 | 1 | 136 |
+
+- **Doğru → yanlış 96'nın nedeni (K'daki doğru bağın yapısal sınıfı; `tmp/dy_bak.py`):** K'daki doğru bağ **düştü** 53 (yerine EV2'de `type_based` 32, `body_param` 9, `dataflow` 8 + 3, `local_var` 1), **adı değişti** 43 (EV2'de `dataflow` 29 + 3, `type_based` 4 + 2, `body_param` 2 + 1, `local_var` 2). **Kayan bağdan gelen 0.** Örnek biçim (Ghidra adlarıyla): cat `FUN_00103e20` `param_1`: K'da `passthrough` kanalının adı kaynaktakiyle aynı; EV2'de parametre tipi işlenince `type_based` kanalı aynı parametreye tipinden türeyen genel bir ad veriyor ve öbürünü eziyor.
+- **Yanlış adın asıl artışı kaymadan değil, yeni bağlardan:** yok → yanlış 2 490 DIE, 1 560'ı `type_based` (K'da bu kanal 0 parametreye ad veriyordu: parametre tipleri `undefined8` iken tip deseni yok; imza işlenince 2 023 bağ, gevşek doğru 30).

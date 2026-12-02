@@ -168,7 +168,10 @@ def test_dwarf_yer():
     assert A.dwarf_yer("DW_OP_reg0 W0") == ("x", 0)
     assert A.dwarf_yer("DW_OP_reg24 W24)") == ("x", 24)
     assert A.dwarf_yer("DW_OP_fbreg -320)") == ("stack", -320)
-    assert A.dwarf_yer("DW_OP_reg65 B1") == ("v", 1)
+    assert A.dwarf_yer("DW_OP_regx B1") == ("v", 1)
+    assert A.dwarf_yer("DW_OP_regx B31)") == ("v", 31)
+    assert A.dwarf_yer("DW_OP_regx 0x41") == ("v", 1)
+    assert A.dwarf_yer("DW_OP_reg31 WSP") is None
     assert A.dwarf_yer("DW_OP_reg0 W0, DW_OP_piece 0x4") is None
     assert A.dwarf_yer("DW_OP_entry_value(DW_OP_reg2 W2), DW_OP_stack_value") is None
     assert A.dwarf_yer("DW_OP_breg31 WSP-320") is None
