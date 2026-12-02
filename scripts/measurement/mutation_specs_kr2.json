@@ -254,8 +254,16 @@
       "desc": "ek kayıt 3: yorum üreticisinde ad ile '(' arasında satır sonu kabul edilmez",
       "module": "karadul/reconstruction/c_comment_generator.py",
       "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni::test_ghidra_dizi_donusu_ve_alt_satirda_parantez",
-      "find": "    r\"^\" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r\"\\s*\\(([^)]*)\\)\",\n)",
-      "replace": "    r\"^\" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r\"[ \\t]*\\(([^)]*)\\)\",\n)"
+      "find": "    r\"^\" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r\"\\s*\" + FUNC_PARAMS_PATTERN,\n)",
+      "replace": "    r\"^\" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r\"[ \\t]*\" + FUNC_PARAMS_PATTERN,\n)"
+    },
+    {
+      "id": "kr2_ic_ice_ayrac_yok",
+      "desc": "ek kayıt 3b: parametre listesinde iç içe ayraç kabul edilmez (eski [^)]*)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni::test_ghidra_dizi_donusu_ve_alt_satirda_parantez",
+      "find": "FUNC_PARAMS_PATTERN: str = r\"\\(((?:[^()]|\\([^()]*\\))*)\\)\"",
+      "replace": "FUNC_PARAMS_PATTERN: str = r\"\\(([^)]*)\\)\""
     }
   ]
 }
