@@ -251,6 +251,106 @@ def komut_say(a: argparse.Namespace) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ GK-TK2: `code` çağrıları (metin)
+_CODE_CAGIRAN = re.compile(r"\(\s*(\*+)\s*\(\s*code\s*(\*+)\s*\)")
+_CODE_DEGISKEN = re.compile(r"\bcode\s*\*\s*([A-Za-z_]\w*)\s*(?=[;,=)\[])")
+
+
+def _kapanis(metin: str, ac: int) -> int:
+    """``metin[ac]`` açılan ayracın kapandığı konum (yoksa -1)."""
+    derinlik = 0
+    for i in range(ac, len(metin)):
+        c = metin[i]
+        if c == "(":
+            derinlik += 1
+        elif c == ")":
+            derinlik -= 1
+            if derinlik == 0:
+                return i
+    return -1
+
+
+def _argumanlar(govde: str) -> list[str]:
+    """Çağrının ayraç içi metni → üst düzey virgüllerle bölünmüş argümanlar."""
+    if not govde.strip():
+        return []
+    sonuc, derinlik, bas = [], 0, 0
+    for i, c in enumerate(govde):
+        if c in "([{":
+            derinlik += 1
+        elif c in ")]}":
+            derinlik -= 1
+        elif c == "," and derinlik == 0:
+            sonuc.append(govde[bas:i].strip())
+            bas = i + 1
+    sonuc.append(govde[bas:].strip())
+    return sonuc
+
+
+def code_cagrilari(metin: str) -> list[dict]:
+    """``code`` üzerinden yapılan çağrılar (yorum / dizgi dışı): ``(*(code *)X)(…)``,
+    ``(**(code **)X)(…)`` ve ``code *`` bildirilmiş değişkenle ``(*v)(…)``. Her biri için satır,
+    biçim ve argümanlar (metin)."""
+    temiz = _temizle(metin)
+    sonuc = []
+    bitisler: set[int] = set()
+
+    def ekle(bas: int, bicim: str) -> None:
+        kap = _kapanis(temiz, bas)
+        if kap < 0:
+            return
+        j = kap + 1
+        while j < len(temiz) and temiz[j] in " \t\n":
+            j += 1
+        if j >= len(temiz) or temiz[j] != "(" or kap in bitisler:
+            return
+        son = _kapanis(temiz, j)
+        if son < 0:
+            return
+        bitisler.add(kap)
+        args = _argumanlar(metin[j + 1:son])
+        sonuc.append({"satir": temiz.count("\n", 0, bas) + 1, "bicim": bicim, "arguman": len(args),
+                      "argumanlar": args, "bas": bas, "son": son + 1})
+
+    for m in _CODE_CAGIRAN.finditer(temiz):
+        ekle(m.start(), f"({m.group(1)}(code {m.group(2)})X)(…)")
+    adlar = set(_CODE_DEGISKEN.findall(temiz))
+    for ad in sorted(adlar):
+        for m in re.finditer(r"\(\s*\*\s*" + re.escape(ad) + r"\s*\)", temiz):
+            ekle(m.start(), "(*v)(…)")
+    return sorted(sonuc, key=lambda x: x["bas"])
+
+
+def komut_cagri_say(a: argparse.Namespace) -> int:
+    """S8'de ``code`` çağrıları: kaç tane, kaçı argümanlı (metin sayımı; tip bilgisi yok)."""
+    kok = Path(a.kok).expanduser()
+    sonuc = {"kok": str(kok), "ciktilar": {}}
+    top = collections.Counter()
+    for e, an in S8_ANAHTARLARI.items():
+        proje = kok / an / "out" / "src"
+        c = collections.Counter()
+        for p in sorted((proje / "src").rglob("*.c")):
+            metin = p.read_text(encoding="utf-8", errors="replace")
+            if "code" not in metin:
+                continue
+            cs = code_cagrilari(metin)
+            if not cs:
+                continue
+            c["cagri"] += len(cs)
+            c["argumanli_cagri"] += sum(1 for x in cs if x["arguman"])
+            c["arguman"] += sum(x["arguman"] for x in cs)
+            c["cagrili_dosya"] += 1
+            c["argumanli_cagrili_dosya"] += any(x["arguman"] for x in cs)
+            c.update(f"bicim:{x['bicim']}" for x in cs)
+        sonuc["ciktilar"][e] = dict(c)
+        top.update(c)
+        print(e, dict(c), flush=True)
+    sonuc["toplam"] = dict(top)
+    print("TOPLAM", dict(top))
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 # ------------------------------------------------------------------ Ghidra'sız yeniden oynatma (types.h)
 class _SaltOkurAlan:
     """Çalışma alanını yalnız okuyan vekil (GK-B ``gkb_oynat.py``): dizin yaratmaz."""
@@ -827,6 +927,10 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--olcum", action="append", required=True)
     x.add_argument("--cikti", required=True)
     x.set_defaults(islem=komut_kapi)
+    x = alt.add_parser("cagri_say")
+    x.add_argument("--kok", required=True, help="S8 kökü")
+    x.add_argument("--cikti", required=True)
+    x.set_defaults(islem=komut_cagri_say)
     x = alt.add_parser("yokla")
     x.add_argument("--kok", required=True, help="S8 kökü")
     x.add_argument("--cikti", required=True)
