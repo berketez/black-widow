@@ -932,6 +932,73 @@ def sqlite_tanik(a: argparse.Namespace) -> None:
                 print(len(kayitlar), kayit["dosya"], kayit["islev"], kayit["sinif"], dict(sayim), flush=True)
 
 
+# ------------------------------------------------------------- özet (rapor tabloları)
+def ozet(a: argparse.Namespace) -> None:
+    """Tanık dosyası + K2 dosyası → sınıf dağılımı (ilk n ve hepsi), maliyet, K2 hükmü, fark_yok listesi."""
+    import statistics
+    veri = json.loads((OZET / f"{a.program}_tanik_{a.etiket}.json").read_text())
+    k2v = json.loads((OZET / f"{a.program}_k2_{a.etiket}_{a.kosu}.json").read_text())
+    k2_ad = {k["kimlik"]: k for k in k2v["kayitlar"]}
+    sira = {}
+    islevler = json.loads((program_koku(a.program) / "islevler.json").read_text())
+    uygun = sorted((k for k in islevler if k["sayim"] > 0 and k["simge"] and k["satirlar"]),
+                   key=lambda k: (k["dosya"], k["islev"]))
+    random.Random(f"{veri['tohum']}:gkz1:{a.program}").shuffle(uygun)
+    for i, k in enumerate(uygun):
+        sira[(k["dosya"], k["islev"])] = i
+    sonuc = {"program": a.program}
+    for etiket, sinir in (("ilk", a.ilk), ("hepsi", 10 ** 9)):
+        ms = [m for m in veri["mutant"] if sira[(m["dosya"], m["islev"])] < sinir]
+        sinif = collections.Counter(m["sinif"] for m in ms)
+        test_edilen = sum(sinif.get(s, 0) for s in (OLDU, YASADI, ZAMAN_ASIMI, COKME))
+        t = [m["kimlik"] for m in ms if m["sinif"] == OLDU]
+        duzey = collections.Counter(k2_ad[x]["mutant_duzeyi"] for x in t if x in k2_ad)
+        hukumlu = sum(v for s, v in duzey.items() if s != "hükümsüz")
+        fy = duzey.get("fark_yok", 0)
+        sonuc[etiket] = {"islev": len(ms), "sinif": dict(sinif), "test_edilen": test_edilen,
+                         "oldu_payi": round(sinif.get(OLDU, 0) / test_edilen, 4) if test_edilen else None,
+                         "zaman_cokme_payi": round((sinif.get(COKME, 0) + sinif.get(ZAMAN_ASIMI, 0)) / test_edilen, 4)
+                         if test_edilen else None,
+                         "tanik": len(t), "k2_mutant_duzeyi": dict(duzey),
+                         "fark_yok_hukumlu": [fy, hukumlu, round(fy / hukumlu, 4) if hukumlu else None,
+                                              ust_sinir_95(fy, hukumlu)],
+                         "fark_yok_tum": [fy, len(t), round(fy / len(t), 4) if t else None, ust_sinir_95(fy, len(t))]}
+    maliyet = [d["maliyet_sn"] for m in veri["mutant"] for d in m["deneme"] if "maliyet_sn" in d]
+    deneme = [len(m["deneme"]) for m in veri["mutant"]]
+    sonuc["maliyet_sn"] = {"n": len(maliyet), "ortanca": statistics.median(maliyet) if maliyet else None,
+                           "yuzde90": sorted(maliyet)[int(0.9 * (len(maliyet) - 1))] if maliyet else None,
+                           "toplam_duvar_sn": veri.get("sure_sn"), "islev_basina_deneme_ort": round(
+                               sum(deneme) / len(deneme), 2) if deneme else None}
+    hukumsuz_neden = collections.Counter(c["neden"].split(":")[0] if c["neden"].startswith(("yerleştirme",
+                                         "küme dışı")) else c["neden"][:60]
+                                         for k in k2v["kayitlar"] for c in k["hucre"].values()
+                                         if c["hukum"] == "hükümsüz")
+    sonuc["hukumsuz_neden_hucre"] = dict(hukumsuz_neden.most_common())
+    kanal = collections.Counter(f'{c["hukum"]}:{c.get("kanal")}' for k in k2v["kayitlar"] for c in k["hucre"].values()
+                                if c["hukum"].startswith("fark_var"))
+    sonuc["kanal_hucre"] = dict(kanal)
+    fy_liste = []
+    for k in k2v["kayitlar"]:
+        if k["mutant_duzeyi"] != "fark_yok":
+            continue
+        m = next(x for x in veri["mutant"] if x.get("kimlik") == k["kimlik"])
+        d = next(x for x in m["deneme"] if x["kimlik"] == k["kimlik"])
+        metin = (program_koku(a.program) / "kaynak" / m["dosya"]).read_text(errors="replace").split("\n")
+        fy_liste.append({"kimlik": k["kimlik"], "dosya": m["dosya"], "islev": m["islev"], "satir": d["satir"],
+                         "islec": d["islec"], "eski": d["eski"], "yeni": d["yeni"],
+                         "kaynak_satiri": metin[d["satir"] - 1].strip()[:160],
+                         "olduren": {x: v["sonuc"] for x, v in d["test"].items() if v["sonuc"] != "gecti"},
+                         "hucre": {p: {"hukum": c["hukum"], "k1": c.get("k1"), "kapsam": c.get("kapsam"),
+                                       "inceleme": c.get("inceleme")} for p, c in k["hucre"].items()},
+                         "ilk_orneklemde": sira[(m["dosya"], m["islev"])] < a.ilk})
+    sonuc["fark_yok"] = fy_liste
+    sonuc["k1_gecti"] = k2v["k1_gecti"]
+    _kayit(OZET / f"{a.program}_rapor_{a.etiket}.json", sonuc)
+    print(json.dumps({k: v for k, v in sonuc.items() if k != "fark_yok"}, ensure_ascii=False, indent=1))
+    for f in fy_liste:
+        print(json.dumps(f, ensure_ascii=False)[:1500])
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -955,6 +1022,12 @@ def main() -> None:
     k.add_argument("--kosu", default="k1")
     k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
     k.set_defaults(islem=k2)
+    k = alt.add_parser("ozet")
+    k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
+    k.add_argument("--etiket", required=True)
+    k.add_argument("--kosu", default="k1")
+    k.add_argument("--ilk", type=int, default=160)
+    k.set_defaults(islem=ozet)
     k = alt.add_parser("sqlite-kapsam")
     k.add_argument("--bellek", type=int, default=8192)
     k.set_defaults(islem=sqlite_kapsam)
