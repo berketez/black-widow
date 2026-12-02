@@ -48,3 +48,16 @@
 ## 4. Ek (08:40; duman sonrası, ana ölçümden ÖNCE)
 
 Duman (sıranın ilk 10 işlevi; 08:39): öldü 3, çökme 2, yaşadı 5 (bir adayda derlenmedi, sıradaki aday kullanıldı); mutant başına 7,6–12,3 sn (yük altında). Öldü payı 3 / 10 Z4'ün alt ucunda: 160 işlevle 50 tanık hedefine yetmeyebilir. **Örneklem 160 → 320 işleve genişletildi** (aynı tohumlu sıranın öneki; başka hiçbir sabit değişmedi). Ana sayı ilk 160'ta ayrıca verilir (asıl ön kaydın örneklemi); 320'nin tamamı "ek örneklemle" etiketli. Bütçe kuralı (10:30) aynen. Z4–Z8 değişmedi.
+
+## 5. Ek 2 (08:45; sqlite3 tanık üretimi — sqlite3'te hiçbir mutant koşulmadan ÖNCE)
+
+zstd üretimi beklenenden hızlı (mutant başına ≈ 9 sn, 4 işçi): sqlite3 de ikinci program olarak eklenir. §1'in kuralları aynen; farklar:
+
+| Ad | Değer |
+|---|---|
+| İşlev evreni | `testfixture`'ın bağlama komutunda (`insa/make.out`) yeniden derlenen `src/*.c` dosyaları (`test*.c`, `tclsqlite.c` hariç; `parse.c` / `fts5.c` üretilmiş dosyalar hariç); 15 test dosyasının kapsam derlemesinde en az bir kez çalışan, −O1 ve −O2 nesnesinde simgesi olan, kendine ait kod satırı bulunan işlevler |
+| Örneklem | `random.Random("20261202:gkz1:sqlite3").shuffle` ile sıranın ilk **160** işlevi; önce ilk 10 (duman) |
+| Test derlemesi | `make testfixture`'ın bağlama komutu aynen (`-O2 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks` + takımın `-DSQLITE_TEST=1 …` bayrakları); mutantta yalnız değişen dosyanın yolu işçi kopyasınınkiyle değişir; `-ffile-prefix-map=<işçi>=<kaynak>` (`__FILE__` özgününkiyle aynı kalsın) |
+| Test komutları | 15 dosya (`select1 … limit`; yoklamadaki küme), her biri `testfixture test/<ad>.test`; sonuç `kaldi` = sıfırdan farklı çıkış ya da "N errors" > 0 |
+| K2 nesneleri | aynı bağlama komutunun derleme bayraklarıyla `clang -c`, −O1 ve −O2 (özgün: kaynak ağacından; mutant: işçi kopyasından, aynı yol haritasıyla) |
+| Beklentiler | Z4 (sqlite3): öldü payı **%30–%70** (TAHMİN; Tcl takımı SQL sonuçlarını denetliyor); Z5 (sqlite3): `fark_yok` payı **%10–%40** (TAHMİN), hükümsüz **%20–%60**; Z6 0; Z7 K2 ikinci koşu aynı imza. Ana sayı program program ve birlikte verilir |

@@ -557,10 +557,14 @@ def k2(a: argparse.Namespace) -> None:
     from karadul.reconstruction.gerikurma import karsilastir_komut as kk
     from karadul.reconstruction.gerikurma import oykun as O
     from karadul.reconstruction.gerikurma import yerlestir as Y
-    pk = program_koku("zstd")
-    veri = json.loads((OZET / f"zstd_tanik_{a.etiket}.json").read_text())
+    pk = program_koku(a.program)
+    veri = json.loads((OZET / f"{a.program}_tanik_{a.etiket}.json").read_text())
     taniklar = [m for m in veri["mutant"] if m["sinif"] == OLDU]
     oyk = O.Oykunucu()
+
+    def ozgun_yolu(p: str, dosya: str) -> Path:
+        ad_ = nesne_adi(dosya) if a.program == "zstd" else Path(dosya).name + ".o"
+        return pk / "nesne" / p.lstrip("-") / ad_
     nesneler: dict[str, kk.Nesne] = {}
 
     def nesne(yol: Path) -> kk.Nesne:
@@ -576,7 +580,7 @@ def k2(a: argparse.Namespace) -> None:
         ad = "_" + m["islev"]
         hucre = {}
         for p in K2_PROFILLERI:
-            ya = pk / "nesne" / p.lstrip("-") / nesne_adi(m["dosya"])
+            ya = ozgun_yolu(p, m["dosya"])
             yb = md / (p.lstrip("-") + ".o")
             if not yb.is_file():
                 hucre[p] = {"hukum": O.HUKUMSUZ, "neden": "mutant nesnesi yok", "k1": None}
@@ -631,7 +635,8 @@ def k2(a: argparse.Namespace) -> None:
                          "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN},
             "oykun_sha256": sha256_dosya(Path(O.__file__)), "sure_sn": round(time.time() - t0, 1), "yuk": yuk(),
             "kayitlar": kayitlar}
-    _kayit(OZET / f"zstd_k2_{a.etiket}_{a.kosu}.json", ozet)
+    ozet["program"] = a.program
+    _kayit(OZET / f"{a.program}_k2_{a.etiket}_{a.kosu}.json", ozet)
     print(json.dumps({k: v for k, v in ozet.items() if k != "kayitlar"}, ensure_ascii=False, indent=1))
 
 
@@ -698,6 +703,235 @@ def sqlite_yoklama(a: argparse.Namespace) -> None:
     _kayit(OZET / "sqlite3_yoklama.json", sonuc)
 
 
+# ------------------------------------------------------------- sqlite3 tanık sürücüsü
+# ``make testfixture``'ın bağlama komutu (``insa/make.out``) 142 kaynak dosyasını (test*.c + SQLITE_TEST
+# bayraklarıyla yeniden derlenen kitaplık dosyaları) tek clang çağrısında derleyip bağlar. Mutantta yalnız
+# değişen dosyanın yolu işçi kopyasındakiyle değiştirilir; komutun geri kalanı aynen.
+def sqlite_bag_komutu() -> dict:
+    import shlex
+    pk = program_koku("sqlite3")
+    satir = next(s for s in (pk / "insa" / "make.out").read_text(errors="replace").splitlines()
+                 if s.startswith("libtool: link: ") and " -o testfixture " in s)
+    parca = shlex.split(satir[len("libtool: link: "):])
+    o = parca.index("-o")
+    kaynaklar = [p for p in parca[o + 2:] if p.endswith(".c")]
+    son = [p for p in parca[o + 2:] if not p.endswith(".c")]
+    derleme_bayragi = [p for p in parca[1:o] if not p.startswith("-Wl,") and p != "-Wl"]
+    return {"derleyici": parca[0], "bayrak": parca[1:o], "derleme_bayragi": derleme_bayragi,
+            "kaynak": kaynaklar, "son": son}
+
+
+def sqlite_bagla(bag: dict, cikti: Path, degisen: dict[str, str] | None = None, ek: tuple[str, ...] = ()
+                 ) -> tuple[bool, float, str]:
+    pk = program_koku("sqlite3")
+    kaynaklar = [(degisen or {}).get(k, k) for k in bag["kaynak"]]
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    s = Z.calistir(KOK, [bag["derleyici"], *bag["bayrak"], *ek, "-o", str(cikti), *kaynaklar, *bag["son"]],
+                   pk / "insa", sure_sn=900, cikti_oneki=cikti.with_suffix(".bagla"))
+    tamam = s.kod == 0 and cikti.is_file()
+    return tamam, s.sure_sn, "" if tamam else Path(s.stderr).read_text(errors="replace")[-300:]
+
+
+def sqlite_derle(bag: dict, dosya: str, cikti: Path, profil: str, ek: tuple[str, ...] = ()) -> bool:
+    pk = program_koku("sqlite3")
+    bayrak = [b for b in bag["derleme_bayragi"] if b not in ("-O2", "-O1", "-O0", "-O3", "-Os")]
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    s = Z.calistir(KOK, [bag["derleyici"], "-c", profil, *bayrak, *ek, "-o", str(cikti), dosya], pk / "insa",
+                   sure_sn=600, cikti_oneki=cikti.with_suffix(".derle"))
+    return s.kod == 0 and cikti.is_file()
+
+
+def sqlite_testleri(bin_yolu: Path, calisma: Path, sure_siniri: dict | None, bellek_mb: int,
+                    ortam: dict | None = None) -> dict:
+    pk = program_koku("sqlite3")
+    sonuc = {}
+    for ad in SQLITE_TESTLER:
+        c = calisma / ad
+        c.mkdir(parents=True, exist_ok=True)
+        s = Z.calistir(KOK, [str(bin_yolu), str(pk / "kaynak" / "test" / f"{ad}.test")], c,
+                       sure_sn=(sure_siniri or {}).get(ad, 600), bellek_mb=bellek_mb, ortam=ortam, cikti_oneki=c / ad)
+        cikti = Path(s.stdout).read_text(errors="replace") + Path(s.stderr).read_text(errors="replace")
+        m = re.search(r"(\d+) errors out of (\d+) tests", cikti)
+        r = komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi)
+        if r == "gecti" and (m is None or int(m.group(1)) > 0):
+            r = "kaldi"
+        sonuc[ad] = {"sonuc": r, "kod": s.kod, "sure_sn": s.sure_sn,
+                     "hata": int(m.group(1)) if m else None, "test": int(m.group(2)) if m else None}
+    return sonuc
+
+
+def sqlite_kapsam(a: argparse.Namespace) -> None:
+    from karadul.reconstruction.gerikurma import karsilastir_komut as kk
+    pk = program_koku("sqlite3")
+    kaynak = pk / "kaynak"
+    bag = sqlite_bag_komutu()
+    _kayit(pk / "bag.json", bag)
+    t0 = time.time()
+    tamam, sure, hata = sqlite_bagla(bag, pk / "kapsam" / "testfixture", ek=("-fprofile-instr-generate",
+                                                                            "-fcoverage-mapping"))
+    if not tamam:
+        raise SystemExit("kapsam derlemesi: " + hata)
+    prof = pk / "kapsam"
+    kosu = sqlite_testleri(prof / "testfixture", prof / "kosu", None, a.bellek,
+                           ortam={"LLVM_PROFILE_FILE": str(prof / "ham" / "%p.profraw")})
+    ham = sorted(str(p) for p in (prof / "ham").glob("*.profraw"))
+    s = Z.calistir(KOK, [LLVM_PROFDATA, "merge", "-sparse", "-o", str(prof / "birlesik.profdata"), *ham], prof,
+                   sure_sn=600, cikti_oneki=prof / "profdata")
+    if s.kod != 0:
+        raise SystemExit("profdata")
+    disari = prof / "kapsam.json"
+    s = Z.calistir(KOK, ["/bin/sh", "-c", f'"{LLVM_COV}" export -format=text -skip-expansions '
+                         f'-instr-profile="{prof / "birlesik.profdata"}" "{prof / "testfixture"}" > "{disari}"'],
+                   pk / "insa", sure_sn=600, cikti_oneki=prof / "cov")
+    if s.kod != 0:
+        raise SystemExit("llvm-cov")
+    veri = json.loads(disari.read_text())
+    lib = {k for k in bag["kaynak"] if k.startswith(str(kaynak / "src") + "/")
+           and not re.match(r".*/(test\w*|tclsqlite)\.c$", k)}
+    islevler: dict[str, dict] = {}
+    for f in veri["data"][0]["functions"]:
+        dosya = f["filenames"][0]
+        if dosya not in lib:
+            continue
+        ad = f["name"].rsplit(":", 1)[-1]
+        k = islevler.setdefault(f"{dosya}:{ad}", {"dosya": dosya, "islev": ad, "sayim": 0, "satirlar": set()})
+        k["sayim"] = max(k["sayim"], f["count"])
+        for r in f["regions"]:
+            if r[5] == 0 and r[7] == 0:
+                k["satirlar"].update(range(r[0], r[2] + 1))
+    sayac = collections.Counter((k["dosya"], s) for k in islevler.values() for s in k["satirlar"])
+    for k in islevler.values():
+        k["satirlar"] = sorted(s for s in k["satirlar"] if sayac[(k["dosya"], s)] == 1)
+    # K2 nesneleri (özgün): kapsanan işlevi olan dosyalar, −O1 ve −O2
+    dosyalar = sorted({k["dosya"] for k in islevler.values() if k["sayim"] > 0})
+    simge: dict[tuple[str, str], set[str]] = {}
+
+    def nesne_is(x):
+        dosya, p = x
+        y = pk / "nesne" / p.lstrip("-") / (Path(dosya).name + ".o")
+        ok = y.is_file() or sqlite_derle(bag, dosya, y, p)
+        return dosya, p, set(kk.Nesne.oku(y).islev_sinirlari()) if ok else set()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+        for dosya, p, sm in havuz.map(nesne_is, [(d, p) for d in dosyalar for p in K2_PROFILLERI]):
+            simge[(p, dosya)] = sm
+    for k in islevler.values():
+        k["simge"] = all("_" + k["islev"] in simge.get((p, k["dosya"]), set()) for p in K2_PROFILLERI)
+        k["dosya"] = os.path.relpath(k["dosya"], kaynak)
+    kapsanan = [k for k in islevler.values() if k["sayim"] > 0]
+    ozet = {"islev_toplam": len(islevler), "kapsanan": len(kapsanan),
+            "kapsam_payi": round(len(kapsanan) / len(islevler), 4) if islevler else None,
+            "kapsanan_simgeli": sum(1 for k in kapsanan if k["simge"]), "kosu": kosu,
+            "sure_sn": round(time.time() - t0, 1), "yuk": yuk(),
+            "not": "sqlite3: testfixture'ın bağlama komutunda yeniden derlenen src/*.c (test*.c, tclsqlite.c "
+                   "hariç) işlevleri; 15 test dosyasının kapsam derlemesiyle en az bir kez çalıştırdığı"}
+    _kayit(OZET / "sqlite3_kapsam_ozet.json", ozet)
+    _kayit(pk / "islevler.json", sorted(islevler.values(), key=lambda k: (k["dosya"], k["islev"])))
+    disari.unlink()
+    print({k: v for k, v in ozet.items() if k != "kosu"})
+
+
+def sqlite_tanik(a: argparse.Namespace) -> None:
+    pk = program_koku("sqlite3")
+    kaynak = pk / "kaynak"
+    bag = json.loads((pk / "bag.json").read_text())
+    yok = json.loads((OZET / "sqlite3_yoklama.json").read_text())
+    kararli = set(yok["kararli"])
+    taban = {ad: "gecti" for ad in SQLITE_TESTLER}
+    sure_siniri = {ad: round(max(5 * max(k["k1"]["sure_sn"], k["k2"]["sure_sn"]) + 20, 60), 1)
+                   for ad, k in yok["kosu"].items()}
+    islevler = json.loads((pk / "islevler.json").read_text())
+    uygun = sorted((k for k in islevler if k["sayim"] > 0 and k["simge"] and k["satirlar"]),
+                   key=lambda k: (k["dosya"], k["islev"]))
+    random.Random(f"{a.tohum}:gkz1:sqlite3").shuffle(uygun)
+    sira = uygun[a.bas:a.bas + a.adet]
+    cikti_yolu = OZET / f"sqlite3_tanik_{a.etiket}.json"
+    onceki = json.loads(cikti_yolu.read_text()) if cikti_yolu.exists() else {"mutant": []}
+    bitmis = {(m["dosya"], m["islev"]) for m in onceki["mutant"]}
+    isciler: queue.Queue = queue.Queue()
+    for i in range(ES_ZAMANLI):
+        w = pk / f"w{i}"
+        if not w.exists():
+            s = Z.calistir(KOK, [CP, "-c", "-R", str(kaynak), str(w)], KOK, sure_sn=300)
+            if s.kod != 0:
+                raise SystemExit("işçi klonu olmadı")
+        isciler.put(w)
+    kilit = threading.Lock()
+    kayitlar = list(onceki["mutant"])
+    t_bas = time.time()
+
+    def bir_islev(k: dict) -> dict:
+        dosya, islev = k["dosya"], k["islev"]
+        metin = (kaynak / dosya).read_text(errors="surrogateescape").split("\n")
+        adaylar = aday_sirasi(metin, dosya, islev, k["satirlar"], a.tohum)
+        kayit = {"dosya": dosya, "islev": islev, "aday_sayisi": len(adaylar), "deneme": []}
+        if not adaylar:
+            kayit["sinif"] = "aday_yok"
+            return kayit
+        ozgun_o2 = pk / "nesne" / "O2" / (Path(dosya).name + ".o")
+        w = isciler.get()
+        try:
+            for no, m in adaylar[:DENEME]:
+                kimlik = hashlib.sha256(f"sqlite3:{dosya}:{islev}:{no}:{m.sutun}:{m.islec}:{m.yeni}".encode()
+                                        ).hexdigest()[:12]
+                md = pk / "mut" / kimlik
+                t0 = time.time()
+                yol = w / dosya
+                ozgun = yol.read_bytes()
+                yeni = list(metin)
+                yeni[no - 1] = m.satir
+                yol.write_bytes("\n".join(yeni).encode(errors="surrogateescape"))
+                try:
+                    # __FILE__ özgününkiyle aynı kalsın (işçi kopyasının yolu nesneye girmesin)
+                    harita = (f"-ffile-prefix-map={w}={kaynak}",)
+                    ok2 = sqlite_derle(bag, str(yol), md / "O2.o", TEST_PROFILI, harita)
+                    d = {"kimlik": kimlik, "satir": no, "sutun": m.sutun, "islec": m.islec, "eski": m.eski,
+                         "yeni": m.yeni}
+                    if not ok2:
+                        d["sinif"] = DERLENMEDI
+                    elif sha256_dosya(md / "O2.o") == sha256_dosya(ozgun_o2):
+                        d["sinif"] = "bayt_es_atildi"
+                    else:
+                        tamam, sure, _ = sqlite_bagla(bag, md / "testfixture", {str(kaynak / dosya): str(yol)},
+                                                      harita)
+                        d["baglama_sn"] = round(sure, 1)
+                        if not tamam:
+                            d["sinif"] = DERLENMEDI
+                        else:
+                            sqlite_derle(bag, str(yol), md / "O1.o", "-O1", harita)
+                finally:
+                    yol.write_bytes(ozgun)
+                if "sinif" in d:
+                    kayit["deneme"].append(d)
+                    continue
+                r = sqlite_testleri(md / "testfixture", md / "kosu", sure_siniri, a.bellek)
+                d["test"] = {x: {"sonuc": v["sonuc"], "kod": v["kod"], "hata": v["hata"], "sure_sn": v["sure_sn"]}
+                             for x, v in r.items()}
+                d["sinif"] = mutant_sinifi({x: v["sonuc"] for x, v in r.items()}, taban, kararli)
+                d["maliyet_sn"] = round(time.time() - t0, 1)
+                (md / "testfixture").unlink(missing_ok=True)       # 10+ MB; tekrar için yeniden bağlanır
+                kayit["deneme"].append(d)
+                break
+        finally:
+            isciler.put(w)
+        son = kayit["deneme"][-1] if kayit["deneme"] else None
+        kayit["sinif"] = son["sinif"] if son else "aday_yok"
+        if kayit["sinif"] == OLDU:
+            kayit["kimlik"] = son["kimlik"]
+        return kayit
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+        for kayit in havuz.map(bir_islev, [k for k in sira if (k["dosya"], k["islev"]) not in bitmis]):
+            with kilit:
+                kayitlar.append(kayit)
+                sayim = collections.Counter(x["sinif"] for x in kayitlar)
+                _kayit(cikti_yolu, {"etiket": a.etiket, "tohum": a.tohum, "bas": a.bas, "adet": a.adet,
+                                    "taban": taban, "kararli": sorted(kararli), "sure_siniri": sure_siniri,
+                                    "sayim": dict(sayim), "mutant": kayitlar, "yuk": yuk(),
+                                    "sure_sn": round(time.time() - t_bas, 1)})
+                print(len(kayitlar), kayit["dosya"], kayit["islev"], kayit["sinif"], dict(sayim), flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -719,7 +953,18 @@ def main() -> None:
     k = alt.add_parser("k2")
     k.add_argument("--etiket", required=True)
     k.add_argument("--kosu", default="k1")
+    k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
     k.set_defaults(islem=k2)
+    k = alt.add_parser("sqlite-kapsam")
+    k.add_argument("--bellek", type=int, default=8192)
+    k.set_defaults(islem=sqlite_kapsam)
+    k = alt.add_parser("sqlite-tanik")
+    k.add_argument("--etiket", required=True)
+    k.add_argument("--tohum", type=int, default=GKZ1_TOHUM)
+    k.add_argument("--bas", type=int, default=0)
+    k.add_argument("--adet", type=int, default=10)
+    k.add_argument("--bellek", type=int, default=8192)
+    k.set_defaults(islem=sqlite_tanik)
     k = alt.add_parser("sqlite-yoklama")
     k.add_argument("--sure", type=float, default=600)
     k.add_argument("--bellek", type=int, default=8192)
