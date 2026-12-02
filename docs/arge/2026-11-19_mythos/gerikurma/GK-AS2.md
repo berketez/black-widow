@@ -13,7 +13,7 @@
 | 5 | S8 E kolu, `derle_E.json` (Y2) | bitti 08:24–08:41 (koşu), 08:41–08:44 (derleme): Y2 TUTTU, birebir |
 | 6 | `void` engeli işlevlerinin gerçek dönüş dağılımı (Y3) | bitti 08:37: 375 işlevin 349'u (%93,1) kaynakta değer döndürüyor; klon olmayan 327'nin 315'i (%96,3) → V1 yazıldı |
 | 7 | V1 + testler | bitti (aşağıda) |
-| 8 | `cat` EV, S8 EV (Y4–Y6) | `cat` EV bitti 08:41–08:43 (Y7b TUTTU); S8 EV 08:44'te başladı (TAHMİN bitiş 09:02) |
+| 8 | `cat` EV, S8 EV (Y4–Y6) | `cat` EV bitti 08:41–08:43 (Y7b TUTTU); S8 EV 08:44'te başladı; 08:52'de 5 / 8 bitti, yük yüksek (`uptime` 08:51 19,18 / 17,83 / 14,03), TAHMİN bitiş 09:05 |
 | 9 | Mutasyon | bitti: yeni 23 / 23, GK-AS1'in 20'si 20 / 20 |
 | 10 | Tam takım | 08:47'de başladı (geçici veri bağlarıyla) |
 
@@ -98,3 +98,14 @@
 - **Y7b: TUTTU.** EV iki koşu: 324 dosya fark 0, ad haritası eşit (`ozet/esitlik_Y7b_cat_EV_EV2.json`).
 - Derlenebilirlik `cat`: EV = E (41 / 13; E ↔ EV düşen 0, yeni 0): `cat`'te düşen 6 dosyanın 6'sı `cagri_tip`, `void` sınıfı yok.
 - **GK-E2'nin iki örneği E'nin `void` engeli listesinde YOK:** mac/tmux `FUN_100026c48` ve debian/sort `FUN_0010d38c`'nin doğrudan çağıranı yok (decompile başlığında `Callers: 0`; dolaylı çağrılıyorlar). Geçiş 1 `void` buluyor, dönüşü okuyan CALL yok → `void` işleniyor. V1 bu sınıfa dokunamaz (sinyal yok); EV'deki tanımları S8 EV'den.
+
+## Kalem 8b — doğruluk küçük sınaması (`cat`; K = ANA tabanı, E = S8 E, EV = `cat_EV`; `ozet/dogruluk_kucuk_cat.json`)
+
+| | tanım doğru / fazla / eksik (96) | çağrı noktası doğru / fazla / eksik (120) | dönüş doğru / fazla / eksik (99) |
+|---|---|---|---|
+| K | 81 / 0 / 15 | 93 / 4 / 23 | 43 / 4 / 52 |
+| E | 84 / 1 / 11 | 106 / 3 / 11 | 44 / 4 / 51 |
+| EV | 84 / 1 / 11 | 106 / 3 / 11 | **50** / 5 / **44** |
+
+- E → EV: çağrı noktası ve tanım değişmedi (geçiş 0 / 0); dönüşte yanlış → doğru 7, doğru → yanlış 1 (`FUN_00103480`, kaynakta `void`).
+- **Bulgu:** K'da bile `cat`'in 99 işlevinin 52'si kaynakta değer döndürüyor ama decompile'da `void` ("eksik"). V1 yalnız dönüşü bir çağıranca okunanlara dokunur (`cat`'te 8); öbür "eksik"lerin çağıranı dönüşü okumuyor ya da doğrudan çağıranı yok. Y6'nın "eksik en az %50 azalır" beklentisi `cat`'te tutmuyor (51 → 44, −%14); S8 hükmü aşağıda.
