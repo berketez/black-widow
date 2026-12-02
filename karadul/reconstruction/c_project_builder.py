@@ -365,6 +365,127 @@ def _compile_flags(triple: str | None) -> list[str]:
     flags = [f"--target={triple}"] if triple else []
     return [*flags, "-ffreestanding", "-std=c11", "-w", "-Iinclude"]
 
+
+# ---------------------------------------------------------------------------
+# GK-MÖ1: Mach-O'da içe aktarılan adın C adıyla yazılması
+# ---------------------------------------------------------------------------
+# Ghidra Mach-O'da içe aktarılan işlevi simge adıyla adlandırır (`_free`); C derleyicisi `_free`
+# tanımlayıcısını `__free` simgesine çevirir: bağlanmaz. İçe aktarım tablosundaki (`static/symbols.json`,
+# `U` türü) `_X` simgesi kodda C adıyla (`X`; `imza_tablosu.c_adi` tek tanım) yazılır. Yalnız Mach-O;
+# çakışmada (C adı projede başka bir şeyin adı) dönüşüm yapılmaz, sayılır. Yorum, dizgi, önişlemci
+# satırı, üye adı ve `struct` / `union` / `enum` etiketi değişmez (`// Function:` başlığı Ghidra'nın adı
+# olarak kalır). Kural: docs/arge/2026-11-19_mythos/gerikurma/GK-MO1_on_kayit.md §2.
+_SYMBOLS_JSON_CANDIDATES = ("symbols.json",)
+_IMPORT_SYMBOL_TYPE = "U"
+# `function_index.json`: dönüşen taslağın C adı (`birim` Ghidra adını korur) ve sayım alanı.
+INDEX_C_NAME_FIELD = "c_adi"
+INDEX_IMPORT_RENAME_COUNT = "macho_ice_aktarim_adi"
+# Çakışma nedenleri.
+IMPORT_CONFLICT_NO_C_NAME = "c_adi_yok"        # `c_adi` C tanımlayıcısı vermiyor
+IMPORT_CONFLICT_RESERVED = "ayrilmis_ad"       # anahtar sözcük, `types.h` adı, Ghidra işlev adı
+IMPORT_CONFLICT_CODE_NAME = "kodda_ad"         # projenin kodunda dönüşmeyen bir adın adı
+_C_TAG_WORDS = frozenset({"struct", "union", "enum"})
+
+
+@dataclass(frozen=True)
+class ImportRenamePlan:
+    """Mach-O içe aktarım adı dönüşümü: `_X` -> `X` ve çakışan adlar (`_X` -> neden)."""
+
+    renames: dict[str, str] = field(default_factory=dict)
+    conflicts: dict[str, str] = field(default_factory=dict)
+
+
+def code_identifiers(content: str) -> list[tuple[str, int, int]]:
+    """Koddaki tanımlayıcılar (ad, başlangıç, bitiş): yorum, dizgi, önişlemci satırı, üye adı
+    (`.` / `->` sonrası) ve `struct` / `union` / `enum` etiketi dışında."""
+    def blank(match: re.Match[str]) -> str:
+        return re.sub(r"[^\n]", " ", match.group())
+
+    code = _C_PREPROCESSOR_RE.sub(blank, _C_NONCODE_RE.sub(blank, content))
+    found: list[tuple[str, int, int]] = []
+    previous, previous_end = "", -1
+    for match in _C_IDENTIFIER_RE.finditer(code):
+        j = match.start() - 1
+        while j >= 0 and code[j] in " \t\r\n":
+            j -= 1
+        member = j >= 0 and (code[j] == "." or (code[j] == ">" and j >= 1 and code[j - 1] == "-"))
+        tag = previous in _C_TAG_WORDS and previous_end == j + 1
+        if not member and not tag:
+            found.append((match.group(), match.start(), match.end()))
+        previous, previous_end = match.group(), match.end()
+    return found
+
+
+def import_symbols(symbols: Any) -> frozenset[str]:
+    """`symbols.json`'dan içe aktarım tablosu: `U` (tanımsız) türlü simge adları."""
+    records = symbols.get("symbols") if isinstance(symbols, dict) else symbols
+    if not isinstance(records, list):
+        return frozenset()
+    return frozenset(
+        str(record["name"]) for record in records
+        if isinstance(record, dict) and record.get("type") == _IMPORT_SYMBOL_TYPE
+        and isinstance(record.get("name"), str) and record["name"])
+
+
+def plan_import_renames(
+    file_contents: dict[str, str], imports: frozenset[str], fmt: str | None,
+    reserved: frozenset[str], ghidra_names: frozenset[str] = frozenset(),
+) -> ImportRenamePlan:
+    """Hangi içe aktarım adı C adıyla yazılır (saf; GK-MÖ1 kuralı).
+
+    - Biçim Mach-O değilse ya da tablo boşsa plan boştur (çıktı değişmez).
+    - Aday: tabloda olup kodda belirteç olarak geçen `_X`; `X = imza_tablosu.c_adi(_X, biçim)`.
+    - Çakışma: `X` ayrılmış bir adsa (`reserved`: anahtar sözcük, `types.h` adı; `ghidra_names`:
+      Ghidra'nın taslak olmayan işlev adları) ya da kodda kendisi dönüşmeyen bir adsa aday düşer.
+      Bir adayın düşmesi başka bir hedefi çakışmalı yapabilir: sabit noktaya kadar yinelenir.
+    """
+    from karadul.reconstruction.gerikurma import imza_tablosu
+
+    if fmt != imza_tablosu.BICIM_MACHO or not imports:
+        return ImportRenamePlan()
+    code_names: set[str] = set()
+    for content in file_contents.values():
+        code_names.update(name for name, _start, _end in code_identifiers(content))
+    candidates: dict[str, str] = {}
+    conflicts: dict[str, str] = {}
+    for symbol in sorted(imports & code_names):
+        c_name = imza_tablosu.c_adi(symbol, fmt)
+        if c_name is None or not _C_IDENTIFIER_RE.fullmatch(c_name):
+            conflicts[symbol] = IMPORT_CONFLICT_NO_C_NAME
+        elif c_name in reserved or c_name in ghidra_names:
+            conflicts[symbol] = IMPORT_CONFLICT_RESERVED
+        else:
+            candidates[symbol] = c_name
+    changed = True
+    while changed:
+        changed = False
+        staying = code_names - set(candidates)
+        for symbol, c_name in sorted(candidates.items()):
+            if c_name in staying:
+                conflicts[symbol] = IMPORT_CONFLICT_CODE_NAME
+                del candidates[symbol]
+                changed = True
+                break
+    return ImportRenamePlan(renames=candidates, conflicts=conflicts)
+
+
+def rename_identifiers(content: str, renames: dict[str, str]) -> str:
+    """Koddaki belirteçleri (`code_identifiers`) `renames`'e göre değiştir; öbür metin aynen kalır."""
+    if not renames:
+        return content
+    parts: list[str] = []
+    last = 0
+    for name, start, end in code_identifiers(content):
+        target = renames.get(name)
+        if target is not None:
+            parts.append(content[last:start])
+            parts.append(target)
+            last = end
+    if last == 0:
+        return content
+    parts.append(content[last:])
+    return "".join(parts)
+
 # Ghidra'nın thunk olarak işaretlediği fonksiyonlar (içe aktarım taslakları, başka
 # fonksiyona atlama) programın kendi kodu değildir; raporun fonksiyon sayısı da
 # (`ghidra_function_count`, P16a) onları saymaz. Proje ağacında ayrı ve etiketli
@@ -890,6 +1011,19 @@ class CProjectBuilder:
             file_contents[stem] = content
             file_lines[stem] = content.count("\n") + 1
 
+        # -- GK-MÖ1: Mach-O içe aktarım adları C adıyla (hiçbir dosya yazılmadan) --
+        # `types.h` burada bir kez kurulur (çakışma denetimi onun adlarını ister); 3. adım onu yazar.
+        # Birimler dönüşmüş metinle sürer; satır sayısı değişmez. Mach-O değilse plan boştur.
+        types_content = self._build_types_h(source_dir, workspace)
+        import_plan = self._plan_import_renames(file_contents, workspace, types_content)
+        renamed_units: dict[str, str] = {}
+        if import_plan.renames:
+            for stem in sorted(file_contents):
+                for name, _sig in definition_signatures(file_contents[stem]):
+                    if name in import_plan.renames:
+                        renamed_units[stem] = import_plan.renames[name]
+                file_contents[stem] = rename_identifiers(file_contents[stem], import_plan.renames)
+
         # -- Call graph yukle -----------------------------------------------
         call_graph = self._load_call_graph(workspace)
         nodes: dict[str, dict] = call_graph.get("nodes", {}) if call_graph else {}
@@ -1080,8 +1214,7 @@ class CProjectBuilder:
             target.parent.mkdir(parents=True, exist_ok=True)
             ledger.write(target, file_contents[stem], (stem,))
 
-        # -- 3. types.h ------------------------------------------------------
-        types_content = self._build_types_h(source_dir, workspace)
+        # -- 3. types.h (içerik yukarıda kuruldu) -----------------------------
         ledger.write(include_dir / "types.h", types_content)
 
         # -- 4. Subsystem header'lari ----------------------------------------
@@ -1196,6 +1329,8 @@ class CProjectBuilder:
                 )
                 if fallback_reason is not None:
                     index = self._with_fallback_reason(index, fallback_reason)
+            if import_plan.renames or import_plan.conflicts:
+                index = self._with_import_renames(index, import_plan, renamed_units)
             from karadul.reconstruction.cikti_agaci import dizin_metni
             ledger.write(
                 output_dir / FUNCTION_INDEX_NAME, dizin_metni(index), encoding="utf-8",
@@ -1314,6 +1449,50 @@ class CProjectBuilder:
                 continue
             sizes[address] = max(size, sizes.get(address, 0))
         return sizes
+
+    def _plan_import_renames(
+        self, file_contents: dict[str, str], workspace, types_content: str,
+    ) -> ImportRenamePlan:
+        """GK-MÖ1 planı: biçim program bilgisinden, tablo `symbols.json`'dan (çalışma alanı)."""
+        from karadul.reconstruction.gerikurma.bildirim import C_ANAHTAR_SOZCUKLER
+        from karadul.reconstruction.gerikurma.imza_tablosu import bicim_oku
+
+        program = self._load_static_json(workspace, _PROGRAM_INFO_JSON_CANDIDATES)
+        info = program.get("program_info") if isinstance(program, dict) else None
+        fmt = bicim_oku(info.get("executable_format") if isinstance(info, dict) else None)
+        imports = import_symbols(self._load_static_json(workspace, _SYMBOLS_JSON_CANDIDATES))
+        if not imports:
+            return ImportRenamePlan()
+        functions = self._load_static_json(workspace, _FUNCTIONS_JSON_CANDIDATES)
+        records = functions.get("functions") if isinstance(functions, dict) else functions
+        ghidra_names = frozenset(
+            str(record["name"]) for record in (records if isinstance(records, list) else [])
+            if isinstance(record, dict) and not record.get("is_thunk")
+            and isinstance(record.get("name"), str))
+        reserved = C_ANAHTAR_SOZCUKLER | frozenset(
+            name for name, _start, _end in code_identifiers(types_content))
+        plan = plan_import_renames(file_contents, imports, fmt, reserved, ghidra_names)
+        if plan.renames or plan.conflicts:
+            logger.info("Mach-O içe aktarım adı: %d ad C adıyla yazıldı, %d çakışma",
+                        len(plan.renames), len(plan.conflicts))
+        return plan
+
+    @staticmethod
+    def _with_import_renames(
+        index: dict[str, Any], plan: ImportRenamePlan, renamed_units: dict[str, str],
+    ) -> dict[str, Any]:
+        """Dizine GK-MÖ1 kaydı: dönüşen taslağa `c_adi` (`birim` Ghidra adı kalır) ve sayım."""
+        out = dict(index)
+        entries = []
+        for entry in index.get("fonksiyonlar", []):
+            c_name = renamed_units.get(entry.get("birim")) if isinstance(entry, dict) else None
+            entries.append({**entry, INDEX_C_NAME_FIELD: c_name} if c_name is not None else entry)
+        out["fonksiyonlar"] = entries
+        out["sayim"] = {**index.get("sayim", {}), INDEX_IMPORT_RENAME_COUNT: {
+            "c_adiyla_yazilan": len(plan.renames), "cakisan": len(plan.conflicts),
+            "cakisma_nedeni": dict(sorted(Counter(plan.conflicts.values()).items())),
+        }}
+        return out
 
     def _load_thunk_addresses(self, workspace) -> set[int] | None:
         """Ghidra fonksiyon listesinde `is_thunk` olan fonksiyonların adresleri.

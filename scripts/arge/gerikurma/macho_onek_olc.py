@@ -8,7 +8,7 @@ Alt komutlar (worktree kökünden; ``PYTHONPATH=.`` şart)::
 
     PYTHONHASHSEED=0 PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 python scripts/arge/gerikurma/macho_onek_olc.py \
         say --girdi <S8 kökü>/mac/tmux --cikti <json>
-    ... oynat --girdi <S8 kökü>/<anahtar> --hedef <kök>/<kol>/<anahtar>
+    ... oynat --girdi <S8 kökü>/<anahtar> --hedef <kök>/<kol>/<anahtar> --calisma <kök>/_oynat
     ... kiyas --once <proje> --sonra <proje> --girdi <S8 kökü>/<anahtar> --cikti <json>
 
 - ``say``: çıktıdaki (``out/src``) ``_`` önekli adlar: içe aktarım tablosunda (``static/symbols.json``
@@ -245,16 +245,124 @@ def say(girdi: Path, cikti: Path) -> dict:
     return ozet
 
 
+class SaltOkurAlan:
+    """Çalışma alanını yalnız okuyan vekil (``get_stage_dir`` dizin yaratmaz)."""
+
+    def __init__(self, kok: Path) -> None:
+        self.kok = kok
+
+    def get_stage_dir(self, ad: str) -> Path:
+        return self.kok / ad
+
+
+def oynat(girdi: Path, hedef: Path, calisma: Path) -> dict:
+    """Kurucuyu Ghidra'sız yeniden oynat; S8 biçimli kök: ``<hedef>/out/src`` + ``<hedef>/ws`` bağı.
+
+    Kurulum her kolda AYNI çalışma yolunda yapılır (``<calisma>/proje``), sonra taşınır:
+    mutlak yol taşıyan dosyalar kollar arasında aynı kalır (ÇA-B'nin ``dizin_olc.oynat`` düzeni).
+    """
+    import karadul
+    from karadul.config import Config
+    from karadul.reconstruction.c_project_builder import CProjectBuilder
+
+    ws = sorted(p for p in girdi.glob("ws/workspaces/*/*") if (p / "reports" / "pipeline_result.json").is_file())
+    if len(ws) != 1:
+        raise SystemExit(f"tek çalışma alanı beklenirdi: {girdi}")
+    ws = ws[0]
+    rec = ws / "reconstructed"
+    kaynak = rec / "annotated" if any((rec / "annotated").rglob("*.c")) else rec / "commented"
+    is_yolu = calisma / "proje"
+    if hedef.exists():
+        shutil.rmtree(hedef)
+    if is_yolu.exists():
+        shutil.rmtree(is_yolu)
+    is_yolu.parent.mkdir(parents=True, exist_ok=True)
+    t0 = time.monotonic()
+    r = CProjectBuilder(Config()).build(kaynak, is_yolu, workspace=SaltOkurAlan(ws))
+    (hedef / "out").mkdir(parents=True, exist_ok=True)
+    os.rename(is_yolu, hedef / "out" / "src")
+    os.symlink(girdi / "ws", hedef / "ws")
+    kayit = {"girdi": str(girdi), "karadul": karadul.__file__, "basari": r.success,
+             "files_written": r.files_written, "functions_total": r.functions_total,
+             "functions_placed": r.functions_placed, "hata": r.errors[:5],
+             "sn": round(time.monotonic() - t0, 2), "pythonhashseed": os.environ.get("PYTHONHASHSEED")}
+    (hedef / "oynat.json").write_text(json.dumps(kayit, ensure_ascii=False, indent=1), encoding="utf-8")
+    return kayit
+
+
+def _dosyalar(kok: Path) -> dict[str, bytes]:
+    return {p.relative_to(kok).as_posix(): p.read_bytes() for p in sorted(kok.rglob("*")) if p.is_file()}
+
+
+def kiyas(once: Path, sonra: Path, cikti: Path) -> dict:
+    """İki proje ağacı: değişen dosya / satır, değişen tanım adı (içe aktarılan mı), dizin farkı."""
+    from karadul.reconstruction.c_project_builder import definition_signatures
+
+    a, b = _dosyalar(once), _dosyalar(sonra)
+    degisen = sorted(k for k in a.keys() & b.keys() if a[k] != b[k])
+    ad_once: collections.Counter = collections.Counter()
+    ad_sonra: collections.Counter = collections.Counter()
+    satir = 0
+    for k in sorted(a.keys() & b.keys()):
+        if not k.endswith(".c"):
+            continue
+        ta, tb = a[k].decode("utf-8", "replace"), b[k].decode("utf-8", "replace")
+        ad_once.update(n for n, _s in definition_signatures(ta))
+        ad_sonra.update(n for n, _s in definition_signatures(tb))
+        if ta != tb:
+            la, lb = ta.splitlines(), tb.splitlines()
+            satir += sum(1 for x, y in zip(la, lb) if x != y) + abs(len(la) - len(lb))
+    giden = ad_once - ad_sonra
+    gelen = ad_sonra - ad_once
+    ia = json.loads(a.get("function_index.json", b"{}") or b"{}")
+    ib = json.loads(b.get("function_index.json", b"{}") or b"{}")
+    fa = {f.get("adres"): f for f in ia.get("fonksiyonlar", [])}
+    fb = {f.get("adres"): f for f in ib.get("fonksiyonlar", [])}
+    c_adi_eklenen = sum(1 for k, f in fb.items() if "c_adi" in f and "c_adi" not in fa.get(k, {}))
+    baska_alan = sum(1 for k in fa.keys() | fb.keys()
+                     if {x: y for x, y in fa.get(k, {}).items() if x != "c_adi"}
+                     != {x: y for x, y in fb.get(k, {}).items() if x != "c_adi"})
+    sayim_fark = sorted(k for k in ia.get("sayim", {}).keys() | ib.get("sayim", {}).keys()
+                        if ia.get("sayim", {}).get(k) != ib.get("sayim", {}).get(k))
+    ozet = {"once": str(once), "sonra": str(sonra), "dosya": len(b), "yalniz_once": len(a.keys() - b.keys()),
+            "yalniz_sonra": len(b.keys() - a.keys()), "degisen_dosya": len(degisen),
+            "degisen_dosya_tur": dict(collections.Counter(Path(k).suffix or Path(k).name for k in degisen)),
+            "degisen_satir_c": satir, "bayt_esit": not degisen and a.keys() == b.keys(),
+            "giden_tanim_adi": sum(giden.values()), "gelen_tanim_adi": sum(gelen.values()),
+            "giden_ad_onekli": sum(1 for n in giden if n.startswith("_")),
+            "gelen_ad_eski_onekle_giden": sum(1 for n in gelen if "_" + n in giden),
+            "indeks_c_adi_eklenen": c_adi_eklenen, "indeks_c_adi_disinda_degisen_kayit": baska_alan,
+            "indeks_sayim_fark": sayim_fark, "indeks_sayim_gkmo1": ib.get("sayim", {}).get("macho_ice_aktarim_adi")}
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    cikti.write_text(json.dumps(ozet, ensure_ascii=False, indent=1), encoding="utf-8")
+    cikti.with_name("ayrinti_" + cikti.name).write_text(json.dumps(
+        {"degisen": degisen, "giden": dict(giden), "gelen": dict(gelen)}, ensure_ascii=False, indent=1),
+        encoding="utf-8")
+    return ozet
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
     s = alt.add_parser("say")
     s.add_argument("--girdi", type=Path, required=True)
     s.add_argument("--cikti", type=Path, required=True)
+    o = alt.add_parser("oynat")
+    o.add_argument("--girdi", type=Path, required=True)
+    o.add_argument("--hedef", type=Path, required=True)
+    o.add_argument("--calisma", type=Path, required=True, help="kollar arasında ortak kurulum yolu")
+    k = alt.add_parser("kiyas")
+    k.add_argument("--once", type=Path, required=True)
+    k.add_argument("--sonra", type=Path, required=True)
+    k.add_argument("--cikti", type=Path, required=True)
     a = ap.parse_args(argv)
     if a.komut == "say":
-        o = say(a.girdi.expanduser(), a.cikti.expanduser())
-        print(json.dumps(o, ensure_ascii=False, indent=1))
+        r = say(a.girdi.expanduser(), a.cikti.expanduser())
+    elif a.komut == "oynat":
+        r = oynat(a.girdi.expanduser().resolve(), a.hedef.expanduser().resolve(), a.calisma.expanduser().resolve())
+    else:
+        r = kiyas(a.once.expanduser(), a.sonra.expanduser(), a.cikti.expanduser())
+    print(json.dumps(r, ensure_ascii=False, indent=1))
     return 0
 
 
