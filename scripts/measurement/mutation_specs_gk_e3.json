@@ -1,0 +1,194 @@
+{
+ "_comment": "GK-E3 kuralları (karadul/reconstruction/gerikurma/oykun.py: D-tablo, D-son, bellek tuzağı, kanıt satırı, okuma kümesi kaydı, bağlam) ve ölçüm kıyası (k2_aday_olc.py) mutasyon koruması. Her kural dalına en az bir mutant; replace uzunluğu find'dan farklı (.pyc tuzağı). Öykünücülü testler için KARADUL_OYKUN_TESTI=1 gerekir. Koşum: KARADUL_OYKUN_TESTI=1 PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_e3.json",
+ "mutants": [
+  {
+   "id": "gke3_dson_ozgun_guveni",
+   "desc": "D-son adayın dönmezine de güvenir (ürün yolunda yalnız özgün)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_son_yalniz_ozgunun_donmezine_guvenir",
+   "find": "        if not (s.ozgun or not t.ozgun):",
+   "replace": "        if not (s.ozgun or t.ozgun or True):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_dson_blr",
+   "desc": "blr'den gelen dönmez de D-son'a girer",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_son_yalniz_ozgunun_donmezine_guvenir",
+   "find": "        if s.son != \"dönmez\" or s.donmez_dolayli or len(s.olaylar) != i + 2 or i >= len(t.olaylar):",
+   "replace": "        if s.son != \"dönmez\" or len(s.olaylar) != i + 2 or i >= len(t.olaylar):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_dson_arguman",
+   "desc": "D-son argüman eşitliğini aramaz (yalnız yazma)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_son_olumsuz_hedef_arguman_yazma_onceki_fark",
+   "find": "        if ot.argumanlar == os_.argumanlar and ot.yazmalar == os_.yazmalar:",
+   "replace": "        if ot.yazmalar == os_.yazmalar:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_dson_hedef",
+   "desc": "D-son hedef eşitliğini aramaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_son_olumsuz_hedef_arguman_yazma_onceki_fark",
+   "find": "        if ot.tur not in _CAGRI_TURLERI or ot.hedef != os_.hedef or os_.hedef.startswith(\"öz+\"):",
+   "replace": "        if ot.tur not in _CAGRI_TURLERI or os_.hedef.startswith(\"öz+\"):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_karar_verici",
+   "desc": "D kuralı karar verici olmasa da sayılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_son_karar_verici_degilse_sayilmaz",
+   "find": "            if any(f.olay >= k for f in ham):",
+   "replace": "            if True:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_d_kesim",
+   "desc": "D noktasındaki kullanılmayan yazmaç farkı (b) kayda girer",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_tablo_olumlu_govde_ortasi_ve_kullanilmayan_yazmac",
+   "find": "                return [f for f in ham if f.olay < k]",
+   "replace": "                return [f for f in ham if f.olay <= k]",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_dtablo_parametre",
+   "desc": "D-tablo belgeli parametreleri karşılaştırmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_tablo_olumsuz",
+   "find": "    return all(r in da and da[r] == db.get(r) for r in yazmaclar)",
+   "replace": "    return True",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_dtablo_degisken",
+   "desc": "değişken argümanlı kayıtta yalnız sabit parametreler karşılaştırılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_tablo_olumsuz",
+   "find": "    if kayit is None or kayit.degisken or kayit.temel is not None or kayit.parametre_sayisi > len(ARGUMAN_X):",
+   "replace": "    if kayit is None or kayit.temel is not None or kayit.parametre_sayisi > len(ARGUMAN_X):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_dtablo_tanimli",
+   "desc": "D-tablo nesnede tanımlı aynı adı da içe aktarım sayar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_tablo_olumsuz",
+   "find": "    if oa.yazmalar != ob.yazmalar or oa.hedef in baglam.tanimli:",
+   "replace": "    if oa.yazmalar != ob.yazmalar:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_dtablo_belgeli",
+   "desc": "D-tablo belgeli dönmez denetimini atlar (dönen içe aktarım da kapanır)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_d_tablo_olumsuz",
+   "find": "    if not kk.belgeli_donmez_ad(oa.hedef, baglam.bicim):\n        return False",
+   "replace": "    if not oa.hedef:\n        return False",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_tuzak_salt_okunur",
+   "desc": "salt okunur yazma da bellek tuzağı sayılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_tuzak_olumsuz",
+   "find": "BELLEK_TUZAKLARI = frozenset((BOS, ESLENMEMIS))",
+   "replace": "BELLEK_TUZAKLARI = frozenset((BOS, ESLENMEMIS, \"salt_okunur\"))",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_tuzak_okuma_kumesi",
+   "desc": "okuma kümesi koşulu kalkar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_tuzak_olumsuz",
+   "find": "    return a.okunan <= (b.okunan | {b.tuzak_sozcugu}) and b.okunan <= (a.okunan | {a.tuzak_sozcugu})",
+   "replace": "    return a.okunan <= (b.okunan | {b.tuzak_sozcugu})",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_tuzak_ayni_sinif",
+   "desc": "aynı sınıflı iki tuzak da kuralla kapanmış sayılır (etiket değişir)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_tuzak_olumlu_ayri_kanit_satiri",
+   "find": "    if oa.tur != \"tuzak\" or ob.tur != \"tuzak\" or oa.hedef == ob.hedef:",
+   "replace": "    if oa.tur != \"tuzak\" or ob.tur != \"tuzak\":",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_tuzak_yazma",
+   "desc": "tuzak olayındaki yazma farkı aranmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_tuzak_olumsuz",
+   "find": "    if oa.yazmalar != ob.yazmalar or a.tuzak_sozcugu is None or b.tuzak_sozcugu is None:",
+   "replace": "    if a.tuzak_sozcugu is None or b.tuzak_sozcugu is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_kanit_satiri",
+   "desc": "tuzak kuralıyla kapanan çift fark_yok etiketi alır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_tuzak_olumlu_ayri_kanit_satiri",
+   "find": "            elif self.kural.get(KURAL_TUZAK):",
+   "replace": "            elif False and self.kural.get(KURAL_TUZAK):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_okunan_cerceve",
+   "desc": "çerçeve okuması okuma kümesine girer, veri okuması girmez",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_okuma_kumesi_ve_tuzak_adresi_kaydi",
+   "find": "        if s != CERCEVE:\n            self.okunan.update",
+   "replace": "        if s in (CERCEVE,):\n            self.okunan.update",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_tuzak_adresi",
+   "desc": "okuma tuzağının adresi kaydedilmez",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_okuma_kumesi_ve_tuzak_adresi_kaydi",
+   "find": "            self.tuzak = f\"{s}:okuma\"\n            self.tuzak_adresi = adres",
+   "replace": "            self.tuzak = f\"{s}:okuma\"",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_nesne_tanimli",
+   "desc": "nesne bağlamı tanımsız (içe aktarılan) adları tanımlı sayar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_nesne_baglami_tanimli_adlar",
+   "find": "                                                 if not s.tanimsiz))",
+   "replace": "                                                 if s.tanimsiz or s.islev))",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_motor_tuzak_sozcugu",
+   "desc": "öykünmede tuzak sözcüğü gözleme taşınmaz (tuzak kuralı hiç kapanmaz)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_n1b_olumlu",
+   "find": "                            g.tuzak_sozcugu = kosu.tuzak_adresi & ~7",
+   "replace": "                            pass  # bozuk",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_motor_dolayli",
+   "desc": "öykünmede her dönmez blr'den sayılır (D-son hiç uygulanmaz)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_n1b_olumlu",
+   "find": "                        g.donmez_dolayli = s == OLAY_BLR",
+   "replace": "                        g.donmez_dolayli = True",
+   "expect": "killed"
+  },
+  {
+   "id": "gke3_kiyas_kabul",
+   "desc": "kıyas fark_yok:iki_taraf_tuzak geçişini kabul saymaz",
+   "module": "scripts/arge/gerikurma/k2_aday_olc.py",
+   "test": "tests/test_gk_e3_kurallar.py::test_kiyas_gecisleri",
+   "find": "KABUL = (O.FARK_YOK, O.FARK_YOK_TUZAK)",
+   "replace": "KABUL = (O.FARK_YOK,)",
+   "expect": "killed"
+  }
+ ]
+}
