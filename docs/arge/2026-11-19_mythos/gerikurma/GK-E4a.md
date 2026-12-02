@@ -2,6 +2,14 @@
 
 Görev metni `docs/arge/2026-11-23_dalga1/gonderim/GKE4A.md`; ön kayıt `GK-E4a_on_kayit.md`; bağlayıcı kararlar A-46, A-47, A-49. Sert son 2026-12-02 12:45.
 
+## Sonuç (kapanış 11:50; ayrıntı aşağıdaki sıralarda)
+
+- **Sınama kümesi (dondurulmuş motor, bir kez ölçüldü): yanlış kabul hükümlülerde 1 / 36 = %2,8 (tek taraflı %95 üst sınır %12,5); bütün tanıklarda 1 / 54 = %1,9 (üst %8,5). Yalnız zstd 0 / 10 (üst %25,9); 0 / 24 (üst %11,7).** Aynı kümede üreteçsiz motor 11 / 39 = %28,2.
+- **Geliştirme kümesi: 14 / 71 = %19,7 → 0 / 66 (üst %4,4).** Üreteç tek başına 14 → 5; kalan 5'i kapı `hükümsüz` yaptı.
+- Kalan tek sınama `fark_yok`'u (`rebuildPage`) üreteç sınıfı: mutasyonlu komut hiçbir girdide yürümedi. Üreteç dışı sınıf kalanlarda yok.
+- Geriye gitme yok: Ölçüm 1 `fark_var` 0 / 200; N1 `fark_var → fark_yok` 0 / 180; Ölçüm 2'de `fark_var` kaybı 0.
+- **Üç uyarı:** (1) G8 Ölçüm 2'de tutmadı — ek girdilerin süre payı duvar saatine bağlı, 1 / 200 çiftte koşulan girdi sayısı iki koşuda farklı (hüküm sınıfı aynı); onarılmadı (dondurma). (2) Üreteç eşdeğer çiftlerde `fark_var`'ı artırıyor (küçük sınama 15 / 60 → 20 / 60): bilinen yanlış ret sınıflarını daha çok açığa çıkarıyor. (3) zstd sınama kümesi üreteci sınamıyor (10 hükümlü tanığın 10'u tabanda yakalanıyor); iyileşmenin kanıtı sqlite3'te, o da Tcl 8.6 sorusuna bağlı.
+
 ## Künye
 
 - Dal `worktree-agent-abe53933373d09c9d`; taban `82595172`'den `git merge --ff-only 9762df07` (hızlı ileri sarma). `import karadul` worktree'yi gösteriyor (betikler worktree kökünden; scratch betiklerde `PYTHONPATH=$PWD`).
@@ -129,6 +137,7 @@ Aynı kod, anahtarlar adım adım açılarak (`zemin_olc.py k2 --adim`; adımlar
 
 - **Geliştirme kümesi (adım `kapi`; yukarıdaki tablonun son üç satırı):** 124 tanık → `fark_var` 41 / arayüz 25 / `fark_yok` **0** / `hükümsüz` 58; hükümlülerde 0 / 66.
 - **Ölçüm 1 (`olc1_kapi.json`; 10:57 – 11:00, 140 sn, yük 14–17):** `fark_var` **0 / 200**; `fark_yok` 192 → 192 (kapı bayt eşit işlevlerde hiçbir çifti düşürmedi), `hükümsüz` 8 → 8. Hüküm imzası `02bace4a3caf069a…` = dondurmadan önceki kapısız koşunun imzası (iki koşu, aynı imza). Süre çift başına ortanca 0,18 → 0,32 sn, %95 0,36 → 1,74 sn, en çok 8,1 sn.
+- **N1, dondurulmuş motorla yeniden (`n1_e4a_dondurulmus.json`; 11:42 – 11:47, 315 sn, yük 5–9):** `fark_var → fark_yok` geçişi **0 / 180**; kapalı kol aynen 73 / 23 / 51 / 33 (`fark_var` / arayüz / `fark_yok` / `hükümsüz`); açık kol **92 / 30 / 12 / 46**: `fark_yok` 51 hücrenin 18'i `fark_var`, 8'i arayüz, 13'ü kapıda `hükümsüz` oldu, 12'si kaldı; arayüz → `fark_var` 1. Dondurmadan önceki koşunun dondurulan eşikle çevrimdışı sayımıyla (kapsam 13, kalan 12) birebir.
 - **Mutasyon (GK-E4a tanımları; dondurulmuş kod; 10:56 – 10:58):** `scripts/measurement/mutation_specs_gk_e4a.json` **53 / 53 öldü** (üreteç ve kapının dalları 39, dondurulmuş eşikler ve kayıt alanları 5, kota 6, sıkı tanık tanımı 2, adım tanımı 1). Ölçüm zinciri aynı anda koştuğu için worktree'ye dokunulmadı: sonda, worktree'nin koşu kökündeki APFS klonunda (`GKE4A/gecici/mutasyon_agaci`; `.git` yok; `oykun.py` sha256'sı aynı) koştu; yalnız saf testler (öykünücü gerekmez). İlk koşu (10:31, dondurmadan önce, worktree'de, başka koşu yokken) 47 / 48: `cift_yapili_anahtar` yaşadı (anahtarların hepsi kapalıyken o satıra ulaşılmıyordu); test güçlendirildi, yeniden öldü.
 
 ## Sıra 10 — SINAMA kümesi (dondurmadan sonra üretildi; bir kez ölçüldü)
@@ -251,7 +260,7 @@ Aynı kod, anahtarlar adım adım açılarak (`zemin_olc.py k2 --adim`; adımlar
 | G1 | geliştirme: üreteçle (kapı kapalı) 14 `fark_yok`'un 6–10'u geçer, 4–8'i kalır; kapıyla kalan 0–3 (hükümlülerde %0–%5) | üreteçle 9 geçti, **5 kaldı** (5 / 71 = %7,0); kapıyla **0 kaldı** (0 / 66; üst %4,4) | **tuttu** (ikisi de aralıkta; "üreteç 14'ün hepsini çözmez" öngörüsü ve adını verdiğim üç sqlite3 işlevi de tuttu) |
 | G2 | sınama: hükümlülerde nokta %6, aralık %2–%12, üst sınır %8–%22; hükümlü tanık 35–60; bütün tanıklarda %1–%6 | hükümlülerde **1 / 36 = %2,8** (üst %12,5); bütün tanıklarda 1 / 54 = %1,9 (üst %8,5); hükümlü tanık 36. Yalnız zstd 0 / 10 (üst %25,9). Kalan tek `fark_yok` üreteç sınıfı (Sıra 10) | **tuttu** (nokta, üst sınır, hükümlü tanık sayısı ve bütün tanıklardaki pay dört aralığın dördünde; hükümlü tanık alt sınırda: 36) |
 | G3 | Ölçüm 1 `fark_var` 0 / 200 | **0 / 200** (kapısız ve kapılı iki koşu; değişen çift 0) | **tuttu** |
-| G4 | N1 `fark_var → fark_yok` 0; `fark_yok → fark_var` / arayüz ≥ 5 hücre | geçiş **0 / 180**; `fark_yok → fark_var` 18 + arayüz 8 = 26 hücre | **tuttu** |
+| G4 | N1 `fark_var → fark_yok` 0; `fark_yok → fark_var` / arayüz ≥ 5 hücre | geçiş **0 / 180** (dondurmadan önce ve dondurulmuş motorla iki koşu); `fark_yok → fark_var` 18 + arayüz 8 = 26 hücre | **tuttu** |
 | G5 | geliştirme tanıklarında `hükümsüz` payı %45–%60 | 58 / 124 = **%46,8** (önce %42,7) | **tuttu** |
 | G6 | Ölçüm 2: kapı yüzünden `fark_yok → hükümsüz` 25–70 çift; üreteç yüzünden `fark_yok → fark_var` / arayüz 5–25 çift | kapı yüzünden düşen **9 çift** (107'nin %8,4'ü); üreteç yüzünden `fark_yok → fark_var` 4 + arayüz 9 = **13 çift**; ayrıca tek taraf hükümsüz 3 | kapı: **tutmadı** (beklenenin altında: bedel küçük çıktı); üreteç: **tuttu** |
 | G7 | süre, çift başına ortanca 0,5–2,0 sn; %95 ≤ 8 sn | Ölçüm 2 ilk koşu (yük 11–14): ortanca **0,69 sn**, %95 **8,1 sn**, en çok 30,7 sn; ikinci koşu (yük 5–9): ortanca 0,53 sn, %95 6,6 sn, en çok 26,8 sn. Ölçüm 1: ortanca 0,32 sn, %95 1,7 sn. N1: ortanca 0,15 sn, %95 6,7 sn. Tanıklar (hücre): ortanca 0,01–0,19 sn, %95 3,4–4,2 sn | ortanca: Ölçüm 2'de **tuttu**, Ölçüm 1 / N1'de aralığın altında (daha hızlı); %95: Ölçüm 2'nin ilk koşusunda **tutmadı** (8,1 > 8), ikinci koşusunda tuttu (yüke duyarlı); küçük sınamada **tutmadı** (13,2 sn); Ölçüm 1 / N1 / tanıklarda tuttu |
@@ -307,24 +316,25 @@ Hepsi öneridir; eşik ve damga bu paketin işi değil.
 - sqlite3 sayıları takımın anaconda Tcl 8.6 ile koşmasına bağlıdır (A-49'a uygunluğu Berke'de): cevap olumsuzsa geriye kalan "yalnız zstd" satırlarıdır.
 - Kapı `fark_yok`'u azaltır ama hükmü de azaltır: sınamada hükümlü tanık payı 39 / 54 → 36 / 54. K2 hâlâ damga yazmaz (A-47); eşik ve damga GK-E4b'nin işi.
 
-## Kalan
+## Kalan (paketin adımları tamam; bunlar açık bırakılanlar, sonraki pakete)
 
 - Süre payının belirlenimci olmaması (yukarıda 0. madde): onarılmadı (dondurma).
 - N1'de (GK-E2 `n1` kolu) kalan 12 `fark_yok` hücresi tek tek incelenmedi (N1 mutantları testle öldürülmüş değil; aralarında gerçekten eşdeğer olan var).
 - Ölçüm 2'nin 9 yeni arayüz çifti ve küçük sınamanın 5 yeni `fark_var` hücresi komut düzeyinde incelenmedi (olay dizisi düzeyinde sınıflandı).
-- N1 (180 hücre) dondurulmuş motorla yeniden koşulmadı: dondurmadan önceki motorla koştu (aradaki fark yalnız eşik sabitleri ve kayıt alanları; dondurulan eşikle sayım çevrimdışı verildi).
 - `hükümsüz` kapatma (işlevden ayrılmış parça) bu pakette yapılmadı (Sıra 3).
 
 ## Commit'ler (bu dal, taban `9762df07`)
 
-`970122b8` kota + sıkı tanık tanımı + koşu kökü · `51f278a0` **ön kayıt** · `80a5a83d` üreteç + kapsam kapısı + testleri · `606e0e3a` ölçüm betiklerinde adımlar · `d488f343` düzeltme (kaydırmalı anlık sabit) + ilerleme · `84a3eddf` düzeltme (tek taraf hükümsüz kesmesin) + saf çift testleri + mutant tanımları + rapor · **`6d606791` DONDURMA** (eşik 0,3 / 0,75; karşı örnek kaydı) · `25bcd686` belge · `974261c9` **ön kayıt eki 1** (sınama K2'sinden önce) · `de2c6f36`, `d2cb2de9`, `e7fa81aa`, `401306a7` belge · bu kapanış commit'i. Dondurmadan sonra `karadul/`, `scripts/arge/gerikurma/` ve `tests/` altında hiçbir dosya değişmedi.
+`970122b8` kota + sıkı tanık tanımı + koşu kökü · `51f278a0` **ön kayıt** · `80a5a83d` üreteç + kapsam kapısı + testleri · `606e0e3a` ölçüm betiklerinde adımlar · `d488f343` düzeltme (kaydırmalı anlık sabit) + ilerleme · `84a3eddf` düzeltme (tek taraf hükümsüz kesmesin) + saf çift testleri + mutant tanımları + rapor · **`6d606791` DONDURMA** (eşik 0,3 / 0,75; karşı örnek kaydı) · `25bcd686` belge · `974261c9` **ön kayıt eki 1** (sınama K2'sinden önce) · `de2c6f36`, `d2cb2de9`, `e7fa81aa`, `401306a7`, `0298b6e6` belge · bu kapanış commit'i. Dondurmadan sonra `karadul/`, `scripts/arge/gerikurma/` ve `tests/` altında hiçbir dosya değişmedi.
 
 ## Temizlik ve ayak izi
 
-- **Koşu kökü:** `~/karadul_olcum/runs/dalga1-2026-11-23/GKE4A/`. Paket bitişinde (11:43) `ozet/` dışındaki her şey silindi (`ozet/temizle.sh`: `zstd/` 157 MB, `sqlite3/` 484 MB, `gecici/` 33 MB — mutasyon klonu dahil —, `kabuk_sinama/`, `.kabuk/`): **680 MB → 5,6 MB; silinen ≈ 674 MB.** Koşu kökü paket boyunca ölçülen anlarda 0,68 GB'ı geçmedi (5 GB sınırının altında).
-- **Kalan `ozet/` (5,6 MB):** tanık dosyaları (`{zstd,sqlite3}_tanik_{ana,sinama}.json`, `sqlite3_tanik_sinama2.json`: mutasyonun dosyası / satırı / metni, öldüren testler, iki koşu), K2 kayıtları (`*_k2_<etiket>_<adım>.json`), `olc1_*`, `olc2_*`, `n1_e4a*.json`, `kucuk10_*`, `rapor_*.json`, `sinama_ozet.json`, `esik_secimi.json`, `esik_duyarliligi.json`, `olc2_gecis.json`, `kucuk10_gecis.json`, `olc2_yeni_fark_var.txt`, `incele_sqlite3_17f18813c5c7_O2.txt`, `kunye.json` (207 tanık nesnesinin ve özgün nesnelerin sha256'ları, motor / betik sha256'ları: nesneler silindi, yeniden üretilirse bununla karşılaştırılır), koşum betikleri (`uret_*.sh`, `paket*.sh`, `olcum.sh`, `*.py`), `gunluk/`.
+- **Koşu kökü:** `~/karadul_olcum/runs/dalga1-2026-11-23/GKE4A/`. Paket bitişinde (11:43) `ozet/` dışındaki her şey silindi (`ozet/temizle.sh`: `zstd/` 157 MB, `sqlite3/` 484 MB, `gecici/` 33 MB — mutasyon klonu dahil —, `kabuk_sinama/`, `.kabuk/`): **680 MB → 5,6 MB; silinen ≈ 674 MB** (temizlikten sonra koşan N1 yinelemesiyle `ozet/` 5,9 MB; o koşu bu kökün ara ürünlerini kullanmaz, GK-D'nin küçük kümesini okur). Koşu kökü paket boyunca ölçülen anlarda 0,68 GB'ı geçmedi (5 GB sınırının altında).
+- **Kalan `ozet/` (5,9 MB):** tanık dosyaları (`{zstd,sqlite3}_tanik_{ana,sinama}.json`, `sqlite3_tanik_sinama2.json`: mutasyonun dosyası / satırı / metni, öldüren testler, iki koşu), K2 kayıtları (`*_k2_<etiket>_<adım>.json`), `olc1_*`, `olc2_*`, `n1_e4a*.json`, `kucuk10_*`, `rapor_*.json`, `sinama_ozet.json`, `esik_secimi.json`, `esik_duyarliligi.json`, `olc2_gecis.json`, `kucuk10_gecis.json`, `olc2_yeni_fark_var.txt`, `incele_sqlite3_17f18813c5c7_O2.txt`, `kunye.json` (207 tanık nesnesinin ve özgün nesnelerin sha256'ları, motor / betik sha256'ları: nesneler silindi, yeniden üretilirse bununla karşılaştırılır), koşum betikleri (`uret_*.sh`, `paket*.sh`, `olcum.sh`, `*.py`), `gunluk/`.
 - **Depoya giren:** yalnız kaynak, test, mutasyon tanımı ve iki belge; üçüncü taraf kaynağı, nesne, ikili, test çıktısı yok (sayı ve sha256).
 - **Worktree:** `git status` temiz; tam takım için kurulan geçici bağlar kaldırıldı (kökte ve bir alt düzeyde simgesel bağ yok).
 - **Süreç:** arka planda süreç bırakılmadı (derleme / test / öykünme / bekleme döngüsü yok).
 - **Oturum scratchpad'i:** `…/scratchpad/gke4a/` 0,4 MB (yama betikleri, notlar); bilgi taşımıyor, silinebilir.
 - **Başka kök:** `~/karadul_olcum/kimlik_v1/` yalnız okundu (APFS klonu kendi kökümüze); `GKZ1/`, `GKD/`, `GKE1/`, `GKE2/`, `GKE3/` yalnız okundu.
+
+## PAKET BİTTİ
