@@ -19,6 +19,7 @@
 
 - K4 "önce" (main'in koduyla; `~/karadul_olcum/urun-68a8de17`, ilgili dosyalar `df8fa8f4` ile bayt eşit): taban **1 807**, E 2 076, EV2 **2 180** / 7 127 (EV2 sayısı ana oturumun birleşik ölçümüyle aynı). Bayrak kapalıda geçip bu kolda düşen (K4): E 168, EV2 177. Betik `ozet/betikler/once_k4.sh`, özet `olcum_once_*/ozet_K4_once_*.json`.
 - GK-AS2'nin `celiski_sinifi.txt`'si kendi betiğiyle birebir yeniden üretildi (`ozet/gkas2_celiski_sinifi_yeniden.txt`).
+- **İki sayımın farkı açıklandı** (`ozet/betikler/gkas2_fark.py`): EV2'de bu paketin 3 778 çelişki adının 10'u taslak (GK-AS2 thunk'ları dışlıyor), 272'si projede yeniden adlandırılmış işlev (Ghidra listesinde o adla kayıt yok; GK-AS2 adla aradığı için atlıyor, önsöz adresle buluyor): 3 778 − 10 − 272 = 3 496 ≈ GK-AS2'nin 3 503'ü (kalan 7: GK-AS2 aynı adın birden çok tanımını ayrı sayıyor). E: 3 897 − 12 − 274 = 3 611 ≈ 3 618.
 - Bu paketin sınıflaması (`celiski_olc.py sinifla`; `ozet/sinif_once_{taban,E,EV2}.json`): evrende `celiski` adı taban 2 / E 3 897 / EV2 3 778; tanım ↔ Ghidra farkının %92'si (EV2 3 470 / 3 778) yalnız bilgisiz konumlardan; gerçek çelişki (iki taraf bilgili; parametre sayısı) 0. Tablo ön kayıt §1'de.
 
 ## Kalem 3 — kural ve testler (`4bb9f392`)
@@ -103,7 +104,55 @@
 - **Bulgu (ön kayıtta yok; hüküm değil):** `fark_var_arayuz` b kanalı (çağrıda argüman yazmacı farkı; K2'nin kesin saymadığı kanal) yeni geçenlerde 20, tabanda 6; 16'sında farklı çağrı kuralın çelişkisini kaldırdığı bir işleve. Yazmacın çağrılanın tanımdaki parametre sayısının içinde kaldığı kayıt yeni 13 / taban 1 (`ozet/betikler/arayuz_b.py`). Nedeni ayrılmadı: yazmacın yalnız üst 32 biti mi farklı (32 bitlik parametrede anlamsız) yoksa değer mi, bu çıktıdan okunamıyor. K2'nin arayüz kanalını kesinleştirecek paket (GK-E serisi) için not.
 - K1 `geçti` yeni %18,7 / taban %31,3: kabul ölçütü değil; yeni geçenler tanım gereği çağrı içeren (bildirimi eksik olan işlevi çağıran) işlevler, çağrılı işlevlerde bayt eşliği daha zor (TAHMİN; ayrılmadı).
 
+## Kalem 6b — davranış, E kolu (aynı yöntem; derleme 10:59–11:03, `--is 2` çünkü tam takım koşuyordu; K2 11:03–11:06 `GKC3 k2:E`; yük altında: `uptime` 10:59 16,96, 11:06 12,02)
+
+| | n | K1 `geçti` | K2 `fark_var` | `fark_var_arayuz` | `fark_yok` | `fark_yok:iki_taraf_tuzak` | `hükümsüz` |
+|---|---|---|---|---|---|---|---|
+| **yeni geçen** (havuz 585) | 150 | 29 | **2 (%1,3; Wilson %0,4 – %4,7)** | 40 (b 26, d 14) | 92 | 1 | 15 |
+| taban (havuz 2 076) | 150 | 53 | **4 (%2,7; Wilson %1,0 – %6,7)** | 21 (b 6, d 15) | 108 | 1 | 16 |
+
+- E'de de yeni geçenlerin `fark_var` payı tabandan düşük. İki `fark_var` incelendi, **kuralın suçlu olduğu 0**: debian/tmux `FUN_0018d300` (aday döner, özgün `FUN_001908a0`'ı çağırır; ayrım `status = FUN_0019050c(…)` sınamasında, o işlevin bildirimi kuraldan etkilenmiyor); mac/tmux `FUN_10001a3dc` (farklı çağrı hedefi, ikisi de kuralın dokunduğu işlev değil). b-kanalı arayüz farkı yine yeni geçenlerde fazla (26 / 6).
+
 ## Kalem 7 — mutasyon (C8; 10:53–10:58)
 
 - Yeni `mutation_specs_gk_c3.json` **17 / 17 öldü** (genişlik eşitliği, boy bilinmiyor, derinlik iki yön, parametre sayısı, `void` iki yön, dizi, çıplak `undefined`, kaynak seçimi, niteleyici, kip denetimi, işlev işaretçisi, Ghidra ↔ Ghidra, uyum denetimi, boy tablosu, sayaç; `ozet/mutasyon_gk_c3.txt`).
 - Eski tanımlar (bildirim.py'ye bakan üç dosya): GK-C **18 / 18**, GK-KT **17 / 17**, GK-VT2 **19 / 19**. Bayatlayan 1: `gkc_celiski_ghidra`'nın `find`'ı (karşılaştırma satırı ikiye bölündü) yeni satıra taşındı, anlamı aynı (`d29d5e88`). Bitince `git diff` temiz. **C8 TUTTU.**
+
+## Sonuç
+
+**İlk satır: EV2'de K4 geçen dosya 2 180 → 3 021 / 7 127 (+841, düşen 0); bayrak kapalıda geçip EV2'de düşen 177 → 42; yeni geçen işlevlerde (n = 150) K1 `geçti` 28, K2 `fark_var` 6 / `fark_var_arayuz` 28 / `fark_yok` 93 / `hükümsüz` 23 — taban örneklemi (n = 150) K1 47, K2 8 / 24 / 100 (+3 tuzak) / 15; kuralın suçlu olduğu `fark_var` 0.**
+
+### Hüküm tablosu (K4, S8, 7 127 dosya)
+
+| | taban (bayrak kapalı) | E | EV2 |
+|---|---|---|---|
+| geçen önce → sonra | 1 807 → 1 807 | 2 076 → 2 661 | **2 180 → 3 021** |
+| yeni geçen / düşen | 0 / 0 | 585 / 0 | 841 / 0 |
+| bayrak kapalıda geçip bu kolda düşen | — | 168 → 34 | **177 → 42** |
+| evrende çelişki adı | 2 → 2 | 3 897 → 709 | 3 778 → 308 |
+| çelişki yüzünden yazılmayan çağrı çifti | 5 → 5 | 12 925 → 3 544 | 11 846 → 985 |
+| önsözü değişen dosya | 0 | 4 538 | 4 866 |
+| K2 `fark_var` yeni / taban (n = 150) | — | 2 / 4 | 6 / 8 |
+
+### Ön kaydın hükmü
+
+- **C1 TUTTU:** 1 807 → 1 807; 8 / 8 önsöz kümesi ve 7 127 dosyanın önsözü bayt eşit.
+- **C2: yön TUTTU, aralık TUTMADI (üstünde).** EV2 3 021 (beklenti 2 450 – 2 800; ana oturumun TAHMİNİ 2 300 – 2 430); E 2 661 (beklenti 2 300 – 2 650). Beklentim önsözdeki yeni bildirimlerin argüman tipi hatası doğuracağı payı fazla tahmin etmişti.
+- **C3 TUTTU:** EV2 42 ≤ 60, E 34 ≤ 110. (GK-AS2'nin `derle` ölçümündeki "E 155, EV2 168" başka araç; K4 karşılığı 168 / 177.)
+- **C4 TUTTU, birebir:** EV2 985, E 3 544, taban 5; evrende çelişki 308 / 709 / 2 — bağımsız sınıflayıcının öngörüsüyle aynı.
+- **C5 TUTTU:** EV2 yeni %4,0 ≤ taban %5,3 + 5; E yeni %1,3 ≤ taban %2,7 + 5.
+- **C6 TUTTU:** kuralın suçlu olduğu `fark_var` 0 (EV2'de 6 / 6, E'de 2 / 2 incelendi). Kural daraltılmadı; ek ön kayıt yok.
+- **C7 TUTTU:** `sinifla` iki koşu eşit; `urun_onsoz_olc.py belirlenimci` EV2 8 / 8.
+- **C8 TUTTU:** yeni 17 / 17; GK-C 18 / 18, GK-KT 17 / 17, GK-VT2 19 / 19.
+
+### Kalan çelişkiler (EV2 308 ad) ve sonraki adım önerisi (karar ana oturumun)
+
+- `derinlik_t_fazla` 189 (+11): Ghidra `undefined8`, tanım işaretçi (`char *` 113, `long *` 32 …). GK-DÖ1'in tamsayı ↔ işaretçi sınıfına komşu; boy eşit ama derinlik iddiası farklı.
+- `boy_bilinmiyor` 89 (+11): `undefined8` ↔ `long` / `ulong` / `size_t`. Boy veri modeline bağlı; önsöze hedefin veri modeli (LP64) verilirse kuralın aynı dalıyla kalkar (TAHMİN: +100 ad; ölçülmedi).
+- `dizi` 14 (`undefined1[16]` dönüşü; C'de dizi döndürülemez), `void_deger` 5.
+
+### Sapmalar
+
+- Ön kayıttan sonra kurala iki daraltma eklendi (tanım tarafı dizi, boş tip); sayılara etkisi 0 (kalan 308 / 709 ön kayıttakiyle aynı).
+- Davranış ölçümü yalnız EV2 için ön kayıtlıydı; E kolu aynı yöntemle ayrıca ölçüldü (tam takımla eşzamanlı olduğu için `--is 2`).
+- K1 / K2 adayları K4'ün kipiyle (`types.h` + K4 önsözü) derlendi; GK-D / GK-E2'nin ürün yolu GK-0 önsözünü kullanıyor. Seçim: dosyanın "geçtiği" kip budur.
