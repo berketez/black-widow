@@ -295,6 +295,126 @@ def komut_kiyas(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# K1 / K2 örneklemi (V4, V5): dönüşümü kalkan işlevler, aynı işlev iki nesneyle
+# ---------------------------------------------------------------------------
+VT3_ORNEK_TOHUM = 20261202
+VT3_N_ISLEV = 150
+KUME_ONCE = "once_donusumlu"     # önce: K5 gölgesi (dönüşümlü metin) + main'in K4 önsözü
+KUME_SONRA = "sonra_tablolu"     # sonra: özgün metin + bu paketin K4 önsözü (dönüşümsüz)
+
+
+def _do():
+    yol = DEPO / "scripts" / "arge" / "gerikurma" / "donusum_olc.py"
+    spec = importlib.util.spec_from_file_location("gk_vt3_donusum_olc", yol)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def komut_aday(args: argparse.Namespace) -> int:
+    """Havuz: önce K5'te dönüşümle geçen (K4'te geçmeyen) VE sonra K4'te dönüşümsüz geçen dosyaların
+    işlevleri. Tohumlu örneklem; her işlev iki nesneyle (önce / sonra) derlenir; K1 hükmü."""
+    import concurrent.futures
+    import time
+    DO = _do()
+    K2, CK = DO._k2_betigi(), DO._betik("cift_kumesi")
+    once, sonra = args.once.expanduser().resolve(), args.sonra.expanduser().resolve()
+    kok = args.kok.expanduser().resolve()
+    (kok / "tmp").mkdir(parents=True, exist_ok=True)
+    t0, yuk0 = time.time(), DO._uptime()
+    etiketler = [e for e in UO.S8_ETIKETLERI if not args.yalniz or e in args.yalniz]
+    ciktilar = {e: DO.Cikti(e, args.s8_taban, K2) for e in etiketler}
+    havuz: dict[str, list[dict]] = {}
+    for e, c in ciktilar.items():
+        o4, o5, s4 = DO._kol(once, "K4", e), DO._kol(once, "K5", e), DO._kol(sonra, "K4", e)
+        dosyalar = sorted((DO._gecen(o5) - DO._gecen(o4)) & DO._gecen(s4))
+        ek = {d: {"donusum": o5[d]["donusum"]["uygulanan"],
+                  "ifade_turleri": sorted({x["ifade_turu"] for x in o5[d]["donusum"]["kayitlar"]}),
+                  "dallar": sorted({x["kural"] for x in o5[d]["donusum"]["kayitlar"]})} for d in dosyalar}
+        havuz[e] = DO._islev_havuzu(c, dosyalar, KUME_ONCE, ek)
+    adet = DO.orantili_adet({e: len(v) for e, v in havuz.items()}, args.n)
+    secilen: list[dict] = []
+    for e in etiketler:
+        secilen += DO._sec(havuz[e], adet[e], f"{VT3_ORNEK_TOHUM}:{e}")
+    kayitlar = [{**k, "kume": kume} for kume in (KUME_ONCE, KUME_SONRA) for k in secilen]
+    birimler = sorted({(k["kume"], k["cikti"], k["dosya"]) for k in kayitlar})
+    profiller = (*K2.kk.DERLEME_PROFILLERI, "k2")
+
+    def derle(b: tuple[str, str, str]):
+        kume, e, dosya = b
+        c = ciktilar[e]
+        a = e.replace("/", "__")
+        if kume == KUME_ONCE:
+            kaynak, onsoz = once / "K5" / a / UO.GOLGE_DIZINI / dosya, UO._onsoz_yolu(once / "K4" / a / "onsoz", dosya)
+        else:
+            kaynak, onsoz = c.proje / dosya, UO._onsoz_yolu(sonra / "K4" / a / "onsoz", dosya)
+        return b, DO.birimi_derle(CK, K2, c, kok, kume, dosya, kaynak, onsoz, profiller)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.is_sayisi) as h:
+        derleme = dict(h.map(derle, birimler))
+    cozuculer = {e: (K2.kk.BagliCozucu(c.ozgun, c.ad_adresi, simge_oneki=c.onek), K2.kk.objdump_coz(c.ham, c.ozgun))
+                 for e, c in ciktilar.items()}
+    for k in kayitlar:
+        d = derleme[(k["kume"], k["cikti"], k["dosya"])]
+        cozucu, komut = cozuculer[k["cikti"]]
+        k["nesne_k2"] = d["nesne"].get("k2")
+        k["derleme_hatasi"] = d["hata"]
+        k["k1"] = DO.k1_hukmu(K2, ciktilar[k["cikti"]], cozucu, komut, d["nesne"], k["islev"],
+                              int(k["adres"], 16), k["boyut"])
+    ozet = {
+        "tohum": VT3_ORNEK_TOHUM, "n": args.n, "adet": adet, "havuz": {e: len(v) for e, v in havuz.items()},
+        "havuz_dosya": {e: len({k["dosya"] for k in v}) for e, v in havuz.items()},
+        "birim": len(birimler),
+        "birim_derlenen": {f"{kume}:{p}": sum(1 for (km, _, _), d in derleme.items() if km == kume and p in d["nesne"])
+                           for kume in (KUME_ONCE, KUME_SONRA) for p in profiller},
+        "k1": {kume: dict(collections.Counter(k["k1"]["hukum"] for k in kayitlar if k["kume"] == kume))
+               for kume in (KUME_ONCE, KUME_SONRA)},
+        "sure_sn": round(time.time() - t0, 1), "uptime_bas": yuk0, "uptime_son": DO._uptime(),
+        "kayitlar": kayitlar,
+    }
+    DO._yaz(args.cikti, ozet)
+    print({k: ozet[k] for k in ("adet", "birim", "k1", "sure_sn")})
+    return 0
+
+
+def komut_k2_kiyas(args: argparse.Namespace) -> int:
+    """``donusum_olc.py k2`` çıktısında aynı işlevin önce / sonra hükmü (çift çift) ve `hükümsüz` nedenleri."""
+    d = json.loads(Path(args.k2).read_text(encoding="utf-8"))
+    cift: dict[tuple, dict[str, dict]] = collections.defaultdict(dict)
+    for k in d["kayitlar"]:
+        cift[(k["cikti"], k["dosya"], k["islev"], k["adres"])][k["kume"]] = k
+    gecis = collections.Counter()
+    neden = {KUME_ONCE: collections.Counter(), KUME_SONRA: collections.Counter()}
+    hukum = {KUME_ONCE: collections.Counter(), KUME_SONRA: collections.Counter()}
+    k1 = {KUME_ONCE: collections.Counter(), KUME_SONRA: collections.Counter()}
+    yeni_fark = []
+    for anahtar, v in sorted(cift.items()):
+        if len(v) != 2:
+            continue
+        o, s = v[KUME_ONCE], v[KUME_SONRA]
+        gecis[f"{o['hukum']} -> {s['hukum']}"] += 1
+        for kume, x in ((KUME_ONCE, o), (KUME_SONRA, s)):
+            hukum[kume][x["hukum"]] += 1
+            k1[kume][x.get("k1")] += 1
+            if x["hukum"] == "hukumsuz":
+                neden[kume][(x.get("neden") or "").split(" (")[0][:60]] += 1
+        if s["hukum"].startswith("fark_var") and not o["hukum"].startswith("fark_var"):
+            yeni_fark.append({"cikti": anahtar[0], "islev": anahtar[2], "once": o["hukum"], "sonra": s["hukum"],
+                              "kanal": s.get("kanal"), "ayrinti": (s.get("ayrinti") or "")[:300]})
+    r = {"cift": sum(1 for v in cift.values() if len(v) == 2), "gecis": dict(gecis.most_common()),
+         "hukum": {k: dict(v) for k, v in hukum.items()}, "k1": {k: dict(v) for k, v in k1.items()},
+         "hukumsuz_neden": {k: dict(v.most_common()) for k, v in neden.items()},
+         "yeni_fark_var": yeni_fark, "k2_kunye": {x: d.get(x) for x in ("hukum_imzasi_sha256", "sure_sn", "yuk_bas",
+                                                                       "yuk_son", "kod_sha256")}}
+    Path(args.cikti).write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps({k: r[k] for k in ("cift", "gecis", "hukum", "hukumsuz_neden")}, ensure_ascii=False, indent=1))
+    print("yeni fark_var:", len(yeni_fark))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -312,8 +432,21 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--sonra", required=True, type=Path)
     k.add_argument("--cikti", required=True, type=Path)
     k.add_argument("--ad", default="s8")
+    a = alt.add_parser("aday")
+    a.add_argument("--s8-taban", required=True, type=Path)
+    a.add_argument("--once", required=True, type=Path)
+    a.add_argument("--sonra", required=True, type=Path)
+    a.add_argument("--kok", required=True, type=Path)
+    a.add_argument("--yalniz", action="append")
+    a.add_argument("--n", type=int, default=VT3_N_ISLEV)
+    a.add_argument("--is", dest="is_sayisi", type=int, default=2)
+    a.add_argument("--cikti", required=True, type=Path)
+    kk = alt.add_parser("k2_kiyas")
+    kk.add_argument("--k2", required=True, type=Path)
+    kk.add_argument("--cikti", required=True, type=Path)
     args = ap.parse_args(argv)
-    return {"sayim": komut_sayim, "kiyas": komut_kiyas}[args.komut](args)
+    return {"sayim": komut_sayim, "kiyas": komut_kiyas, "aday": komut_aday,
+            "k2_kiyas": komut_k2_kiyas}[args.komut](args)
 
 
 if __name__ == "__main__":
