@@ -59,3 +59,11 @@ Betik: `scripts/arge/gerikurma/zemin_olc.py` (`klon`, `kur`, `yoklama`, `kapsam`
   - sqlite3: 1 231 test dosyasının 15'i dışındakiler denenmedi (süre bütçesi); `testrunner.tcl` / `make devtest` koşulmadı.
 - **sqlite3 derlemesinde iki engel (ikisi de çözüldü, kayıt için):** (1) Sistemin Tcl 8.5.9'u (`/usr/bin/tclsh`) `exec`'in hata dosyasını `TMPDIR`'e bakmadan `/tmp`'de açıyor; korumalı kabuk reddetti (`couldn't create error file for command: not owner`; kabuğun doğru çalıştığının ek kanıtı). Takımın yorumlayıcısı olarak anaconda'nın Tcl 8.6'sı kullanıldı (`TCLSH_CMD=/opt/anaconda3/bin/tclsh8.6`, `--with-tcl=/opt/anaconda3/lib`). **Bu bir yargıdır:** Tcl hedef ikili değil, takımın yorumlayıcısıdır (zstd'nin `/bin/sh`'ı, bizim Python'umuz gibi bir araç); A-49'un "üçüncü taraf hedef ikili" yasağının kapsamında saymadım. Ana oturum aksini derse sqlite3 satırı düşer. (2) `Makefile`'daki `sed -i "/dependency_libs/…" libsqlite3.la` GNU `sed` sözdizimi; BSD `sed` hata verdi. Kitaplık o satırdan önce kurulmuştu; `make` ikinci kez koşunca `testfixture`'a geçti (kaynakta değişiklik yok). `configure --disable-shared --disable-amalgamation`, `CFLAGS=-O2 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks`; `make -j4 testfixture` ikinci geçiş 10,9 sn.
 - **A-42 olasılık hükmü (tanık üretimi):** yüksek — zstd takımı kabukta koşuyor, kararlı, mutant başına TAHMİN 10–25 sn (tek dosya derleme + iki bağlama + üç komut ≈ 11 sn test), kapsanan işlev 482.
+
+## Sıra 3 — ön kayıt (08:39; commit `6fdc544a`, ek `9d7210ce`)
+
+`GK-Z1_on_kayit.md`. Duman (ilk 10 işlev, 08:39, 35 sn): öldü 3, çökme 2, yaşadı 5; mutant başına 7,6–12,3 sn. Öldü payı Z4'ün alt ucunda olduğu için örneklem ana ölçümden önce 160 → 320'ye genişletildi (ek commit; aynı tohumlu sıranın öneki; ana sayı ilk 160'ta ayrıca verilecek).
+
+## Sıra 4–5 — tanık üretimi (08:41 – sürüyor)
+
+- 08:41: `zemin_olc.py tanik --etiket ana --bas 0 --adet 320` arka planda (4 işçi; TAHMİN bitiş 09:00–09:10). Aynı anda Ghidra kuyruğunda K2 küçük sınaması (`k2 --kosu duman`; o anda dosyada olan tanıklar).
