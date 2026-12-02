@@ -81,3 +81,30 @@ Betik: `scripts/arge/gerikurma/zemin_olc.py` (`klon`, `kur`, `yoklama`, `kapsam`
 - Çökme işaretleri (komut düzeyi): SIGABRT 107 (çoğu `DEBUGLEVEL=2` assert'i), SIGSEGV 57, SIGBUS 4. Bu dilimde tanık sayılmadı (ön kayıt).
 - Öldüren komut: yalnız `fuzzer` 33, `fuzzer` + `zstreamtest` 20, yalnız `zstreamtest` 12, üçü 10, öbür bileşimler 4. Tanıkların işleci: `kosul_degil` 20, `arguman_sirasi` 18, `atama_silme` 14, `sabit` 10, `karsilastirma` 9, `sinir` 9 (`isaret_genislik` 0).
 - **Maliyet (yük altında, yük ortalaması 11–19):** mutant başına (derleme + iki bağlama + üç komut) ortanca 10,95 sn, %90'lık 14,5 sn, en çok 64,5 sn; tek dosya derlemesi ortanca 0,57 sn; işlev başına ortalama 1,18 aday. 320 işlev 702,6 sn duvar saati (4 işçi).
+
+## Sıra 6 — zstd tanıklarında K2 ve K1 (08:55 – 08:56, Ghidra kuyruğu; GK-E3 öncesi motor)
+
+`ozet/zstd_k2_ana_k1.json` (hüküm imzası `140515db9e5b…`), `ozet/zstd_rapor_ana.json`. Süre 80 tanık × 2 hücre ≈ 1 dk.
+
+| Küme | Tanık | `fark_var` | `fark_var_arayuz` | `fark_yok` | hükümsüz | `fark_yok` / hükümlü | tek taraflı %95 üst | `fark_yok` / bütün tanıklar (üst) |
+|---|---|---|---|---|---|---|---|---|
+| ilk 160 (asıl ön kayıt) | 43 | 6 | 5 | 5 | 27 | 5 / 16 = %31,3 | %54,8 | 5 / 43 = %11,6 (%22,9) |
+| 320 (ek örneklemle) | 80 | 10 | 17 | 6 | 47 | 6 / 33 = **%18,2** | **%32,8** | 6 / 80 = %7,5 (%14,3) |
+
+- Hücre düzeyi (160 hücre): `fark_var` 18, arayüz 33, `fark_yok` 11, hükümsüz 98. Hükümsüz nedenleri: yerleştirme 86 (işlevden ayrılmış parça: clang'ın `.cold.N` parçaları; zstd'de assert / hata yolları soğuk parçaya ayrılıyor), güvenilir küme dışı komut 11 (SIMD), adım bütçesi 1. Kesin kanallar: a (olay dizisi / çağrı argümanı) 12, c (çerçeve dışı yazma) 6; arayüz: b (argüman yazmacı) 29, d (dönüş yazmacı) 4.
+- **K1 (`bayt_eş`) tanıklarda `geçti`: 0 / 160 hücre** (Z6 tuttu).
+
+### `fark_yok` tanıklarının elle incelemesi (zstd, 6 / 6)
+
+Araç: `zemin_olc.py incele` (iki tarafın `objdump` dökümü kabukta, her komutun 64 girdinin kaçında yürütüldüğü — öykünme yeniden, Ghidra kuyruğundan — ve argüman yazmaçlarının küçük değerleri). Dökümler `ozet/incele/zstd_*.txt`.
+
+| # | İşlev (dosya:satır) | Mutasyon | Öldüren | İnceleme | Sınıf |
+|---|---|---|---|---|---|
+| 1 | `ZSTD_getcBlockSize` (zstd_decompress_block.c:66) | `srcSize < ZSTD_blockHeaderSize` → `<=` (yalnız `srcSize == 3`'te ayrışır) | üç komut | Karşılaştırma ve dal iki tarafta 64 / 64 yürütüldü; 64 girdinin hiçbirinde `x1 == 3` yok (3 işlevin sabit kümesinde var; `x1 ≤ 3` olan 9 girdinin hepsi `< 3`) | **(a) girdi üreteci ayıran değeri üretmedi** (eşitlik sınırı; G-8'in "eşitlik ve ±1 kapsamı") |
+| 2 | `ZSTD_CCtx_setParametersUsingCCtxParams` (zstd_compress.c:1188) | `cctx->requestedParams = *params;` silindi | `zstreamtest` | Özgünde yapı kopyası (`ldp q / stp q`, ofset 368–420) **0 / 64**: girdilerin 2 / 64'ü ilk denetimi (`streamStage == zcss_init`) geçti, hiçbiri ikinciyi (`cdict == NULL`) | **(a) yol hiç koşulmadı** (tembel bellekte iki alanın birden sıfır olması gerekiyor) |
+| 3 | `ZSTD_isRLE` (zstd_compress.c:3587) | açılmış döngünün sınırı `u < unrollSize` → `<=` | `fuzzer` (+ `zstreamtest` çökme) | Açılmış döngü gövdesi ilk sözcükten sonra 0 / 64 (rastgele bellekte ilk 8 bayt hiç "hepsi aynı bayt" değil; −O1'de fark komutu hiç yürümedi) | **(a) yol hiç koşulmadı** (≥ 32 baytlık tek tip bayt dizisi gerekiyor) |
+| 4 | `ZSTD_ldm_skipRawSeqStoreBytes` (zstd_ldm.c:670; yalnız −O1 hücresi, −O2 hükümsüz) | `rawSeqStore->pos++;` silindi | `fuzzer` | `pos++` bloğu 0 / 64: 10 / 64 girdi `seq[pos]` yüklemesine ulaştı, 9'u geçersiz işaretçide tuzağa düştü (iki tarafta aynı tuzak), kalan 1'inde `currPos < lit + match` | **(a) yol hiç koşulmadı** (bellekteki işaretçi alanının geçerli adres olması gerekiyor) |
+| 5 | `ZSTD_CCtxParams_setParameter` (zstd_compress.c:978) | `BOUNDCHECK(ZSTD_c_splitAfterSequences, value)` argümanları yer değiştirdi | `fuzzer` | `switch` kolu `param == 1010` ister; 64 girdinin hiçbirinde `x1 == 1010` yok (1010 sabit kümesinde var) | **(a) girdi üreteci ayıran değeri üretmedi** (`switch` kolu) |
+| 6 | `ZSTD_DCtx_setParameter` (zstd_decompress.c:1911) | `if (value == 0)` → `if (!(value == 0))` | `fuzzer`, `zstreamtest` | `switch` kolu `dParam == 100` (`ZSTD_d_windowLogMax`) ister; 64 girdinin hiçbirinde `x1 == 100` yok (100 sabit kümesinde var) | **(a) girdi üreteci ayıran değeri üretmedi** (`switch` kolu) |
+
+- **Sonuç (zstd): 6 / 6 `fark_yok` sınıf (a), girdi üretecinin kusuru.** (b) gözlem modeli farka bakmıyor: 0; (c) fark çağrılanın içinde: 0; (d) başka: 0. Üç tanesi sabit kümesinde duran bir değerin (3, 100, 1010) ilgili argüman yazmacına hiç düşmemesi (her girdide argüman başına bağımsız karışım; `sabit` payı %14, 64 girdide belirli bir sabitin belirli bir yazmaca düşme olasılığı düşük); üç tanesi tembel belleğin yapısız rastgele içeriği (sıfır alan, geçerli işaretçi, tek tip bayt dizisi üretilemiyor). Bu, GK-E3'ün G-6 / G-8 işinin (üreteç, kapsam kapısı) doğrudan hedefi; kapsam kapısı (mutasyon bloğu yürütülmediyse `fark_yok` yerine `hükümsüz`) 6'nın 3'ünü (2, 3, 4) yakalardı, kalan 3'ü (1, 5, 6) yalnız değer düzeyinde kapsam (eşitlik / `switch` kolu) yakalar.

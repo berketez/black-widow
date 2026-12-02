@@ -932,6 +932,62 @@ def sqlite_tanik(a: argparse.Namespace) -> None:
                 print(len(kayitlar), kayit["dosya"], kayit["islev"], kayit["sinif"], dict(sayim), flush=True)
 
 
+# ------------------------------------------------------------- fark_yok incelemesi (elle sınıflama için döküm)
+def incele(a: argparse.Namespace) -> None:
+    """Her ``fark_yok`` tanık hücresi için: iki tarafın komut dökümü (objdump, korumalı kabukta), her komutun
+    64 girdinin kaçında yürütüldüğü (öykünme yeniden; Ghidra kuyruğundan) ve ilk 8 argüman yazmacının küçük
+    değerleri. Çıktı ``ozet/incele/<program>_<kimlik>_<profil>.txt``; sınıflamayı ana metin elle yapar."""
+    from karadul.reconstruction.gerikurma import karsilastir_komut as kk
+    from karadul.reconstruction.gerikurma import oykun as O
+    from karadul.reconstruction.gerikurma import yerlestir as Y
+    pk = program_koku(a.program)
+    rapor = json.loads((OZET / f"{a.program}_rapor_{a.etiket}.json").read_text())
+    oyk = O.Oykunucu()
+    hedef = OZET / "incele"
+    hedef.mkdir(parents=True, exist_ok=True)
+    for f in rapor["fark_yok"]:
+        md = pk / "mut" / f["kimlik"]
+        ad = "_" + f["islev"]
+        for p, c in f["hucre"].items():
+            if c["hukum"] != "fark_yok":
+                continue
+            ad_ = nesne_adi(f["dosya"]) if a.program == "zstd" else Path(f["dosya"]).name + ".o"
+            yollar = {"a": pk / "nesne" / p.lstrip("-") / ad_, "b": md / (p.lstrip("-") + ".o")}
+            cozucu = Y.NesneCozucu()
+            nes = {t: kk.Nesne.oku(y) for t, y in yollar.items()}
+            yer = {t: Y.yerlestir(nes[t], ad, Y.KOD_TABANI, cozucu) for t in yollar}
+            sabitler = tuple(sorted(set(O.sabitleri_topla(yer["a"].baytlar)) | set(O.sabitleri_topla(yer["b"].baytlar))))
+            bitis = time.monotonic() + O.SURE_BUTCESI_SN
+            sayac = {"a": collections.Counter(), "b": collections.Counter()}
+            kucuk = collections.Counter()
+            for girdi in O.girdiler_uret(sabitler, O.N_GIRDI, O.K2_TOHUM):
+                for r, v in girdi.yazmaclar[:8]:
+                    if v < 64:
+                        kucuk[(r, v)] += 1
+                for t in ("a", "b"):
+                    g = oyk.calistir(yer[t], cozucu, girdi, sabitler, bitis)
+                    for adr in g.kosulan:
+                        sayac[t][adr - yer[t].taban] += 1
+            satirlar = [f"# {a.program} {f['kimlik']} {f['dosya']}:{f['satir']} {f['islev']} {p}",
+                        f"# mutasyon {f['islec']}: {f['eski']!r} -> {f['yeni']!r}", f"# kaynak: {f['kaynak_satiri']}",
+                        f"# öldüren: {f['olduren']}", f"# sabitler: {[hex(x) for x in sabitler[:24]]}",
+                        f"# 64 girdide küçük argüman değerleri (yazmaç, değer): sayı → "
+                        f"{sorted(kucuk.items())[:40]}"]
+            for t in ("a", "b"):
+                bas = nes[t].islev_sinirlari()[ad][1]
+                s = Z.calistir(KOK, ["/usr/bin/objdump", "-d", "--no-show-raw-insn", f"--disassemble-symbols={ad}",
+                                     str(yollar[t])], hedef, sure_sn=120,
+                               cikti_oneki=hedef / f".{a.program}_{f['kimlik']}_{p.lstrip('-')}_{t}")
+                satirlar.append(f"## taraf {t} ({'özgün' if t == 'a' else 'mutant'}): {yollar[t]}")
+                for sat in Path(s.stdout).read_text(errors="replace").splitlines():
+                    m = re.match(r"^\s*([0-9a-f]+):\s+(.*)$", sat)
+                    if m:
+                        ofs = int(m.group(1), 16) - bas
+                        satirlar.append(f"{sayac[t].get(ofs, 0):3d}/64 {ofs:5d}: {m.group(2)}")
+            (hedef / f"{a.program}_{f['kimlik']}_{p.lstrip('-')}.txt").write_text("\n".join(satirlar), encoding="utf-8")
+            print("yazıldı", f["kimlik"], p, flush=True)
+
+
 # ------------------------------------------------------------- özet (rapor tabloları)
 def ozet(a: argparse.Namespace) -> None:
     """Tanık dosyası + K2 dosyası → sınıf dağılımı (ilk n ve hepsi), maliyet, K2 hükmü, fark_yok listesi."""
@@ -1022,6 +1078,10 @@ def main() -> None:
     k.add_argument("--kosu", default="k1")
     k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
     k.set_defaults(islem=k2)
+    k = alt.add_parser("incele")
+    k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
+    k.add_argument("--etiket", required=True)
+    k.set_defaults(islem=incele)
     k = alt.add_parser("ozet")
     k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
     k.add_argument("--etiket", required=True)
