@@ -10,8 +10,8 @@
 | 2 | Ön kayıt | bitti, `7d34a740` (sınıflama betiği `402a366b`) |
 | 3 | Kural + testler | bitti, `4bb9f392` |
 | 4 | Bayrak kapalı taban (C1) | bitti 10:44–10:46: TUTTU |
-| 5 | `cat`, `sort`, sonra 8 ikili: E ve EV2 (C2–C4) | küçük sınama bitti; 8 ikili koşuyor (10:46) |
-| 6 | Davranış (C5, C6) | sırada |
+| 5 | `cat`, `sort`, sonra 8 ikili: E ve EV2 (C2–C4) | bitti 10:46–10:48 |
+| 6 | Davranış (C5, C6) | küçük sınama bitti; n = 150 koşuyor (10:51) |
 | 7 | Mutasyon (C8) | sırada |
 | 8 | Tam takım | sırada |
 
@@ -35,3 +35,50 @@
 ## Kalem 5 — küçük sınama (`cat`, `sort`; A-42)
 
 - EV2: `cat` 46 → 50, `sort` 102 → 115; E: `cat` 46 → 49, `sort` 101 → 112 (K4, önce → sonra). Yön beklentiyle aynı → 8 ikili koşuldu.
+
+## Kalem 5 — S8 EV2, 8 ikili (K4 sonra 10:46–10:47, yük altında; `ozet/kiyas_EV2.json`)
+
+| ikili | geçen önce → sonra | yeni geçen | düşen | tabanda geçip düşen önce → sonra | çelişki çağrı çifti önce → sonra |
+|---|---|---|---|---|---|
+| debian/cat | 46 → 50 | 4 | 0 | 6 → 6 | 75 → 1 |
+| debian/sort | 102 → 115 | 13 | 0 | 7 → 6 | 219 → 20 |
+| debian/tree | 28 → 29 | 1 | 0 | 1 → 1 | 95 → 0 |
+| debian/sqlite3 | 95 → 103 | 8 | 0 | 0 → 0 | 539 → 9 |
+| debian/htop | 226 → 280 | 54 | 0 | 8 → 0 | 669 → 44 |
+| debian/tmux | 469 → 623 | 154 | 0 | 48 → 17 | 3 566 → 247 |
+| debian/zstd | 380 → 459 | 79 | 0 | 25 → 2 | 1 312 → 71 |
+| mac/tmux | 834 → 1 362 | 528 | 0 | 82 → 10 | 5 371 → 593 |
+| **toplam (7 127)** | **2 180 → 3 021** | **841** | **0** | **177 → 42** | **11 846 → 985** |
+
+- Önsözü değişen dosya 4 866; tabanda geçip EV2'de düşen 177'nin 135'i geri geldi, sonra kolunda yeni düşen 0.
+- C2: 3 021 beklenti aralığının (2 450 – 2 800) **üstünde** (yön tuttu, aralık TUTMADI). C3: 42 ≤ 60 TUTTU. C4: 985 = öngörü, **birebir** TUTTU.
+
+## Kalem 5 — S8 E, 8 ikili (K4 sonra 10:47–10:48; `ozet/kiyas_E.json`)
+
+| ikili | geçen önce → sonra | yeni geçen | tabanda geçip düşen önce → sonra | çelişki çağrı çifti önce → sonra |
+|---|---|---|---|---|
+| debian/cat | 46 → 49 | 3 | 6 → 6 | 80 → 16 |
+| debian/sort | 101 → 112 | 11 | 8 → 7 | 253 → 100 |
+| debian/tree | 29 → 30 | 1 | 0 → 0 | 107 → 23 |
+| debian/sqlite3 | 95 → 103 | 8 | 0 → 0 | 553 → 94 |
+| debian/htop | 216 → 266 | 50 | 8 → 0 | 776 → 210 |
+| debian/tmux | 469 → 586 | 117 | 45 → 12 | 3 627 → 811 |
+| debian/zstd | 360 → 421 | 61 | 25 → 3 | 1 493 → 413 |
+| mac/tmux | 760 → 1 094 | 334 | 76 → 6 | 6 036 → 1 877 |
+| **toplam** | **2 076 → 2 661** | **585** | **168 → 34** | **12 925 → 3 544** |
+
+- Düşen 0; önsözü değişen dosya 4 538; tabanda geçip düşenlerden geri gelen 134. E'de 2 661 beklenti aralığının (2 300 – 2 650) az **üstünde**; 34 ≤ 110 TUTTU; 3 544 = öngörü, birebir.
+
+## Kalan çelişkilerin sınıfı (sonra kolu; `ozet/sinif_sonra_{E,EV2}.json`)
+
+- Evrende çelişki: EV2 3 778 → **308**, E 3 897 → **709**, taban 2 → 2 — üçü de ön kayıttaki öngörüyle birebir (iki daraltmanın sayıya etkisi 0). Evrenin kümesi bağımsız sınıflayıcının "kalır" kümesine 8 / 8 ikilide eşit.
+- EV2 kalan konumlar: parametre `derinlik_t_fazla` 131, dönüş `derinlik_t_fazla` 79 (`undefined8` ↔ `char *` / `long *` …), parametre `boy_bilinmiyor` 97 + dönüş 19 (`undefined8` ↔ `long` / `ulong` / `size_t`), `dizi` 18, dönüş `void_deger` 5. Ad düzeyinde: `derinlik_t_fazla` 189, `boy_bilinmiyor` 89, `dizi` 14, ikisi birden 11, `void_deger` 5.
+- E kalan: ek olarak dönüş `void_deger` 440 (GK-AS2'nin `void` engeli sınıfı; V1'in EV2'de kapattığı).
+
+## C7 — belirlenimcilik (10:52–10:53)
+
+- `sinifla` EV2 iki koşu: 8 / 8 ikilide bütün alanlar ve önsöz kümesi eşit. `urun_onsoz_olc.py belirlenimci` (EV2, K1–K4 iki üretim): 8 / 8 `True` (`belirlenimcilik/belirlenimcilik_EV2.json`). **C7 TUTTU.**
+
+## Kalem 6 — davranış küçük sınaması (A-42; 10:48–10:50)
+
+- 20 yeni geçen + 20 taban işlev (EV2; havuz: yeni geçen dosyalarda 841 işlev, önce kolunda geçen dosyalarda 2 180). K1 `geçti` 4 / 20 ve 4 / 20. K2: yeni `fark_var` 2 / 20, taban 2 / 20 (`ozet/k2_kucuk.json`). Beklentiyle çelişmiyor → n = 150 koşusu 10:51'de başladı (derleme + K1, ardından Ghidra kuyruğunda K2; TAHMİN bitiş 11:05).

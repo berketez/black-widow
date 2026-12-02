@@ -15,8 +15,8 @@
       "desc": "tanım ↔ Ghidra imzası farkı denetlenmez",
       "module": "karadul/reconstruction/gerikurma/bildirim.py",
       "test": "tests/test_gk_c_bildirim.py::TestIslevKaynagi::test_ghidra_bilgili_imza_tanimla_celisirse_yazilmaz",
-      "find": "if len(ghidra_esaslari) > 1 or tanim_imzasi.esas not in ghidra_esaslari:",
-      "replace": "if len(ghidra_esaslari) > 1:",
+      "find": "        if tanim_imzasi.esas not in ghidra_esaslari:",
+      "replace": "        if False and tanim_imzasi.esas not in ghidra_esaslari:",
       "expect": "killed"
     },
     {

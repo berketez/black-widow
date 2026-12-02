@@ -1,0 +1,158 @@
+{
+  "_comment": "GK-C3: önsözün çelişki kuralı (karadul/reconstruction/gerikurma/bildirim.py; Ghidra imzasındaki undefined… konumları bilgisiz) mutasyon koruması. Her mutant kuralın bir dalını bozar; tests/test_gk_c3_celiski.py KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_c3.json",
+  "mutants": [
+    {
+      "id": "gkc3_genislik_esitligi",
+      "desc": "undefinedN ↔ farklı boylu tip bilgisiz sayılır (boy eşitliği ≥'ye gevşer)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    return KONUM_BILGISIZ_BOY if boy == int(m.group(1)) else KONUM_BOY_FARKI",
+      "replace": "    return KONUM_BILGISIZ_BOY if boy >= int(m.group(1)) - 0 else KONUM_BOY_FARKI",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_boy_bilinmiyor",
+      "desc": "boyu çıkarılamayan tanım tipi (long, size_t, struct) bilgisiz sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "        return KONUM_BOY_BILINMIYOR",
+      "replace": "        return KONUM_BILGISIZ_BOY",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_derinlik_g",
+      "desc": "Ghidra işaretçi, tanım tamsayı (undefined8 * ↔ uint64_t) çelişki sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    if gd > td:",
+      "replace": "    if gd > td + 9:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_derinlik_t",
+      "desc": "tanım işaretçi, Ghidra tamsayı (undefined8 ↔ char *) derinlik denetimi kalkar",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    if gd < td:",
+      "replace": "    if gd < td - 9:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_parametre_sayisi",
+      "desc": "parametre sayısı farkı çelişki sayılmaz (zip kısa olanda durur)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    if len(tanim.parametreler) != len(ghidra.parametreler):",
+      "replace": "    if len(tanim.parametreler) < len(ghidra.parametreler) - 99:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_void_tanim",
+      "desc": "dönüşte tanım void ↔ Ghidra undefined çelişki sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    if donus and t_void:",
+      "replace": "    if donus and t_void and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_void_ghidra",
+      "desc": "Ghidra void ↔ tanım değer dönüşü void_deger sınıfına düşmez",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "        if donus and (gt == \"void\" and gd == 0) != t_void:",
+      "replace": "        if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_dizi",
+      "desc": "tanım tarafı dizi bilgisiz sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    if gdizi or tdizi:",
+      "replace": "    if gdizi:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_ciplak_undefined",
+      "desc": "çıplak undefined (genişlik iddiası yok) bilgisiz sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "        return KONUM_BILGISIZ_BOYSUZ",
+      "replace": "        return KONUM_BOY_BILINMIYOR",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_kaynak_secimi",
+      "desc": "çelişki bilgisiz konumla kalkan taslağın kaynağı Ghidra imzası yazılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "        kaynak = KAYNAK_TANIM if bilgisiz else KAYNAK_GHIDRA",
+      "replace": "        kaynak = KAYNAK_GHIDRA",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_niteleyici",
+      "desc": "niteleyiciler (const) atılmaz: const uint64_t * boyu çıkarılamaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    sozcukler = [s for s in _AD_RE.findall(t) if s not in _C3_NITELEYICILER]",
+      "replace": "    sozcukler = list(_AD_RE.findall(t))",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_kip_denetimi",
+      "desc": "kipte tanımlı olmayan tip adının boyu tablodan alınır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    if not adlar or not all(a in C_TIP_SOZCUKLERI or a in tipler for a in adlar):",
+      "replace": "    if not adlar:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_islev_isaretcisi",
+      "desc": "tanım tipi işlev işaretçisi ayrı sınıfa düşmez",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "    if tislev:",
+      "replace": "    if tislev and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_ghidra_ghidra",
+      "desc": "Ghidra kayıtları kendi aralarında farklıyken kural yine uygulanır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "        if len(ghidra_esaslari) > 1:",
+      "replace": "        if len(ghidra_esaslari) > 99:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_uyum_denetimi",
+      "desc": "bilgisiz olmayan konum da uyumlu sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "        if s not in BILGISIZ_KONUMLAR:",
+      "replace": "        if s not in BILGISIZ_KONUMLAR and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_boy_tablosu",
+      "desc": "boy tablosunda uint64_t yok (8 baytlık tipler eksik)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "\"unsigned long long int\", \"int64_t\", \"uint64_t\", \"qword\",",
+      "replace": "\"unsigned long long int\", \"int64_t\", \"qword\",",
+      "expect": "killed"
+    },
+    {
+      "id": "gkc3_sayac",
+      "desc": "bilgisiz konum sayacı yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_c3_celiski.py",
+      "find": "        siniflar.append(s)",
+      "replace": "        pass",
+      "expect": "killed"
+    }
+  ]
+}
