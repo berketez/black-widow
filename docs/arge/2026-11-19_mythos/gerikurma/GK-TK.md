@@ -59,3 +59,24 @@
   - Eski tipte bu satırlar `void (**)(void)` ↔ işlev işaretçisi olduğu için yalnız `-Wincompatible-pointer-types` uyarısıydı (hata sayılmıyordu): dosya derleniyordu ama yanlış tiple.
 - **T1:** çıplak `code` taşıyan dosya 1 (sort `FUN_00104020.c`); "önce"de geçmiyordu → düşen sayısına katkısı 0 (+1 hata). **Tuttu.**
 - **T2:** düşen 7 ≤ 20 ve 7'sinin de nedeni yeni tipten (b); başka nedenle düşen 0; yeni geçen 0 (TAHMİN 0–5 içinde); işlev işaretçisi tanısı önce 0 (TAHMİN 0–50 içinde), sonra 270 (TAHMİN 20–400 içinde). **Tuttu.**
+
+### Sıra 6 — K2 (davranış; T3, T4) ve K1 kaydı (08:29–08:33)
+
+- **Örneklem:** GK-E2'nin Ölçüm 2'si (`k2_aday_olc.orneklem`, tohum 20261130, `gecmedi`, `--n 100`; 200 çift). `code` belirteci (yorum / dizgi dışı) `.c` dosyasında ya da GKD birim önsözünde: **7 çift / 7 birim** (hepsinde `.c`'de; birim önsözlerinde 0). Ön kayıttaki TAHMİN 10–40 **tutmadı** (7).
+- **Derleme** (`code_tipi_olc.py k2_derle`; `cift_kumesi.derle`, korumalı düzen, yazma yalnız `GKTK/k2/`; `ozet/k2_derle.json`): "önce" = GKD'nin `gk0_onsoz.h`'si (4 / 4 çıktıda eski metinle bayt eşit) → 7 / 7 derlendi ve **7 / 7 GK-E2'nin `GKD/gke2_aday/` nesnesiyle bayt eşit** (yöntemin sağlaması). "Sonra" = yeni önsöz → **5 / 7 derlendi**; derlenmeyen 2: mac/tmux `FUN_1000582e4`, htop `Action_setBindings` (S8'de düşen dosyalar; `-Wincompatible-function-pointer-types`: `code *` ↔ `void (long)` / `uint64_t (void)` ataması).
+- **Öykünme** (`k2_olc`; Ghidra kuyruğundan `GKTK k2:code_ciftleri`, 08:29:26–08:31:17, yük altında 8,1 → 10,9; `ozet/k2_olc.json`; yalnız P-code yorumlama, hiçbir ikili ya da nesne işlemcide çalıştırılmadı; K2 damga yazmadı):
+
+| Çift | önce | sonra | ayrıntı (sonra) |
+|---|---|---|---|
+| sqlite3 `FUN_0010c720` | `fark_var` (a) | **`fark_var_arayuz` (b)** | kuyruk hedefi artık özgünle aynı (`0x301800b8`); fark argüman yazmaçlarında: `x0`, `x2` |
+| sqlite3 `FUN_0010c6a0` | `fark_var` (a; aday boş sayfa tuzağı) | **`fark_var_arayuz` (b)** | `x0`, `x2` |
+| sqlite3 `FUN_0010c5a0` | `fark_var` (a) | **`fark_var_arayuz` (b)** | `x0`, `x4` |
+| debian/tmux `FUN_0016fdc0` | `fark_var` (a) | **`fark_var_arayuz` (b)** | `x1` |
+| htop `FUN_00120060` | `fark_yok` | `fark_yok` | değişmedi |
+| mac/tmux `FUN_1000582e4` | `fark_var_arayuz` | `hükümsüz` | aday nesnesi yok (yeni derleme hatası) |
+| htop `Action_setBindings` | `fark_var_arayuz` | `hükümsüz` | aday nesnesi yok (yeni derleme hatası) |
+
+- **İnceleme (sqlite3 `FUN_0010c720`, nesne dökümü):** özgün `ldr x0,[x0,#0x20]; ldr x2,[x0,#0x98]; mov x16,x2; br x16`; aday önce `ldr x8,[x0,#0x20]; ldr x8,[x8,#0x98]; ldr x16,[x8]; br x16` (bir kat fazla okuma), sonra `ldr x8,[x0,#0x20]; ldr x16,[x8,#0x98]; br x16` (okuma zinciri özgünle aynı). Kalan fark: özgün yöntem tablosundaki işleve `x0 = *(buf+0x20)` (nesne) geçiriyor; Ghidra çıktısı `(**(code **)(*(long *)(buf + 0x20) + 0x98))();` argümansız ("Treating indirect jump as call"), aday `x0`'ı değiştirmiyor. Bu, decompile çıktısının argüman kaybıdır (GK-E2'nin "ilk argüman da aktarılmıyor" notu): `code` tipinin onarımı kapsamaz; K2 bunu arayüz farkı olarak ayırıyor (çağrılanın argümanı kullanıp kullanmadığını bilmiyor). G-3'ün (arayüzün özgün ikiliden çıkarılması) alanı.
+- **T3:** dört çiftte kesin `fark_var` **4 → 0** (gönderimin beklentisi "fark_var kalkar": kalktı); ön kayıttaki eşik "`fark_yok` ya da K1 `geçti`, 4 / 4" **TUTMADI: 0 / 4** — dördü de `fark_var_arayuz` (kanal b, argüman yazmacı). Eşik değiştirilmedi.
+- **T4:** `code` taşıyan öbür 3 çiftte yeni `fark_var` **0** (DUR koşulu oluşmadı); hüküm değişimi 2 çiftte `fark_var_arayuz` → `hükümsüz` (yeni derleme hatası; ön kayıtta öngörülen yol). **Tuttu.**
+- **K1 (hüküm 6, yalnız kayıt; `code_tipi_olc.py k1_dort`, `ozet/k1_dort.json`):** dört işlev yeni önsöz + GKD birim önsözüyle beş profilde derlendi, `bayt_es_bagli`: **0 / 4 `geçti`** (beş profilin hepsinde "boyut farklı"; örnek `FUN_0010c720`: özgün 5 komut, K2 profilindeki aday 4 — özgünün `mov x16,x2`'si yok, nesne yazmacı farklı).
