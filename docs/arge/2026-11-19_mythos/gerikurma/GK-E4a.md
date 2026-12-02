@@ -68,19 +68,22 @@ Aynı kod, anahtarlar adım adım açılarak (`zemin_olc.py k2 --adim`; adımlar
 | | zstd + sqlite3 | 124 | 41 | 25 | 5 | 53 | 5 / 71 = %7,0 (%14,2) | %4,0 (%8,3) |
 | + işaretçi onarımı | zstd + sqlite3 | 124 | 41 | 25 | 5 | 53 | 5 / 71 = %7,0 (%14,2) (değişmedi) | %4,0 (%8,3) |
 | + kapı (yer tutucu eşik 0,5 / 0,25) | zstd + sqlite3 | 124 | 41 | 25 | 1 | 57 | 1 / 67 = %1,5 (%6,9) | %0,8 (%3,8) |
+| **+ kapı (dondurulan eşik 0,3 / 0,75; dondurulmuş motor)** | yalnız zstd | 80 | 14 | 17 | **0** | 49 | **0 / 31 = %0 (%9,2)** | 0 / 80 (%3,7) |
+| | sqlite3 | 44 | 27 | 8 | **0** | 9 | **0 / 35 = %0 (%8,2)** | 0 / 44 (%6,6) |
+| | **zstd + sqlite3** | 124 | 41 | 25 | **0** | 58 | **0 / 66 = %0 (%4,4)** | 0 / 124 (%2,4) |
 
 - **"Önce" sağlaması:** birleşik `fark_yok` 14, `hükümsüz` 53, hükümlülerde 14 / 71 = %19,7 — GK-Z1'in sayılarıyla aynı. zstd'nin hüküm imzası `140515db9e5b889b…` GK-Z1'inkiyle birebir. sqlite3'te tek fark GK-E3'ün bellek tuzağı kuralından: `sqlite3_stricmp` tanığı `fark_var` → arayüz (GK-Z1: 23 / 7; bugün 22 / 8). Aynı 14 `fark_yok` tanığı.
-- **Katkılar:** yapılı bellek +1 tanık (zstd `ZSTD_CCtx_setParametersUsingCCtxParams`: sıfır bellekli ilk yapılı girdi); yönlendirilmiş sabit **+8** (zstd `getcBlockSize`, `ldm_skipRawSeqStoreBytes`, `DCtx_setParameter`; sqlite3 `PagerSharedLock`, `Utf8Read`, `FixInit`, `accessPayload` → `fark_var`; `ColumnIndex` → arayüz); işaretçi onarımı tek başına **+0** (64 bitlik `cbz` hedefinin "sıfır dışı = geçerli işaretçi" önerisi aynı işi zaten görüyor; onarım yalnız karşılaştırmasız doğrudan yüklemelerde gerekir, bu kümede o sınıf yok); kapı kalan 5'in 4'ünü (yer tutucu eşikle) / 5'ini (dondurulan eşikle) `hükümsüz`e çevirir.
+- **Katkılar:** yapılı bellek +1 tanık (zstd `ZSTD_CCtx_setParametersUsingCCtxParams`: sıfır bellekli ilk yapılı girdi); yönlendirilmiş sabit **+8** (zstd `getcBlockSize`, `ldm_skipRawSeqStoreBytes`, `DCtx_setParameter`; sqlite3 `PagerSharedLock`, `Utf8Read`, `FixInit`, `accessPayload` → `fark_var`; `ColumnIndex` → arayüz); işaretçi onarımı tek başına **+0** (onarım girdileri koşuyor — tanık başına 3–27 — ama mutant düzeyinde hüküm değiştirmedi; olası neden: 64 bitlik `cbz` hedefinin "sıfır dışı = geçerli işaretçi" önerisi aynı işi görüyor. Ölçülmedi: onarımın tek başına, yönlendirilmiş sabit olmadan katkısı); kapı kalan 5'in 4'ünü (yer tutucu eşikle) / 5'ini (dondurulan eşikle) `hükümsüz`e çevirir.
 - **GK-Z1'in 14 `fark_yok` tanığı tek tek** (kapı kapalı, adım `tuzak`; kapsam = komut / koşullu, iki tarafın küçüğü, −O1 hücresi):
 
 | # | İşlev | GK-Z1'in sınıfı | Sonuç | Karşı örnek girdi | Kapsam |
 |---|---|---|---|---|---|
 | 1 | zstd `ZSTD_getcBlockSize` | eşitlik sınırı `srcSize == 3` | **`fark_var`** (kanal a) | 82 (kıyas) | 0,79 / 0,67 |
 | 2 | zstd `ZSTD_CCtx_setParametersUsingCCtxParams` | iki alan birden sıfır | **`fark_var`** (kanal c) | 64 (yapılı: sıfır bellek) | 0,80 / 0,67 |
-| 3 | zstd `ZSTD_isRLE` | tek tip bayt dizisi + açılmış döngü sınırı | **`fark_yok` kaldı** | — (202 girdi) | 0,94 / 0,71 |
+| 3 | zstd `ZSTD_isRLE` | tek tip bayt dizisi + açılmış döngü sınırı | `fark_yok` kaldı → dondurulan kapıda `hükümsüz` (koşullu 0,71 < 0,75) | — (202 girdi; bütçe doldu) | 0,94 / 0,71 |
 | 4 | zstd `ZSTD_ldm_skipRawSeqStoreBytes` | bellekteki işaretçi geçersiz | **`fark_var`** (kanal c; −O2 hücresi hükümsüz) | 98 (kıyas) | 0,94 / 0,57 |
 | 5 | zstd `ZSTD_CCtxParams_setParameter` | `switch` kolu 1010 | `fark_yok` kaldı → kapıda `hükümsüz` | — (208 girdi; bütçe doldu) | 0,25 / 0,17 |
-| 6 | zstd `ZSTD_DCtx_setParameter` | `switch` kolu 100 | **`fark_var`** (kanal c) | 141 (kıyas / aralık) | 0,80 / 0,49 |
+| 6 | zstd `ZSTD_DCtx_setParameter` | `switch` kolu 100 | **`fark_var`** (kanal c) | 141 (kıyas) | 0,80 / 0,49 |
 | 7 | sqlite3 `sqlite3PagerSharedLock` | yol koşulmadı (`rc != SQLITE_OK`) | **`fark_var`** (kanal a) | 115 | 0,40 / 0,12 |
 | 8 | sqlite3 `sqlite3Utf8Read` | UTF-8 devam baytı | **`fark_var`** (kanal a) | 87 | 0,72 / 0,17 |
 | 9 | sqlite3 `sqlite3FixInit` | bellekteki işaretçi geçersiz | **`fark_var`** (kanal c) | 82 | 1,00 / 0,00 |
@@ -90,13 +93,13 @@ Aynı kod, anahtarlar adım adım açılarak (`zemin_olc.py k2 --adim`; adımlar
 | 13 | sqlite3 `sqlite3Insert` | yol koşulmadı | `fark_yok` kaldı → kapıda `hükümsüz` | — | 0,06 / 0,04 |
 | 14 | sqlite3 `whereLoopAddBtree` | yol koşulmadı | `fark_yok` kaldı → kapıda `hükümsüz` | — | 0,18 / 0,11 |
 
-- **Kalan 5'in sınıfı (elle inceleme): 5 / 5 üreteç.** (5), (12), (13), (14): büyük işlev (768 komut / 101 koşullu ve üstü); 128 girdilik bütçe ilk düzeylerde bitiyor (5'te 28 karşılaştırma noktasının 9'u tam), mutasyonun yolu hiç koşulmuyor. (3) `ZSTD_isRLE`: yol koşuyor (komut %94), ayıran durum üretilmiyor: mutant açılmış döngünün her turunda bir sözcük fazla okur; fark ancak "ilk 32 bayt tek tip, 33.–40. bayt başka" içeriğinde görünür. Üreteç bir karşılaştırma noktasının yalnız İLK yürütülüşündeki işleneni hedefliyor; döngünün sonraki turundaki sözcüğü ayrı hedeflemiyor (tek tip bellek kipinde her tur eşit; yönlendirme ilk sözcüğü bozuyor). Gözlem modeli (b), çağrılanın içi (c), başka (d): **0**.
+- **Kalan 5'in sınıfı (elle inceleme; `kalan.py` dökümü + `fark_komutu` kaydı): 5 / 5 üreteç.** (5), (12), (13), (14): büyük işlev (768 komut / 101 koşullu ve üstü); 128 girdilik bütçe ilk düzeylerde bitiyor (5'te 28 karşılaştırma noktasının 9'u tam), mutasyonun yolu hiç koşulmuyor. (3) `ZSTD_isRLE`: yol koşuyor (komut %94), ayıran durum üretilmiyor: mutant açılmış döngünün her turunda bir sözcük fazla okur; fark ancak "ilk 32 bayt tek tip, 33.–40. bayt başka" içeriğinde görünür. Üreteç bir karşılaştırma noktasının yalnız İLK yürütülüşündeki işleneni hedefliyor; döngünün sonraki turundaki sözcüğü ayrı hedeflemiyor (tek tip bellek kipinde her tur eşit; yönlendirme ilk sözcüğü bozuyor). `fark_komutu` kaydı: (3)'te −O1'de iki gövdenin tek farklı komutu iki tarafta da yürütüldü (yol koştu, ayıran içerik yok); (5)'te 155 farklı komutun 21'i yürütüldü (yerleşim kayması; mutasyonun kolu koşmadı). Gözlem modeli (b), çağrılanın içi (c), başka (d): **0**.
 - **Süre (hücre başına, yük 8–12):** önce ortanca 0,01 sn / %95 0,6 sn; üreteçle ortanca 0,01 sn / %95 4,1 sn (ortanca hükümsüz hücrelerden; hükümlü hücrede 0,2–2 sn; en uzun `ZSTD_isRLE` 10 sn). 124 tanık × 2 hücre: 67 sn → 140 sn.
 
 ## Sıra 7 — geriye gitme denetimleri, dondurmadan önce (10:37 – 10:50)
 
 - **Ölçüm 1 (K1'in bayt eşit dediği 200 işlev; `olc1_{once,tuzak}.json`):** önce `fark_yok` 192 / `hükümsüz` 8 (imza `dd8077ad7bf0225d…` = GK-E3'ün Ölçüm 1 imzası: adım `once` GK-E3 motorunu birebir veriyor). Üreteç açık, kapı kapalı: **`fark_var` 0 / 200**, `fark_yok` 192 → 192, `hükümsüz` 8 → 8 (aynı 8 çift: adım bütçesi 3, değişmez veri kopyası 3, SIMD 2); değişen çift 0. Süre çift başına ortanca 0,18 → 0,28 sn, %95 0,36 → 1,64 sn, en çok 7,3 sn (koşu 48 → 114 sn; yük 8–9).
-- **N1 (GK-E2'nin `n1` kolu: GK-D küçük tree kümesinin ilk 100 işlevinin 90 mutantı × −O1 / −O2 = 180 hücre; `n1_e4a.json`; `--kural e4a`: kapalı = GK-E3 motoru, açık = üreteç + kapı; 10:44 – 10:50, 344 sn; dondurmadan önceki motor `84a3eddf`, kapı yer tutucu eşikle 0,5 / 0,25):** kapalı kol GK-E3'ün sayısını verdi (`fark_var` 73 / arayüz 23 / `fark_yok` 51 / `hükümsüz` 33). **`fark_var → fark_yok` geçişi 0** (`fark_var` 73 → 73 aynen). `fark_yok` 51 hücrenin 18'i `fark_var`, 8'i arayüz, 6'sı `hükümsüz` (kapsam), 19'u `fark_yok` kaldı; arayüz → `fark_var` 1. Yakalama: `fark_var` **73 → 92** hücre, `fark_var` + arayüz 96 → 122 / 180. GK-E1 küçük sınamasının (10 işlev) N1 hücreleri bu 180'in alt kümesidir (aynı küme dosyası, ilk 10 işlev: 18 hücre); P(c) / P(a) / P(b) kolları dondurmadan sonra (Sıra 10). Süre hücre başına ortanca 0,14 → 0,15 sn, %95 1,1 → 6,7 sn, en çok 15,1 sn.
+- **N1 (GK-E2'nin `n1` kolu: GK-D küçük tree kümesinin ilk 100 işlevinin 90 mutantı × −O1 / −O2 = 180 hücre; `n1_e4a.json`; `--kural e4a`: kapalı = GK-E3 motoru, açık = üreteç + kapı; 10:44 – 10:50, 344 sn; dondurmadan önceki motor `84a3eddf`, kapı yer tutucu eşikle 0,5 / 0,25):** kapalı kol GK-E3'ün sayısını verdi (`fark_var` 73 / arayüz 23 / `fark_yok` 51 / `hükümsüz` 33). **`fark_var → fark_yok` geçişi 0** (`fark_var` 73 → 73 aynen). `fark_yok` 51 hücrenin 18'i `fark_var`, 8'i arayüz, 6'sı `hükümsüz` (kapsam), 19'u `fark_yok` kaldı; arayüz → `fark_var` 1. Yakalama: `fark_var` **73 → 92** hücre, `fark_var` + arayüz 96 → 122 / 180. GK-E1 küçük sınamasının (10 işlev) N1 hücreleri bu 180'in alt kümesidir (aynı küme dosyası, ilk 10 işlev: 18 hücre); P(c) / P(a) / P(b) kolları dondurmadan sonra (Sıra 10). **Dondurulan eşikle (0,3 / 0,75; aynı çıktının kapsam kaydından çevrimdışı):** `fark_yok` 51 hücre → `fark_var` 18, arayüz 8, `hükümsüz` (kapsam) 13, `fark_yok` 12; mutant düzeyinde (90 mutant) `fark_var` 37 → 47, arayüz 12 → 15, `fark_yok` 25 → 6, `hükümsüz` 16 → 22. Kalan 12 `fark_yok` hücresinin kapsamı yüksek (komut ≥ 0,99, koşullu ≥ 0,83): N1 mutantları testle öldürülmüş değil, aralarında gerçekten eşdeğer olan var (Ç-3); tek tek incelenmedi. Süre hücre başına ortanca 0,14 → 0,15 sn, %95 1,1 → 6,7 sn, en çok 15,1 sn.
 - **Öykünücülü testler (dondurulan motorla, `oykun.py` sha256 `a3282ff7ac5577e8…`; 10:49 – 10:50, Ghidra kuyruğu):** GK-E1 44 + 12, GK-E2 24, GK-E3 25, GK-E4a 39 = **144 / 144 geçti** (S1–S6 beklentileri aynen; aynı kodun iki derlemesi dondurulan eşikle kapıdan geçiyor).
 
 ## Sıra 8 — eşik seçimi ve DONDURMA (10:43 – 10:51)
@@ -117,6 +120,15 @@ Aynı kod, anahtarlar adım adım açılarak (`zemin_olc.py k2 --adim`; adımlar
 - Dondurulan sabitler (test `test_dondurulmus_esikler`): `N_GIRDI` 64, `N_YAPILI` 16, `N_YONLU` 128, `HEDEF_DENEME` 2, `TUZAK_DENEME` 2, `ARALIK_SINIRI` 16, `ARALIK_UST` 64, `KAYNAK_ARAMA` 96, `IZ_NOKTA_SINIRI` 3, `YONLU_SURE_PAYI` 0,5, eşikler 0,3 / 0,75. Bütçe küçültülmedi (çift başına %95 < 10 sn).
 
 (ölçümler aşağıya eklenecek)
+
+## Üretecin bilinen sınırları (ölçülmüş ya da yapım gereği; sonraki pakete)
+
+1. **Döngünün sonraki turları hedeflenmiyor:** hedef anahtarı (taraf, karşılaştırma noktası); nokta her çalıştırmada ilk yürütülüşündeki işlenenle hedeflenir. `ZSTD_isRLE` bu yüzden kaldı. Onarım: anahtara yürütülüş sırasını eklemek (bütçeyi büyütür; ayrı ön kayıt).
+2. **Bütçe büyük işlevde ilk düzeylerde bitiyor** (`N_YONLU` 128; genişlik öncelikli kuyruk): 700+ komutluk `switch` gövdelerinde (zstd `CCtxParams_setParameter`, sqlite3 `ExprCodeTarget`, `Insert`, `whereLoopAddBtree`) kapsam %3–%26'da kalıyor; bunları kapı `hükümsüz` yapıyor (doğru davranış, ama hüküm yok).
+3. **Çözülmeyen karşılaştırma biçimleri:** maskeden sonra karşılaştırma (`and` + `cmp`: işlenen = kaynak & maske; kaynak eşleşmez), kaydırmalı yazmaç işleneni, `tst` yazmaç, kayan nokta karşılaştırması (`fcmp`), koşullu seçimin koşulu bayraktan başka yerden geliyorsa. Yığından gelen argümanlar (9. argüman ve sonrası) yalnız tembel bellek üstünden yönlendirilir.
+4. **Kaynak eşleşmesi değerle yapılır:** aynı değeri taşıyan iki kaynaktan yanlışı seçilebilir (yalnız bütçe kaybı). Hesaplanmış işlenenin (toplam, çarpım, karma) kaynağı bulunmaz.
+5. **G-8'in "döngüde 0 / 1 / çok yineleme" raporu yazılmadı.** Değer düzeyi kapsam (`kapsam.uretec.kiyas_noktasi` / `kiyas_tam`) kayıtta; kapıya alınmadı.
+6. **Gözlem modelinin bilinen açıkları üreteçle kapanmaz** (S1: çağrılanın okuduğu çerçeve içeriği, S3y: yığın argümanı; `tests/test_gk_e1_oykun.py` beklentileri aynen `fark_yok`): bu iki zeminde (GK-Z1 ve bu paket) öyle bir tanık çıkmadı, ama yapay çiftleri duruyor.
 
 ## A-49'un altı koşulu ve A-46 — nasıl sağlandı
 
