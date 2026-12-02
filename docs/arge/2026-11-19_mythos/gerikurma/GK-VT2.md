@@ -13,13 +13,13 @@
 |---|---|---|
 | 1 | Dökümün alanları, önsözün veri yolu; değer kullanımı sayımı | bitti (envanter; ön kayıt §0) |
 | 2 | Ön kayıt | bitti, `24cb0bae` |
-| 3 | Karar + testler | bitti, `9c948df5` (34 test) |
-| 4 | K4 kolu | bitti, `7b44c7aa` |
+| 3 | Karar + testler | bitti, `9c948df5` (34 test; +1 `fd74a1de`) |
+| 4 | K4 kolu | bitti, `7b44c7aa`; ölçüm betiği `31a2cc04` |
 | 5 | cat, S8 (V1–V3, V6, V7) | bitti (aşağıda) |
 | 6 | Doğruluk (V4) | bitti (aşağıda) |
 | 7 | K2 denetimi (V5) | bitti (aşağıda) |
-| 8 | Mutasyon | sürüyor |
-| 9 | Tam takım | — |
+| 8 | Mutasyon | bitti, `fd74a1de` (19 / 19; eski tanımlar 18 / 18, 17 / 17, 16 / 16) |
+| 9 | Tam takım | sürüyor (08:36'da başladı; TAHMİN 15–20 dk) |
 
 ## Kalem 1 — envanter (08:15; ön kayıttan önce, clang yok)
 
@@ -90,3 +90,39 @@ Birim × ad düzeyinde: biçim doğru 313 / 321, `undefinedN` 271 doğru / 279 (
 - **debian/tmux `FUN_0018d270`: `fark_var` (kanal a: özgün `getenv`'e ulaşan kuyruk dalı ↔ aday dönüş) → `fark_var_arayuz` (kanal b, `değer:0x18cb40:x0`).** Aday artık `DAT_00222a00`'ı (kural 3, `extern undefined8 DAT_00222a00;`) okuyup dallanıyor; kalan fark, `void FUN_0018cb40(void)` çağrısına x0'ın aktarılmaması (çağrılanın kullanmadığı argüman yazmacı; GK-E2'nin kanal b sınıfı). Davranış farkı kalktı; arayüz farkı (G-3'ün hedefi) kaldı.
 - Hükmü değişen 8 çift: 5 → `hükümsüz` (derlenmedi), 2 `fark_var_arayuz` (kanal d, x0) → `fark_yok` (dönüş değeri artık okunan veriden), `FUN_0018d270` yukarıda. **Yeni `fark_var` 0.** Değişmeyen `fark_var`: sort `FUN_00110fac` (kanal a, `abort` dönmez çağrı: GK-E2'nin "dönmez çağrı" sınıfı; veri bildirimiyle ilgisiz).
 - A-46: yalnız P-code yorumlama; hiçbir ikili ya da nesne çalıştırılmadı. K2 damga yazmadı (A-47).
+
+## Kalem 8 — mutasyon (08:34–08:36)
+
+- `scripts/measurement/mutation_specs_gk_vt2.json`: **19 / 19 öldü** (`bildirim.py` 16: dökümsüz yol, önek eşlemesi, çok kayıt, önek + tanımlı kayıt, `undefinedN` boy sınırı, çok genişlik, kural 7 (V1 kilidi), kural 5, kural 1, dizgi öğesi, genel işaretçi, kipte olmayan tip, dizinleme, proje düzeyi karar, birimde kararın uygulanması, kesilen döküm; `urun_onsoz_olc.py` 3: K4'ün dökümü evrene vermesi, V1 sayımında dizi tipli kayıt, döküm yoksa DUR). İlk sürümde `gkvt2_betik_v1_dizi_tipli_sayar`'ı öldürecek sınama yoktu; yazılmadan önce eklendi (`test_betik_v1_dizi_tipli_kaydi_saymaz`).
+- Dokunulan dosyalara bakan eski tanımlar yeniden: `mutation_specs_gk_c.json` **18 / 18**, `mutation_specs_gk_kt.json` **17 / 17**, `mutation_specs_gk_c2.json` (`urun_onsoz_olc.py`'ye bakan) **16 / 16**; bayatlayan `find` 0. Her koşudan sonra `git status` yalnız bu paketin dosyalarını gösterdi. Günlükler `GKVT2/ozet/mutasyon/`.
+
+## Ön kaydın hükmü (`24cb0bae`; eşikler değişmedi)
+
+| | Beklenti | Sonuç | Hüküm |
+|---|---|---|---|
+| S0 (cat) | K4'te V1 0, üretim hatasız, K4 ≤ K3 + 5 | 0; 41 → 46 | tuttu (sınırda) |
+| V1 | K4'te dizi + değer geçişi 0, her çıktıda | **5 302 → 0** (8 / 8) | **tuttu** |
+| V1 (GK-KT sınıfı) | V1'li geçen dosya K4'te 0 | **142 → 0** | **tuttu** |
+| V1 TAHMİN | K3 3 500–5 000 geçiş; geçen dosyada 80–250 | 5 302; 142 | ilki **tutmadı** (üstünde), ikincisi tuttu |
+| V2 | düşenlerin ≥ %70'i K3'te V1 taşıyan | **110 / 110 (%100)** | **tuttu** |
+| V2 TAHMİN | K4 = K3 − 40 … − 250; yeni geçen 0–60 | **1 785 → 1 807 (+22)**; yeni geçen 132 | **tutmadı** (düşüş değil artış: K3'te dizi değer gibi tamsayıya atandığı için derlenmeyen 132 dosya tekil bildirimle geçti) |
+| V3 TAHMİN | tipli %8–%25; boylu + erişim %40–%65; eski %20–%45; yazılmayan %2–%10 | 1 111 / 7 966 = %13,9; 5 304 / 7 966 = %66,6; 1 551 / 7 966 = %19,5; 373 / 8 339 = %4,5 | tipli tuttu; boylu + erişim **tutmadı** (1,6 puan üstünde); eski **tutmadı** (0,5 puan altında); yazılmayan tuttu |
+| V4 | biçim doğru ≥ %70 | **99 / 103 (%96,1)** | **tuttu** |
+| V4 | işaretçi tipi ≥ %80 | 10 / 11 (%90,9; 11. başındaki öğe işaretçi) | tuttu |
+| V4 TAHMİN | `undefinedN` ≥ %70 | 75 / 79 (%94,9; 4 başındaki öğenin boyu) | tuttu |
+| V5 | `FUN_0018d270`'te `fark_var` kalkar | `fark_var` → `fark_var_arayuz` (kanal b) | **tuttu**; TAHMİN `fark_yok` **tutmadı** |
+| V5 | önsözü değişen 15 çiftte yeni `fark_var` 0 | 0 | **tuttu** |
+| V6 | döküm yokken bayt eşit 8 / 8 | 8 / 8 | **tuttu** |
+| V7 | belirlenimcilik 8 / 8 | 8 / 8 | **tuttu** |
+| V8 | yeni mutant ≥ 10 hepsi ölür; GK-C / GK-KT yine ölür | 19 / 19; 18 / 18, 17 / 17 (+ GK-C2 16 / 16) | **tuttu** |
+| Ana oturumun TAHMİNİ | 1 785 → 1 700–1 780; düşenlerin çoğu yanlış davranan aday | 1 807; düşenlerin 110 / 110'u V1 taşıyordu | sayıda **tutmadı** (üstünde), nedende tuttu |
+
+## Notlar (GK-M, GK-H, sonraki dilimler için; öneri, karar değil)
+
+1. **Veri imza tablosu** (hüküm 8; bu pakette yok): S8'de 48 ad (`stderr`, `stdout`, `optind`, `optarg`, `program_invocation_name` … `_` önekleriyle); 41'i kural 4 ile `undefinedN`, 5'i eski biçim, 2'si yazılmadı. `FILE *` parametresine giden `_stderr` K4'te `-Wint-conversion` ile derlenmiyor (düşen 110 dosyanın 60'ının metninde `_stderr` geçiyor: zstd 53 / 53, tree 5 / 23, htop 1 / 2, sqlite3 1 / 3; tree'nin öbür 18'inde `_stderr` yok; GK-KT'ye göre tree'de programın `FILE *` tutan bir `DAT_…` değişkeni `__fprintf_chk`'ya geçiyor, dosya dosya denetlenmedi): tablo bu adları tipli yapar, dosyaların bir kısmı anlamı doğru olarak geri gelir. Mach-O'da bu adlar GOT yuvası (`PTR____stderrp_…`) olarak geçiyor; tablo ayrıca o biçimi tanımalı.
+2. **Önekli ad ayrı simge:** önsöz `_DAT_x` ve `DAT_x`'i iki ayrı ad olarak bildiriyor (S8'de önek eşleşmeli 1 889 birim × ad). Bağlamada (B2) ikisi aynı nesne olmalı: `_DAT_x`, `DAT_x`'in farklı genişlikte erişimi. Bildirim düzeyinde çözümü bu pakette yok (önsöz adı decompile çıktısındaki addır).
+3. **Kalan derleme engelleri (K4):** `cagri_tip` +5 260 (çoğu `undefined8` değerin işaretçi parametresine geçişi: değer doğru okunuyor ama tip bilgisi yok), `uye_erisimi_tip` +432 (`_stderr->_IO_write_ptr` gibi), yazılmayan bildirim (`eksik_bildirim_tanimlayici[ghidra_DAT_PTR]`) +292. Bunların kaynağı tipin dökümde olmaması; uydurulmadı.
+4. **16 bayt erişim** (SIMD; `erisim_kapsam_disi`) ve **çok genişlikli erişim** (`erisim_cok`): değer kullanımında yazılmıyor. `types.h`'ye 16 baytlık bir Ghidra tipi eklenip eklenmeyeceği GK-B / GK-TK zincirinin kararı.
+5. **`_veri_kullanimi`'nın bilinen sınırı:** `(T *)&AD` değer sayılıyor (S8'de birkaç düzine; ön kayıt §2). Etkisi: ad ya tekil yazılıyor (anlam doğru) ya yazılmıyor (kayıp); yanlış davranış doğurmuyor. Düzeltme ayrı küçük paket.
+6. **`FUN_0018d270`'in kalan farkı** kanal b: `void FUN_0018cb40(void)` çağrısına x0'ın aktarılmaması (çağrılanın imzası `void`); G-3 (arayüz) ya da imza kurtarma. Çıktıdaki "OPAQUE_PRED: always-false — DEAD CODE" yorumu bu birimde yanlış (GK-E2'nin notu; düzeltilmedi).
+7. **Doğruluk zemini dar:** V4 yalnız tree'de (Mach-O, kendi derlememiz; 103 yargılanan ad; erişim kuralı 4 burada hiç çıkmadı). Debian ELF'te DWARF karşılaştırması yapılmadı; kural 4'ün (`_stderr` ve `_DAT_…`) doğruluğu ayrıca ölçülmedi.
