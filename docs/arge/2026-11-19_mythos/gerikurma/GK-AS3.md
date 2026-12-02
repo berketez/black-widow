@@ -15,9 +15,9 @@ Bu paket ölçümdür: ürün koduna dokunmaz, ürün koşusu yapmaz, Ghidra kuy
 | 5 | S8 yapısal sayım | bitti 10:48–10:49 (aşağıda): K ↔ EV2 kaydı **58** / 14 208; K ↔ E 61 |
 | 6 | Debian 7 ikilide doğruluk | bitti 10:51–10:52 (aşağıda): DIE başına doğru → yanlış 96, yanlış → doğru 24 (gevşek) |
 | 7 | "Kaydı" örneklerinin elle incelemesi | bitti (aşağıda): 58 / 58 incelendi; gerçekten başka değişken 49 |
-| 8 | Karar tablosu | — |
-| 9 | İkinci koşu, mutasyon | — |
-| 10 | Tam takım | — |
+| 8 | Karar tablosu | bitti (aşağıda): kabul ölçütü (0 kayan bağ) tutmuyor; asıl ad maliyeti kanal değişimi |
+| 9 | İkinci koşu, mutasyon | ikinci koşu bitti (10 / 10 bayt eşit); son kodda mutasyon tam takımdan sonra |
+| 10 | Tam takım | sürüyor (10:55'te başladı; TAHMİN bitiş 11:10–11:15) |
 | 11 | Koşu kökü temizliği | — |
 
 ## Kalem 1 — girdiler, kayıtlar, döküm alanları
@@ -148,3 +148,41 @@ K → E aynı tablo: gevşek doğru → yanlış 96, yanlış → doğru 24, yok
 
 - **Doğru → yanlış 96'nın nedeni (K'daki doğru bağın yapısal sınıfı; `tmp/dy_bak.py`):** K'daki doğru bağ **düştü** 53 (yerine EV2'de `type_based` 32, `body_param` 9, `dataflow` 8 + 3, `local_var` 1), **adı değişti** 43 (EV2'de `dataflow` 29 + 3, `type_based` 4 + 2, `body_param` 2 + 1, `local_var` 2). **Kayan bağdan gelen 0.** Örnek biçim (Ghidra adlarıyla): cat `FUN_00103e20` `param_1`: K'da `passthrough` kanalının adı kaynaktakiyle aynı; EV2'de parametre tipi işlenince `type_based` kanalı aynı parametreye tipinden türeyen genel bir ad veriyor ve öbürünü eziyor.
 - **Yanlış adın asıl artışı kaymadan değil, yeni bağlardan:** yok → yanlış 2 490 DIE, 1 560'ı `type_based` (K'da bu kanal 0 parametreye ad veriyordu: parametre tipleri `undefined8` iken tip deseni yok; imza işlenince 2 023 bağ, gevşek doğru 30).
+
+## Kalem 9a — ikinci koşu (B5; 10:54, yük altında: `uptime` 10:54 14,67 / 11,29 / 10,00)
+
+Aynı üç komut ayrı süreçte, ayrı köke (`kosu2/`): **10 / 10 özet dosyası bayt eşit** (`yapisal_K_{E,EV2}`, `kayan_K_{E,EV2}`, `bag_K_{E,EV2}`, `islev_adi_K_{E,EV2}`, `dogruluk_KEEV2`, `dogruluk_KEEV2_bag`). Betik zaman alanı yazmıyor; JSON `sort_keys` ile.
+
+## Ek — belirsizin içinde görünmeyen kaymanın üst sınırı (zayıf; sınıf değil; `tmp/belirsiz_bak.py`)
+
+K ↔ EV2 belirsiz 13 995'in, kolda aynı anahtarlı eşi olan 10 665'inde: aynı ad + aynı temsilci 8 382; aynı ad + aynı yer, başka boy 7; **aynı ad + başka yer 290** (`local_var` 280, `dataflow` 9, `api_param` 1); ad ya da anahtar farklı 1 969; depolama yok 17. Kimlik kurulamadığı için bu 290 kayan sayılmadı; görünmeyen kaymanın kaba üst sınırıdır (TAHMİN: kayan + görünmeyen ≤ 58 + 290 = 348).
+
+## Kalem 8 — karar tablosu: imza işleme (`kanit_v1`, EV2) öntanımda açılırsa ad hattında ne olur
+
+| Soru | Ölçülen (K → EV2) | Hüküm |
+|---|---|---|
+| Kayan bağ (kabul ölçütü 0; GK-AS1 ön tasarımı §3 karar 4) | **58 / 14 208** (%0,41); görünmeyen pay için zayıf üst sınır +290 | **kabul ölçütü TUTMUYOR** |
+| Kayan bağın içeriği | 58'in 58'i R2 yereli (`local_var` 57, `dataflow` 1); parametre **0**; elle 49 gerçekten başka değişken; bayat ad 0 (gerekçe iki kolda aynı) | düzenek: her kolda yeniden türetilen genel desen adının çakışma eki Ghidra anahtarının sırasını izliyor; numaralandırma kayınca ek komşu değişkene geçiyor |
+| Kaymanın doğruluğa etkisi | Debian'daki 41 kayan bağda doğru ad K 0 / EV2 0; doğru → yanlış 96'nın **0**'ı kaymadan | ölçülebilen kısımda kayma doğru ad kaybettirmiyor |
+| Doğrulukta net değişim (DIE, gevşek; tam + biçim) | doğru 596 → **580 (−16)**; 230 → 214 (−16). Doğru → yanlış **96**, yanlış → doğru **24** (tam + biçim 26 / 4) | küçük net kayıp; B3 tutmadı |
+| Yanlış ad gürültüsü | yanlış DIE 7 415 → **9 860 (+2 445)**; yok → yanlış 2 490; bağ başına gevşek doğru %7,1 → %5,3 | analiste gösterilen yanlış ad belirgin artar |
+| Etkilenen kanallar | `type_based` (K'da 0 bağ → 2 023; doğru 30; yok → yanlış 1 560; doğru → yanlış 36), `dataflow` (eşlenen 281 → 2 153; doğru → yanlış 40), `body_param` (12), `local_var` (kaymanın 57'si; doğru → yanlış 8). R1 parametre kanalı: bağ 1 423 → 303. **Kaybedilen 99 doğru adın (doğru → yanlış 96 + doğru → yok 3) K'daki kanalı:** R1 `call_graph_propagation` 51, R2 `body_param` 28, `passthrough` 11, `api_param` 5, R1 `type_heuristic` 2, `dataflow` 1, `local_var` 1 | asıl ad maliyeti kayma değil kanal değişimi: K'nın doğru adlarını en çok R1'in çağrı grafı yayılımının düşmesi kaybettiriyor |
+| İşlev adları | 3 (2 kazanıldı, 1 kaybedildi; `string_context/oz_ad`) | değişmedi (GK-AS1 / GK-AS2 ile aynı) |
+| Derlenebilirlik (bilgi; bu paketin ölçümü değil) | S8 1 705 → 2 068 (GK-AS2), K4 zinciri 2 180 (ana oturum) | kazanç büyük |
+
+**Önerim (yalnız öneri; karar ana oturumun ve Berke'nin):**
+
+1. Bugünkü ölçütle ("0 kayan bağ") bayrak öntanımda **açılamaz**: 58 kayan bağ var.
+2. Kaymanın kendisi ucuz ve onarılabilir: hepsi R2'nin yerel kanallarında, parametrede yok, doğru adı yanlış değişkene taşıdığı ölçülmedi. **Kaymayı önlemenin yolu:** (a) R2'nin `local_var` / `dataflow` adlarında çakışma ekini (`_2`, `_3`) Ghidra anahtarının sırasıyla değil depolama kimliğinin (işlev adresi, alan, ofset; eşitlikte ilk tanım adresi) sırasıyla vermek; (b) ad kayıtlarını (R1, R2) Ghidra adı yerine depolama kimliğiyle anahtarlamak; bunun için yüksek değişken dökümüne temsilci varnode'un tanım adresi (`getPCAddress`) eklenmeli (`karadul/ghidra/headless.py`, döküm alanı; bugün yok; ayrıca bu paketin yerel kimlik kör noktasını da kapatır: yerelin %56,6'sı bugün belirsiz).
+3. Asıl ad maliyeti kanal değişiminde: (i) R1'in çağrı grafı yayılımı (`call_graph_propagation`) 1 301 → 236 bağa düşüyor ve K'nın 51 doğru adını götürüyor (neden ölçülmedi; TAHMİN: çağrı yerlerindeki argüman ifadeleri işlenen tiplerle değişince yayılımın aradığı adlı argüman kalmıyor); (ii) parametre tipi bilgilendiği için `type_based` kanalı 2 023 parametreye tipten türeyen genel ad veriyor (gevşek doğru 30) ve `dataflow` daha önce doğru olan adları eziyor. "Ad kanalı susturulmaz, düzeltilir" gereği: yayılımın düşüşünün nedeni ölçülmeli; `type_based` ve `dataflow`'un kanıt eşiği, imza kaynağı `ANALYSIS` olan (imza işlemesinden gelen) tiplerde yeniden ölçülmeli.
+4. Ölçütün kendisi için öneri: kabul ölçütü "kayan bağ 0" yerine "kayan bağdan doğru ad kaybı 0 **ve** doğru → yanlış ≤ yanlış → doğru (DIE, gevşek)" olabilir. Bugünkü veride ilki tutuyor (0), ikincisi tutmuyor (96 > 24). Yani (a) + (3) yapılmadan bayrağın ad hattına net etkisi olumsuz (derlenebilirliğe etkisi olumlu). Betik hazır: onarımdan sonra ölçüm yeniden koşulabilir (ikili başına saniyeler; ürün koşusu gerekir).
+
+## Ön kaydın hükmü
+
+- **B1: beklenti TUTTU; kabul ölçütü TUTMADI.** K ↔ EV2 kaydı 58 (TAHMİN 5 – 150 içinde; R1 parametre 0, TAHMİN 0 – 5 içinde). Kabul ölçütü 0 → tutmuyor (beklentim "tutmaz" idi).
+- **B2: TUTMADI.** Elle incelenen 58'in 49'u (%84,5) gerçekten başka değişken (beklenti %30 – %70; üstünde). Ama 58'in 58'inde ad, gittiği değişken için de aynı gerekçeyle türetilmiş; kayan bağların hiçbiri kaynakta doğru değildi.
+- **B3: TUTMADI.** Doğru → yanlış 96 > yanlış → doğru 24 (gevşek; tam + biçim 26 > 4). TAHMİN doğru → yanlış 0 – 40 tutmadı, yanlış → doğru 0 – 60 tuttu. Doğru → yok 3 (TAHMİN 100 – 600 tutmadı: R1'in düşen bağlarının DIE'lerine R2 de ad veriyor).
+- **B4: kısmen.** Parametre %99,4 (≥ %90 tuttu), yerel %43,4 (%40 – %80 tuttu, alt sınırda), toplam %59,9 (%60 – %90 tutmadı, sınırda). %50'nin üstünde: ölçüm "zayıf" eşiğinin altında değil; ama yerellerin yarısından çoğunda kayma görünmüyor (üst sınır yukarıda).
+- **B5: TUTTU.** İkinci koşu 10 / 10 özet bayt eşit.
+- **B6: TUTTU.** Test 21 (≥ 12), mutant 17 / 17 öldü (≥ 8).
+- **A-42 küçük sınaması: TUTTU** (kalem 4).
