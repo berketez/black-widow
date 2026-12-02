@@ -534,6 +534,10 @@ def _statik(ws_kok: Path, an: str) -> Path:
 def komut_derlen(a: argparse.Namespace) -> int:
     """``urun_onsoz_olc.koku_olc`` (değiştirilmeden) verilen proje köklerinde, kol K2."""
     U = _betik("urun_onsoz_olc", "gktk_urun_onsoz_olc")
+    if a.ek_bayrak:
+        # GK-TK2 (a) seçeneği yalnız ölçülür: bayrak bu süreçte derlenebilirlik'in temel bayraklarına
+        # eklenir (dosya değişmez); künyede yazılı.
+        U.D.TEMEL_BAYRAKLAR = [*U.D.TEMEL_BAYRAKLAR, *a.ek_bayrak]
     kok = Path(a.kok).expanduser().resolve()
     ws_kok = Path(a.ws_kok).expanduser().resolve()
     cikti = Path(a.cikti).expanduser().resolve()
@@ -555,6 +559,7 @@ def komut_derlen(a: argparse.Namespace) -> int:
         ozetler.append(o)
     kunye = {"zaman": datetime.datetime.now().isoformat(timespec="seconds"), "kok": str(kok),
              "ws_kok": str(ws_kok), "kol": a.kol, "is": a.is_sayisi, "yuk_bas": yuk0, "yuk_son": os.getloadavg(),
+             "temel_bayraklar": list(U.D.TEMEL_BAYRAKLAR), "ek_bayrak": a.ek_bayrak or [],
              "araclar_sha256": {p: _sha((DEPO / p).read_bytes())[:16] for p in (
                  "scripts/arge/gerikurma/urun_onsoz_olc.py", "scripts/arge/gerikurma/derlenebilirlik.py",
                  "scripts/arge/gerikurma/onsoz_olc.py", "karadul/reconstruction/gerikurma/bildirim.py",
@@ -1036,10 +1041,11 @@ def komut_dav_olc(a: argparse.Namespace) -> int:
             yol = b[kol]["nesne"]
             if yol not in nesneler:
                 nesneler[yol] = kk.Nesne.oku(Path(yol))
-            if kol == "T0" and b["T0_T2_bayt_esit"] and "T2" in kayit:
-                pass
-            h, _ = O.urun_cifti(oyk, nesneler[yol], c.onek + x["islev"], c.goruntu, c.ad_adresi, c.onek,
-                                int(x["adres"], 16), x["boyut"])
+            try:
+                h, _ = O.urun_cifti(oyk, nesneler[yol], c.onek + x["islev"], c.goruntu, c.ad_adresi, c.onek,
+                                    int(x["adres"], 16), x["boyut"])
+            except Exception as exc:  # noqa: BLE001 — kayda geçer, sayımda "istisna" olarak ayrı
+                h = O.CiftHukmu(O.HUKUMSUZ, f"istisna: {type(exc).__name__}: {exc}"[:200])
             s = h.sozluk()
             kayit[kol] = {k: s.get(k) for k in ("hukum", "neden", "kanal", "girdi", "ayrinti")}
         kayit["degisti"] = (kayit["T0"]["hukum"] is not None and kayit["T0"]["hukum"] != kayit["T2"]["hukum"])
@@ -1070,12 +1076,16 @@ def komut_dav_olc(a: argparse.Namespace) -> int:
 _DAR = re.compile(r"^(?:unsigned |signed )?(?:char|short|_Bool|bool)$|^(?:u?int(?:8|16)_t)$")
 
 
-def _ast_yurut(dugum, ust_code: list, sonuc: collections.Counter, ornek: list, dosya: str) -> None:
+def _ast_yurut(dugum, goruldu: set, sonuc: collections.Counter, ornek: list, dosya: str) -> None:
     if not isinstance(dugum, dict):
         return
     if dugum.get("kind") == "CallExpr" and dugum.get("inner"):
         cagrilan = dugum["inner"][0]
-        if _code_tipli(cagrilan):
+        konum = (((dugum.get("range") or {}).get("begin") or {}).get("offset"),
+                 ((dugum.get("range") or {}).get("end") or {}).get("offset"))
+        yeni = konum not in goruldu or konum == (None, None)
+        goruldu.add(konum)
+        if yeni and _code_tipli(cagrilan):
             args = dugum["inner"][1:]
             sonuc["cagri"] += 1
             sonuc["argumanli_cagri"] += bool(args)
@@ -1100,7 +1110,7 @@ def _ast_yurut(dugum, ust_code: list, sonuc: collections.Counter, ornek: list, d
                     ornek.append({"dosya": dosya, "sinif": s,
                                   "satir": ((dugum.get("range") or {}).get("begin") or {}).get("line")})
     for alt_ in dugum.get("inner", []) or []:
-        _ast_yurut(alt_, ust_code, sonuc, ornek, dosya)
+        _ast_yurut(alt_, goruldu, sonuc, ornek, dosya)
 
 
 def _code_tipli(d) -> bool:
@@ -1134,26 +1144,31 @@ def komut_ast_say(a: argparse.Namespace) -> int:
             if "code" not in metin or not any(x["arguman"] for x in code_cagrilari(metin)):
                 continue
             dosya = p.relative_to(proje).as_posix()
-            komut = ["/usr/bin/clang", "-fsyntax-only", "-std=c11", "-w", "-ferror-limit=0", f"-I{proje / 'include'}",
-                     "-include", str(proje / "include" / "types.h"), "-include", str(_onsoz(derlen, e, dosya)),
-                     "-Xclang", "-ast-dump=json", "-Xclang", "-ast-dump-filter=FUN_", str(p)]
-            s = subprocess.run(komut, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120,
-                               cwd=str(proje), check=False)
             c["dosya"] += 1
-            # -ast-dump-filter birden çok kök basar: ardışık JSON nesneleri
-            dec = json.JSONDecoder()
-            i, metin_ = 0, s.stdout
-            while True:
-                while i < len(metin_) and metin_[i] not in "{":
-                    i += 1
-                if i >= len(metin_):
-                    break
-                try:
-                    kok, i = dec.raw_decode(metin_, i)
-                except json.JSONDecodeError:
-                    c["ayristirilamayan"] += 1
-                    break
-                _ast_yurut(kok, [], c, ornek, f"{e}:{dosya}")
+            # İşlev başına süzgeç (dosyanın `// Function:` başlıkları; types.h / önsöz ağacı basılmaz);
+            # aynı CallExpr iki süzgeçte görünürse (ad alt dizgisi) konumuyla bir kez sayılır.
+            goruldu: set = set()
+            for ad in sorted(set(_ISLEV_BASI.findall(metin))) or [""]:
+                komut = ["/usr/bin/clang", "-fsyntax-only", "-std=c11", "-w", "-ferror-limit=0",
+                         f"-I{proje / 'include'}", "-include", str(proje / "include" / "types.h"),
+                         "-include", str(_onsoz(derlen, e, dosya)), "-Xclang", "-ast-dump=json",
+                         *(["-Xclang", f"-ast-dump-filter={ad}"] if ad else []), str(p)]
+                s = subprocess.run(komut, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120,
+                                   cwd=str(proje), check=False)
+                # -ast-dump-filter birden çok kök basar: ardışık JSON nesneleri
+                dec = json.JSONDecoder()
+                i, metin_ = 0, s.stdout
+                while True:
+                    while i < len(metin_) and metin_[i] not in "{":
+                        i += 1
+                    if i >= len(metin_):
+                        break
+                    try:
+                        kok, i = dec.raw_decode(metin_, i)
+                    except json.JSONDecodeError:
+                        c["ayristirilamayan"] += 1
+                        break
+                    _ast_yurut(kok, goruldu, c, ornek, f"{e}:{dosya}")
         sonuc["ciktilar"][e] = dict(c)
         top.update({k: v for k, v in c.items() if not k.startswith("dar:")})
         top.update({k: v for k, v in c.items() if k.startswith("dar:")})
@@ -1320,6 +1335,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--yalniz", action="append")
     d.add_argument("--is", dest="is_sayisi", type=int, default=4)
     d.add_argument("--dosya-zaman-asimi", type=int, default=60)
+    d.add_argument("--ek-bayrak", action="append", help="yalnız ölçüm: temel bayraklara eklenir")
     d.set_defaults(islem=komut_derlen)
     for ad, islem in (("k2_derle", komut_k2_derle), ("k1_dort", komut_k1_dort)):
         x = alt.add_parser(ad)
