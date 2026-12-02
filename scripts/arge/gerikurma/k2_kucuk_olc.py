@@ -12,7 +12,10 @@ P-code yorumlayıcısında yürütülür (``karadul.reconstruction.gerikurma.oyk
 kuyruğundan koşulur: ``~/karadul_olcum/ghidra_kuyruk.sh GKE1 <etiket> python …``.
 
 Kullanım (worktree kökünden):
-  python scripts/arge/gerikurma/k2_kucuk_olc.py --kume <kume.json> --islev 10 --cikti <json>
+  python scripts/arge/gerikurma/k2_kucuk_olc.py --kume <kume.json> --islev 10 --cikti <json> [--kurallar kapali]
+
+GK-E3: ``--kurallar kapali`` dönmez çağrı ve bellek tuzağı kurallarını kapatır (önce → sonra kıyası;
+kıyas ``k2_aday_olc.py kiyas`` ile).
 """
 from __future__ import annotations
 
@@ -35,7 +38,7 @@ PC_PROFILLERI = ("-O0", "-O1", "-O2", "-Os", "-O3")
 PA_CIFTLERI = (("-O0", "-O1"), ("-O1", "-O2"), ("-O2", "-Os"), ("-O2", "-O3"))
 PB_PROFILLERI = ("-O1", "-O2")
 N1_PROFILLERI = ("-O1", "-O2")
-SONUCLAR = (O.FARK_VAR, O.FARK_VAR_ARAYUZ, O.FARK_YOK, O.HUKUMSUZ)
+SONUCLAR = (O.FARK_VAR, O.FARK_VAR_ARAYUZ, O.FARK_YOK, O.FARK_YOK_TUZAK, O.HUKUMSUZ)
 KUTUPHANE_ONEKI = "kitaplık / dış çağrı farkı"
 
 
@@ -151,7 +154,9 @@ def main() -> None:
     ap.add_argument("--kume", required=True)
     ap.add_argument("--islev", type=int, default=100, help="küme sırasıyla ilk k seçilen işlev")
     ap.add_argument("--cikti", required=True)
+    ap.add_argument("--kurallar", choices=("acik", "kapali"), default="acik", help="GK-E3 kuralları")
     a = ap.parse_args()
+    O.DONMEZ_CAGRI_KURALI = O.BELLEK_TUZAGI_KURALI = a.kurallar == "acik"
     t0 = time.time()
     kume_yolu = Path(a.kume)
     kume = json.loads(kume_yolu.read_text(encoding="utf-8"))
@@ -226,7 +231,8 @@ def main() -> None:
         "islev": len(secilen), "n1_mutant": len(mutantlar),
         "sabitler": {"N_GIRDI": O.N_GIRDI, "K2_TOHUM": O.K2_TOHUM, "ADIM_BUTCESI": O.ADIM_BUTCESI,
                      "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN,
-                     "ORTUSME_ARALIGI": O.ORTUSME_ARALIGI, "KARISIM": O.KARISIM},
+                     "ORTUSME_ARALIGI": O.ORTUSME_ARALIGI, "KARISIM": O.KARISIM,
+                     "DONMEZ_CAGRI_KURALI": O.DONMEZ_CAGRI_KURALI, "BELLEK_TUZAGI_KURALI": O.BELLEK_TUZAGI_KURALI},
         "ciftler": {"P(c)": PC_PROFILLERI, "P(a)": PA_CIFTLERI, "P(b)": PB_PROFILLERI, "N1": N1_PROFILLERI},
         "ozet": {k: s.ozet() for k, s in sayim.items()},
         "sure_cift_sn": {"ortanca": round(statistics.median(sureler), 3) if sureler else None,

@@ -6,7 +6,11 @@
 ``olc1``   Ölçüm 1 — iç tutarlılık: K1'in ``geçti`` verdiği işlevler (bayt eşit kod; nesne,
            K1'in geçtiği ilk profilin GK-D nesnesi, salt okunur). K2 bunlarda ``fark_var`` veremez.
 ``olc2``   Ölçüm 2 — gerçek adaylar: K1'in ``geçmedi`` verdiği derlenebilen işlevler (K2 profili).
-``n1``     GK-E1'in N1 kümesinde (nesne ↔ nesne) kuyruk çağrısı kuralının etkisi (açık / kapalı).
+``n1``     GK-E1'in N1 kümesinde (nesne ↔ nesne) bir kuralın etkisi (açık / kapalı): ``--kural kuyruk``
+           (GK-E2) ya da ``--kural e3`` (GK-E3: dönmez çağrı + bellek tuzağı).
+``kiyas``  İki ölçüm çıktısının çift çift kıyası (önce → sonra; GK-E3): hüküm geçişleri ve kuralları.
+
+GK-E3: ``olc1`` / ``olc2`` ``--kurallar kapali`` ile GK-E3 kurallarını kapatır (önce koşusu).
 
 Hiçbir ikili ya da nesne işlemcide çalıştırılmaz: özgün ikili ve aday nesne OKUNUR, işlevler
 Ghidra'nın P-code yorumlayıcısında yürütülür (``oykun``). K2 damga yazmaz: ``fark_yok`` "eşdeğer"
@@ -50,7 +54,13 @@ S8_YOLLARI = {
 K2_PROFILI = ("-O1", "-fno-inline", "-fno-builtin", "-fno-stack-protector", "-mno-outline")
 ORNEK_TOHUM = 20261130
 N_ORNEK = 100
-SONUCLAR = (O.FARK_VAR, O.FARK_VAR_ARAYUZ, O.FARK_YOK, O.HUKUMSUZ)
+SONUCLAR = (O.FARK_VAR, O.FARK_VAR_ARAYUZ, O.FARK_YOK, O.FARK_YOK_TUZAK, O.HUKUMSUZ)
+KABUL = (O.FARK_YOK, O.FARK_YOK_TUZAK)
+
+
+def kurallari_ayarla(durum: str) -> None:
+    """GK-E3 kuralları (önce → sonra kıyası için aynı süreçte kapatılabilir)."""
+    O.DONMEZ_CAGRI_KURALI = O.BELLEK_TUZAGI_KURALI = durum == "acik"
 
 
 def _betik(ad: str):
@@ -205,7 +215,8 @@ def _ozet(kayitlar: list[dict]) -> dict:
                 "ceyrek3": round(q[2], 3), "en_cok": d[-1], "tam": sum(1 for x in d if x >= 1.0)}
 
     sure = [k["sure_sn"] for k in kayitlar]
-    return {"cift": n, **{h: say.get(h, 0) for h in SONUCLAR},
+    kural = collections.Counter(r for k in kayitlar for r, s in (k.get("kural") or {}).items() if s)
+    return {"cift": n, **{h: say.get(h, 0) for h in SONUCLAR}, "kural_cift": dict(kural.most_common()),
             "oran": {h: K1.oran(say.get(h, 0), n) for h in SONUCLAR},
             "hukumsuz_neden": dict(neden.most_common()), "kanal": dict(kanal.most_common()),
             "fark_yok_kapsam": {f"{t}_{a}": dagilim(a, t) for t in ("a", "b") for a in ("komut", "dal")},
@@ -215,6 +226,7 @@ def _ozet(kayitlar: list[dict]) -> dict:
 
 
 def olc(a: argparse.Namespace, olcum: int) -> None:
+    kurallari_ayarla(a.kurallar)
     t0 = time.time()
     yuk0 = os.getloadavg()
     ciktilar = {e: Cikti(e) for e in S8_YOLLARI}
@@ -251,7 +263,8 @@ def olc(a: argparse.Namespace, olcum: int) -> None:
         "olcum": olcum, "n": a.n, "ilk": a.ilk, "tohum": ORNEK_TOHUM, "k2_profili": K2_PROFILI,
         "sabitler": {"N_GIRDI": O.N_GIRDI, "K2_TOHUM": O.K2_TOHUM, "ADIM_BUTCESI": O.ADIM_BUTCESI,
                      "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN,
-                     "KUYRUK_CAGRI_KURALI": O.KUYRUK_CAGRI_KURALI},
+                     "KUYRUK_CAGRI_KURALI": O.KUYRUK_CAGRI_KURALI,
+                     "DONMEZ_CAGRI_KURALI": O.DONMEZ_CAGRI_KURALI, "BELLEK_TUZAGI_KURALI": O.BELLEK_TUZAGI_KURALI},
         "goruntu": {e: c.goruntu.payi() for e, c in ciktilar.items()},
         "kod_sha256": {p: hashlib.sha256((Path(__file__).resolve().parents[3] / p).read_bytes()).hexdigest()[:16]
                        for p in ("karadul/reconstruction/gerikurma/oykun.py",
@@ -269,7 +282,14 @@ def olc(a: argparse.Namespace, olcum: int) -> None:
     print("imza", sonuc["hukum_imzasi_sha256"][:16], "süre", sonuc["sure_sn"], "sn")
 
 
-# ---------------------------------------------------------------- N1: kuyruk çağrısı kuralının etkisi
+# ---------------------------------------------------------------- N1: bir kuralın etkisi
+def _kural_ayarla(kural: str, deger: bool) -> None:
+    if kural == "kuyruk":
+        O.KUYRUK_CAGRI_KURALI = deger
+    else:
+        O.DONMEZ_CAGRI_KURALI = O.BELLEK_TUZAGI_KURALI = deger
+
+
 def n1(a: argparse.Namespace) -> None:
     """GK-E1 N1 kümesi (ilk ``--islev`` işlevin mutantları, −O1 / −O2): kural açık ve kapalı."""
     t0 = time.time()
@@ -288,7 +308,7 @@ def n1(a: argparse.Namespace) -> None:
 
     sonuc: dict[str, list] = {"acik": [], "kapali": []}
     for kip, deger in (("kapali", False), ("acik", True)):
-        O.KUYRUK_CAGRI_KURALI = deger
+        _kural_ayarla(a.kural, deger)
         for m in mutantlar:
             for p in ("-O1", "-O2"):
                 na = nesne(dizin / "nesne" / "A" / p.lstrip("-") / (m["dosya"].replace("/", "__") + ".o"))
@@ -296,16 +316,56 @@ def n1(a: argparse.Namespace) -> None:
                 h = (O.CiftHukmu(O.HUKUMSUZ, "nesne dosyası yok") if na is None or nb is None
                      else O.nesne_cifti(oyk, na, m["islev"], nb, m["islev"]))
                 sonuc[kip].append({"mutant": m["kimlik"], "profil": p, "islec": m["islec"], **h.sozluk()})
-    O.KUYRUK_CAGRI_KURALI = True
-    degisen = [(x["mutant"], x["profil"], x["hukum"], y["hukum"], x["ayrinti"][:80])
+    _kural_ayarla(a.kural, True)
+    degisen = [(x["mutant"], x["profil"], x["hukum"], y["hukum"], x["ayrinti"][:80], y.get("kural", {}))
                for x, y in zip(sonuc["kapali"], sonuc["acik"]) if x["hukum"] != y["hukum"]]
-    ozet = {"kume": str(kume_yolu), "islev": a.islev, "mutant": len(mutantlar),
+    ozet = {"kume": str(kume_yolu), "islev": a.islev, "mutant": len(mutantlar), "kural": a.kural,
+            "fark_var_kabul": sum(1 for d in degisen if d[2] == O.FARK_VAR and d[3] in KABUL),
             "kapali": dict(collections.Counter(x["hukum"] for x in sonuc["kapali"])),
             "acik": dict(collections.Counter(x["hukum"] for x in sonuc["acik"])),
             "degisen": degisen, "sure_sn": round(time.time() - t0, 1), "yuk": os.getloadavg(), "kayitlar": sonuc}
     Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
     Path(a.cikti).write_text(json.dumps(ozet, ensure_ascii=False, indent=1), encoding="utf-8")
     print({k: ozet[k] for k in ("mutant", "kapali", "acik", "sure_sn")}, "değişen:", degisen)
+
+
+# ---------------------------------------------------------------- kıyas: önce → sonra (GK-E3)
+_ANAHTAR = ("kume", "grup", "cikti", "dosya", "islev", "profil", "mutant")
+
+
+def kiyas_kayitlari(once: list[dict], sonra: list[dict]) -> dict:
+    """İki koşunun kayıtlarını çift çift eşler; hüküm geçişlerini ve sonranın kuralını yazar."""
+    def anahtar(k: dict) -> tuple:
+        return tuple(k.get(x) for x in _ANAHTAR)
+    o = {anahtar(k): k for k in once}
+    s = {anahtar(k): k for k in sonra}
+    assert len(o) == len(once) and len(s) == len(sonra) and o.keys() == s.keys(), "kayıtlar eşleşmiyor"
+    gecis = collections.Counter()
+    degisen = []
+    for a, ko in o.items():
+        ks = s[a]
+        gecis[f'{ko["hukum"]} → {ks["hukum"]}'] += 1
+        if ko["hukum"] != ks["hukum"]:
+            degisen.append({**{x: ko.get(x) for x in _ANAHTAR if ko.get(x) is not None},
+                            "once": ko["hukum"], "sonra": ks["hukum"], "kural": ks.get("kural", {}),
+                            "once_ayrinti": ko["ayrinti"][:100], "sonra_ayrinti": ks["ayrinti"][:100],
+                            "once_girdi": ko["girdi"], "sonra_girdi": ks["girdi"]})
+    return {"cift": len(o), "gecis": dict(sorted(gecis.items())),
+            "fark_var_kabul": sum(1 for d in degisen if d["once"] == O.FARK_VAR and d["sonra"] in KABUL),
+            "fark_var_arayuz": sum(1 for d in degisen if d["once"] == O.FARK_VAR and d["sonra"] == O.FARK_VAR_ARAYUZ),
+            "degisen": degisen}
+
+
+def kiyas(a: argparse.Namespace) -> None:
+    once = json.loads(Path(a.once).read_text(encoding="utf-8"))
+    sonra = json.loads(Path(a.sonra).read_text(encoding="utf-8"))
+    sonuc = {"once": a.once, "sonra": a.sonra, **kiyas_kayitlari(once["kayitlar"], sonra["kayitlar"])}
+    Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    print({k: sonuc[k] for k in ("cift", "gecis", "fark_var_kabul", "fark_var_arayuz")})
+    for d in sonuc["degisen"]:
+        print(" ", d.get("cikti") or d.get("kume"), d["islev"], d.get("profil"), d.get("mutant") or "",
+              d["once"], "→", d["sonra"], d["kural"])
 
 
 def main() -> None:
@@ -320,12 +380,19 @@ def main() -> None:
         o.add_argument("--n", type=int, default=N_ORNEK)
         o.add_argument("--ilk", type=int, default=0, help="grup başına ilk k (küçük sınama)")
         o.add_argument("--cikti", required=True)
+        o.add_argument("--kurallar", choices=("acik", "kapali"), default="acik", help="GK-E3 kuralları")
         o.set_defaults(islem=lambda a, no=no: olc(a, no))
     m = alt.add_parser("n1")
     m.add_argument("--kume", required=True)
     m.add_argument("--islev", type=int, default=100)
     m.add_argument("--cikti", required=True)
+    m.add_argument("--kural", choices=("kuyruk", "e3"), default="kuyruk")
     m.set_defaults(islem=n1)
+    k = alt.add_parser("kiyas")
+    k.add_argument("--once", required=True)
+    k.add_argument("--sonra", required=True)
+    k.add_argument("--cikti", required=True)
+    k.set_defaults(islem=kiyas)
     a = ap.parse_args()
     a.islem(a)
 
