@@ -186,6 +186,34 @@ class _FunctionInfo:
     # İthal fonksiyon mu (Ghidra ``is_thunk`` ya da ``is_external``). Yalnız ad geçerliliği
     # süzgeci okur (var olan fonksiyon adları); stratejiler kullanmaz.
     is_import: bool = False
+    # GK-AD1: parametre üst verisi imza işlemesinden geçmiş bir koşudan mı (koşunun
+    # ``ghidra_imza_isleme.json`` raporu var). Bayrak kapalı koşuda hep False: davranış aynı.
+    imza_isleme: bool = False
+
+
+#: GK-AD1: imza işleme geçişinin koşu raporu (``static/`` altında; bayrak kapalıyken YOK).
+IMZA_ISLEME_RAPORU = "ghidra_imza_isleme.json"
+#: GK-AD1: imza işlemesinden gelen parametrelerde ad yerine kanıt satırı yazan kanallar (A-14:
+#: bayrak kapalıyken hiç ateşlenmeyen, ölçülmemiş dal = yeni kanal; ad için Wilson alt ≥ 0,909).
+#: Ölçüm (GK-AD1, Debian 7 ikili, gevşek, EV2): ``type_based`` 30 / 2 023 (Wilson alt %1,0;
+#: yanlışların hepsi tipten türeyen genel ad), ``dataflow`` parametre dalı 7 / 1 844 (Wilson alt
+#: %0,2; aynı parametreleri bayrak kapalıyken adlandıran ``body_param`` %6,3).
+IMZA_PARAM_KANIT_KANALLARI: frozenset[str] = frozenset({"type_based"})
+#: Kanıt satırı adayının stratejisi (seçimden önce ad adaylarından ayrılır; ad yazmaz).
+STRATEGY_IMZA_PARAM_KANIT = "imza_param_kanit"
+
+
+def _static_yolu(functions_json: Path, *parcalar: str) -> Path | None:
+    """``ghidra_functions.json``'un yanındaki (ya da ``deobfuscated/`` → ``static/``) dosya."""
+    try:
+        ust = Path(functions_json).parent
+    except TypeError:
+        return None
+    for kok in (ust, ust.parent / "static"):
+        yol = kok.joinpath(*parcalar)
+        if yol.is_file():
+            return yol
+    return None
 
 
 @dataclass
@@ -305,6 +333,9 @@ class _ProvenanceRecorder:
         self.below_min_candidates: dict[str, dict[str, int]] = {}
         # P12a / AD-02: ad olmayan rol kanıtları: anahtar -> [{role, api, arg_index, caller}]
         self.role_evidence: dict[str, list[dict[str, Any]]] = {}
+        # GK-AD1: imza işlemesinden gelen parametrede ad yerine kanıt satırı (anahtar → kanıtlar);
+        # None iken bölüm yazılmaz (bayrak kapalı koşunun kaydı aynı kalır).
+        self.imza_param_kanit: dict[str, list[dict[str, Any]]] | None = None
         # P12b / AD-01: kebap dizgisinin fonksiyondaki rolü (ad değil): anahtar -> [{string, role,
         # api, arg_index, api_distinct_strings, emitters, function_kebab_strings}]
         self.string_roles: dict[str, list[dict[str, Any]]] = {}
@@ -500,7 +531,7 @@ class _ProvenanceRecorder:
         for r in self.global_records.values():
             if r.get("label"):
                 labels_global[r["label"]] = labels_global.get(r["label"], 0) + 1
-        return {
+        out: dict[str, Any] = {
             "schema": NAMING_PROVENANCE_SCHEMA,
             "schema_version": NAMING_PROVENANCE_SCHEMA_VERSION,
             "min_confidence": float(self.min_confidence),
@@ -532,6 +563,9 @@ class _ProvenanceRecorder:
             "string_roles": self.string_roles,
             "string_role_version": _alt_kanal.STRING_ROLE_VERSION,
         }
+        if self.imza_param_kanit is not None:
+            out["imza_param_kanit"] = self.imza_param_kanit
+        return out
 
 
 def _enclosing_call(body: str, token: str) -> tuple[str, int]:
@@ -2303,6 +2337,11 @@ class CVariableNamer:
         except (OSError, json.JSONDecodeError, KeyError) as exc:
             errors.append(f"ghidra_functions.json yuklenemedi: {exc}")
             logger.error("Functions JSON hatasi: %s", exc)
+        # GK-AD1: imza işleme açık koşuda parametre üst verisi işlenmiş imzadan gelir.
+        self._imza_isleme_acik = _static_yolu(functions_json, IMZA_ISLEME_RAPORU) is not None
+        if self._imza_isleme_acik:
+            for info in self._functions.values():
+                info.imza_isleme = True
 
         try:
             self._load_strings(strings_json)
@@ -2518,6 +2557,8 @@ class CVariableNamer:
 
         # P12a / AD-02: rol adayları ad adayı değildir; listeden ayrılır, kanıt olarak kalır.
         role_evidence = self._split_role_candidates()
+        # GK-AD1: imza işlemesinden gelen parametrede eşik altı kanalın önerisi ad değil kanıttır.
+        imza_kanit = self._split_imza_param_kanit()
         # P12b / AD-01: kebap adayının dizgisi bir seçenek / olay adıdır; rolü kanıt olarak kayda
         # geçer (susturmadan önce; susturma açık da kapalı da). Aday listesine dokunmaz.
         string_roles = self._kebab_string_roles()
@@ -2528,6 +2569,8 @@ class CVariableNamer:
         if getattr(self, "_record_provenance", True):
             prov = _ProvenanceRecorder(self._min_confidence)
             prov.role_evidence = role_evidence
+            if getattr(self, "_imza_isleme_acik", False):
+                prov.imza_param_kanit = imza_kanit
             prov.string_roles = string_roles
             prov.candidate_keys = sum(1 for c in self._candidates.values() if c)
             prov.pre_names_given = len(pre_names) if pre_names else 0
@@ -4221,13 +4264,14 @@ class CVariableNamer:
                     if i > 0:
                         final_name = f"{suggested}_{i + 1}"
 
-                    self._add_candidate(_NamingCandidate(
+                    # GK-AD1: imza işlemesinden gelen parametrede kanıt satırı (ad yazmaz).
+                    self._add_param_candidate(func_info, _NamingCandidate(
                         old_name=param_name,
                         new_name=final_name,
                         confidence=conf,
                         strategy="type_based",
                         reason=f"Type: {param_type}",
-                    ), func_name=func_info.name)
+                    ))
                     break  # Ilk eslesen yeterli
 
         # Fonksiyon return type'indan fonksiyon ismi ipucu
@@ -4343,6 +4387,39 @@ class CVariableNamer:
             return {}
         index = _alt_kanal.KebabIndex(self._func_bodies)
         return {key: [index.role(key, s) for s in strings] for key, strings in wanted.items()}
+
+    def _imza_param_kanit_mi(self, func_info: _FunctionInfo, strategy: str) -> bool:
+        """GK-AD1: bu kanalın bu işlevdeki parametre önerisi ad değil kanıt satırı mı."""
+        return bool(func_info.imza_isleme) and strategy in IMZA_PARAM_KANIT_KANALLARI
+
+    def _add_param_candidate(self, func_info: _FunctionInfo, cand: _NamingCandidate) -> None:
+        """Parametre adayı; imza işlemesinden gelen parametrede eşik altı kanal kanıt yazar."""
+        if self._imza_param_kanit_mi(func_info, cand.strategy):
+            cand = _NamingCandidate(
+                old_name=cand.old_name,
+                new_name=cand.new_name,
+                confidence=cand.confidence,
+                strategy=STRATEGY_IMZA_PARAM_KANIT,
+                reason=f"{cand.strategy}: {cand.reason}",
+            )
+        self._add_candidate(cand, func_name=func_info.name)
+
+    def _split_imza_param_kanit(self) -> dict[str, list[dict[str, Any]]]:
+        """Kanıt satırı adaylarını (GK-AD1) ad adaylarından ayır; anahtar başına sıralı kanıt."""
+        kanit: dict[str, list[dict[str, Any]]] = {}
+        for key in list(self._candidates):
+            cands = self._candidates[key]
+            satirlar = [c for c in cands if c.strategy == STRATEGY_IMZA_PARAM_KANIT]
+            if not satirlar:
+                continue
+            self._candidates[key] = [c for c in cands if c.strategy != STRATEGY_IMZA_PARAM_KANIT]
+            rows = {(c.reason.split(":", 1)[0], c.new_name, c.reason.split(": ", 1)[-1],
+                     round(c.confidence, 4)) for c in satirlar}
+            kanit[key] = [
+                {"kanal": k, "oneri": ad, "gerekce": g, "guven": cf}
+                for k, ad, g, cf in sorted(rows)
+            ]
+        return dict(sorted(kanit.items()))
 
     def _split_role_candidates(self) -> dict[str, list[dict[str, Any]]]:
         """Rol adaylarını (``api_param_reverse``) ad adaylarından ayır (P12a / AD-02).
