@@ -526,3 +526,32 @@ def test_uretilen_types_h_code_islev_tipi_derleyiciyle(tmp_path):
     assert eski != text
     (tmp_path / "eski.h").write_text(eski)
     assert len(_code_sinamasi(tmp_path, f'#include "{tmp_path / "eski.h"}"', "e.c")) >= 2
+
+
+def _onsoz_metinleri() -> dict[str, str]:
+    """GK-0 önsözü iki ölçüm aracında (``derlenebilirlik.py``, ``gk_derlenebilirlik.py``)."""
+    import importlib.util
+    metinler = {}
+    for yol in ("scripts/arge/gerikurma/derlenebilirlik.py", "scripts/measurement/gk_derlenebilirlik.py"):
+        p = Path(__file__).resolve().parents[1] / yol
+        spec = importlib.util.spec_from_file_location(f"gktk_{p.stem}", p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        metinler[yol] = mod.ONSOZ_METNI
+    return metinler
+
+
+def test_gk0_onsozu_code_islev_tipi_ve_iki_arac_ayni():
+    metinler = _onsoz_metinleri()
+    assert len(set(metinler.values())) == 1
+    for yol, metin in metinler.items():
+        satirlar = [s for s in metin.splitlines() if re.search(r"\bcode\b", s)]
+        assert satirlar == ["typedef void code(void);"], (yol, satirlar)
+
+
+@needs_clang
+def test_gk0_onsozu_code_derleyiciyle(tmp_path):
+    for i, metin in enumerate(_onsoz_metinleri().values()):
+        onsoz = tmp_path / f"onsoz{i}.h"
+        onsoz.write_text(metin)
+        assert _code_sinamasi(tmp_path, f'#include "{onsoz}"', f"o{i}.c") == []

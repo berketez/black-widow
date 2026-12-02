@@ -1,0 +1,16 @@
+diff --git a/scripts/arge/gerikurma/onsoz_olc.py b/scripts/arge/gerikurma/onsoz_olc.py
+index 2cc0c3c3..15299166 100644
+--- a/scripts/arge/gerikurma/onsoz_olc.py
++++ b/scripts/arge/gerikurma/onsoz_olc.py
+@@ -74,6 +74,11 @@ def onsoz_kipi_tipleri() -> frozenset[str]:
+     adlar: set[str] = set()
+     for deyim in re.findall(r"typedef[^;]*;", D.ONSOZ_METNI):
+         m = re.search(r"\(\s*\*\s*([A-Za-z_]\w*)\s*\)", deyim)
++        if m:
++            adlar.add(m.group(1))
++            continue
++        # İşlev tipi typedef'i (GK-TK: ``typedef void code(void);``): ad parametre listesinden önce.
++        m = re.search(r"([A-Za-z_]\w*)\s*\([^()]*\)\s*;$", deyim)
+         if m:
+             adlar.add(m.group(1))
+             continue
