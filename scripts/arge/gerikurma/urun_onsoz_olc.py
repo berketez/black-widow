@@ -444,10 +444,16 @@ def veri_dokumu(g: Girdi) -> dict | None:
     return _json(yol) if yol.is_file() else None
 
 
+def c_adlari(g: Girdi) -> frozenset[str]:
+    """GK-MÖ1: çıktının C adıyla yazdığı içe aktarım adları (proje ``function_index.json``)."""
+    yol = g.proje / "function_index.json"
+    return I.cikti_c_adlari(_json(yol)) if yol.is_file() else frozenset()
+
+
 def uret(kol: str, g: Girdi, birimler: dict[str, str]) -> Uretim:
     islevler, semboller = _dokumler(g)
     tipler = bilinen_tipler(kol, g)
-    tablo = I.Arayici(bicim(g)) if kol in TABLOLU_KOLLAR else None
+    tablo = I.Arayici(bicim(g), c_adlari(g)) if kol in TABLOLU_KOLLAR else None
     dokum = None
     if kol in VERILI_KOLLAR:
         dokum = veri_dokumu(g)
@@ -567,7 +573,7 @@ def tip_eksik_adlari(u: Uretim) -> collections.Counter:
     return c
 
 
-def tablo_ozeti(u: Uretim, bicim_: str | None) -> dict:
+def tablo_ozeti(u: Uretim, bicim_: str | None, c_adlari_: frozenset[str] = frozenset()) -> dict:
     """GK-KT (K3): tablodan yazılan / tablo yüzünden ``tip_eksik`` kalan / hâlâ ``imza_bilinmiyor`` olan
     ÇAĞRI çiftleri (birim × ad), aile başına; tamamlanmamış etiket bildirimi sayısı."""
     kapanan: collections.Counter = collections.Counter()
@@ -582,7 +588,7 @@ def tablo_ozeti(u: Uretim, bicim_: str | None) -> dict:
         for b in o.bildirimler:
             if b.kaynak != B.KAYNAK_IMZA_TABLOSU:
                 continue
-            k = I.ara(b.ad, bicim_)
+            k = I.ara_cikti(b.ad, bicim_, c_adlari_)
             c = I.cevap(k, b.ad, u.evren.bilinen_tipler)
             if c.eksik_etiketler:
                 etiketli_bildirim += 1
@@ -595,7 +601,7 @@ def tablo_ozeti(u: Uretim, bicim_: str | None) -> dict:
                 continue
             karar = u.evren.islevler.get(ad)
             if neden == B.NEDEN_TIP_EKSIK and karar is not None and karar.kaynak == B.KAYNAK_IMZA_TABLOSU:
-                tip_eksik_aile[I.ara(ad, bicim_).aile] += 1
+                tip_eksik_aile[I.ara_cikti(ad, bicim_, c_adlari_).aile] += 1
                 tip_eksik_tip.update(karar.tip_eksik)
             elif neden == B.NEDEN_IMZA_BILINMIYOR:
                 kalan[ad] += 1
@@ -726,7 +732,7 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
         ozet["evren_karar"] = dict(collections.Counter(
             f"{k.kaynak or '-'}|{k.neden or 'yazilir'}" for k in u.evren.islevler.values()))
         if okol in TABLOLU_KOLLAR:
-            ozet["tablo"] = tablo_ozeti(u, bicim(g))
+            ozet["tablo"] = tablo_ozeti(u, bicim(g), c_adlari(g))
         if okol in VERILI_KOLLAR:
             vk = veri_karar_ozeti(u, u.onsozler)
             # ad düzeyindeki ayrıntı (üçüncü taraf adları) yalnız koşu kökünde

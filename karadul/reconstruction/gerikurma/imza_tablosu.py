@@ -346,17 +346,36 @@ def cevap(kayit: Kayit, yazim_adi: str, bilinen_tipler: Iterable[str]) -> TabloC
                        eksik_etiketler=tuple(etiketler))
 
 
+def cikti_c_adlari(dizin: object) -> frozenset[str]:
+    """GK-MÖ1: çıktının C adıyla yazdığı içe aktarım adları (``function_index.json``'ın ``c_adi`` alanı).
+
+    Mach-O çıktısında içe aktarılan ``_X`` kodda ``X`` diye yazılır; bu adların Mach-O öneki zaten
+    atılmıştır. Dizin yoksa ya da alan yoksa boş küme (eski çıktı: bütün adlar simge biçiminde).
+    """
+    kayitlar = dizin.get("fonksiyonlar") if isinstance(dizin, dict) else None
+    return frozenset(
+        k["c_adi"] for k in (kayitlar if isinstance(kayitlar, list) else [])
+        if isinstance(k, dict) and isinstance(k.get("c_adi"), str) and k["c_adi"])
+
+
+def ara_cikti(ad: str, bicim: str | None, c_adlari: frozenset[str] = frozenset()) -> Kayit | None:
+    """Çıktıdaki ad için kayıt: C adıyla yazılmış ad (``c_adlari``) doğrudan, öbürü ``ara`` ile."""
+    return TABLO.get(ad) if ad in c_adlari else ara(ad, bicim)
+
+
 class Arayici:
     """Biçime bağlı arama: ``(koddaki ad, bilinen tipler) → TabloCevabi | None``.
 
-    ``bildirim.evren_kur(..., imza_tablosu=Arayici(bicim))`` biçiminde verilir.
+    ``bildirim.evren_kur(..., imza_tablosu=Arayici(bicim))`` biçiminde verilir. ``c_adlari``
+    (GK-MÖ1): çıktının C adıyla yazdığı adlar; bunlar tabloda doğrudan aranır.
     """
 
-    def __init__(self, bicim: str | None) -> None:
+    def __init__(self, bicim: str | None, c_adlari: Iterable[str] = ()) -> None:
         self.bicim = bicim
+        self.c_adlari = frozenset(c_adlari)
 
     def __call__(self, ad: str, bilinen_tipler: Iterable[str]) -> TabloCevabi | None:
-        kayit = ara(ad, self.bicim)
+        kayit = ara_cikti(ad, self.bicim, self.c_adlari)
         if kayit is None:
             return None
         return cevap(kayit, ad, bilinen_tipler)

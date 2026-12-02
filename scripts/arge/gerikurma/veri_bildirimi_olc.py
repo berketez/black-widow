@@ -84,7 +84,9 @@ class Cikti:
         tipler = T.tip_kumesi((self.proje / "include" / "types.h").read_text(encoding="utf-8", errors="replace"))
         yol = self.statik / "ghidra_combined_results.json"
         bilgi = (_json(yol).get("program_info") or {}) if yol.is_file() else {}
-        return tipler, I.Arayici(I.bicim_oku(bilgi.get("executable_format")))
+        dizin = self.proje / "function_index.json"   # GK-MÖ1: C adıyla yazılmış içe aktarım adları
+        c_adlari = I.cikti_c_adlari(_json(dizin)) if dizin.is_file() else frozenset()
+        return tipler, I.Arayici(I.bicim_oku(bilgi.get("executable_format")), c_adlari)
 
     def veri_dokumu(self) -> dict:
         return _json(self.statik / "ghidra_data.json")
