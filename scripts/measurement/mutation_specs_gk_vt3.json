@@ -1,0 +1,140 @@
+{
+  "_comment": "GK-VT3 kitaplık veri tablosu (karadul/reconstruction/gerikurma/imza_tablosu.py veri kayıtları ve Arayici.veri) ve önsözün tablo dalı (bildirim.py veri_tablosu_kur / birim_onsozu) mutasyon koruması. Her mutant tablonun bir olgusunu, eşleme kuralını ya da önsöz dalını bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_vt3.json",
+  "mutants": [
+    {
+      "id": "gkvt3_stderr_tipi_tamsayi",
+      "desc": "stderr kaydının tipi `long` olur",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    VeriKaydi(\"stderr\", \"FILE *\", AILE_VERI_STDIO, _STDIO_ISO, _B),",
+      "replace": "    VeriKaydi(\"stderr\", \"long\", AILE_VERI_STDIO, _STDIO_ISO, _B),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_optind_tipi_isaretci",
+      "desc": "optind kaydının tipi `char *` olur (SDK sınaması yakalamalı)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    VeriKaydi(\"optind\", \"int\", AILE_VERI_GETOPT, _GETOPT, _S),",
+      "replace": "    VeriKaydi(\"optind\", \"char *\", AILE_VERI_GETOPT, _GETOPT, _S),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_stderr_sdk_etiketi",
+      "desc": "glibc `stderr` kaydı `sdk` etiketli olur (SDK'da makro)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    VeriKaydi(\"stderr\", \"FILE *\", AILE_VERI_STDIO, _STDIO_ISO, _B),",
+      "replace": "    VeriKaydi(\"stderr\", \"FILE *\", AILE_VERI_STDIO, _STDIO_ISO + \"\", _S),",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_veri_ara_macho_onek_atilmaz",
+      "desc": "veri_ara Mach-O'da baştaki `_`'yi atmaz",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    c = c_adi(simge, bicim)\n    return None if c is None else VERI_TABLOSU.get(c)",
+      "replace": "    c = simge\n    return None if c is None else VERI_TABLOSU.get(c)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_ortusme_oneki_eslenmez",
+      "desc": "ELF'te `_` + simge yazımı eşlenmez",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    return YAZIM_ORTUSME if yazim == \"_\" + simge else None",
+      "replace": "    return None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_macho_c_adi_eslenmez",
+      "desc": "Mach-O'da C adı yazımı eşlenmez",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "        return YAZIM_C if simge.startswith(\"_\") and yazim == simge[1:] else None",
+      "replace": "        return None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_tip_eksik_denetimi_yok",
+      "desc": "Tip adı kümede yokken de satır yazılır",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    eksik = tuple(t for t in veri_tip_adlari(kayit) if t not in tipler)\n",
+      "replace": "    eksik = ()\n",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_bildirim_yazim_adi_yerine_c_adi",
+      "desc": "Bildirim koddaki ad yerine C adıyla yazılır (`_stderr` → `stderr`)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    return VeriCevabi(kayit=kayit, satir=veri_bildirim_metni(kayit, yazim_adi), tip_eksik=())",
+      "replace": "    return VeriCevabi(kayit=kayit, satir=veri_bildirim_metni(kayit), tip_eksik=())",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_yalniz_u_simgeleri_degil",
+      "desc": "Programın kendi (`U` dışı) simgesi de içe aktarılan sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    for simge in sorted(ice - tanimli - islevler):",
+      "replace": "    for simge in sorted((ice | tanimli) - islevler):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_tanimli_yazim_dislanmaz",
+      "desc": "Yazım programın tanımlı simgesiyse de tablo uygulanır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "            if not yazim or yazim in tanimli or yazim in islevler:",
+      "replace": "            if not yazim or yazim in islevler:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_veri_arayuzu_yokken_bos_degil",
+      "desc": "Araç veri arayüzü taşımazsa da tablo kurulur (bayt eşitlik bozulur)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "    sorgu = getattr(imza_tablosu, \"veri\", None)\n    if sorgu is None:\n        return {}\n",
+      "replace": "    sorgu = getattr(imza_tablosu, \"veri\", None) or __import__(\"karadul.reconstruction.gerikurma.imza_tablosu\", fromlist=[\"A\"]).Arayici(None).veri\n",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_tablo_dali_ust_veri_kosulu_yok",
+      "desc": "Tablo dalı Ghidra'nın adresli adlarında da (yuva) çalışır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "            tablo = evren.veri_tablosu.get(ad) if kaynak == KAYNAK_UST_VERI else None",
+      "replace": "            tablo = evren.veri_tablosu.get(ad.removeprefix(\"PTR_\").rsplit(\"_\", 1)[0], None)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_tablo_dali_tip_eksikte_yazar",
+      "desc": "Tip eksik cevapta (satır None) da tablo dalına girilir",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "            if tablo is not None and tablo.satir is not None:",
+      "replace": "            if tablo is not None:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_tablo_dali_kullanim_sayilmaz",
+      "desc": "Tablo dalındaki ad veri kullanımına eklenmez",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "                                                     deger_istiyor=vkarar.deger_istiyor(vk)))\n            elif vkarar is None:",
+      "replace": "                                                     deger_istiyor=vkarar.deger_istiyor(vk)))\n                continue\n            elif vkarar is None:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt3_dokumde_kural_tablo_yazilmaz",
+      "desc": "Döküm verildiğinde tablo satırının biçim kaydı yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt3_veri_tablosu.py",
+      "find": "                if vkarar is not None:\n                    veri_bicimleri.append(VeriBicimi(ad=ad, bicim=BICIM_TEKIL, kaynak=KAYNAK_VERI_TABLOSU,",
+      "replace": "                if vkarar is None:\n                    veri_bicimleri.append(VeriBicimi(ad=ad, bicim=BICIM_TEKIL, kaynak=KAYNAK_VERI_TABLOSU,",
+      "expect": "killed"
+    }
+  ]
+}

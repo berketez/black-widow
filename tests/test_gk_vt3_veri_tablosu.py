@@ -304,3 +304,15 @@ def test_uctan_uca_tamsayi_isaretci_hatasi_kalkar(tmp_path):
         o = B.birim_onsozu(birimler["src/a.c"], _evren(birimler, ELF_SEMBOLLER, arac, tipler, dokum))
         kod, hatalar = _derle(on + o.metin + birimler["src/a.c"], tmp_path, "-Werror=int-conversion")
         assert (kod == 0) == beklenen, (o.metin, hatalar)
+
+
+def test_yazim_programin_tanimli_simgesiyse_tablo_yok():
+    """`_stderr` programın kendi (T) simgesiyse içe aktarılan `stderr`'in örtüşme yazımı sayılmaz."""
+    semboller = [{"type": "U", "name": "stderr", "address": None},
+                 {"type": "T", "name": "_stderr", "address": "00002000"}]
+    birimler = {"src/a.c": _birim("  x(_stderr);\n  y(stderr);")}
+    ev = _evren(birimler, semboller, I.Arayici(I.BICIM_ELF))
+    assert set(ev.veri_tablosu) == {"stderr"}
+    o = B.birim_onsozu(birimler["src/a.c"], ev)
+    kaynak = {b.ad: b.kaynak for b in o.bildirimler if b.tur == "veri"}
+    assert kaynak == {"_stderr": B.KAYNAK_UST_VERI, "stderr": B.KAYNAK_VERI_TABLOSU}
