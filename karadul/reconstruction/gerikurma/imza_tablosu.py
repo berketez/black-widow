@@ -346,6 +346,134 @@ def cevap(kayit: Kayit, yazim_adi: str, bilinen_tipler: Iterable[str]) -> TabloC
                        eksik_etiketler=tuple(etiketler))
 
 
+# ---------------------------------------------------------------------------
+# GK-VT3: kitaplık VERİLERİ (işlev kayıtlarından ayrı kayıt türü)
+# ---------------------------------------------------------------------------
+# Ön kayıt: ``docs/arge/2026-11-19_mythos/gerikurma/GK-VT3_on_kayit.md`` §1. Aynı olgu
+# kuralları: C adı → tip, ``kaynak`` (belge ve bölüm), ``dogrulama`` (``sdk``: macOS SDK
+# başlığında bildiriliyor ve tablodaki bildirim başlıktan sonra yeniden yazılınca
+# ``clang -fsyntax-only`` hatasız; ``belge``: SDK'da yok ya da SDK'da makro). Makroyla sunulan
+# adlarda koddaki gerçek simge yazılır (macOS ``stderr`` = ``__stderrp``). Tipinden emin
+# olunmayan ad girmez; ``TABLOYA_GIRMEYEN_VERI``'de nedeniyle listelenir.
+AILE_VERI_STDIO = "veri_stdio"     # standart akışlar
+AILE_VERI_GETOPT = "veri_getopt"   # getopt(3) dış değişkenleri
+AILE_VERI_SUREC = "veri_surec"     # süreç ortamı / program adı
+AILE_VERI_YEREL = "veri_yerel"     # yerel ayar
+
+VERI_AILELERI = (AILE_VERI_STDIO, AILE_VERI_GETOPT, AILE_VERI_SUREC, AILE_VERI_YEREL)
+
+
+@dataclass(frozen=True)
+class VeriKaydi:
+    """Veri tablosunun bir satırı (olgu): içe aktarılan kitaplık nesnesinin C tipi."""
+
+    ad: str          # C adı
+    tip: str         # nesnenin C tipi (tekil; dizi tipli kayıt bu dilimde yok)
+    aile: str
+    kaynak: str      # yayımlanmış belge ve bölüm adı
+    dogrulama: str   # DOGRULAMA_SDK | DOGRULAMA_BELGE
+
+
+_STDIO_ISO = ("ISO/IEC 9899:2011 §7.21.1 (stdin / stdout / stderr: `FILE *` tipli ifadeler); "
+              "glibc kılavuzu §12.2 Standard Streams (`FILE * stdin` … değişken olarak bildirilir)")
+_STDIO_APPLE = "Apple Libc / macOS SDK _stdio.h (`stdin` / `stdout` / `stderr` makrolarının simgesi)"
+_GETOPT = _POSIX + ": getopt (dış değişkenler optarg, optind, opterr, optopt); macOS SDK unistd.h"
+_GLIBC_HATA = "glibc kılavuzu §2.3 Error Messages (program_invocation_name / _short_name; GNU eki)"
+
+_VERI_KAYITLARI: tuple[VeriKaydi, ...] = (
+    VeriKaydi("stdin", "FILE *", AILE_VERI_STDIO, _STDIO_ISO, _B),
+    VeriKaydi("stdout", "FILE *", AILE_VERI_STDIO, _STDIO_ISO, _B),
+    VeriKaydi("stderr", "FILE *", AILE_VERI_STDIO, _STDIO_ISO, _B),
+    VeriKaydi("__stdinp", "FILE *", AILE_VERI_STDIO, _STDIO_APPLE, _S),
+    VeriKaydi("__stdoutp", "FILE *", AILE_VERI_STDIO, _STDIO_APPLE, _S),
+    VeriKaydi("__stderrp", "FILE *", AILE_VERI_STDIO, _STDIO_APPLE, _S),
+    VeriKaydi("optarg", "char *", AILE_VERI_GETOPT, _GETOPT, _S),
+    VeriKaydi("optind", "int", AILE_VERI_GETOPT, _GETOPT, _S),
+    VeriKaydi("opterr", "int", AILE_VERI_GETOPT, _GETOPT, _S),
+    VeriKaydi("optopt", "int", AILE_VERI_GETOPT, _GETOPT, _S),
+    VeriKaydi("environ", "char **", AILE_VERI_SUREC,
+              _POSIX + ": exec (`extern char **environ;`); macOS SDK C başlıklarında bildirilmiyor", _B),
+    VeriKaydi("program_invocation_name", "char *", AILE_VERI_SUREC, _GLIBC_HATA, _B),
+    VeriKaydi("program_invocation_short_name", "char *", AILE_VERI_SUREC, _GLIBC_HATA, _B),
+    VeriKaydi("__mb_cur_max", "int", AILE_VERI_YEREL,
+              "Apple Libc / macOS SDK _stdlib.h (`extern int __mb_cur_max;`)", _S),
+)
+
+#: C adı → veri kaydı (salt okunur; işlev tablosu ``TABLO``'dan ayrı).
+VERI_TABLOSU: Mapping[str, VeriKaydi] = MappingProxyType({k.ad: k for k in _VERI_KAYITLARI})
+assert len(VERI_TABLOSU) == len(_VERI_KAYITLARI), "veri tablosunda yinelenen ad"
+assert not set(VERI_TABLOSU) & set(TABLO), "aynı ad hem işlev hem veri tablosunda"
+
+#: Tabloya bilerek girmeyen kitaplık verisi adları ve nedeni (gönderim hüküm 2: listelenir).
+TABLOYA_GIRMEYEN_VERI: Mapping[str, str] = MappingProxyType({
+    "__stack_chk_guard": "tipi yayımlanmış bir başlıkta / standartta yok (glibc iç başlığı; macOS SDK bildirmiyor)",
+    "errno": "makro; gerçek simge işlev (__errno_location / __error, işlev tablosunda)",
+    "_DefaultRuneLocale": "tipi `_RuneLocale` kip tip kümesinde yok",
+    "timezone": "POSIX'te `long` veri, macOS'ta işlev: biçime göre ayrım bu dilimde yok",
+    "tzname": "dizi tipli (`char *[2]`): dizi kaydı bu dilimde yok",
+    "sys_errlist": "dizi tipli ve glibc 2.32'de kaldırıldı",
+    "sys_nerr": "glibc 2.32'de kaldırıldı",
+    "sys_signame": "dizi tipli (BSD)",
+    "h_errno": "makro (glibc: __h_errno_location)",
+    "__progname": "yayımlanmış belge yok",
+})
+
+
+def veri_ara(simge: str, bicim: str | None) -> VeriKaydi | None:
+    """İçe aktarılan veri SİMGESİ için kayıt (Mach-O'da baştaki tek ``_`` atılır)."""
+    c = c_adi(simge, bicim)
+    return None if c is None else VERI_TABLOSU.get(c)
+
+
+def veri_bildirim_metni(kayit: VeriKaydi, yazim_adi: str | None = None) -> str:
+    """Kaydın C bildirimi (``;`` dahil); ``yazim_adi`` koddaki ad (``_stderr`` …)."""
+    ad = yazim_adi or kayit.ad
+    ayirici = "" if kayit.tip.endswith("*") else " "
+    return f"extern {kayit.tip}{ayirici}{ad};"
+
+
+def veri_tip_adlari(kayit: VeriKaydi) -> tuple[str, ...]:
+    """Veri bildiriminin andığı tip adları (C sözcükleri dışı)."""
+    return tuple(sorted({t for t in _AD_RE.findall(kayit.tip) if t not in _C_SOZCUKLERI}))
+
+
+@dataclass(frozen=True)
+class VeriCevabi:
+    """``Arayici.veri``'nin cevabı (``bildirim.evren_kur``'un veri tablosu dalı okur)."""
+
+    kayit: VeriKaydi
+    satir: str | None             # yazılacak bildirim; tip eksikse None
+    tip_eksik: tuple[str, ...]    # kümede olmayan tip adları
+
+
+def veri_cevap(kayit: VeriKaydi, yazim_adi: str, bilinen_tipler: Iterable[str]) -> VeriCevabi:
+    tipler = frozenset(bilinen_tipler)
+    eksik = tuple(t for t in veri_tip_adlari(kayit) if t not in tipler)
+    if eksik:
+        return VeriCevabi(kayit=kayit, satir=None, tip_eksik=eksik)
+    return VeriCevabi(kayit=kayit, satir=veri_bildirim_metni(kayit, yazim_adi), tip_eksik=())
+
+
+#: Yazımın simgeye eşlenme biçimi (ön kayıt §2 madde 2).
+YAZIM_SIMGE = "simge"        # koddaki ad = simge adı
+YAZIM_ORTUSME = "ortusme"    # ELF: `_` + simge (Ghidra'nın örtüşme / erişim öneki)
+YAZIM_C = "c_adi"            # Mach-O: simgeden baştaki `_` atılmış C adı
+
+
+def yazim_eslemesi(yazim: str, simge: str, bicim: str | None) -> str | None:
+    """Koddaki ``yazim`` içe aktarılan ``simge``'nin nesnesini mi gösteriyor (hangi biçimde)?
+
+    ELF (ya da bilinmeyen biçim): yazım = simge ya da ``_`` + simge. Mach-O: yazım = simge (ham)
+    ya da simge[1:] (C adı). Yuva yazımı (``PTR_<simge>_<adres>``) burada eşlenmez: programın
+    kendi verisidir (değeri simgenin adresi).
+    """
+    if yazim == simge:
+        return YAZIM_SIMGE
+    if bicim == BICIM_MACHO:
+        return YAZIM_C if simge.startswith("_") and yazim == simge[1:] else None
+    return YAZIM_ORTUSME if yazim == "_" + simge else None
+
+
 def cikti_c_adlari(dizin: object) -> frozenset[str]:
     """GK-MÖ1: çıktının C adıyla yazdığı içe aktarım adları (``function_index.json``'ın ``c_adi`` alanı).
 
@@ -379,3 +507,13 @@ class Arayici:
         if kayit is None:
             return None
         return cevap(kayit, ad, bilinen_tipler)
+
+    def veri(self, yazim: str, simge: str, bilinen_tipler: Iterable[str]) -> VeriCevabi | None:
+        """GK-VT3: koddaki ``yazim`` içe aktarılan veri ``simge``'sini gösteriyorsa ve simgenin C adı
+        veri tablosundaysa cevap (bildirim koddaki adla); değilse None."""
+        if yazim_eslemesi(yazim, simge, self.bicim) is None:
+            return None
+        kayit = veri_ara(simge, self.bicim)
+        if kayit is None:
+            return None
+        return veri_cevap(kayit, yazim, bilinen_tipler)
