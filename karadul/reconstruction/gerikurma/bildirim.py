@@ -30,11 +30,18 @@ Uydurma yok (tasarım §9.2 risk 2; gönderim hükmü 2)
   yalnız ``extern undefined1 AD[];`` yazılır ve ayrı sınıfta sayılır
   (``tipi_bilinmeyen_veri``); kullanım biçimi (adres alma / dizinleme / değer)
   birim başına sayılır.
+* GK-VT2: çağıran GK-VT1'in veri dökümünü (``static/ghidra_data.json``) verirse
+  (``evren_kur(…, veri_dokumu=…)``) veri bildiriminin biçimi (tekil / eksik boyutlu
+  dizi) ve tipi dökümden ve adın projedeki kullanım biçiminden seçilir
+  (``veri_karari``; karar tablosu ``gerikurma/GK-VT2_on_kayit.md`` §2). Tipi
+  dökümden gelmeyen ve değer olarak kullanılan ad için bildirim yazılmaz
+  (``veri_bicimi_belirsiz``). Döküm verilmezse önsöz bugünküyle bayt eşittir.
 
 Belirlenimcilik: aynı girdiden aynı metin (bildirimler ada göre sıralı).
 """
 from __future__ import annotations
 
+import dataclasses
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
@@ -61,6 +68,30 @@ SINIF_TIPI_BILINMEYEN_VERI = "tipi_bilinmeyen_veri"
 
 #: Tipi bilinmeyen veri simgesinin TEK biçimi (tasarım §8.3 kalem 4).
 VERI_BICIMI = "extern undefined1 {ad}[];"
+
+# GK-VT2: veri dökümünden bildirim (karar tablosu: GK-VT2_on_kayit.md §2)
+KAYNAK_DOKUM_TIPLI = "dokum_tipli"    # dökümdeki tip (işaretçi, temel, dizi öğesi …) kipte C tipine çözüldü
+KAYNAK_DOKUM_BOYLU = "dokum_boylu"    # tanımlı `undefinedN` (N ∈ {1, 2, 4, 8})
+KAYNAK_DOKUM_ERISIM = "dokum_erisim"  # tanımsız adreste tek erişim genişliği N (N ∈ {1, 2, 4, 8})
+NEDEN_VERI_BICIMI_BELIRSIZ = "veri_bicimi_belirsiz"   # değer olarak kullanılan ad; tip dökümden gelmiyor
+
+BICIM_TEKIL = "tekil"
+BICIM_DIZI = "dizi"
+BICIM_YAZILMADI = "yazilmadi"
+
+ESLESME_BIREBIR = "birebir"
+ESLESME_ONEK = "onek"            # `_AD` → dökümde `AD` (Ghidra'nın erişim genişliği öneki)
+ESLESME_YOK = "yok"
+ESLESME_COK_KAYIT = "cok_kayit"  # aynı ada farklı kayıtlar: kayıt yok sayılır
+ESLESME_KESILDI = "dokum_kesildi"
+
+#: `undefinedN` yalnız bu boylarla (types.h'de tanımlı; 16 bayt SIMD erişimine tip uydurulmaz).
+UNDEFINED_BOYLARI = frozenset({1, 2, 4, 8})
+#: Ghidra'nın genel işaretçisi (`pointer`): gösterdiği tip bilinmiyor → `undefined *`.
+GENEL_ISARETCI = "pointer"
+_DIZGI_TIPLERI = frozenset({"string", "TerminatedCString"})
+_DIZI_TIPI_RE = re.compile(r"^(.*\S)\s*\[\d+\]$")
+_BASIT_TIP_RE = re.compile(r"^[A-Za-z_]\w*(?: [A-Za-z_]\w*)*(?: ?\*)*$")
 
 ONSOZ_BASLIGI = "/* GK-C birim önsözü (karadul.reconstruction.gerikurma.bildirim) */"
 
@@ -126,6 +157,32 @@ class IslevKarari:
 
 
 @dataclass(frozen=True)
+class VeriKarari:
+    """GK-VT2: bir veri adı için proje düzeyindeki karar (bütün birimlerde aynı satır).
+
+    ``deger_satiri``: adı değer isteyen biçimde kullanan birimde yazılacak satır (None =
+    yazılmaz, ``veri_bicimi_belirsiz``); ``adres_satiri``: yalnız adres alan / dizinleyen
+    birimde. ``kural``: karar tablosunun satırı (``1``, ``1b``, ``2`` … ``7``, ``kesildi``).
+    """
+
+    ad: str
+    eslesme: str
+    tur: str | None                  # kaydın türü (yoksa None)
+    tip: str | None                  # kaydın tipi (Ghidra gösterimi)
+    kural: str
+    deger_satiri: str | None
+    deger_kaynagi: str | None        # None = eski kaynak (ghidra_veri_adi / ust_veri)
+    adres_satiri: str
+    adres_kaynagi: str | None
+    dizin_deger: bool                # dizinleme değer isteyen kullanım mı (kayıt var, dizi tipli değil)
+    neden: str | None = None         # tekil yazılamıyorsa nedeni (kayit_yok, onek_tanimli …)
+    karisik: bool = False            # projede hem değer isteyen hem yalnız adres alan birim var
+
+    def deger_istiyor(self, kullanim: "VeriKullanimi") -> bool:
+        return kullanim.deger > 0 or (self.dizin_deger and kullanim.dizin > 0)
+
+
+@dataclass(frozen=True)
 class Evren:
     """Projenin bildirim evreni (``evren_kur``)."""
 
@@ -134,6 +191,9 @@ class Evren:
     bilinen_tipler: frozenset[str]
     tanim_sayisi: int
     ghidra_disi_ad: int                  # Ghidra listesinde olup projede tanımı olmayan ad
+    #: GK-VT2: veri dökümü verildiyse ad → karar; boşsa veri bildirimi bugünkü biçim.
+    veri_kararlari: Mapping[str, VeriKarari] = dataclasses.field(default_factory=dict)
+    veri_dokumu_durumu: str | None = None   # None = döküm verilmedi; "tamam" / "kesildi"
 
 
 @dataclass(frozen=True)
@@ -155,12 +215,24 @@ class VeriKullanimi:
 
 
 @dataclass(frozen=True)
+class VeriBicimi:
+    """GK-VT2: birimdeki bir veri adının sonucu (döküm verildiyse)."""
+
+    ad: str
+    bicim: str               # BICIM_TEKIL | BICIM_DIZI | BICIM_YAZILMADI
+    kaynak: str | None       # yazıldıysa bildirimin kaynağı
+    kural: str
+    deger_istiyor: bool
+
+
+@dataclass(frozen=True)
 class BirimOnsozu:
     metin: str
     bildirimler: tuple[Bildirim, ...]
     yazilmayan: tuple[tuple[str, str], ...]        # (ad, neden), ada göre sıralı
     veri_kullanimi: tuple[VeriKullanimi, ...]
     cagrilan_adlar: tuple[str, ...] = ()           # birimde `ad(` biçiminde geçen adlar
+    veri_bicimleri: tuple[VeriBicimi, ...] = ()    # GK-VT2: döküm verildiyse, veri adı başına
 
     @property
     def bos(self) -> bool:
@@ -355,6 +427,7 @@ def evren_kur(
     semboller: Iterable[Mapping],
     bilinen_tipler: Iterable[str],
     imza_tablosu: Callable[[str, frozenset[str]], Any] | None = None,
+    veri_dokumu: Mapping | None = None,
 ) -> Evren:
     """Projenin bildirim evreni.
 
@@ -366,6 +439,9 @@ def evren_kur(
     ``imza_tablosu``: GK-KT; ``(koddaki ad, bilinen tipler) → TabloCevabi | None``
     (``imza_tablosu.Arayici``). Yalnız ``imza_bilinmiyor`` kararında sorulur; öntanım
     ``None`` = kapalı (önsöz bugünküyle aynı).
+    ``veri_dokumu``: GK-VT2; ``static/ghidra_data.json``'un içeriği (sözlük). Verilirse veri
+    adları birimlerde taranır ve her ad için ``VeriKarari`` kurulur; öntanım ``None`` =
+    kapalı (veri bildirimi bugünkü biçim, önsöz bayt eşit).
     """
     tipler = frozenset(bilinen_tipler)
     tanimlar: dict[str, list[Tanim]] = {}
@@ -409,10 +485,173 @@ def evren_kur(
         if adaylar & islev_adlari:
             continue
         veri |= {a for a in adaylar if a not in C_ANAHTAR_SOZCUKLER and a not in tipler}
-    return Evren(
+    evren = Evren(
         islevler=kararlar, veri_adlari=frozenset(veri), bilinen_tipler=tipler,
         tanim_sayisi=sum(len(v) for v in tanimlar.values()), ghidra_disi_ad=ghidra_disi,
     )
+    if veri_dokumu is None:
+        return evren
+    return dataclasses.replace(
+        evren, veri_kararlari=veri_kararlari_kur(birimler, evren, veri_dokumu),
+        veri_dokumu_durumu=str(veri_dokumu.get("durum", "")))
+
+
+# ---------------------------------------------------------------------------
+# GK-VT2: veri dökümünden bildirim
+# ---------------------------------------------------------------------------
+def veri_dokumu_indeksi(veri_dokumu: Mapping) -> dict[str, list[Mapping]]:
+    """Döküm kayıtları ``ad`` → kayıtlar (döküm sırasında)."""
+    indeks: dict[str, list[Mapping]] = {}
+    for k in veri_dokumu.get("kayitlar") or []:
+        if isinstance(k, Mapping) and k.get("ad"):
+            indeks.setdefault(str(k["ad"]), []).append(k)
+    return indeks
+
+
+def _kayit_imzasi(k: Mapping) -> tuple:
+    gen = k.get("erisim_genislikleri") or {}
+    return (k.get("tur"), k.get("boyut"), k.get("tip"), k.get("oge_tipi"),
+            tuple(sorted((y, tuple(sorted((gen.get(y) or {}).items()))) for y in ("okuma", "yazma"))))
+
+
+def dokum_kaydi(ad: str, indeks: Mapping[str, list[Mapping]]) -> tuple[str, Mapping | None]:
+    """Önsöz adının döküm kaydı: önce birebir, yoksa `_` öneki atılarak (GK-VT1 notu 1)."""
+    if ad in indeks:
+        eslesme, kayitlar = ESLESME_BIREBIR, indeks[ad]
+    elif ad.startswith("_") and ad[1:] in indeks:
+        eslesme, kayitlar = ESLESME_ONEK, indeks[ad[1:]]
+    else:
+        return ESLESME_YOK, None
+    if len({_kayit_imzasi(k) for k in kayitlar}) > 1:
+        return ESLESME_COK_KAYIT, None
+    return eslesme, kayitlar[0]
+
+
+def dizi_tipli(kayit: Mapping | None) -> bool:
+    """Kaydın tipi dizi mi (`dizi`, `dizgi` ya da `X[N]` gösterimi)."""
+    if kayit is None:
+        return False
+    return kayit.get("tur") in ("dizi", "dizgi") or bool(_DIZI_TIPI_RE.match(str(kayit.get("tip") or "")))
+
+
+def dokum_c_tipi(tip: str | None, tipler: frozenset[str]) -> str | None:
+    """Ghidra tip gösterimi → kipte yazılabilen C tipi; çözülemezse None (uydurma yok).
+
+    Yalnız düz biçim: adlar (+ sondaki `*`'lar). Her ad C tip sözcüğü ya da kipin tip
+    kümesinde olmalı. Ghidra'nın genel işaretçisi (`pointer`) → `undefined *`.
+    """
+    t = " ".join(str(tip or "").split())
+    if t == GENEL_ISARETCI:
+        t = "undefined *"
+    if not t or not _BASIT_TIP_RE.match(t):
+        return None
+    adlar = re.findall(r"[A-Za-z_]\w*", t)
+    if any(a not in C_TIP_SOZCUKLERI and a not in tipler for a in adlar):
+        return None
+    yildiz = t.count("*")
+    return " ".join(adlar) + (" " + "*" * yildiz if yildiz else "")
+
+
+def _dizi_ogesi(kayit: Mapping, tipler: frozenset[str]) -> str | None:
+    if kayit.get("tur") == "dizgi":
+        return "char" if str(kayit.get("tip")) in _DIZGI_TIPLERI else None
+    if kayit.get("tur") == "dizi" and kayit.get("oge_tipi"):
+        return dokum_c_tipi(str(kayit["oge_tipi"]), tipler)
+    m = _DIZI_TIPI_RE.match(str(kayit.get("tip") or ""))
+    return dokum_c_tipi(m.group(1), tipler) if m else None
+
+
+def veri_satiri(tip: str, ad: str, dizi: bool) -> str:
+    ek = "[]" if dizi else ""
+    return f"extern {tip}{ad}{ek};" if tip.endswith("*") else f"extern {tip} {ad}{ek};"
+
+
+def _tekil_tipi(eslesme: str, kayit: Mapping | None, tipler: frozenset[str]) -> tuple[str | None, str | None, str]:
+    """(C tipi, kaynak, neden): tekil bildirim yazılabiliyorsa tipi ve kaynağı; yoksa nedeni."""
+    if kayit is None:
+        return None, None, {ESLESME_COK_KAYIT: "cok_kayit"}.get(eslesme, "kayit_yok")
+    tur = kayit.get("tur")
+    boyut = kayit.get("boyut")
+    if tur != "tanimsiz":
+        if eslesme != ESLESME_BIREBIR:
+            return None, None, "onek_tanimli"
+        tip = dokum_c_tipi(kayit.get("tip"), tipler)
+        return (tip, KAYNAK_DOKUM_TIPLI, "") if tip else (None, None, "tip_cozulmez")
+    if boyut is not None:
+        if eslesme != ESLESME_BIREBIR:
+            return None, None, "onek_tanimli"
+        tip = f"undefined{boyut}"
+        if boyut in UNDEFINED_BOYLARI and str(kayit.get("tip")) == tip and tip in tipler:
+            return tip, KAYNAK_DOKUM_BOYLU, ""
+        return None, None, "boyut_kapsam_disi"
+    gen = kayit.get("erisim_genislikleri") or {}
+    genislikler = {int(g) for y in ("okuma", "yazma") for g in (gen.get(y) or {})}
+    if not genislikler:
+        return None, None, "erisim_yok"
+    if len(genislikler) > 1:
+        return None, None, "erisim_cok"
+    (n,) = genislikler
+    tip = f"undefined{n}"
+    if n in UNDEFINED_BOYLARI and tip in tipler:
+        return tip, KAYNAK_DOKUM_ERISIM, ""
+    return None, None, "erisim_kapsam_disi"
+
+
+def veri_karari(ad: str, veri_dokumu: Mapping, indeks: Mapping[str, list[Mapping]],
+                tipler: frozenset[str], deger_var: bool, karisik: bool = False) -> VeriKarari:
+    """Bir veri adının kararı (karar tablosu, GK-VT2_on_kayit.md §2)."""
+    eski = VERI_BICIMI.format(ad=ad)
+    if veri_dokumu.get("durum") != "tamam":
+        return VeriKarari(ad=ad, eslesme=ESLESME_KESILDI, tur=None, tip=None, kural="kesildi",
+                          deger_satiri=eski, deger_kaynagi=None, adres_satiri=eski, adres_kaynagi=None,
+                          dizin_deger=False, neden="kesildi", karisik=karisik)
+    eslesme, kayit = dokum_kaydi(ad, indeks)
+    tur = None if kayit is None else kayit.get("tur")
+    tip_g = None if kayit is None else kayit.get("tip")
+    ortak = dict(ad=ad, eslesme=eslesme, tur=tur, tip=tip_g, karisik=karisik)
+    if eslesme == ESLESME_BIREBIR and dizi_tipli(kayit):
+        assert kayit is not None
+        oge = _dizi_ogesi(kayit, tipler)
+        if oge is None:   # 1b: dizi, öğe tipi kipte çözülmüyor → bugünkü satır
+            return VeriKarari(**ortak, kural="1b", deger_satiri=eski, deger_kaynagi=None,
+                              adres_satiri=eski, adres_kaynagi=None, dizin_deger=False, neden="tip_cozulmez")
+        satir = veri_satiri(oge, ad, True)
+        return VeriKarari(**ortak, kural="1", deger_satiri=satir, deger_kaynagi=KAYNAK_DOKUM_TIPLI,
+                          adres_satiri=satir, adres_kaynagi=KAYNAK_DOKUM_TIPLI, dizin_deger=False)
+    tip, kaynak, neden = _tekil_tipi(eslesme, kayit, tipler)
+    dizin_deger = kayit is not None
+    if deger_var:
+        if tip is not None:
+            satir = veri_satiri(tip, ad, False)
+            kural = {KAYNAK_DOKUM_TIPLI: "2", KAYNAK_DOKUM_BOYLU: "3", KAYNAK_DOKUM_ERISIM: "4"}[kaynak]
+            return VeriKarari(**ortak, kural=kural, deger_satiri=satir, deger_kaynagi=kaynak,
+                              adres_satiri=satir, adres_kaynagi=kaynak, dizin_deger=dizin_deger)
+        return VeriKarari(**ortak, kural="7", deger_satiri=None, deger_kaynagi=None,
+                          adres_satiri=eski, adres_kaynagi=None, dizin_deger=dizin_deger, neden=neden)
+    if tip is not None and kaynak in (KAYNAK_DOKUM_TIPLI, KAYNAK_DOKUM_BOYLU):
+        satir = veri_satiri(tip, ad, True)
+        return VeriKarari(**ortak, kural="5", deger_satiri=satir, deger_kaynagi=kaynak,
+                          adres_satiri=satir, adres_kaynagi=kaynak, dizin_deger=dizin_deger)
+    return VeriKarari(**ortak, kural="6", deger_satiri=eski, deger_kaynagi=None, adres_satiri=eski,
+                      adres_kaynagi=None, dizin_deger=dizin_deger, neden=neden or "erisim_degersiz")
+
+
+def veri_kararlari_kur(birimler: Mapping[str, str], evren: Evren,
+                       veri_dokumu: Mapping) -> dict[str, VeriKarari]:
+    """Projenin bütün birimlerinde veri adlarının kullanımı toplanır; ad başına tek karar."""
+    indeks = veri_dokumu_indeksi(veri_dokumu)
+    kullanimlar: dict[str, list[VeriKullanimi]] = {}
+    for anahtar in sorted(birimler):
+        for v in birim_onsozu(birimler[anahtar], evren).veri_kullanimi:
+            kullanimlar.setdefault(v.ad, []).append(v)
+    sonuc: dict[str, VeriKarari] = {}
+    for ad in sorted(kullanimlar):
+        eslesme, kayit = dokum_kaydi(ad, indeks)
+        dizin_deger = kayit is not None and not dizi_tipli(kayit)
+        istekler = [v.deger > 0 or (dizin_deger and v.dizin > 0) for v in kullanimlar[ad]]
+        sonuc[ad] = veri_karari(ad, veri_dokumu, indeks, evren.bilinen_tipler, any(istekler),
+                                karisik=any(istekler) and not all(istekler))
+    return sonuc
 
 
 def _islev_karari(
@@ -515,6 +754,7 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
     bildirimler: list[Bildirim] = []
     yazilmayan: list[tuple[str, str]] = []
     veri_kullanimi: list[VeriKullanimi] = []
+    veri_bicimleri: list[VeriBicimi] = []
     for ad in sorted(kullanim):
         if ad in evren.bilinen_tipler:
             continue
@@ -531,9 +771,25 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
             continue
         kaynak = _veri_adi_mi(ad, evren)
         if kaynak is not None:
-            bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=kaynak,
-                                        satir=VERI_BICIMI.format(ad=ad)))
-            veri_kullanimi.append(_veri_kullanimi(ad, kullanim[ad], kod))
+            vk = _veri_kullanimi(ad, kullanim[ad], kod)
+            vkarar = evren.veri_kararlari.get(ad) if evren.veri_kararlari else None
+            if vkarar is None:
+                bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=kaynak,
+                                            satir=VERI_BICIMI.format(ad=ad)))
+            else:
+                # GK-VT2: proje düzeyindeki karar; birimin kullanımı hangi satırın yazılacağını seçer.
+                istek = vkarar.deger_istiyor(vk)
+                satir, kk = ((vkarar.deger_satiri, vkarar.deger_kaynagi) if istek
+                             else (vkarar.adres_satiri, vkarar.adres_kaynagi))
+                if satir is None:
+                    yazilmayan.append((ad, NEDEN_VERI_BICIMI_BELIRSIZ))
+                    bicim = BICIM_YAZILMADI
+                else:
+                    bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=kk or kaynak, satir=satir))
+                    bicim = BICIM_DIZI if satir.endswith("[];") else BICIM_TEKIL
+                veri_bicimleri.append(VeriBicimi(ad=ad, bicim=bicim, kaynak=None if satir is None else (kk or kaynak),
+                                                 kural=vkarar.kural, deger_istiyor=istek))
+            veri_kullanimi.append(vk)
             continue
         if ad in cagrilan:
             yazilmayan.append((ad, NEDEN_KAYNAK_YOK))
@@ -547,6 +803,7 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
         yazilmayan=tuple(yazilmayan),
         veri_kullanimi=tuple(veri_kullanimi),
         cagrilan_adlar=tuple(sorted(cagrilan)),
+        veri_bicimleri=tuple(veri_bicimleri),
     )
 
 
