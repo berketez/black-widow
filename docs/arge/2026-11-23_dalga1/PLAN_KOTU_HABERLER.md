@@ -123,6 +123,9 @@ Kalıp: decompile çıktısını iyileştiren bir değişiklik, ad kanallarını
 - zstd'de `analysis/algorithms.md` satır sırası koşudan koşuya değişiyor (belirlenimcilik; GK-M1 buldu).
 - `tests/test_source_matcher_core.py::…highlight_js` ağa çıkıyor (bugün hiç kırmızıya dönmedi; işaretlenmeli).
 - sqlite3 test takımında yüke / süreye duyarlı en az bir test var (aynı mutant bir koşuda yaşadı, öbüründe öldü; GK-E4b tanık sayımını oynatır).
+- **Belirlenimcilik (KR-2 sonrası; ana oturum buldu):** aynı adlı iki taslak işlevden hangisinin `ALGORITHM:` yorumunu aldığı koşudan koşuya değişiyor (sqlite3 `deflate` / `inflate`; API kanalının etiketi adla eşleniyor). Çare: etiketi adresle eşlemek (KR-2'nin sabit kanalında yaptığı gibi) ve aynı adlı tanımlarda belirlenimli sıra.
+- Ghidra'nın "Variadic Function Signature Override" çözümleyicisi kurulumda var, ürünün çözümlemesinde çalışmıyor (GK-VA1 envanteri); `printf` / `scanf` ailesi için açılıp ölçülmeli (E-1'in devamı).
+- Önsöz bildirimi değişken argüman işaretini (`...`) taşımıyor (GK-VA1: debian/tmux'ta 10 dosya düşüyor) — `kanit_v2`'nin açılma engellerinden biri.
 - GK-MÖ1'in Mac ad dönüşümü işlev ile veriyi ayırmıyor (bugün etkisiz; GK-VT3 buldu).
 - GK-VT3'ün düşürdüğü 3 dosya: bildirim doğru (`char *`), Ghidra'nın işlev dönüş tipi tamsayı (dönüş tipi onarımı: F-3 ile).
 - `c_comment_generator`'ın `if (...)` sonrası satır sonu penceresi (OP-1 buldu); `-std` sabitinin tek yere toplanması; KR-1'in `kripto_tanima_olc.py`'sinde Mach-O önek varsayımı.
