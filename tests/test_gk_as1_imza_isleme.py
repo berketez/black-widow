@@ -409,11 +409,14 @@ class _Sym:
 
 
 class _Vn:
-    def __init__(self, adres=None, okunan=False):
-        self._a, self._ok = adres, okunan
+    def __init__(self, adres=None, okunan=False, boy=8):
+        self._a, self._ok, self._boy = adres, okunan, boy
 
     def isAddress(self):  # noqa: N802
         return self._a is not None
+
+    def getSize(self):  # noqa: N802
+        return self._boy
 
     def getAddress(self):  # noqa: N802
         return self._a
@@ -451,9 +454,12 @@ def _hf(n_param, ops=(), void=False, varargs=False):
 
 def test_cagri_kaydi_pcode_dan(sahte_ghidra):
     ops = [_Op(7, "00200", 2, _Vn(okunan=True)), _Op(7, "00300", 0, None),
-           _Op(7, "00400", 1, _Vn(okunan=False)), _Op(8, "00500", 3, None), _Op(7, None, 1, None)]
+           _Op(7, "00400", 1, _Vn(okunan=False)), _Op(8, "00500", 3, None), _Op(7, None, 1, None),
+           _Op(7, "00600", 1, _Vn(okunan=True, boy=4))]
     c = I._cagrilar(_hf(0, ops))
-    assert c == (K.Cagri("00200", 2, True), K.Cagri("00300", 0, False), K.Cagri("00400", 1, False))
+    # GK-AS2: okunan dönüşün boyu (CALL çıkışının boyu); okunmuyorsa 0.
+    assert c == (K.Cagri("00200", 2, True, 8), K.Cagri("00300", 0, False, 0),
+                 K.Cagri("00400", 1, False, 0), K.Cagri("00600", 1, True, 4))
 
 
 def test_kayit_void_ve_model(sahte_ghidra):

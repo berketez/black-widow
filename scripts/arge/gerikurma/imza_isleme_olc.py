@@ -7,9 +7,21 @@ Alt komutlar
   işleviyle (``karadul.ghidra.imza_karari``) GK-AS0'ın kendi derlediğimiz tree kayıtları üstünde
   yeniden üretir (``GKAS0/ozet/dogruluk_tree_kendi.json`` + ``GKAS0/ham/tree_kendi/T_I1.json``).
   Varsayım (ön tasarımınki): işlenen / genişletilen tanımın çağrı noktaları işlenen sayıya çıkar.
-* ``kos``: ``urun_kos.py`` ile aynı komut, bayraklar ``AnalysisConfig`` sınıf özniteliğiyle
-  (``config.py``'ye yazılmadan): ``--kol H|E|ET``. İkili başına bir çağrı (Ghidra kuyruğu dışarıda).
-* ``baslat``: ``kos``'un alt sürecinin başlatıcısı (bayrakları kurar, ``python -m karadul`` koşar).
+* ``kos``: ``urun_kos.py`` ile aynı komut, bayraklar ürünün kendi ayar yolundan
+  (``analyze --config <yaml>``; ``config.py``'ye yazılmadan): ``--kol K|H|E|ET|ES``. İkili başına bir
+  çağrı (Ghidra kuyruğu dışarıda). **Kendini denetler** (GK-AS2): her koşunun sonunda geçişin
+  gerçekten koştuğunun kanıtını (``static/ghidra_imza_isleme.json`` ve içindeki politika adı;
+  bayrak kapalı kolda raporun YOKLUĞU) arar; yoksa koşu ``bayrak_uygulanmadi`` olur, ``BITTI``
+  yazılmaz, çıkış kodu ≠ 0.
+* ``baslat``: ``kos``'un alt sürecinin başlatıcısı: ayar dosyasını yazar, ürünün kuracağı ``Config``
+  örneğini aynı yoldan kurup alanları denetler (sapma → çıkış ``BAYRAK_UYGULANMADI_KODU``),
+  sonra ``python -m karadul analyze --config <yaml> …`` koşar. GK-AS1'in başlatıcısı bayrağı
+  ``AnalysisConfig`` sınıf özniteliğiyle veriyordu; alanlar dataclass alanı olunca (main
+  ``30af2fac``) örnek kendi öntanımını aldı ve bayrak sessizce etkisiz kaldı.
+
+Dosya yazan her alt komut ``--cikti <dizin>`` ister (öntanım yok); özetler ``<dizin>/ozet/``'e, ara
+ürünler ``<dizin>/olcum/``'a yazılır; var olan dosyanın üstüne ``--uzerine-yaz`` olmadan yazılmaz.
+GK-AS1'in, GK-AS0'ın ve ana oturumun kökleri salt okunurdur (``SALT_OKUNUR_KOKLER``).
 * ``esitlik``: iki koşu kökünün ham dökümlerini (``static/ghidra_*.json``, ``symbols.json``,
   ``ghidra_output/*.json``, ``decompiled/*.c``) ve ad haritasını karşılaştırır
   (``s8_esitlik.HARIC_ALANLAR``'daki zaman / mutlak yol alanları hariç).
@@ -37,9 +49,26 @@ if str(DEPO) not in sys.path:
 
 from karadul.ghidra import imza_karari as K  # noqa: E402
 
-KOK = Path.home() / "karadul_olcum" / "runs" / "dalga1-2026-11-23" / "GKAS1"
-GKAS0 = Path.home() / "karadul_olcum" / "runs" / "dalga1-2026-11-23" / "GKAS0"
+DALGA1 = Path.home() / "karadul_olcum" / "runs" / "dalga1-2026-11-23"
+#: GK-AS1'in koşu kökü (salt okunur: 30 Kasım'da ``derle`` sabit köke yazdığı için üstüne yazıldı).
+GKAS1_KOK = DALGA1 / "GKAS1"
+GKAS0 = DALGA1 / "GKAS0"
+#: Bu betiğin hiçbir alt komutunun yazamayacağı kökler.
+SALT_OKUNUR_KOKLER: tuple[Path, ...] = (GKAS1_KOK, GKAS0, DALGA1 / "ANA")
+#: Debian ikililerinin dbgsym eşlemesi (GK-AS1'in ölçtüğü; salt okunur girdi).
+DBGSYM_ESLEME = GKAS1_KOK / "ozet" / "dbgsym_esleme.json"
+#: ``baslat``'ın, kurulan örnekte bayrak beklenen değerde değilse döndüğü çıkış kodu.
+BAYRAK_UYGULANMADI_KODU = 4
+BAYRAK_UYGULANMADI = "bayrak_uygulanmadi"
+#: Ölçüm koşusunun ayar dosyası (koşu dizininde; ``analyze --config``).
+AYAR_DOSYASI = "gkas2_ayar.yaml"
+#: Koşunun kendi denetiminin kaydı (koşu dizininde).
+KANIT_DOSYASI = "bayrak_kaniti.json"
+#: Ayar alanı → geçiş raporundaki (``gecis``) karşılığı (kendi denetimi bunlara bakar).
+RAPOR_KARSILIGI = {"imza_isleme_politikasi": "politika", "imza_isleme_gecis2_seri": "gecis_2_seri"}
 KOLLAR = {
+    # Bayraklar kapalı (ürün olduğu gibi; ayar dosyası yok). Kendi denetimi: geçiş raporu YOK.
+    "K": {},
     "H": {"imza_isleme": "acik", "imza_isleme_politikasi": K.POLITIKA_HEPSI,
           "imza_tablosu_ghidra": False},
     "E": {"imza_isleme": "acik", "imza_isleme_politikasi": K.POLITIKA_KANIT,
@@ -56,9 +85,36 @@ def _json(p: Path):
     return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
-def _yaz(p: Path, veri) -> None:
+class CiktiHatasi(SystemExit):
+    """Çıktı kökü salt okunur ya da dosya var (``--uzerine-yaz`` yok)."""
+
+
+def cikti_koku(yol: Path) -> Path:
+    """``--cikti`` dizini; salt okunur köklerin içindeyse ya da onlardan biriyse ``CiktiHatasi``."""
+    k = Path(yol).expanduser().resolve()
+    for s in SALT_OKUNUR_KOKLER:
+        s = s.expanduser().resolve()
+        if k == s or s in k.parents:
+            raise CiktiHatasi(f"çıktı kökü salt okunur: {k} ({s} altında)")
+    return k
+
+
+def _yaz(p: Path, veri, uzerine: bool = False) -> None:
+    """JSON yaz; dosya varsa ``uzerine`` olmadan yazmaz (30 Kasım'daki üstüne yazma)."""
+    p = Path(p)
+    for s in SALT_OKUNUR_KOKLER:
+        s = s.expanduser().resolve()
+        if s == p.resolve() or s in p.resolve().parents:
+            raise CiktiHatasi(f"salt okunur köke yazılmaz: {p}")
+    if p.exists() and not uzerine:
+        raise CiktiHatasi(f"dosya var, üstüne yazılmadı (--uzerine-yaz): {p}")
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(veri, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def _ozet(args, ad: str) -> Path:
+    """``<--cikti>/ozet/<ad>``."""
+    return cikti_koku(args.cikti) / "ozet" / ad
 
 
 def _modul(ad: str, yol: Path):
@@ -119,7 +175,7 @@ def komut_benzetim(args) -> int:
     d = _json(GKAS0 / "ozet" / "dogruluk_tree_kendi.json")
     h = _json(GKAS0 / "ham" / "tree_kendi" / "T_I1.json")
     s = benzetim(d, h)
-    _yaz(KOK / "ozet" / "benzetim_tree_kendi.json", s)
+    _yaz(_ozet(args, "benzetim_tree_kendi.json"), s, args.uzerine_yaz)
     print(json.dumps(s, ensure_ascii=False, indent=1))
     return 0
 
@@ -127,14 +183,176 @@ def komut_benzetim(args) -> int:
 # ---------------------------------------------------------------------------
 # kos / baslat
 # ---------------------------------------------------------------------------
-def komut_baslat(args) -> int:
+def kol_ayari(kol: str) -> tuple[dict, dict]:
+    """``(ayar dosyasına giden AnalysisConfig dataclass alanları, örneğe yazılacak öbür alanlar)``.
+
+    Dataclass alanı olmayan anahtar (``imza_isleme_gecis2_seri``) YAML'da "bilinmeyen anahtar"
+    hatası verir; o, ``Config.load``'ın kurduğu örneğe yazılır (sınıfa DEĞİL).
+    """
+    import dataclasses
+
     import karadul.config as C
 
-    for alan, deger in KOLLAR[args.kol].items():
-        setattr(C.AnalysisConfig, alan, deger)
-    sys.argv = ["karadul", *args.geri]
+    alanlar = {f.name for f in dataclasses.fields(C.AnalysisConfig)}
+    ayar = KOLLAR[kol]
+    return ({k: v for k, v in ayar.items() if k in alanlar},
+            {k: v for k, v in ayar.items() if k not in alanlar})
+
+
+def ayar_dosyasi_yaz(kol: str, yol: Path) -> Path | None:
+    """Kolun dataclass alanlarını ürünün ayar dosyası biçiminde yazar (``analysis:`` bölümü)."""
+    import yaml
+
+    alanlar, _ = kol_ayari(kol)
+    if not alanlar:
+        return None
+    yol = Path(yol)
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(yaml.safe_dump({"analysis": alanlar}, allow_unicode=True, sort_keys=True),
+                   encoding="utf-8")
+    return yol
+
+
+def _ornege_yaz(cfg, ek: dict):
+    for alan, deger in ek.items():
+        setattr(cfg.analysis, alan, deger)
+    return cfg
+
+
+def ornek_kur(kol: str, ayar: Path | None):
+    """Ürünün ``analyze``'da kuracağı ``Config`` örneği, aynı yoldan (``Config.load``) + ek alanlar."""
+    import karadul.config as C
+
+    _, ek = kol_ayari(kol)
+    return _ornege_yaz(C.Config.load(ayar), ek)
+
+
+def ornek_denetle(cfg, kol: str) -> dict:
+    """Kurulan örnekte kolun her alanı beklenen değerde mi; sapan alanlar ``{alan: (beklenen, olan)}``.
+
+    Bayrak kapalı kolda (``K``) üç imza alanı öntanımda (kapalı) olmalı.
+    """
+    import karadul.config as C
+
+    beklenen = dict(KOLLAR[kol])
+    if not beklenen:
+        o = C.AnalysisConfig()
+        beklenen = {a: getattr(o, a) for a in ("imza_isleme", "imza_tablosu_ghidra")}
+    sapma = {}
+    for alan, deger in beklenen.items():
+        olan = getattr(cfg.analysis, alan, "<yok>")
+        if olan != deger:
+            sapma[alan] = (deger, olan)
+    return sapma
+
+
+def _yukleyiciye_ek_kur(ek: dict) -> None:
+    """``Config.load``'ı sarar: kurulan ÖRNEĞE ek alanları yazar (yalnız bu süreçte)."""
+    import karadul.config as C
+
+    if not ek:
+        return
+    asil = C.Config.load.__func__
+
+    def load(cls, path=None):
+        return _ornege_yaz(asil(cls, path), ek)
+
+    C.Config.load = classmethod(load)
+
+
+def analyze_argv(geri: list[str], ayar: Path | None) -> list[str]:
+    """``analyze`` argümanlarına ``--config <ayar>`` ekler (ayar varsa; ``analyze``'dan hemen sonra)."""
+    geri = list(geri)
+    if ayar is None:
+        return geri
+    if "--config" in geri:
+        raise SystemExit("başlatıcı: --config zaten verilmiş; kolun ayar dosyası kullanılamaz")
+    i = geri.index("analyze")
+    return geri[:i + 1] + ["--config", str(ayar)] + geri[i + 1:]
+
+
+def komut_baslat(args) -> int:
+    _, ek = kol_ayari(args.kol)
+    ayar = ayar_dosyasi_yaz(args.kol, Path(args.ayar)) if args.ayar else None
+    if ayar is None and kol_ayari(args.kol)[0]:
+        print("başlatıcı: kolun ayar alanları var ama --ayar verilmedi", file=sys.stderr)
+        return BAYRAK_UYGULANMADI_KODU
+    sapma = ornek_denetle(ornek_kur(args.kol, ayar), args.kol)
+    if sapma:
+        print(f"başlatıcı: {BAYRAK_UYGULANMADI}: kurulan örnekte sapan alanlar {sapma}",
+              file=sys.stderr)
+        return BAYRAK_UYGULANMADI_KODU
+    _yukleyiciye_ek_kur(ek)
+    sys.argv = ["karadul", *analyze_argv(args.geri, ayar)]
     runpy.run_module("karadul", run_name="__main__", alter_sys=True)
     return 0
+
+
+def imza_raporu_yolu(statik: Path) -> Path | None:
+    for p in (statik / "ghidra_imza_isleme.json", statik / "ghidra_output" / "imza_isleme.json"):
+        if p.is_file():
+            return p
+    return None
+
+
+def kanit_denetle(hedef: Path, kol: str) -> dict:
+    """Koşunun kendi denetimi: bayrak gerçekten uygulandı mı (geçişin kendi raporundan).
+
+    Açık kolda rapor, ``gecis`` bölümü ve içinde kolun politika adı (ve ek alanların karşılığı)
+    olmalı; tablo kolu açıksa ``tablo`` bölümü; bayrak kapalı kolda rapor OLMAMALI.
+    """
+    ayar = KOLLAR[kol]
+    statik = sorted((Path(hedef) / "ws").glob("workspaces/*/*/static"))
+    if len(statik) != 1:
+        return {"tamam": False, "neden": f"statik_dizini_{len(statik)}", "kol": kol}
+    rp = imza_raporu_yolu(statik[0])
+    r = _json(rp) if rp else None
+    acik = ayar.get("imza_isleme") == "acik"
+    tablo = bool(ayar.get("imza_tablosu_ghidra"))
+    nedenler = []
+    if not acik and not tablo:
+        if r is not None:
+            nedenler.append("bayrak_kapali_ama_rapor_var")
+    elif r is None:
+        nedenler.append("rapor_yok")
+    else:
+        g = r.get("gecis")
+        if acik and not g:
+            nedenler.append("gecis_yok")
+        if not acik and g:
+            nedenler.append("gecis_beklenmiyordu")
+        if g:
+            for alan, karsilik in RAPOR_KARSILIGI.items():
+                if alan in ayar and g.get(karsilik) != ayar[alan]:
+                    nedenler.append(f"{karsilik}_farkli:{g.get(karsilik)!r}")
+        if tablo != ("tablo" in r):
+            nedenler.append("tablo_beklenmiyordu" if not tablo else "tablo_yok")
+    return {"tamam": not nedenler, "neden": nedenler, "kol": kol,
+            "rapor": str(rp) if rp else None,
+            "politika": ((r or {}).get("gecis") or {}).get("politika")}
+
+
+def kosu_sonu(kod: int | None, hedef: Path, kol: str, bitti: str = "BITTI") -> tuple[str, dict | None]:
+    """Alt sürecin çıkış kodundan (None: zaman aşımı) koşunun durumu + kendi denetimi.
+
+    Ürün ``tamam`` / ``kismi`` dese bile kanıt yoksa durum ``bayrak_uygulanmadi`` olur ve
+    ``BITTI`` yazılmaz (``urun_kos.main`` bu koşuyu bitmeyen sayar: çıkış kodu ≠ 0).
+    """
+    if kod is None:
+        durum = "zaman_asimi"
+    else:
+        durum = {0: "tamam", 3: "kismi",
+                 BAYRAK_UYGULANMADI_KODU: BAYRAK_UYGULANMADI}.get(kod, f"cikis_{kod}")
+    kanit = None
+    if durum in ("tamam", "kismi"):
+        kanit = kanit_denetle(hedef, kol)
+        (Path(hedef) / KANIT_DOSYASI).write_text(json.dumps(kanit, ensure_ascii=False, indent=1) + "\n",
+                                                 encoding="utf-8")
+        if not kanit["tamam"]:
+            durum = BAYRAK_UYGULANMADI
+    if durum in ("tamam", "kismi"):
+        (Path(hedef) / bitti).write_text("0\n" if durum == "tamam" else "3\n", encoding="utf-8")
+    return durum, kanit
 
 
 def komut_kos(args) -> int:
@@ -151,7 +369,8 @@ def komut_kos(args) -> int:
         if uk._sha(is_["girdi"]) != is_["sha256"]:
             return {"anahtar": is_["anahtar"], "durum": "girdi_degismis", "sure_sn": 0.0}
         ortam = dict(os.environ, GHIDRA_INSTALL_DIR=str(uk.GHIDRA), PYTHONPATH=str(agac))
-        komut = [sys.executable, str(Path(__file__).resolve()), "baslat", "--kol", args.kol, "--",
+        komut = [sys.executable, str(Path(__file__).resolve()), "baslat", "--kol", args.kol,
+                 "--ayar", str(hedef / AYAR_DOSYASI), "--",
                  "analyze", str(is_["girdi"]), "--skip-dynamic",
                  "--output-dir", str(hedef / "ws"), "--output", str(hedef / "out")]
         t0 = time.monotonic()
@@ -160,15 +379,13 @@ def komut_kos(args) -> int:
                                      stderr=subprocess.STDOUT, start_new_session=True)
             try:
                 kod = surec.wait(timeout=zaman_asimi)
-                durum = {0: "tamam", 3: "kismi"}.get(kod, f"cikis_{kod}")
             except subprocess.TimeoutExpired:
                 os.killpg(surec.pid, signal.SIGKILL)
                 surec.wait()
-                durum = "zaman_asimi"
-        if durum in ("tamam", "kismi"):
-            (hedef / uk.BITTI).write_text("0\n" if durum == "tamam" else "3\n", encoding="utf-8")
+                kod = None
+        durum, kanit = kosu_sonu(kod, hedef, args.kol, uk.BITTI)
         return {"anahtar": is_["anahtar"], "durum": durum, "sure_sn": round(time.monotonic() - t0, 1),
-                "kol": args.kol}
+                "kol": args.kol, "kanit": kanit}
 
     _ = asil
     uk.calistir = calistir
@@ -266,7 +483,7 @@ def komut_esitlik(args) -> int:
             "esit_ikili": sum(1 for s in sonuc if not s.get("farkli") and s.get("naming_map_esit")
                               and not s.get("yalniz_a")),
             "olculen_ikili": len(sonuc)}
-    _yaz(KOK / "ozet" / f"esitlik_{args.ad}.json", ozet)
+    _yaz(_ozet(args, f"esitlik_{args.ad}.json"), ozet, args.uzerine_yaz)
     print(json.dumps({k: v for k, v in ozet.items() if k != "ikili"}, ensure_ascii=False))
     for s in sonuc:
         print(s["anahtar"], "ortak", s.get("ortak"), "farkli", len(s.get("farkli", [])),
@@ -329,7 +546,12 @@ def dosya_sayimi(dosyalar: Path) -> tuple[dict, dict[str, dict]]:
 
 def komut_derle(args) -> int:
     uo = _uo()
-    cikti = (KOK / "olcum" / args.ad).resolve()
+    cikti = cikti_koku(args.cikti) / "olcum" / args.ad
+    if cikti.exists() and not args.uzerine_yaz:
+        raise CiktiHatasi(f"ölçüm dizini var, üstüne yazılmadı (--uzerine-yaz): {cikti}")
+    hedef_ozet = _ozet(args, f"derle_{args.ad}.json")
+    if hedef_ozet.exists() and not args.uzerine_yaz:
+        raise CiktiHatasi(f"dosya var, üstüne yazılmadı (--uzerine-yaz): {hedef_ozet}")
     cikti.mkdir(parents=True, exist_ok=True)
     ns = argparse.Namespace(dosya_zaman_asimi=uo.D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN,
                             is_sayisi=min(4, uo.EN_COK_IS))
@@ -348,7 +570,7 @@ def komut_derle(args) -> int:
     t = {k: sum(v[k] for v in toplam.values()) for k in
          ("dosya", "gecen_K", "arg_sayisi_dosya", "arg_sayisi_hata", "int_conversion_dosya",
           "yalniz_arg_sayisi_dosya", "hata_listesi_kesik_dosya")}
-    _yaz(KOK / "ozet" / f"derle_{args.ad}.json", {"kok": str(args.kok), "ikili": toplam, "toplam": t})
+    _yaz(hedef_ozet, {"kok": str(args.kok), "ikili": toplam, "toplam": t}, args.uzerine_yaz)
     print("TOPLAM", t, flush=True)
     return 0
 
@@ -358,8 +580,8 @@ def komut_dosya_fark(args) -> int:
     sonuc = {}
     for anahtar in (args.yalniz or S8):
         e = _etiket(anahtar).replace("/", "__")
-        pa = KOK / "olcum" / args.a / "K2" / e / "dosyalar.jsonl"
-        pb = KOK / "olcum" / args.b / "K2" / e / "dosyalar.jsonl"
+        pa = cikti_koku(args.cikti) / "olcum" / args.a / "K2" / e / "dosyalar.jsonl"
+        pb = cikti_koku(args.cikti) / "olcum" / args.b / "K2" / e / "dosyalar.jsonl"
         if not pa.exists() or not pb.exists():
             continue
         _, da = dosya_sayimi(pa)
@@ -371,7 +593,7 @@ def komut_dosya_fark(args) -> int:
                           "yalniz_a": len(set(da) - set(db)), "yalniz_b": len(set(db) - set(da))}
     t = {"dusen": sum(len(v["dusen"]) for v in sonuc.values()),
          "yeni_gecen": sum(v["yeni_gecen_sayisi"] for v in sonuc.values())}
-    _yaz(KOK / "ozet" / f"dosya_fark_{args.a}_{args.b}.json", {"ikili": sonuc, "toplam": t})
+    _yaz(_ozet(args, f"dosya_fark_{args.a}_{args.b}.json"), {"ikili": sonuc, "toplam": t}, args.uzerine_yaz)
     print("TOPLAM", t)
     for k, v in sonuc.items():
         for d, x in list(v["dusen"].items())[:8]:
@@ -408,7 +630,7 @@ def komut_sayim(args) -> int:
             "bellek_mb": g.get("bellek_mb"), "tablo": (r or {}).get("tablo"),
             "step_errors": durum.get("step_errors"),
         }
-    _yaz(KOK / "ozet" / f"sayim_{args.ad}.json", sonuc)
+    _yaz(_ozet(args, f"sayim_{args.ad}.json"), sonuc, args.uzerine_yaz)
     for k, v in sonuc.items():
         print(k, json.dumps({x: v[x] for x in ("ghidra_adim_toplam_sn", "imza_gecisi_sn", "oran", "karar",
                                                 "isleme_1", "isleme_2", "islenmedi_zaman_asimi", "bellek_mb")},
@@ -488,8 +710,41 @@ def kol_verisi(statik: Path) -> tuple[dict, dict]:
         if not m:
             continue
         c = _govde(metin)
-        islev[m.group(1)] = {"tanim_n": tanim_param_n(c), "c": c}
+        islev[m.group(1)] = {"tanim_n": tanim_param_n(c), "donus": tanim_donusu(c), "c": c}
     return islev, ad_adres
+
+
+def tanim_donusu(c: str) -> str | None:
+    """Decompile metnindeki tanım satırının dönüş tipi metni (``void``, ``undefined8``, ``char *``).
+
+    İmza satırı, parametre listesinin açılan parantezinin bulunduğu satırdır; işlev adı (son
+    belirteç) atılır. Bulunamazsa None.
+    """
+    i = c.find("\n{")
+    bas = c[:i] if i >= 0 else c
+    j = bas.rfind(")")
+    if j < 0:
+        return None
+    derinlik, k = 0, j
+    while k >= 0:
+        if bas[k] == ")":
+            derinlik += 1
+        elif bas[k] == "(":
+            derinlik -= 1
+            if derinlik == 0:
+                break
+        k -= 1
+    if k < 0:
+        return None
+    satir = bas[bas.rfind("\n", 0, k) + 1:k].strip()
+    parca = satir.rsplit(None, 1)
+    if len(parca) != 2:
+        return None
+    return " ".join(parca[0].split())
+
+
+def donus_void_mu(metin: str | None) -> bool | None:
+    return None if metin is None else metin == "void"
 
 
 def _derleyici_simgeleri(dosya: Path, ofset: int) -> set[int]:
@@ -505,14 +760,139 @@ def _derleyici_simgeleri(dosya: Path, ofset: int) -> set[int]:
     return s
 
 
-def dogruluk(gercek_dosya: Path, kollar: dict[str, Path], elf: bool) -> dict:
+_DWARF_NITELEYICI = ("DW_TAG_typedef", "DW_TAG_const_type", "DW_TAG_volatile_type",
+                     "DW_TAG_restrict_type", "DW_TAG_atomic_type")
+#: AArch64 LP64 işaretçi boyu (``DW_AT_byte_size`` yazılmamış işaretçi DIE'si için; ABI değeri).
+ISARETCI_BOYU = 8
+
+
+def _dwarf_dieleri(dsym: Path) -> dict[str, dict]:
+    """``dwarfdump --debug-info`` → DIE ofseti → {tag, attr, cocuk, ust} (GK-AS0'ın ayrıştırması)."""
+    import subprocess
+
+    Y = _yokla()
+    metin = subprocess.run(["/usr/bin/dwarfdump", "--debug-info", str(dsym)], capture_output=True,
+                           text=True, check=True).stdout
+    dieler: dict[str, dict] = {}
+    yigin: list[tuple[int, str]] = []
+    son = None
+    for satir in metin.splitlines():
+        m = Y._DIE.match(satir)
+        if m:
+            off, girinti, tag = m.group(1), len(m.group(2)), m.group(3)
+            while yigin and yigin[-1][0] >= girinti:
+                yigin.pop()
+            if tag == "NULL":
+                son = None
+                continue
+            ust = yigin[-1][1] if yigin else None
+            dieler[off] = {"tag": tag, "attr": {}, "cocuk": [], "ust": ust}
+            if ust:
+                dieler[ust]["cocuk"].append(off)
+            yigin.append((girinti, off))
+            son = off
+            continue
+        a = Y._ATTR.match(satir)
+        if a and son is not None:
+            dieler[son]["attr"].setdefault(a.group(1), a.group(2))
+    return dieler
+
+
+def _ref(deger: str) -> str:
+    return "0x%08x" % int(deger.split()[0], 16)
+
+
+def _tip_boyu(dieler: dict, off: str, derinlik: int = 0) -> int | None:
+    d = dieler.get(off)
+    if d is None or derinlik > 16:
+        return None
+    if "DW_AT_byte_size" in d["attr"]:
+        try:
+            return int(d["attr"]["DW_AT_byte_size"].split()[0], 0)
+        except ValueError:
+            return None
+    if d["tag"] in _DWARF_NITELEYICI and "DW_AT_type" in d["attr"]:
+        return _tip_boyu(dieler, _ref(d["attr"]["DW_AT_type"]), derinlik + 1)
+    if d["tag"] in ("DW_TAG_pointer_type", "DW_TAG_reference_type"):
+        return ISARETCI_BOYU
+    return None
+
+
+def donus_dieleri(dieler: dict[str, dict]) -> dict[int, dict]:
+    """Kod üreten (low_pc'li) her işlevin kaynaktaki dönüşü: adres → {ad, void, boy, tip}.
+
+    ``DW_AT_type`` işlev DIE'sinde ya da ``DW_AT_abstract_origin`` / ``DW_AT_specification``
+    zincirinde aranır; hiçbirinde yoksa kaynak dönüşü ``void``'dir. ``boy``: tipin bayt sayısı
+    (typedef / niteleyici zinciri izlenir; çözülemezse None).
+    """
+    sonuc: dict[int, dict] = {}
+    for off, d in dieler.items():
+        if d["tag"] != "DW_TAG_subprogram" or "DW_AT_low_pc" not in d["attr"]:
+            continue
+        zincir, cur = [off], off
+        for _ in range(4):
+            attr = dieler[cur]["attr"]
+            sonraki = next((attr[a] for a in ("DW_AT_abstract_origin", "DW_AT_specification")
+                            if a in attr), None)
+            if sonraki is None:
+                break
+            cur = _ref(sonraki)
+            if cur not in dieler:
+                break
+            zincir.append(cur)
+        tip = next((dieler[z]["attr"]["DW_AT_type"] for z in zincir
+                    if "DW_AT_type" in dieler[z]["attr"]), None)
+        ad = next((dieler[z]["attr"]["DW_AT_name"] for z in zincir
+                   if "DW_AT_name" in dieler[z]["attr"]), "?").strip('"')
+        try:
+            adres = int(d["attr"]["DW_AT_low_pc"].split()[0], 16)
+        except ValueError:
+            continue
+        if tip is None:
+            sonuc[adres] = {"ad": ad, "void": True, "boy": None, "tip": "void"}
+        else:
+            m = re.search(r'"(.*)"', tip)
+            sonuc[adres] = {"ad": ad, "void": False, "boy": _tip_boyu(dieler, _ref(tip)),
+                            "tip": m.group(1) if m else "?"}
+    return sonuc
+
+
+def dwarf_donusleri(dsym: Path) -> dict[int, dict]:
+    return donus_dieleri(_dwarf_dieleri(dsym))
+
+
+def _gecisler(a: dict, b: dict) -> dict:
+    ortak = set(a) & set(b)
+    return {"ortak": len(ortak), "yalniz_K": len(set(a) - set(b)), "yalniz_kol": len(set(b) - set(a)),
+            "dogru_to_yanlis": sum(1 for x in ortak if a[x] == "dogru" and b[x] != "dogru"),
+            "yanlis_to_dogru": sum(1 for x in ortak if a[x] != "dogru" and b[x] == "dogru")}
+
+
+def donus_sinifi(tanim_void: bool, kaynak_void: bool) -> str:
+    """``dogru``; ``fazla`` (tanım değer döndürüyor, kaynak ``void``); ``eksik`` (tanım ``void``)."""
+    if tanim_void == kaynak_void:
+        return "dogru"
+    return "eksik" if tanim_void else "fazla"
+
+
+def dogruluk(gercek_dosya: Path, kollar: dict[str, Path], elf: bool,
+             karsi: list[tuple[str, str]] | None = None) -> dict:
+    """Tanım, çağrı noktası ve (GK-AS2) dönüş düzeyinde doğruluk; ``karsi`` çiftlerinin geçişleri.
+
+    Dönüş düzeyi: tanım satırının dönüşü ``void`` mu ↔ DWARF'ta dönüş tipi var mı
+    (``donus_sinifi``). ``karsi`` verilmezse ilk kola göre her kol (``<düzey>_K_karsi``); verilirse
+    ``A:B`` çifti için B'de ``<düzey>_karsi_A``.
+    """
     Y = _yokla()
     gercek_ham = Y.dwarf_islevleri(gercek_dosya)
-    k_islev, _ = kol_verisi(kollar["K"])
+    donus_ham = dwarf_donusleri(gercek_dosya)
+    ilk = next(iter(kollar))
+    k_islev, _ = kol_verisi(kollar[ilk])
     adresler = {int(a, 16) for a in k_islev}
     # Ofset: Ghidra'nın ELF PIE taban adresi (0x100000) ya da 0; çok eşleşen seçilir.
     ofset = max((0, 0x100000), key=lambda o: sum(1 for a in gercek_ham if a + o in adresler))
     gercek = {a + ofset: g for a, g in gercek_ham.items()}
+    donus_g = {a + ofset: g for a, g in donus_ham.items()}
     if elf:
         for a in _derleyici_simgeleri(gercek_dosya, ofset):
             if a in gercek:
@@ -527,9 +907,19 @@ def dogruluk(gercek_dosya: Path, kollar: dict[str, Path], elf: bool) -> dict:
         islev, ad_adres = kol_verisi(statik)
         tanim = collections.Counter()
         tanim_k: dict[str, str] = {}
+        donus = collections.Counter()
+        donus_k: dict[str, str] = {}
         for adres, x in islev.items():
             g = gercek.get(int(adres, 16))
-            if g is None or g["derleyici_uretimi"] or g["varargs"] or x["tanim_n"] is None:
+            if g is None or g["derleyici_uretimi"]:
+                continue
+            dg = donus_g.get(int(adres, 16))
+            dv = donus_void_mu(x["donus"])
+            if dg is not None and dv is not None:
+                s = donus_sinifi(dv, dg["void"])
+                donus[s] += 1
+                donus_k[adres] = s
+            if g["varargs"] or x["tanim_n"] is None:
                 continue
             s = sinif(x["tanim_n"], g["param_n"])
             tanim[s] += 1
@@ -556,19 +946,17 @@ def dogruluk(gercek_dosya: Path, kollar: dict[str, Path], elf: bool) -> dict:
                 anahtar = (adres, hedefler[0], sira[(kol, adres, hedefler[0])])
                 sira[(kol, adres, hedefler[0])] += 1
                 kayit[anahtar] = s
-        kayitlar[kol] = {"cagri": kayit, "tanim": tanim_k}
+        kayitlar[kol] = {"cagri": kayit, "tanim": tanim_k, "donus": donus_k}
         t = lambda c: {"dogru": c["dogru"], "fazla": c["fazla"], "eksik": c["eksik"],  # noqa: E731
                        "olculen": sum(c.values())}
-        sonuc["kollar"][kol] = {"tanim": t(tanim), "cagri_noktasi": t(cagri), "atlanan": dict(atlanan)}
-    for kol in [k for k in kollar if k != "K"]:
-        for duzey in ("cagri", "tanim"):
-            a, b = kayitlar["K"][duzey], kayitlar[kol][duzey]
-            ortak = set(a) & set(b)
-            sonuc["kollar"][kol][f"{duzey}_K_karsi"] = {
-                "ortak": len(ortak), "yalniz_K": len(set(a) - set(b)), "yalniz_kol": len(set(b) - set(a)),
-                "dogru_to_yanlis": sum(1 for x in ortak if a[x] == "dogru" and b[x] != "dogru"),
-                "yanlis_to_dogru": sum(1 for x in ortak if a[x] != "dogru" and b[x] == "dogru"),
-            }
+        sonuc["kollar"][kol] = {"tanim": t(tanim), "cagri_noktasi": t(cagri), "donus": t(donus),
+                                "atlanan": dict(atlanan)}
+    ciftler = list(karsi) if karsi else [(ilk, k) for k in kollar if k != ilk]
+    for a_kol, b_kol in ciftler:
+        alan = "K_karsi" if not karsi else f"karsi_{a_kol}"
+        for duzey in ("cagri", "tanim", "donus"):
+            sonuc["kollar"][b_kol][f"{duzey}_{alan}"] = _gecisler(kayitlar[a_kol][duzey],
+                                                                 kayitlar[b_kol][duzey])
     return sonuc
 
 
@@ -580,9 +968,92 @@ def komut_dogruluk(args) -> int:
         if len(st) != 1:
             raise SystemExit(f"{yol}: tek çalışma alanı yok")
         kollar[ad] = st[0]
-    s = dogruluk(args.gercek, kollar, args.elf)
-    _yaz(KOK / "ozet" / f"dogruluk_{args.ad}.json", s)
-    print(json.dumps(s, ensure_ascii=False, indent=1))
+    karsi = [tuple(x.split(":", 1)) for x in args.karsi]
+    s = dogruluk(args.gercek, kollar, args.elf, karsi or None)
+    _yaz(_ozet(args, f"dogruluk_{args.ad}.json"), s, args.uzerine_yaz)
+    for kol, v in s["kollar"].items():
+        print(kol, json.dumps({x: y for x, y in v.items() if x != "atlanan"}, ensure_ascii=False))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# void_donus (GK-AS2 Y3): ``void`` engeline takılan işlevlerin kaynaktaki gerçek dönüşü
+# ---------------------------------------------------------------------------
+S8_DEBIAN = ("debian/coreutils/cat", "debian/coreutils/sort", "debian/tree/tree",
+             "debian/sqlite3/sqlite3", "debian/htop/htop", "debian/tmux/tmux", "debian/zstd/zstd")
+
+
+def void_donus_ikili(liste: list[dict], fonk_adresleri: set[int], donus_ham: dict[int, dict],
+                     uretim_ham: set[int]) -> dict:
+    """Bir ikilinin ``void`` engeli işlevleri (geçiş raporundan) ↔ kaynaktaki dönüş (dbgsym).
+
+    Sınıflar: ``kaynak_void`` (DWARF'ta dönüş tipi yok), ``deger`` (boyuna göre ayrıca),
+    ``dwarf_yok`` (adreste kod üreten DWARF işlevi yok), ``derleyici_uretimi_{void,deger}`` (GCC
+    klonu; dönüşü kaynağınkinden farklı olabilir, ayrı sayılır). ``okuma_kaynak``: çağıranların
+    okuduğu en geniş boy ↔ kaynak boyu. İşlenmeyen (``islenmez``) işlevler sayılmaz.
+    """
+    ofset = max((0, 0x100000), key=lambda o: sum(1 for a in donus_ham if a + o in fonk_adresleri))
+    donus = {a + ofset: g for a, g in donus_ham.items()}
+    uretim = {a + ofset for a in uretim_ham}
+    sinif = collections.Counter()
+    boy = collections.Counter()
+    okuma_kaynak = collections.Counter()
+    satirlar = []
+    for x in liste:
+        if x.get("eylem") == K.EYLEM_ISLENMEZ:
+            continue
+        a = int(x["adres"], 16)
+        g = donus.get(a)
+        if g is None:
+            s = "dwarf_yok"
+        elif a in uretim:
+            s = "derleyici_uretimi_" + ("void" if g["void"] else "deger")
+        elif g["void"]:
+            s = "kaynak_void"
+        else:
+            s = "deger"
+            boy[str(g["boy"])] += 1
+            okuma_kaynak[f"oku{max(x.get('okuma_boylari') or [0])}_kaynak{g['boy']}"] += 1
+        sinif[s] += 1
+        satirlar.append({"adres": x["adres"], "sinif": s, "okuma_boylari": x.get("okuma_boylari"),
+                         "kaynak_boy": (g or {}).get("boy")})
+    return {"ofset": hex(ofset), "void_engeli": len(satirlar), "sinif": dict(sorted(sinif.items())),
+            "deger_boy": dict(sorted(boy.items())), "okuma_kaynak": dict(sorted(okuma_kaynak.items())),
+            "satirlar": satirlar}
+
+
+def _derleyici_simgeleri_ham(dosya: Path) -> set[int]:
+    return _derleyici_simgeleri(dosya, 0)
+
+
+def komut_void_donus(args) -> int:
+    esleme = _json(DBGSYM_ESLEME)
+    sonuc, toplam = {}, collections.Counter()
+    boy_t, ok_t = collections.Counter(), collections.Counter()
+    for anahtar in (args.yalniz or S8_DEBIAN):
+        st = _statik_dizin(args.kok, anahtar)
+        if st is None or anahtar not in esleme:
+            print("girdi yok:", anahtar, flush=True)
+            continue
+        rp = imza_raporu_yolu(st)
+        if rp is None:
+            raise SystemExit(f"{anahtar}: geçiş raporu yok (bayrak uygulanmamış koşu)")
+        liste = (_json(rp).get("gecis") or {}).get("void_engeli_islevler")
+        if liste is None:
+            raise SystemExit(f"{anahtar}: raporda void_engeli_islevler yok (GK-AS2 öncesi ürün)")
+        dbg = Path(esleme[anahtar]["debug"])
+        fonk = {int(f["address"], 16) for f in _json(st / "ghidra_functions.json")["functions"]}
+        r = void_donus_ikili(liste, fonk, dwarf_donusleri(dbg), _derleyici_simgeleri_ham(dbg))
+        sonuc[anahtar] = r
+        toplam.update(r["sinif"])
+        boy_t.update(r["deger_boy"])
+        ok_t.update(r["okuma_kaynak"])
+        print(anahtar, r["void_engeli"], r["sinif"], r["deger_boy"], flush=True)
+    t = {"void_engeli": sum(v["void_engeli"] for v in sonuc.values()), "sinif": dict(sorted(toplam.items())),
+         "deger_boy": dict(sorted(boy_t.items())), "okuma_kaynak": dict(sorted(ok_t.items()))}
+    _yaz(_ozet(args, f"void_donus_{args.ad}.json"), {"kok": str(args.kok), "ikili": sonuc, "toplam": t},
+         args.uzerine_yaz)
+    print("TOPLAM", json.dumps(t, ensure_ascii=False))
     return 0
 
 
@@ -629,7 +1100,7 @@ def komut_ad(args) -> int:
          if (args.a / k).exists() and (args.b / k).exists()]
     t = {x: sum(v[x] for v in s) for x in ("islev_adi_degisen", "yerel_ad_kaydi_degisen_islev",
                                            "ortak_islev", "govde_degisen", "tanimlayici_kumesi_degisen")}
-    _yaz(KOK / "ozet" / f"ad_{args.ad}.json", {"ikili": s, "toplam": t})
+    _yaz(_ozet(args, f"ad_{args.ad}.json"), {"ikili": s, "toplam": t}, args.uzerine_yaz)
     print("TOPLAM", t)
     for v in s:
         print(v["anahtar"], v["islev_adi_degisen"], v["yerel_ad_kaydi_olan_islev"], v["yerel_ad_kaydi_degisen_islev"],
@@ -655,7 +1126,7 @@ def komut_stack_chk(args) -> int:
                         toplam += 1
                         uyusmaz += argc != 0
         sonuc[ad] = {"cagri": toplam, "arguman_sayisi_uyusmaz": uyusmaz}
-    _yaz(KOK / "ozet" / f"stack_chk_{args.ad}.json", sonuc)
+    _yaz(_ozet(args, f"stack_chk_{args.ad}.json"), sonuc, args.uzerine_yaz)
     print(sonuc)
     return 0
 
@@ -663,22 +1134,25 @@ def komut_stack_chk(args) -> int:
 def komut_dogruluk_topla(args) -> int:
     """``ozet/dogruluk_<ad>__*.json``'ları kol kol toplar (ikili başına satır + toplam)."""
     satir, toplam = {}, {}
-    for p in sorted((KOK / "ozet").glob(f"dogruluk_{args.ad}__*.json")):
+    for p in sorted((cikti_koku(args.cikti) / "ozet").glob(f"dogruluk_{args.ad}__*.json")):
         d = _json(p)
         ikili = p.stem.split("__", 1)[1]
         satir[ikili] = {}
         for kol, v in d["kollar"].items():
             s = {"tanim": v["tanim"], "cagri": v["cagri_noktasi"]}
-            for duzey in ("cagri", "tanim"):
-                if f"{duzey}_K_karsi" in v:
-                    s[f"{duzey}_gecis"] = {x: v[f"{duzey}_K_karsi"][x] for x in ("dogru_to_yanlis", "yanlis_to_dogru")}
+            if "donus" in v:
+                s["donus"] = v["donus"]
+            for alan, deger in v.items():
+                if "_karsi" in alan and isinstance(deger, dict):
+                    s[alan.replace("_K_karsi", "_gecis")] = {
+                        x: deger[x] for x in ("dogru_to_yanlis", "yanlis_to_dogru")}
             satir[ikili][kol] = s
             t = toplam.setdefault(kol, {})
             for alan, deger in s.items():
                 tt = t.setdefault(alan, {})
                 for x, y in deger.items():
                     tt[x] = tt.get(x, 0) + y
-    _yaz(KOK / "ozet" / f"dogruluk_{args.ad}_toplam.json", {"ikili": satir, "toplam": toplam})
+    _yaz(_ozet(args, f"dogruluk_{args.ad}_toplam.json"), {"ikili": satir, "toplam": toplam}, args.uzerine_yaz)
     for ikili, s in satir.items():
         print(ikili, json.dumps(s, ensure_ascii=False))
     print("TOPLAM", json.dumps(toplam, ensure_ascii=False))
@@ -702,16 +1176,22 @@ def komut_govde(args) -> int:
         sonuc[anahtar] = {"islev": [len(fa), len(fb)],
                           "boyu_degisen": sum(1 for a in set(fa) & set(fb) if fa[a] != fb[a]),
                           "yalniz_a": len(set(fa) - set(fb)), "yalniz_b": len(set(fb) - set(fa))}
-    _yaz(KOK / "ozet" / f"govde_{args.ad}.json", sonuc)
+    _yaz(_ozet(args, f"govde_{args.ad}.json"), sonuc, args.uzerine_yaz)
     for k, v in sonuc.items():
         print(k, v)
     return 0
 
 
-def main() -> int:
+#: Dosya yazan alt komutlar: hepsi ``--cikti`` (zorunlu) ve ``--uzerine-yaz`` alır.
+YAZAN_KOMUTLAR: tuple[str, ...] = ("benzetim", "esitlik", "derle", "sayim", "dogruluk", "ad",
+                                   "dogruluk_topla", "govde", "stack_chk", "dosya_fark", "void_donus")
+
+
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
-    alt.add_parser("benzetim")
+    alt_p: dict[str, argparse.ArgumentParser] = {}
+    alt_p["benzetim"] = alt.add_parser("benzetim")
     p = alt.add_parser("kos")
     p.add_argument("--kol", required=True, choices=sorted(KOLLAR))
     p.add_argument("--kok", required=True, type=Path)
@@ -719,48 +1199,65 @@ def main() -> int:
     p.add_argument("--yalniz", action="append", default=[])
     p = alt.add_parser("baslat")
     p.add_argument("--kol", required=True, choices=sorted(KOLLAR))
+    p.add_argument("--ayar", type=Path, default=None,
+                   help="kolun ayar dosyasının yazılacağı yol (bayraklı kolda zorunlu)")
     p.add_argument("geri", nargs=argparse.REMAINDER)
-    p = alt.add_parser("esitlik")
+    p = alt_p["esitlik"] = alt.add_parser("esitlik")
     p.add_argument("--a", required=True, type=Path)
     p.add_argument("--b", required=True, type=Path)
     p.add_argument("--ad", required=True)
     p.add_argument("--yalniz", action="append", default=[])
     for ad in ("derle", "sayim"):
-        p = alt.add_parser(ad)
+        p = alt_p[ad] = alt.add_parser(ad)
         p.add_argument("--kok", required=True, type=Path)
         p.add_argument("--ad", required=True)
         p.add_argument("--yalniz", action="append", default=[])
-    p = alt.add_parser("dogruluk")
+    p = alt_p["dogruluk"] = alt.add_parser("dogruluk")
     p.add_argument("--gercek", required=True, type=Path, help="dSYM ya da ELF .debug dosyası")
     p.add_argument("--kol", action="append", required=True, help="AD=<ikili koşu dizini>; ilki K")
+    p.add_argument("--karsi", action="append", default=[],
+                   help="A:B — A koluna göre B'nin geçişleri (öntanım: ilk kola göre her kol)")
     p.add_argument("--ad", required=True)
     p.add_argument("--elf", action="store_true")
-    p = alt.add_parser("ad")
+    p = alt_p["ad"] = alt.add_parser("ad")
     p.add_argument("--a", required=True, type=Path)
     p.add_argument("--b", required=True, type=Path)
     p.add_argument("--ad", required=True)
     p.add_argument("--yalniz", action="append", default=[])
-    p = alt.add_parser("dogruluk_topla")
+    p = alt_p["dogruluk_topla"] = alt.add_parser("dogruluk_topla")
     p.add_argument("--ad", required=True)
-    p = alt.add_parser("govde")
+    p = alt_p["govde"] = alt.add_parser("govde")
     p.add_argument("--a", required=True, type=Path)
     p.add_argument("--b", required=True, type=Path)
     p.add_argument("--ad", required=True)
-    p = alt.add_parser("stack_chk")
+    p = alt_p["stack_chk"] = alt.add_parser("stack_chk")
     p.add_argument("--kol", action="append", required=True, help="AD=<S8 kökü>")
     p.add_argument("--ad", required=True)
-    p = alt.add_parser("dosya_fark")
+    p = alt_p["dosya_fark"] = alt.add_parser("dosya_fark")
     p.add_argument("--a", required=True)
     p.add_argument("--b", required=True)
     p.add_argument("--yalniz", action="append", default=[])
-    args = ap.parse_args()
+    p = alt_p["void_donus"] = alt.add_parser("void_donus")
+    p.add_argument("--kok", required=True, type=Path, help="bayraklı kolun S8 kökü (geçiş raporu)")
+    p.add_argument("--ad", required=True)
+    p.add_argument("--yalniz", action="append", default=[])
+    for ad in YAZAN_KOMUTLAR:
+        alt_p[ad].add_argument("--cikti", required=True, type=Path,
+                               help="çıktı kökü (özetler <kök>/ozet/, ara ürün <kök>/olcum/)")
+        alt_p[ad].add_argument("--uzerine-yaz", action="store_true",
+                               help="var olan çıktı dosyasının üstüne yaz")
+    return ap
+
+
+def main(argv=None) -> int:
+    args = parser().parse_args(argv)
     if args.komut == "baslat" and args.geri and args.geri[0] == "--":
         args.geri = args.geri[1:]
     return {"benzetim": komut_benzetim, "kos": komut_kos, "baslat": komut_baslat,
             "esitlik": komut_esitlik, "derle": komut_derle, "sayim": komut_sayim,
             "dosya_fark": komut_dosya_fark, "dogruluk": komut_dogruluk, "ad": komut_ad,
             "stack_chk": komut_stack_chk, "govde": komut_govde,
-            "dogruluk_topla": komut_dogruluk_topla}[args.komut](args)
+            "dogruluk_topla": komut_dogruluk_topla, "void_donus": komut_void_donus}[args.komut](args)
 
 
 if __name__ == "__main__":

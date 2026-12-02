@@ -46,6 +46,7 @@ class Cagri:
     hedef: str            # çağrılan işlevin giriş adresi (``str(Address)``)
     arg_n: int            # çağrı noktasındaki argüman sayısı
     donus_okundu: bool    # çağrıdan sonra dönüş yazmacı okunuyor mu
+    donus_boy: int = 0    # okunan dönüş değerinin bayt sayısı (CALL çıkışının boyu; okunmuyorsa 0)
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,29 @@ def kararlar(ozetler: Mapping[str, IslevOzeti], politika: str) -> dict[str, Kara
     harita = cagri_haritasi(ozetler.values())
     return {adres: karar_ver(ozetler[adres], harita.get(adres, []), politika)
             for adres in sorted(ozetler)}
+
+
+def void_engeli_islevleri(ozetler: Mapping[str, IslevOzeti],
+                          kararlar_: Mapping[str, Karar]) -> list[dict]:
+    """Geçiş 1'in ``void`` bulduğu ve en az bir çağıranın dönüş yazmacını okuduğu işlevler.
+
+    Adres sırasıyla; her biri: adres, karar eylemi, okuyan / bütün çağıran sayısı, okunan boylar
+    (bayt; küçükten büyüğe, tekil). Ölçüm kaydıdır (GK-AS2): kararı değiştirmez.
+    """
+    harita = cagri_haritasi(ozetler.values())
+    sonuc = []
+    for adres in sorted(ozetler):
+        oz = ozetler[adres]
+        if not oz.donus_void or oz.atlama is not None or oz.param_n is None:
+            continue
+        gelen = harita.get(adres, [])
+        okuyan = [c for c in gelen if c.donus_okundu]
+        if not okuyan:
+            continue
+        sonuc.append({"adres": adres, "eylem": kararlar_[adres].eylem, "okuyan": len(okuyan),
+                      "cagiran": len(gelen),
+                      "okuma_boylari": sorted({int(c.donus_boy) for c in okuyan})})
+    return sonuc
 
 
 def sayim(kararlar_: Mapping[str, Karar]) -> dict[str, dict[str, int]]:

@@ -138,7 +138,8 @@ def _cagrilar(hf: Any) -> tuple[K.Cagri, ...]:
         cikis = op.getOutput()
         okundu = cikis is not None and bool(cikis.getDescendants().hasNext())
         cagrilar.append(K.Cagri(hedef=str(hedef.getAddress()), arg_n=int(op.getNumInputs()) - 1,
-                                donus_okundu=okundu))
+                                donus_okundu=okundu,
+                                donus_boy=int(cikis.getSize()) if okundu else 0))
     return tuple(cagrilar)
 
 
@@ -353,6 +354,8 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
     ozetler = {k.adres: k.ozet() for k in kayitlar}
     kararlar = K.kararlar(ozetler, politika)
     rapor["karar"] = K.sayim(kararlar)
+    # GK-AS2: void engeli işlevleri (adres, okuyan çağıran, okunan boylar); ölçüm kaydı.
+    rapor["void_engeli_islevler"] = K.void_engeli_islevleri(ozetler, kararlar)
     rapor["islenmedi_zaman_asimi"] = sum(1 for k in kayitlar if k.durum == "zaman_asimi")
 
     # İşleme 1: adres sırası, seri, tek işlem.
