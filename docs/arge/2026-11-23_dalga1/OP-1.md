@@ -80,8 +80,64 @@ Araç `opak_yorum_say.py yeniden`: `BinaryDeobfuscator.deobfuscate`, S8 tabanın
 
 Kalan yorum 0 olduğu için elle incelenecek kalan yok. Adım hatası 0, `opaque_predicates_found` 8 çıktıda 0.
 
-Son çıktı (`out/src`): `OPAQUE_PRED` metnini sonraki hiçbir adım okumuyor (`grep`); yine de son çıktıdaki eşitlik tam ürün koşusuyla ölçülmedikçe çıkarımdır (aşağıda cat denemesi).
+Son çıktı (`out/src`): `OPAQUE_PRED` metnini sonraki hiçbir adım okumuyor (`grep`); ön kayıt son çıktıdaki eşitliği bundan çıkarmıştı. Bu çıkarım **tutmadı**: sıra 4b.
+
+## Sıra 4b — son çıktı, tam ürün koşusu (Ghidra kuyruğu, S8'in 8 ikilisi)
+
+Önce küçük sınama (A-42): cat tek başına (`OP1/urun_cat`, 37 sn): 139 dosyanın 137'si yorumsuz bayt eşit; fark `compile_commands.json` (yalnız koşu kökü yolu) ve `FUN_001041c8.c`'de 5 yorum satırı. Kod satırı farkı yok → 8 ikili koşuldu.
+
+Koşu: `OP1/ozet/kos_s8.sh` (ANA tabanıyla aynı sıra, tek önbellek, `urun_kos.py --agac <worktree>`; künye commit `5867467f`, ağaç temiz); 09:11:09 → 09:30:34 (yük 13,9 → 9,5 / 14 çekirdek, "yük altında"; GK-AS2 / GK-Z1 / GK-E3 kuyrukta). 8 / 8 `tamam`. Karşılaştırma `opak_yorum_say.py son_cikti` (`OP1/ozet/son_cikti_*.json`).
+
+| Çıktı | Dosya | Yorumsuz bayt eşit | Kök yolu farkı | Değişen üretilen yorum satırı | Eklenen üretilen yorum satırı | Kod / başka satır farkı | OPAQUE_PRED önce → sonra |
+|---|---|---|---|---|---|---|---|
+| cat | 139 | 137 | 1 | 7 | 0 | 0 | 19 → 0 |
+| sort | 296 | 292 | 1 | 9 | 0 | 0 | 46 → 0 |
+| tree | 146 | 143 | 1 | 2 | 0 | 0 | 22 → 0 |
+| sqlite3 | 459 | 451 | 1 | 11 | 1 | 0 | 124 → 0 |
+| htop | 662 | 661 | 1 | 0 | 0 | 0 | 36 → 0 |
+| debian/tmux | 1 956 | 1 941 | 1 | 16 | 0 | 0 | 286 → 0 |
+| zstd | 1 120 | 1 110 | 1 | 6 | 4 | 0 | 348 → 0 |
+| mac/tmux | 2 634 | 2 623 | 1 | 11 | 0 | 0 | 338 → 0 |
+| **toplam** | **7 412** | **7 358** | **8** | **62** | **5** | **0** | **1 219 → 0** |
+
+- Son çıktıda kalan `OPAQUE_PRED` yorumu: **0 / 0** (adımdaki sonuçla aynı).
+- Kök yolu: `compile_commands.json`'daki `"directory"` mutlak yolu (koşu kökü farklı); her koşuda olur, bu değişiklikle ilgisiz.
+- **62 değişen yorum satırı `c_comment_generator`'dan** (`karadul/reconstruction/c_comment_generator.py` `_logic_null_check` / `_logic_nonzero_check`): kural `if (...)` eşleşmesinden sonra 150 karakter ileri bakıyor (`goto`, `return` …); satır sonundaki ~70 karakterlik `OPAQUE_PRED` yorumu bu pencereyi dolduruyordu. Yorum gidince pencere gövdeye ulaşıyor: `null check on status_7` → `null check: status_7 -- jump to cleanup`, `non-null check: proceed if valid` → `error check: handle status_11 != 0`. 57 değişiklik grubunun en yakın `OPAQUE_PRED` satırına uzaklığı ≤ 2, 5'inin 3–5 satır (pencere birkaç satır).
+- **5 eklenen satır `block_annotator`'dan** (`// --- do-while loop ---`; sqlite3 1, zstd 4); en yakın `OPAQUE_PRED` satırı 18–141 satır uzakta. Mekanizma doğrulanmadı (TAHMİN: do-while kalıbı blok gövdesindeki satır sonu yorumuna duyarlı).
+- A/A ürün koşusu yapılmadı: bu 67 satırın tamamının yalnız bu değişiklikten geldiği kesin değil; 62'sinin mekanizması koddan gösterildi.
+
+**Hüküm (O3, son çıktı):** gönderimin "yorumlar soyulunca çıktı bayt eşit" ölçütü son çıktıda **tutmadı**: 46 C dosyasında 67 üretilen yorum satırı farklı; kod satırı farkı 0. Adım düzeyinde (kuralın yazdığı yer) 8 / 8 tuttu. Farkın kaynağı OP-1'in kuralı değil, sonraki iki yorum üreticinin satır sonu metnine duyarlılığı: bu yorumlar artık yorumsuz bir `if` satırında üretilecek olanla aynı. Ayrı bulgu olarak ana oturuma (dosyalar OP-1'in listesinde değil).
 
 ## Sıra 5 — mutasyon
 
 `scripts/measurement/mutation_specs_op1.json`: **16 / 16 öldü**. İlk koşuda 2 mutant yaşadı (`op1_false_and_ya_da`, `op1_atama`): ilki eksik testi gösterdi (`false && b || a` olumsuzu eklendi), ikincisi atama dalının geçerli C'de zincir hükmünü tek başına değiştirmediğini (yardımcının sözleşmesi ayrı testle sınanıyor). Eski mutasyon tanımlarında `opaque_predicate.py`'ye bakan yok (`grep`). Mutasyondan sonra `git diff` ürün dosyasında temiz.
+
+## Sıra 6 — tam takım
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, commit `fa92bbf4` (sonraki iki commit yalnız ölçüm betiği ve belge), geçici çalışma verisi bağlarıyla (ORTAK_D1 §6; bitince kaldırıldı): **12 250 geçti / 55 atlandı / 0 kaldı** (766 sn; 09:09:38 → 09:22:27, yük 5,7 → 11,2 / 14 çekirdek, aynı anda S8 ürün koşusu; "yük altında"). Beklenen: taban 12 126 + OP-1'in 124 testi = 12 250. Bayatlayan eski test yok (kuralın sayacını okuyan var olan test yok; `test_ghidra_uyarilari_korunur.py` dedektörü sarıyor, 30 / 30 geçti). Günlük `OP1/ozet/tam_takim.log`.
+
+## Ön kaydın hükmü
+
+| | Beklenti | Sonuç | Hüküm |
+|---|---|---|---|
+| O1 | önce 535 (always-true bilinmiyor) | always-false **541** (`self_inequality` 517, `different_constants` 24), always-true **678** (`self_equality`) | 535 **tutmadı** (fark 6, nedeni doğrulanmadı); 678 ölçüldü |
+| O2 | sonra 0 / 0, aday 0, kalanların hepsi gerçek | adım: 0 / 0, aday 0; son çıktı: 0 / 0 | **tuttu** (incelenecek kalan yok) |
+| O3a | A/A 8 / 8 bayt bayt | 8 / 8 (10 316 / 10 316 dosya) | **tuttu** |
+| O3b | yorumlar soyulunca 8 / 8 bayt eşit | adım: 8 / 8 (10 316 / 10 316); son çıktı: 7 358 / 7 412 dosya, kod satırı farkı 0, üretilen yorum satırı farkı 67, kök yolu 8 | adımda **tuttu**; son çıktıda **tutmadı** (sıra 4b) |
+| O4 | mutant ≥ 8, hepsi ölür | 16 / 16 (ilk koşu 14 / 16; iki yaşayan test eklenerek öldürüldü) | **tuttu** (ilk koşunun sonucu kayıtta) |
+| Testler | her kalıp olumlu + olumsuz; eski kodda olumsuz kırmızı | 124 test; eski kodda 52 olumsuzun 51'i, 6 adayın 6'sı yorum alıyordu | **tuttu** |
+
+## Ana oturumun bilmesi gerekenler
+
+1. **Yeni bulgu (OP-1'in dosyası değil):** `c_comment_generator` (150 karakter ileri bakış) ve `block_annotator` (do-while) satır sonu metnine duyarlı. OP-1 bu yorumları değiştirdi (S8'de 67 satır, kod satırı değil). Aynı duyarlılık başka satır sonu yorumlarında da (`DECRYPTED`, …) sürer; ayrı paket.
+2. Ürün sayacı `opaque_predicates_found` (`binary_deobfuscator.py`) artık yalnız iddiayı sayıyor: S8'de 1 219 → 0. Aday sayacı (`OpaquePredResult.total_candidates`) rapora bağlı değil (`binary_deobfuscator.py` dokunma listesinde); S8'de 0.
+3. `constant_self_compare` önceden de sonra da `self_equality`'nin gölgesinde (listede sıra değişmedi); kalıp kendi testinde sınanıyor.
+4. Tip kapısı Ghidra'nın ham adlarına dayanıyor: kural ad değişikliğinden önce koştuğu sürece geçerli. Adım yeri değişirse (adlandırmadan sonra) `self_*` kalıpları adaya iner, iddia etmez (güvenli yön).
+
+## Koşu kökü ve ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/OP1/`: yalnız `ozet/` kaldı (**176 KB**: sayım / yeniden koşu / son çıktı JSON'ları, eski dedektörün kopyası, `kos_s8.sh`, ürün koşusu künyeleri, tam takım günlüğü).
+- Silinen ara ürün (paket bitişi kuralı): `urun_s8/` 1,2 GB (8 ikilinin `ws/`, `out/`, `cache/`), `urun_cat/` 22 MB, `yeniden_aa/` 65 MB, `yeniden_sonra/` 65 MB → **≈ 1,35 GB**.
+- Worktree'deki geçici bağlar (`vendor`, `sigs`, `sigs_macos_system.json`, `signatures.lmdb`, `signatures_homebrew*.json`, `scripts/node_modules`) kaldırıldı. Arka planda süreç yok (`pgrep`).
+
+## PAKET BİTTİ
