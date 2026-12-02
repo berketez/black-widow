@@ -1,0 +1,141 @@
+{
+  "_comment": "GK-AS3: ad bağı kayma ölçümünün saf işlevleri (scripts/arge/gerikurma/ad_bagi_olc.py: depolama, değişken kimliği, sınıflar, DWARF ↔ Ghidra yeri, eşleme, geçişler). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_as3.json",
+  "mutants": [
+    {
+      "id": "gkas3_yigin_isareti",
+      "desc": "yığın ofseti işaretsiz kalır (fbreg ile eşlenmez)",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "ofset -= 1 << 64",
+      "replace": "ofset -= 0"
+    },
+    {
+      "id": "gkas3_paylasilan_yazmac_kimlik",
+      "desc": "aynı yazmacı paylaşan yereller kimlik alır (belirsiz yerine)",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "if paylasan > 1:",
+      "replace": "if paylasan > 99:"
+    },
+    {
+      "id": "gkas3_tur_kimlikte_yok",
+      "desc": "param ile yerel aynı yazmaçta ayırt edilmez",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "and tur(str(v.get(\"name\", \"\"))) == t",
+      "replace": ""
+    },
+    {
+      "id": "gkas3_kaydi_korundu_ters",
+      "desc": "kayan bağ korundu sayılır",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "s = \"belirsiz\" if not iki else (\"korundu\" if b[\"kimlik\"] == o[\"kimlik\"] else \"kaydi\")",
+      "replace": "s = \"belirsiz\" if not iki else \"korundu\""
+    },
+    {
+      "id": "gkas3_dustu_eklendi_kaybolur",
+      "desc": "kimliği farklı başka adlı bağ eklendi sayılmaz",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "s, o = \"dustu\", None",
+      "replace": "s = \"dustu\""
+    },
+    {
+      "id": "gkas3_anahtar_degisti_ters",
+      "desc": "ad değişkenle gitse de adı değişti sayılır",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "\"korundu_anahtar\" if x[\"ad\"] == b[\"ad\"] else \"adi_degisti\"",
+      "replace": "\"adi_degisti\""
+    },
+    {
+      "id": "gkas3_anahtar_degisti_eslenmis_kol",
+      "desc": "K'da anahtarı olan kol bağı başka K bağına da eşlenir",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "if _anahtar(x) not in k_anahtarlar and _anahtar(x) not in eslenen]",
+      "replace": "if True]"
+    },
+    {
+      "id": "gkas3_v_adimi",
+      "desc": "vektör yazmacı numarası yanlış adımla",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "(ofset - V_TABAN) // V_ADIM",
+      "replace": "(ofset - V_TABAN) // X_ADIM"
+    },
+    {
+      "id": "gkas3_fbreg_isaret",
+      "desc": "eksi fbreg ofseti okunmaz",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "_OP_FBREG = re.compile(r\"^DW_OP_fbreg\\s+(-?\\d+)\\)?$\")",
+      "replace": "_OP_FBREG = re.compile(r\"^DW_OP_fbreg\\s+(\\d+)\\)?$\")"
+    },
+    {
+      "id": "gkas3_giris_araligi",
+      "desc": "işlev girişindeki aralık dışarıda kalır",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "if bas <= low_pc < son:",
+      "replace": "if bas < low_pc < son:"
+    },
+    {
+      "id": "gkas3_param_coklu_aday",
+      "desc": "birden çok param adayında ilki seçilir (yargılanamayan yerine)",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "if len(aday) != 1:",
+      "replace": "if not aday:"
+    },
+    {
+      "id": "gkas3_yerel_coklu_ad",
+      "desc": "yerel adayların adı farklıyken de yargılanır",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "if len(adlar) != 1 or None in adlar",
+      "replace": "if len(adlar) < 1 or None in adlar"
+    },
+    {
+      "id": "gkas3_die_dogru_ezilir",
+      "desc": "DIE'nin doğru durumu sonraki yanlış bağla ezilir",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "if dogru and e[\"durum\"] != \"dogru\":",
+      "replace": "if dogru or True:"
+    },
+    {
+      "id": "gkas3_gecis_yok_durumu",
+      "desc": "K'da bağı olmayan DIE yanlış sayılır",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "sa = a.get(k, {}).get(\"durum\", \"yok\")",
+      "replace": "sa = a.get(k, {}).get(\"durum\", \"yanlis\")"
+    },
+    {
+      "id": "gkas3_unique_kimlik",
+      "desc": "unique alanı kimliğe girer",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "KIMLIK_ALANLARI = (\"register\", \"stack\")",
+      "replace": "KIMLIK_ALANLARI = (\"register\", \"stack\", \"unique\")"
+    },
+    {
+      "id": "gkas3_dogrudan_param",
+      "desc": "sözcüksel bloktaki değişken parametre sayılır",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "if dogrudan and cd[\"tag\"] == \"DW_TAG_formal_parameter\":",
+      "replace": "if True:"
+    },
+    {
+      "id": "gkas3_alt_dizgi",
+      "desc": "dwz ek dosyasının dizgisi okunmaz",
+      "module": "scripts/arge/gerikurma/ad_bagi_olc.py",
+      "test": "tests/test_gk_as3_ad_bagi.py",
+      "find": "return alt_str.get(int(m.group(1), 16))",
+      "replace": "return None"
+    }
+  ]
+}
