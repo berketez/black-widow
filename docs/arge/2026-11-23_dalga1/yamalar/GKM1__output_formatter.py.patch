@@ -1,0 +1,41 @@
+--- a/karadul/core/output_formatter.py
++++ b/karadul/core/output_formatter.py
+@@ -123,6 +123,8 @@
+ # (``json.dumps(..., indent=2)`` + satır sonu).
+ _COMPILE_COMMANDS_FILE = "compile_commands.json"
+ _COMPILE_COMMANDS_TEXT_FIELDS = ("file", "output", "command")
++# GK-M1: derleme biriminin komut dosyası (proje kökünde ``geri_kurma/``; bayrak ``analysis.geri_kurma``).
++_GERI_KURMA_COMPILE_COMMANDS = "geri_kurma/" + _COMPILE_COMMANDS_FILE
+ 
+ 
+ @dataclass
+@@ -504,9 +506,12 @@
+             errors.append(f"Project tree kopyalama hatasi: {exc}")
+             return files_written
+         self._rebase_compile_commands(src_dir)
++        # GK-M1: derleme biriminin komutları (``geri_kurma/compile_commands.json``; ``directory`` proje
++        # kökü, öbür yollar göreli) aynı kuralla temiz çıktının ``src/``'sine çevrilir.
++        self._rebase_compile_commands(src_dir, _GERI_KURMA_COMPILE_COMMANDS)
+         return files_written
+ 
+-    def _rebase_compile_commands(self, src_dir: Path) -> None:
++    def _rebase_compile_commands(self, src_dir: Path, rel_path: str = _COMPILE_COMMANDS_FILE) -> None:
+         """Kopyalanan ``compile_commands.json``'ın yollarını temiz çıktının ``src/``'sine çevir.
+ 
+         A-43 Ç-4: kurucu ``directory`` alanına projeyi kurduğu yeri (ara ağaç
+@@ -517,13 +522,13 @@
+         ``arguments`` içindeki eski kök öneki de çevrilir. Kanıt yoksa dosyaya dokunulmaz ve neden
+         uyarı olarak yazılır (sessiz geçiş yok).
+         """
+-        path = src_dir / _COMPILE_COMMANDS_FILE
++        path = src_dir / rel_path
+         if not path.is_file():
+             return
+ 
+         def fail(reason: str) -> None:
+             self._warnings.append(
+-                f"{_COMPILE_COMMANDS_FILE}: `directory` temiz çıktının yoluna çevrilemedi "
++                f"{rel_path}: `directory` temiz çıktının yoluna çevrilemedi "
+                 f"({reason}); dosya kopyalandığı gibi bırakıldı")
+ 
+         try:
