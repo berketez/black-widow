@@ -192,6 +192,10 @@ _MERGED_BANNER = (
 # `setCoreType("code",1,TYPE_CODE,false)`, `TypeCode` "the function being pointed to by a function
 # pointer"); işlev işaretçisi `code *`'dır. Eskiden `typedef void (*code)(void);` yazılıyordu:
 # `(**(code **)X)()` bir kat fazla çözülüyordu (K2'de dört aday yanlış davrandı; GK-E2).
+# GK-TK2 (2026-12-02): Ghidra'nın `code`'unun prototipi YOK (`type.cc`: "no prototype attached …
+# anonymous function pointers"); `(void)` bizim eklememizdi ve `(*(code *)X)(a, b)` "too many
+# arguments" veriyordu (S8'de argümanlı 622 çağrı). Prototipsiz bildirim `()` C23 öncesi
+# standartta geçerlidir: derleme dosyaları `-std=c11` yazar (C23'te `()` = `(void)`).
 GHIDRA_TYPEDEF_LINES: tuple[str, ...] = (
     "// ---- Ghidra undefined type definitions ----",
     "// undefinedN = N bytes of unknown kind (Ghidra). These typedefs only let the",
@@ -205,7 +209,7 @@ GHIDRA_TYPEDEF_LINES: tuple[str, ...] = (
     "typedef unsigned _BitInt(40) undefined5;",
     "typedef unsigned _BitInt(48) undefined6;",
     "typedef unsigned _BitInt(56) undefined7;",
-    "typedef void    code(void);",
+    "typedef void    code();",
     "",
     "// ---- Ghidra built-in base types (Ghidra's own definitions: size and sign) ----",
     "// 3/5/6/7-byte integers have no C type; _BitInt keeps the value width (the storage",

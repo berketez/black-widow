@@ -484,17 +484,26 @@ def test_dokum_yoksa_metin_yine_onarilir(tmp_path):
 # ``setCoreType("code",1,TYPE_CODE,false)``; ``type.hh`` ``TypeCode``: "the function being
 # pointed to by a function pointer". Eski tanım ``typedef void (*code)(void);`` bir kat fazlaydı:
 # ``(**(code **)X)()`` iki kez okuyordu (GK-E2: dört aday K2'de yanlış davrandı).
+#
+# GK-TK2: Ghidra'nın ``code``'unun prototipi yoktur (``type.cc``: "no prototype attached …
+# anonymous function pointers"); ``code(void)`` argümanlı çağrıda "too many arguments" veriyordu.
+# Satır ``typedef void code();``; prototipsiz bildirim yalnız C23 ÖNCESİ standartta anlamlı
+# (C23'te ``()`` = ``(void)``): derleme dosyalarının standardı aşağıda sabitlenir.
 
-_CODE_SATIRI = re.compile(r"^typedef\s+void\s+code\s*\(\s*void\s*\)\s*;$")
-# ``code`` işlev tipi, ``code *`` işlev işaretçisi; Ghidra'nın üç yazımı tek dosyada.
+_CODE_SATIRI = re.compile(r"^typedef\s+void\s+code\s*\(\s*\)\s*;$")
+# ``code`` işlev tipi, ``code *`` işlev işaretçisi; Ghidra'nın üç yazımı tek dosyada; dolaylı
+# çağrılar argümanlı da (prototipsiz).
 _CODE_SINAMASI = """\
-_Static_assert(__builtin_types_compatible_p(code *, void (*)(void)), "code * islev isaretcisi");
-_Static_assert(!__builtin_types_compatible_p(code, void (*)(void)), "code isaretci degil");
+_Static_assert(__builtin_types_compatible_p(code *, void (*)()), "code * islev isaretcisi");
+_Static_assert(!__builtin_types_compatible_p(code, void (*)()), "code isaretci degil");
 struct yontem_tablosu { code *ac; code *kapat; };
 void cagir(void *nesne, long adres, struct yontem_tablosu *t) {
     (**(code **)((char *)nesne + 0x98))();
     (*(code *)adres)();
     t->ac();
+    (**(code **)((char *)nesne + 0x98))(nesne, 2L);
+    (*(code *)adres)(1, nesne);
+    t->kapat(nesne);
 }
 """
 
@@ -517,15 +526,57 @@ def test_uretilen_types_h_code_islev_tipi_derleyiciyle(tmp_path):
     out, _ = _build(tmp_path)
     header = out / "include" / "types.h"
     text = header.read_text()
-    assert len(re.findall(r"^typedef\s+void\s+code\s*\(\s*void\s*\)\s*;$", text, re.MULTILINE)) == 1
-    assert "(*code)" not in text
+    assert len(re.findall(r"^typedef\s+void\s+code\s*\(\s*\)\s*;$", text, re.MULTILINE)) == 1
+    assert "(*code)" not in text and "code(void)" not in text
     assert _code_sinamasi(tmp_path, f'#include "{header}"') == []
-    # Sınamanın sağlaması: eski tanımla aynı dosya derlenmez (iki _Static_assert de düşer).
-    eski = re.sub(r"^typedef\s+void\s+code\s*\(\s*void\s*\)\s*;$", "typedef void (*code)(void);",
-                  text, flags=re.MULTILINE)
-    assert eski != text
-    (tmp_path / "eski.h").write_text(eski)
-    assert len(_code_sinamasi(tmp_path, f'#include "{tmp_path / "eski.h"}"', "e.c")) >= 2
+    # Sınamanın sağlaması: iki eski tanımla aynı dosya derlenmez. ``(*code)(void)``: iki
+    # _Static_assert düşer; ``code(void)`` (GK-TK): üç argümanlı çağrı "too many arguments".
+    for i, eski_satir in enumerate(("typedef void (*code)(void);", "typedef void code(void);")):
+        eski = re.sub(r"^typedef\s+void\s+code\s*\(\s*\)\s*;$", eski_satir, text, flags=re.MULTILINE)
+        assert eski != text
+        (tmp_path / f"eski{i}.h").write_text(eski)
+        hatalar = _code_sinamasi(tmp_path, f'#include "{tmp_path / f"eski{i}.h"}"', f"e{i}.c")
+        assert len(hatalar) >= 2, (eski_satir, hatalar)
+    assert any("too many arguments" in h for h in hatalar)
+
+
+@needs_clang
+def test_prototipsiz_code_c23_oncesi_standarda_bagli(tmp_path):
+    """``()`` yalnız C23 öncesi prototipsizdir: aynı başlık ``-std=c23``'te argümanlı çağrıda düşer
+    (standardın neden sabit kalması gerektiğinin sağlaması)."""
+    out, _ = _build(tmp_path)
+    header = out / "include" / "types.h"
+    kaynak = tmp_path / "c23.c"
+    kaynak.write_text(f'#include "{header}"\n' + _CODE_SINAMASI)
+    assert _clang_errors(kaynak, "-w") == []
+    c23 = subprocess.run(
+        [_CLANG_BIN, "-fsyntax-only", "-std=c23", "-w", "-fno-color-diagnostics", str(kaynak)],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert "too many arguments" in c23.stderr
+
+
+def test_derleme_standardi_dort_noktada_c11(tmp_path):
+    """Standart ürünün dört üretim noktasında yazılı (tek yerde değil): Makefile /
+    ``compile_commands.json`` (``_compile_flags``), CMake, ``.vscode``, ``.clangd``. Hepsi C23 öncesi
+    olmalı; prototipsiz ``code`` buna dayanır."""
+    assert "-std=c11" in cpb._compile_flags(None)
+    assert "-std=c11" in cpb._compile_flags("aarch64-unknown-linux-gnu")
+    out, _ = _build(tmp_path, program_info=ELF_AARCH64)
+    make = (out / "Makefile").read_text()
+    assert "-std=c11" in make.split("CFLAGS = ", 1)[1].splitlines()[0].split()
+    cmds = json.loads((out / "compile_commands.json").read_text())
+    assert cmds and all(" -std=c11 " in c["command"] for c in cmds)
+    cmake = (out / "CMakeLists.txt").read_text()
+    assert "set(CMAKE_C_STANDARD 11)" in cmake
+    assert re.search(r"CMAKE_C_STANDARD\s+(2[3-9]|[3-9]\d)", cmake) is None
+    ayar = json.loads((out / ".vscode" / "settings.json").read_text())
+    assert ayar["C_Cpp.default.cStandard"] == "c11"
+    ozellik = json.loads((out / ".vscode" / "c_cpp_properties.json").read_text())
+    assert ozellik["configurations"] and all(c["cStandard"] == "c11" for c in ozellik["configurations"])
+    clangd = (out / ".clangd").read_text()
+    assert "- -std=c11" in clangd
+    tum = make + cmake + clangd + json.dumps(cmds) + json.dumps(ayar) + json.dumps(ozellik)
+    assert re.search(r"(std=|cStandard\W+)(gnu|c)(2x|23|2y)", tum) is None
 
 
 def _onsoz_metinleri() -> dict[str, str]:
