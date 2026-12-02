@@ -11,9 +11,9 @@
 | 3 | Kural + testler | bitti, `4bb9f392` |
 | 4 | Bayrak kapalı taban (C1) | bitti 10:44–10:46: TUTTU |
 | 5 | `cat`, `sort`, sonra 8 ikili: E ve EV2 (C2–C4) | bitti 10:46–10:48 |
-| 6 | Davranış (C5, C6) | küçük sınama bitti; n = 150 koşuyor (10:51) |
-| 7 | Mutasyon (C8) | sırada |
-| 8 | Tam takım | sırada |
+| 6 | Davranış (C5, C6) | bitti 10:48–10:58: C5, C6 TUTTU |
+| 7 | Mutasyon (C8) | bitti: 17 / 17 + eski 54 / 54 |
+| 8 | Tam takım | koşuyor (10:59; TAHMİN 15–20 dk) |
 
 ## Kalem 1 — sayım ve sınıflama (10:31–10:37, yük altında: `uptime` 10:36 12,99)
 
@@ -77,8 +77,33 @@
 
 ## C7 — belirlenimcilik (10:52–10:53)
 
-- `sinifla` EV2 iki koşu: 8 / 8 ikilide bütün alanlar ve önsöz kümesi eşit. `urun_onsoz_olc.py belirlenimci` (EV2, K1–K4 iki üretim): 8 / 8 `True` (`belirlenimcilik/belirlenimcilik_EV2.json`). **C7 TUTTU.**
+- `sinifla` EV2 iki koşu: 8 / 8 ikilide bütün alanlar ve önsöz kümesi eşit. `urun_onsoz_olc.py belirlenimci` (EV2, K1–K4 iki üretim): 8 / 8 `True` (`ozet/belirlenimcilik_EV2.json`). **C7 TUTTU.**
 
 ## Kalem 6 — davranış küçük sınaması (A-42; 10:48–10:50)
 
-- 20 yeni geçen + 20 taban işlev (EV2; havuz: yeni geçen dosyalarda 841 işlev, önce kolunda geçen dosyalarda 2 180). K1 `geçti` 4 / 20 ve 4 / 20. K2: yeni `fark_var` 2 / 20, taban 2 / 20 (`ozet/k2_kucuk.json`). Beklentiyle çelişmiyor → n = 150 koşusu 10:51'de başladı (derleme + K1, ardından Ghidra kuyruğunda K2; TAHMİN bitiş 11:05).
+- 20 yeni geçen + 20 taban işlev (EV2; havuz: yeni geçen dosyalarda 841 işlev, önce kolunda geçen dosyalarda 2 180). K1 `geçti` 4 / 20 ve 4 / 20. K2: yeni `fark_var` 2 / 20, taban 2 / 20 (`ozet/k2_kucuk.json`). Beklentiyle çelişmiyor → n = 150 koşusu 10:51'de başladı.
+
+## Kalem 6 — davranış, n = 150 (EV2; derleme + K1 10:51–10:53, K2 10:53–10:55 Ghidra kuyruğunda `GKC3 k2:EV2`; yük altında: `uptime` 10:51 9,47, 10:55 13,45)
+
+- **Örneklem:** yeni geçen dosyalardaki 841 işlevden 150 (tohum `20261202`, ikililere orantılı, en büyük kalan); taban: önce kolunda (EV2) geçen 2 180 işlevden ikili başına aynı adette 150. Her işlevin birimi K4 kipiyle (projenin `types.h`'si + o kolun K4 önsözü; yeni geçende "sonra", tabanda "önce" önsözü), hedef üçlüsüyle, `cift_kumesi.derle`'nin korumalı düzeniyle (`sandbox-exec`, yazma yalnız `GKC3/`) derlendi: 300 birimin 300'ü altı profilde de derlendi. A-46: yalnız P-code yorumlama; hiçbir ikili çalıştırılmadı. K2 damga yazmadı (A-47). Çıktı `ozet/davranis_EV2.json` (örneklem + K1), `ozet/k2_EV2.json` (K2).
+
+  | | n | K1 `geçti` | K2 `fark_var` | `fark_var_arayuz` | `fark_yok` | `fark_yok:iki_taraf_tuzak` | `hükümsüz` |
+  |---|---|---|---|---|---|---|---|
+  | **yeni geçen** | 150 | 28 (%18,7) | **6 (%4,0; Wilson %1,9 – %8,5)** | 28 (b 20, d 8) | 93 | 0 | 23 |
+  | taban | 150 | 47 (%31,3) | **8 (%5,3; Wilson %2,7 – %10,2)** | 24 (b 6, d 18) | 100 | 3 | 15 |
+
+- **C5 TUTTU:** yeni geçenlerde `fark_var` payı %4,0 ≤ taban %5,3 + 5 puan. Pay tabandan yüksek değil: ön kaydın "en az 10 elle inceleme" koşulu tetiklenmedi; yine de yeni geçenlerin **6 `fark_var`'ının hepsi** incelendi (C6).
+- **C6 — kuralın suçlu olduğu `fark_var`: 0 (TUTTU).** Ön ayırma `ozet/betikler/fark_incele.py` (`ozet/fark_incele_EV2.json`), sonra elle:
+  1. debian/zstd `FUN_001a89a0` (kanal a: `FUN_001a7a60` ↔ `FUN_001a7fa0` çağrısı): iki hedef de kuralın çelişkisini kaldırdığı işlevler, ama ayrım ondan ÖNCE: `flag = FUN_001a8660(…)` (`bool`; imzası Ghidra ile birebir, kuraldan etkilenmiyor) dalı ters gidiyor. Başka kusur (`bool` dönüşünün sınanışı).
+  2. mac/tmux `FUN_10003bbfc` (kanal a: aday `çağrı`, özgün `kuyruk` aynı hedefe `FUN_100051e3c`): gövdede `uint uVar1 = FUN_100051e3c(…); return (ulong)uVar1;` — sıfır genişletme decompile gövdesinden; çağrılanın bildirimi (`int32_t`, Ghidra `undefined4`, boy eşit) bunu değiştirmez. Başka kusur (dönüş boyu; GK-AS2 V1'in alanı).
+  3. debian/tmux `FUN_00182a60` (kanal a: farklı çağrı hedefi `0x18200c` ↔ `0x182980`, ikisi de kuralın dokunduğu işlev değil): başka kusur (denetim akışı).
+  4. debian/tmux `FUN_0019d500` (kanal a: aday döner, özgün `tuzak:boş_sayfa`): bellek modeli; kuralla ilgisiz.
+  5. debian/tmux `FUN_00150660` (kanal a: `tuzak:eşlenmemiş` ↔ `tuzak:boş_sayfa`): iki taraf tuzak, sınıf farkı; kuralla ilgisiz.
+  6. mac/tmux `tty_clear_area` (kanal a: aday çağırıyor, özgün `tuzak:boş_sayfa`): bellek modeli; kuralla ilgisiz.
+- **Bulgu (ön kayıtta yok; hüküm değil):** `fark_var_arayuz` b kanalı (çağrıda argüman yazmacı farkı; K2'nin kesin saymadığı kanal) yeni geçenlerde 20, tabanda 6; 16'sında farklı çağrı kuralın çelişkisini kaldırdığı bir işleve. Yazmacın çağrılanın tanımdaki parametre sayısının içinde kaldığı kayıt yeni 13 / taban 1 (`ozet/betikler/arayuz_b.py`). Nedeni ayrılmadı: yazmacın yalnız üst 32 biti mi farklı (32 bitlik parametrede anlamsız) yoksa değer mi, bu çıktıdan okunamıyor. K2'nin arayüz kanalını kesinleştirecek paket (GK-E serisi) için not.
+- K1 `geçti` yeni %18,7 / taban %31,3: kabul ölçütü değil; yeni geçenler tanım gereği çağrı içeren (bildirimi eksik olan işlevi çağıran) işlevler, çağrılı işlevlerde bayt eşliği daha zor (TAHMİN; ayrılmadı).
+
+## Kalem 7 — mutasyon (C8; 10:53–10:58)
+
+- Yeni `mutation_specs_gk_c3.json` **17 / 17 öldü** (genişlik eşitliği, boy bilinmiyor, derinlik iki yön, parametre sayısı, `void` iki yön, dizi, çıplak `undefined`, kaynak seçimi, niteleyici, kip denetimi, işlev işaretçisi, Ghidra ↔ Ghidra, uyum denetimi, boy tablosu, sayaç; `ozet/mutasyon_gk_c3.txt`).
+- Eski tanımlar (bildirim.py'ye bakan üç dosya): GK-C **18 / 18**, GK-KT **17 / 17**, GK-VT2 **19 / 19**. Bayatlayan 1: `gkc_celiski_ghidra`'nın `find`'ı (karşılaştırma satırı ikiye bölündü) yeni satıra taşındı, anlamı aynı (`d29d5e88`). Bitince `git diff` temiz. **C8 TUTTU.**
