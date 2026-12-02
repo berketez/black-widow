@@ -59,3 +59,11 @@ Bütçeler geliştirme kümesinde süre ölçülünce (çift başına %95 > 10 s
 ## 5. Sayının okunuşu
 
 Oran "test takımının öldürebildiği mutantlar" üstündedir (tek derleyici, iki program, tek mutasyonlu değişiklik); küçük örneklemde üst sınırla okunur. Eşik ve damga bu paketin işi değildir (GK-E4b). sqlite3 sayıları, takımın anaconda Tcl 8.6 ile koşması Berke'ye sorulduğu için ayrı sütunda verilir; her sonuç "yalnız zstd" ve "zstd + sqlite3" diye iki biçimde yazılır.
+
+## Ek 1 (2026-12-02 11:00; sınama tanıklarında hiçbir K2 hükmü görülmeden yazıldı)
+
+Dondurma commit'i `6d606791` (10:50). zstd sınama tanıklarının üretimi 10:59'da bitti; sqlite3'ün ilk 100 işlevi sürüyor; sınama kümesinde K2 henüz koşmadı.
+
+- **Düzeltme (zstd evreni):** §2'deki "482 − 320 = 162 işlev" yanlıştı. Seçim sırası GK-Z1'deki gibi "kapsanan + simgeli + en az bir belirsiz olmayan satırı olan" işlevlerden kurulur; bu evren 438 işlevdir, geliştirme örneklemi dışında kalan **118** işlevin tamamı denendi: öldü 24 (24'ü iki koşuda), yaşadı 53, çökme 25, zaman aşımı 3, bayt eşit 3, aday yok 7, derlenmedi 3. zstd'de sınama tanığı 24'tür; artırılamaz (evren bitti).
+- **Ek örneklem (sqlite3):** zstd'nin verimi beklenenden düşük olduğu için (hükümlü tanık TAHMİN 35–60 yerine ≈ 30) sqlite3 sınama örneklemi aynı tohumlu sıranın sonraki 100 işleviyle genişletilir (`--etiket sinama2 --bas 100 --adet 100`; ayrı dosya). **Asıl sonuç ön kayıttaki kümedir** (zstd 118 + sqlite3 ilk 100); genişletilmiş küme (sqlite3 200) ayrı satırda verilir. İkisi de bir kez, aynı dondurulmuş motorla ölçülür. Süre yetmezse ek örneklem "ölçülmedi" yazılır.
+- G2'nin hükümlü tanık TAHMİNİ (35–60) asıl kümede büyük olasılıkla tutmayacak (zstd 24 tanığın ≈ %40'ı hükümlü); beklenti silinmedi.
