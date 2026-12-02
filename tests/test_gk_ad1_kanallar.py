@@ -112,11 +112,28 @@ def test_type_based_donus_tipi_dali_degismez():
 
 
 def test_kanit_kanallari_tanimi():
-    assert cn.IMZA_PARAM_KANIT_KANALLARI == frozenset({"type_based"})
+    assert cn.IMZA_PARAM_KANIT_KANALLARI == frozenset({"type_based", "dataflow"})
     n = _namer()
     assert n._imza_param_kanit_mi(_fi(True), "type_based")
+    assert n._imza_param_kanit_mi(_fi(True), "dataflow")
     assert not n._imza_param_kanit_mi(_fi(True), "body_param")
     assert not n._imza_param_kanit_mi(_fi(False), "type_based")
+
+
+# --- dataflow ----------------------------------------------------------------------------------
+
+def test_dataflow_param_dali_imza_islemede_kanit():
+    n = _namer()
+    n._strategy_dataflow(_fi(True))
+    stratejiler = {x.strategy for k, v in n._candidates.items() if "param_" in k for x in v}
+    assert "dataflow" not in stratejiler
+    n2 = _namer()
+    n2._strategy_dataflow(_fi(False))
+    s2 = {x.strategy for k, v in n2._candidates.items() if "param_" in k for x in v}
+    # bayrak kapalıyken aynı parametreye (varsa) dataflow adayı yazılır; kanıt hiç yazılmaz
+    assert cn.STRATEGY_IMZA_PARAM_KANIT not in s2
+    if s2:
+        assert stratejiler == {cn.STRATEGY_IMZA_PARAM_KANIT}
 
 
 # --- uçtan uca: köken kaydı ve bayrak kapalı davranış -----------------------------------------

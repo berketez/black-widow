@@ -198,7 +198,7 @@ IMZA_ISLEME_RAPORU = "ghidra_imza_isleme.json"
 #: Ölçüm (GK-AD1, Debian 7 ikili, gevşek, EV2): ``type_based`` 30 / 2 023 (Wilson alt %1,0;
 #: yanlışların hepsi tipten türeyen genel ad), ``dataflow`` parametre dalı 7 / 1 844 (Wilson alt
 #: %0,2; aynı parametreleri bayrak kapalıyken adlandıran ``body_param`` %6,3).
-IMZA_PARAM_KANIT_KANALLARI: frozenset[str] = frozenset({"type_based"})
+IMZA_PARAM_KANIT_KANALLARI: frozenset[str] = frozenset({"type_based", "dataflow"})
 #: Kanıt satırı adayının stratejisi (seçimden önce ad adaylarından ayrılır; ad yazmaz).
 STRATEGY_IMZA_PARAM_KANIT = "imza_param_kanit"
 
@@ -4169,13 +4169,14 @@ class CVariableNamer:
                 if i > 0:
                     final_name = f"{best_name}_{i + 1}"
 
-                self._add_candidate(_NamingCandidate(
+                # GK-AD1: imza işlemesinden gelen parametrede kanıt satırı (ad yazmaz).
+                self._add_param_candidate(func_info, _NamingCandidate(
                     old_name=param_name,
                     new_name=final_name,
                     confidence=best_conf,
                     strategy="dataflow",
                     reason=f"Usage pattern in {func_info.name}",
-                ), func_name=func_info.name)
+                ))
 
         # local_XX degiskenleri icin de analiz yap
         # Belirlenimcilik (G9 / OL-7): dict.fromkeys = govdede ilk gorulme
