@@ -20,10 +20,11 @@ Saf kısımlar (komut sınıflaması, üreteç, hüküm) Ghidra'sız sınanır.
 """
 from __future__ import annotations
 
+import collections
 import hashlib
 import struct
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from karadul.reconstruction.gerikurma import goruntu as G
@@ -38,6 +39,28 @@ ADIM_BUTCESI = 5_000            # çalıştırma başına yürütülen komut
 SAYFA_BUTCESI = 64              # çalıştırma başına dokunulan 4 KB'lik sayfa (kod / sabit dışı)
 SURE_BUTCESI_SN = 60.0          # çift başına duvar saati
 ORTUSME_ARALIGI = 4             # her 4 girdiden biri (i % 4 == 3) örtüşen işaretçi taşır
+# GK-E4a (ön kayıt ``GK-E4a_on_kayit.md``): yönlendirilmiş girdi üreteci (G-6) ve kapsam kapısı (G-8).
+# Dört anahtar da kapalıyken motor GK-E3'ün davranışını verir (yalnız 64 taban girdisi; kapsam kayıttır).
+YAPILI_BELLEK = True            # taban girdilerinden sonra yapılı bellek girdileri (kip × yazmaç düzeni)
+YONLU_KIYAS = True              # karşılaştırılan değerin kaynağına sabit ve komşuları (c − 1, c, c + 1)
+TUZAK_ONARIMI = True            # bellek tuzağına götüren kaynağa geçerli bölge işaretçisi
+KAPSAM_KAPISI = True            # ``fark_yok`` ancak kapsam ölçütü tutuyorsa; tutmuyorsa ``hükümsüz`` (kapsam)
+N_YAPILI = 16                   # yapılı bellek girdisi sayısı
+N_YONLU = 128                   # çift başına yönlendirilmiş girdi üst sınırı
+HEDEF_DENEME = 2                # bir (taraf, karşılaştırma noktası, hedef) için en çok girdi
+TUZAK_DENEME = 2                # bir kaynağın işaretçi onarımı için en çok girdi
+ARALIK_SINIRI = 16              # küçük aralık karşılaştırmasında (``x − c <= n``) denenen değer sayısı
+ARALIK_UST = 64                 # aralık taraması yalnız n bu değeri geçmiyorsa
+KAYNAK_ARAMA = 96               # kaynak aranırken geriye doğru bakılan yükleme sayısı
+IZ_NOKTA_SINIRI = 3             # bir çalıştırmada aynı karşılaştırma noktasından kaydedilen olay
+IZ_SINIRI = 512                 # bir çalıştırmada kaydedilen karşılaştırma / yükleme olayı
+KUCUK_SABIT_UST = 0xFFFF        # doğrusal eşleşmede (kaynak ± c) denenen işlev sabitlerinin üst sınırı
+KUCUK_SABIT_SAYISI = 32
+TUZAK_ALT, TUZAK_UST = -256, 4096   # tuzak adresi − kaynak değeri bu aralıktaysa kaynak "işaretçi" sayılır
+YONLU_SURE_PAYI = 0.5           # süre bütçesinin bu payı dolunca yeni yönlendirilmiş girdi koşulmaz
+# kapsam kapısının eşikleri (geliştirme kümesinde seçildi; ön kayıt §3): iki tarafın küçüğü
+KAPSAM_KOMUT_ESIGI = 0.5
+KAPSAM_DAL_ESIGI = 0.25
 # Çağrıyla yenilenmeyen dış veri: yığın koruyucu bekçisi (ABI gereği süreç başında bir kez kurulur,
 # program yazmaz). Yenilenirse korumalı her işlev ilk çağrıdan sonra ``__stack_chk_fail``'e gider.
 YENILENMEYEN_DIS_ADLAR = ("___stack_chk_guard", "__stack_chk_guard")
@@ -306,6 +329,11 @@ class Girdi:
     tohum: int
     yazmaclar: tuple[tuple[str, int], ...]      # (ad, değer): x0–x30, sp, q0–q31
     ortusme: str = ""                           # "x0=x1" / "x1=x0+8" …
+    # GK-E4a: yapılı bellek ve yönlendirme (hepsi boşken girdi GK-E1'in taban girdisidir)
+    kip: str = ""                               # tembel belleğin kipi: "" (karışım) / sifir / tek:<bayt> / …
+    bellek: tuple = ()                          # ((devir, 8 bayt hizalı adres), sözcük): içeriği yönlendirilen bellek
+    donus: tuple = ()                           # ((çağrı sırası, "x0" | "x1"), değer): yönlendirilen çağrı dönüşü
+    koken: str = "taban"                        # taban / yapılı / kıyas / aralık / tuzak
 
 
 def girdiler_uret(sabitler: tuple[int, ...], n: int = N_GIRDI, tohum: int = K2_TOHUM) -> list[Girdi]:
@@ -334,6 +362,69 @@ def girdiler_uret(sabitler: tuple[int, ...], n: int = N_GIRDI, tohum: int = K2_T
 def bellek_sozcugu(tohum: int, devir: int, adres: int, sabitler: tuple[int, ...]) -> int:
     """Tembel belleğin 8 baytlık hizalı sözcüğü: (girdi tohumu, çağrı devri, adres)'ten."""
     return karisim(tohum, ("bellek", devir, adres & ~7), sabitler)
+
+
+# ---- GK-E4a: yapılı bellek (G-6). Kip, tembel belleğin her sözcüğünün nasıl doldurulacağını söyler.
+UTF8_ORNEGI = "é€😀aß".encode("utf-8")                       # geçerli 2 / 3 / 4 / 1 / 2 baytlık diziler (12 bayt)
+METIN_ORNEGI = b"select Ab_1 from t9 where x=42;\x00"       # yazdırılabilir metin + sonlandırıcı (32 bayt)
+YAPILI_KIPLER = ("sifir", "tek:41", "tek:ff", "isaretci", "kucuk", "utf8", "metin", "")
+_YAPILI_KUCUK = (1, 0, 2, 16, 3, 8)
+
+
+def kip_sozcugu(kip: str, tohum: int, devir: int, adres: int, sabitler: tuple[int, ...]) -> int:
+    """Tembel belleğin 8 baytlık hizalı sözcüğü, girdinin kipine göre (boş kip = GK-E1'in karışımı)."""
+    adres &= ~7
+    if not kip:
+        return karisim(tohum, ("bellek", devir, adres), sabitler)
+    if kip == "sifir":
+        return 0
+    if kip.startswith("tek:"):                  # tek tip bayt dizisi
+        return int.from_bytes(bytes([int(kip[4:], 16)]) * 8, "little")
+    if kip == "isaretci":                       # her sözcük geçerli bir bölge işaretçisi (iç işaretçi)
+        v = _h(tohum, "kip_i", devir, adres)
+        return bolge_isaretcisi(v % Y.BOLGE_SAYISI, ((v >> 8) % 32) * 8)
+    if kip == "kucuk":                          # iki 32 bitlik küçük alan (sayaç, tür, bayrak)
+        v = _h(tohum, "kip_k", devir, adres)
+        return (v % 3) | (((v >> 8) % 3) << 32)
+    dizi = UTF8_ORNEGI if kip == "utf8" else METIN_ORNEGI
+    return int.from_bytes(bytes(dizi[(adres + k) % len(dizi)] for k in range(8)), "little")
+
+
+def donus_uygula(etki: list[tuple[str, int]], kip: str, donus: dict, tohum: int, sira: int) -> list[tuple[str, int]]:
+    """Çağrı etkisine girdinin kipini ve yönlendirilmiş dönüş değerlerini uygular (x0 = etki[0], x1 = etki[1])."""
+    x0, x1 = etki[0][1], etki[1][1]
+    if kip == "sifir":
+        x0 = x1 = 0
+    elif kip == "isaretci":
+        x0 = bolge_isaretcisi(_h(tohum, "kip_d", sira) % Y.BOLGE_SAYISI)
+    x0 = donus.get((sira, "x0"), x0)
+    x1 = donus.get((sira, "x1"), x1)
+    return [("x0", x0), ("x1", x1)] + list(etki[2:])
+
+
+def _girdi_kur(i: int, tohum: int, x: list[int], sabitler: tuple[int, ...], **ek) -> Girdi:
+    yaz = [(f"x{r}", x[r]) for r in range(8)]
+    yaz += [(f"x{r}", _h(tohum, "r", i, r)) for r in range(8, 30)]
+    yaz += [("x30", Y.DONUS_ADRESI), ("sp", Y.YIGIN_UST)]
+    yaz += [(f"q{r}", kayan_karisim(tohum, ("v", i, r), sabitler)) for r in range(8)]
+    yaz += [(f"q{r}", (_h(tohum, "q", i, r) << 64 | _h(tohum, "q2", i, r)) & MASKE128) for r in range(8, 32)]
+    return Girdi(i, _h(tohum, "girdi", i), tuple(yaz), **ek)
+
+
+def yapili_girdiler(sabitler: tuple[int, ...], tohum: int = K2_TOHUM, bas: int = N_GIRDI,
+                    n: int = N_YAPILI) -> list[Girdi]:
+    """Yapılı bellek girdileri: kip × yazmaç düzeni. Düzen 0: sekiz argüman sekiz ayrı bölgeyi gösterir;
+    düzen 1: x0 / x1 işaretçi, kalanı küçük tamsayı (uzunluk, sayaç, bayrak)."""
+    sonuc = []
+    for k in range(n):
+        kip = YAPILI_KIPLER[k % len(YAPILI_KIPLER)]
+        if (k // len(YAPILI_KIPLER)) % 2 == 0:
+            x = [bolge_isaretcisi(r) for r in range(8)]
+        else:
+            x = [bolge_isaretcisi(0), bolge_isaretcisi(1)] + [_YAPILI_KUCUK[(r + k) % len(_YAPILI_KUCUK)]
+                                                              for r in range(6)]
+        sonuc.append(_girdi_kur(bas + k, tohum, x, sabitler, kip=kip, koken="yapılı"))
+    return sonuc
 
 
 def cagri_etkisi(tohum: int, sira: int, sabitler: tuple[int, ...]) -> list[tuple[str, int]]:
@@ -372,6 +463,7 @@ class Gozlem:
     donmez_dolayli: bool = False                # ``dönmez`` olayı ``blr``'den (D-son kapsamı dışı)
     okunan: set = field(default_factory=set)    # okunan tembel / görüntü verisi sözcükleri (8 bayt hizalı)
     tuzak_sozcugu: int | None = None            # bellek tuzağının adresi (8 bayt hizalı)
+    tuzak_adresi: int | None = None             # GK-E4a: bellek tuzağının tam adresi (işaretçi onarımı)
 
 
 def donus_kayitlari(x0: int, x1: int, q0: int) -> tuple[tuple[str, int], ...]:
@@ -631,6 +723,304 @@ class HukumBirikimi:
         return h
 
 
+# ---------------------------------------------------------------- GK-E4a: yönlendirilmiş üreteç (saf)
+# Yöntem (SMT yok, yeni bağımlılık yok): öykünme sırasında her karşılaştırmanın işlenenleri okunur; işlenenin
+# değeri o çalıştırmaya verilen kaynaklarda (argüman yazmacı, tembel bellekten yüklenen sözcük, çağrı dönüşü)
+# aranır ("girdi ↔ durum eşleşmesi"); bulunan kaynağa öbür işlenen ve komşuları yazılarak yeni girdi kurulur.
+# Yeni girdi iki tarafa birebir aynı verilir; gözlem modeli değişmez. Yanlış kaynak eşleşmesi yalnız bütçe
+# harcar, hüküm üretmez.
+def _maske(g: int) -> int:
+    return (1 << g) - 1
+
+
+def _isaret_genislet(v: int, bit: int, g: int) -> int:
+    v &= _maske(bit)
+    return (v | (_maske(g) ^ _maske(bit))) if (v >> (bit - 1)) & 1 else v
+
+
+def bit_maskesi(sf: int, n: int, immr: int, imms: int) -> int | None:
+    """AArch64 mantık anlığının (N, immr, imms) açılımı; geçersiz kodlamada ``None``."""
+    birlesik = (n << 6) | (~imms & 0x3F)
+    if birlesik == 0:
+        return None
+    boy = 1 << (birlesik.bit_length() - 1)
+    if boy > (64 if sf else 32):
+        return None
+    s, r = imms & (boy - 1), immr & (boy - 1)
+    if s == boy - 1:
+        return None
+    oge = (1 << (s + 1)) - 1
+    oge = ((oge >> r) | (oge << (boy - r))) & ((1 << boy) - 1)
+    deger = 0
+    for k in range(0, 64 if sf else 32, boy):
+        deger |= oge << k
+    return deger
+
+
+def kiyas_coz(w: int) -> tuple | None:
+    """Karşılaştırma benzeri komutun çözümü: ``(tür, genişlik, Rn, ikinci)`` ya da ``None``.
+
+    tür ``kiyas`` (ikinci = ("imm", değer) | ("reg", Rm, genişletme)): cmp / cmn / subs / adds (anlık),
+    cmp (yazmaç), ccmp / ccmn; ``sifir``: cbz / cbnz; ``bit`` (ikinci = bit): tbz / tbnz;
+    ``maske`` (ikinci = maske): tst (anlık)."""
+    g = 64 if w >> 31 else 32
+    if (w & 0x7E000000) == 0x34000000:
+        return ("sifir", g, w & 31, None)
+    if (w & 0x7E000000) == 0x36000000:
+        return ("bit", 64, w & 31, ((w >> 31) << 5) | ((w >> 19) & 31))
+    rn = (w >> 5) & 31
+    if (w & 0x1F800000) == 0x11000000 and (w >> 29) & 1:
+        if rn == 31:                                # sp ile karşılaştırma: kaynak aranmaz
+            return None
+        imm = ((w >> 10) & 0xFFF) << (12 if (w >> 22) & 1 else 0)
+        return ("kiyas", g, rn, ("imm", imm if (w >> 30) & 1 else (-imm) & _maske(g)))
+    if (w & 0x1F200000) == 0x0B000000 and ((w >> 29) & 3) == 3:
+        if (w >> 10) & 0x3F:                        # kaydırmalı işlenen
+            return None
+        return ("kiyas", g, rn, ("reg", (w >> 16) & 31, None))
+    if (w & 0x1F200000) == 0x0B200000 and ((w >> 29) & 3) == 3:
+        if (w >> 10) & 7 or rn == 31:
+            return None
+        return ("kiyas", g, rn, ("reg", (w >> 16) & 31, (w >> 13) & 7))
+    if (w & 0x1FE00410) == 0x1A400000 and (w >> 29) & 1:
+        if (w >> 11) & 1:
+            imm = (w >> 16) & 31
+            return ("kiyas", g, rn, ("imm", imm if (w >> 30) & 1 else (-imm) & _maske(g)))
+        if (w >> 30) & 1:
+            return ("kiyas", g, rn, ("reg", (w >> 16) & 31, None))
+        return None
+    if (w & 0x1F800000) == 0x12000000 and ((w >> 29) & 3) == 3:
+        m = bit_maskesi(w >> 31, (w >> 22) & 1, (w >> 16) & 0x3F, (w >> 10) & 0x3F)
+        return None if m is None or rn == 31 else ("maske", g, rn, m)
+    return None
+
+
+def islenen_genislet(v: int, secenek: int | None) -> int:
+    """Genişletmeli yazmaç işleneninin değeri (uxtb … sxtx)."""
+    if secenek is None or secenek in (3, 7):
+        return v
+    bit = (8, 16, 32)[secenek & 3]
+    return _isaret_genislet(v, bit, 64) if secenek & 4 else v & _maske(bit)
+
+
+KIYAS_HEDEFLERI = {"kiyas": ("0", "-1", "+1"), "sifir": ("0", "n"), "bit": ("b0", "b1"), "maske": ("m0", "m1")}
+
+
+def kiyas_etiketi(tur: str, g: int, a: int, b: int, ek) -> str:
+    """Karşılaştırma olayının değer düzeyi kapsam etiketi (G-8: eşitlik ve ±1)."""
+    if tur == "kiyas":
+        d = (a - b) & _maske(g)
+        return "0" if d == 0 else "+1" if d == 1 else "-1" if d == _maske(g) else ("<" if a < b else ">")
+    if tur == "sifir":
+        return "0" if a == 0 else "n"
+    if tur == "bit":
+        return "b1" if (a >> ek) & 1 else "b0"
+    return "m1" if a & ek else "m0"
+
+
+@dataclass
+class Iz:
+    """Bir çalıştırmanın üretece verdiği kayıt (yalnız gövdedeki komutlar)."""
+    kiyas: list = field(default_factory=list)       # (pc, tür, genişlik, a, b, ek, b_yazmaç_mı)
+    yukleme: list = field(default_factory=list)     # (devir, adres, boyut, değer): tembel bellekten taze yükleme
+    donus: list = field(default_factory=list)       # (çağrı sırası, x0, x1)
+
+
+def yonlendir(girdi: Girdi, kaynak: tuple, bit: int, deger: int, sabitler: tuple[int, ...], koken: str) -> Girdi:
+    """``girdi``'nin kopyası; ``kaynak``'ın alt ``bit`` biti ``deger`` olur (öbür her şey aynı kalır)."""
+    m = _maske(bit)
+    deger &= m
+    if kaynak[0] == "x":
+        ad = f"x{kaynak[1]}"
+        yaz = tuple((r, (v & ~m & MASKE64) | deger) if r == ad else (r, v) for r, v in girdi.yazmaclar)
+        return replace(girdi, yazmaclar=yaz, koken=koken)
+    if kaynak[0] == "donus":
+        d = dict(girdi.donus)
+        anahtar = (kaynak[1], kaynak[2])
+        d[anahtar] = (d.get(anahtar, 0) & ~m & MASKE64) | deger if bit < 64 else deger
+        return replace(girdi, donus=tuple(sorted(d.items())), koken=koken)
+    _, devir, adres, _boyut = kaynak
+    d = dict(girdi.bellek)
+    for k in range(bit // 8):
+        a = adres + k
+        anahtar = (devir, a & ~7)
+        soz = d.get(anahtar)
+        if soz is None:
+            soz = kip_sozcugu(girdi.kip, girdi.tohum, devir, a, sabitler)
+        kay = 8 * (a & 7)
+        d[anahtar] = (soz & ~(0xFF << kay) & MASKE64) | (((deger >> (8 * k)) & 0xFF) << kay)
+    return replace(girdi, bellek=tuple(sorted(d.items())), koken=koken)
+
+
+def girdi_imzasi(g: Girdi) -> tuple:
+    return (g.tohum, g.yazmaclar[:8], g.kip, g.bellek, g.donus)
+
+
+class Uretec:
+    """Kapsam geri beslemeli, belirlenimci girdi üreteci (çift başına bir tane; iki tarafın izini alır)."""
+
+    def __init__(self, sabitler: tuple[int, ...], n_yonlu: int = N_YONLU) -> None:
+        self.sabitler = sabitler
+        self.kucuk = tuple(c for c in sabitler if 0 < c <= KUCUK_SABIT_UST)[:KUCUK_SABIT_SAYISI]
+        self.n_yonlu = n_yonlu
+        self.isabet: dict[tuple, set] = {}                  # (taraf, pc) → görülen etiketler
+        self.tur: dict[tuple, str] = {}                     # (taraf, pc) → karşılaştırma türü
+        self.deneme: collections.Counter = collections.Counter()
+        self.kuyruk: collections.deque = collections.deque()
+        self.imzalar: set = set()
+        self.uretilen = 0
+        self.sayim: collections.Counter = collections.Counter()
+
+    # ---- kaynak arama
+    def _adaylar(self, girdi: Girdi, iz: Iz) -> list[tuple[tuple, int, int]]:
+        """(kaynak, değer, bit) — en yakın yükleme önce, sonra çağrı dönüşleri, sonra argüman yazmaçları."""
+        adaylar, gorulen = [], set()
+        for devir, adres, boyut, v in reversed(iz.yukleme[-KAYNAK_ARAMA:]):
+            k = ("bellek", devir, adres, boyut)
+            if k not in gorulen:
+                gorulen.add(k)
+                adaylar.append((k, v, 8 * boyut))
+        for sira, x0, x1 in reversed(iz.donus):
+            adaylar.append((("donus", sira, "x0"), x0, 64))
+            adaylar.append((("donus", sira, "x1"), x1, 64))
+        yaz = dict(girdi.yazmaclar[:8])
+        adaylar.extend((("x", r), yaz[f"x{r}"], 64) for r in range(8))
+        return adaylar
+
+    def kaynak_bul(self, girdi: Girdi, iz: Iz, deger: int, g: int) -> list[tuple[tuple, int, int]]:
+        """``deger``'i (g bit) taşıyan kaynaklar: ``(kaynak, bit, fark)``; işlenen = kaynak + fark (mod 2^bit).
+        Önce birebir (ve işaret genişletmeli) eşleşme; yoksa işlevin küçük sabitleriyle doğrusal eşleşme."""
+        deger &= _maske(g)
+        adaylar = self._adaylar(girdi, iz)
+        bulunan = []
+        for kaynak, sv, sb in adaylar:
+            bit = min(sb, g)
+            alt = sv & _maske(bit)
+            if alt == deger or (bit < g and _isaret_genislet(alt, bit, g) == deger):
+                bulunan.append((kaynak, bit, 0))
+                if len(bulunan) >= 2:
+                    return bulunan
+        if bulunan:
+            return bulunan
+        for kaynak, sv, sb in adaylar:
+            bit = min(sb, g)
+            if bit < 16:
+                continue
+            for c in self.kucuk:
+                if ((sv - c) & _maske(bit)) == deger:
+                    return [(kaynak, bit, -c)]
+                if ((sv + c) & _maske(bit)) == deger:
+                    return [(kaynak, bit, c)]
+        return []
+
+    # ---- öneri
+    def _ekle(self, yeni: Girdi, tur: str) -> bool:
+        imza = girdi_imzasi(yeni)
+        if imza in self.imzalar or self.uretilen + len(self.kuyruk) >= self.n_yonlu:
+            return False
+        self.imzalar.add(imza)
+        self.kuyruk.append(yeni)
+        self.sayim["öneri:" + tur] += 1
+        return True
+
+    def _hedefe(self, girdi: Girdi, iz: Iz, islenen: int, g: int, hedef: int, koken: str) -> bool:
+        """``islenen``'in kaynağını bulup işlenen ``hedef`` olacak biçimde yeni girdi önerir."""
+        for kaynak, bit, fark in self.kaynak_bul(girdi, iz, islenen, g)[:1]:
+            return self._ekle(yonlendir(girdi, kaynak, bit, hedef - fark, self.sabitler, koken), koken)
+        return False
+
+    def gozle(self, taraf: str, girdi: Girdi, iz: Iz, gozlem: Gozlem) -> None:
+        """Bir tarafın bir çalıştırmasını işler: değer düzeyi kapsamı günceller, eksik hedeflere girdi önerir."""
+        self.imzalar.add(girdi_imzasi(girdi))
+        ilk: dict[int, tuple] = {}
+        for olay in iz.kiyas:
+            pc, tur, g, a, b, ek, _ = olay
+            self.isabet.setdefault((taraf, pc), set()).add(kiyas_etiketi(tur, g, a, b, ek))
+            self.tur[(taraf, pc)] = tur
+            ilk.setdefault(pc, olay)
+        if YONLU_KIYAS:
+            for pc, (_, tur, g, a, b, ek, b_yazmac) in ilk.items():
+                gorulen = self.isabet[(taraf, pc)]
+                for h in KIYAS_HEDEFLERI[tur]:
+                    anahtar = (taraf, pc, h)
+                    if h in gorulen or self.deneme[anahtar] >= HEDEF_DENEME:
+                        continue
+                    if tur == "kiyas":
+                        d = {"0": 0, "-1": -1, "+1": 1}[h]
+                        tamam = self._hedefe(girdi, iz, a, g, b + d, "kıyas")
+                        if not tamam and b_yazmac:
+                            tamam = self._hedefe(girdi, iz, b, g, a - d, "kıyas")
+                    elif tur == "sifir":
+                        dolu = bolge_isaretcisi(_h("sıfır", pc) % Y.BOLGE_SAYISI) if g == 64 else 1
+                        tamam = self._hedefe(girdi, iz, a, g, 0 if h == "0" else dolu, "kıyas")
+                    elif tur == "bit":
+                        tamam = self._hedefe(girdi, iz, a, 64, a ^ (1 << ek), "kıyas")
+                    else:
+                        tamam = self._hedefe(girdi, iz, a, g, (a & ~ek) if h == "m0" else (a | ek), "kıyas")
+                    if tamam:
+                        self.deneme[anahtar] += 1
+                # küçük aralık denetimi (``switch`` tablosu, numaralı tür): 0 … n arası değerler bir kez taranır
+                anahtar = (taraf, pc, "aralık")
+                if tur == "kiyas" and not b_yazmac and 1 < b <= ARALIK_UST and not self.deneme[anahtar]:
+                    adim = max(1, (b + 1) // ARALIK_SINIRI)
+                    for v in range(0, b + 1, adim):
+                        if self._hedefe(girdi, iz, a, g, v, "aralık"):
+                            self.deneme[anahtar] += 1
+                    self.deneme[anahtar] += 1
+        if TUZAK_ONARIMI and gozlem.son == "tuzak" and gozlem.tuzak_adresi is not None:
+            self.sayim["tuzakla_biten:" + taraf] += 1
+            for kaynak, sv, sb in self._adaylar(girdi, iz):
+                if sb == 64 and TUZAK_ALT <= gozlem.tuzak_adresi - sv < TUZAK_UST:
+                    if self.deneme[("tuzak", kaynak)] < TUZAK_DENEME:
+                        hedef = bolge_isaretcisi(_h("tuzak", kaynak) % Y.BOLGE_SAYISI)
+                        if self._ekle(yonlendir(girdi, kaynak, 64, hedef, self.sabitler, "tuzak"), "tuzak"):
+                            self.deneme[("tuzak", kaynak)] += 1
+                    break
+
+    def sonraki(self, dizin: int) -> Girdi | None:
+        if not self.kuyruk or self.uretilen >= self.n_yonlu:
+            return None
+        self.uretilen += 1
+        g = self.kuyruk.popleft()
+        self.sayim["koşulan:" + g.koken] += 1
+        return replace(g, dizin=dizin)
+
+    def ozet(self) -> dict:
+        nokta = collections.Counter()
+        tam = collections.Counter()
+        for (taraf, pc), gorulen in self.isabet.items():
+            nokta[taraf] += 1
+            tam[taraf] += all(h in gorulen for h in KIYAS_HEDEFLERI[self.tur[(taraf, pc)]])
+        return {"yonlu": self.uretilen, "sayim": dict(sorted(self.sayim.items())),
+                "kiyas_noktasi": dict(nokta), "kiyas_tam": dict(tam)}
+
+
+# Ölçüm betiklerinin "önce → sonra" ve adım adım katkı koşuları için (tek tanım): adım → dört anahtar
+URETEC_ADIMLARI = {                 # (YAPILI_BELLEK, YONLU_KIYAS, TUZAK_ONARIMI, KAPSAM_KAPISI)
+    "once": (False, False, False, False),       # GK-E3'ün motoru
+    "yapili": (True, False, False, False),
+    "kiyas": (True, True, False, False),
+    "tuzak": (True, True, True, False),         # üretecin tamamı, kapı kapalı
+    "kapi": (True, True, True, True),           # öntanım
+}
+
+
+def uretec_ayarla(adim: str) -> None:
+    global YAPILI_BELLEK, YONLU_KIYAS, TUZAK_ONARIMI, KAPSAM_KAPISI
+    YAPILI_BELLEK, YONLU_KIYAS, TUZAK_ONARIMI, KAPSAM_KAPISI = URETEC_ADIMLARI[adim]
+
+
+def kapsam_karari(kapsam: dict) -> str:
+    """Kapsam kapısı (G-8; saf): ``fark_yok`` için iki tarafta komut kapsamı ve iki yönü görülen koşullu
+    (dal + koşullu seçim; A-47) payı eşiğin üstünde olmalı. Tutmuyorsa nedeni döner; tutuyorsa boş."""
+    eksik = []
+    for olcu, esik in (("komut", KAPSAM_KOMUT_ESIGI), ("dal", KAPSAM_DAL_ESIGI)):
+        degerler = [kapsam[t][olcu] for t in ("a", "b") if kapsam.get(t, {}).get(olcu) is not None]
+        if degerler and min(degerler) < esik:
+            eksik.append(f"{olcu} {min(degerler):.2f} < {esik:.2f}")
+    return "; ".join(eksik)
+
+
 # ---------------------------------------------------------------- bellek sınıfları
 KOD, SABIT, CERCEVE, TEMBEL, BOS, ESLENMEMIS = "kod", "sabit", "çerçeve", "tembel", "boş_sayfa", "eşlenmemiş"
 BELLEK_TUZAKLARI = frozenset((BOS, ESLENMEMIS))     # GK-E3: bellek erişim tuzakları (salt okunur yazma ayrı)
@@ -774,8 +1164,13 @@ _AMAC_YUKLE = _AMAC_SAKLA = _NEDEN_BAK = None
 class _Kosu:
     """Tek çalıştırma (bir taraf, bir girdi): bellek modeli, olaylar, bütçe."""
 
-    def __init__(self, oyk: "Oykunucu", yer: Y.Yerlesim, cozucu, girdi: Girdi, sabitler: tuple[int, ...]):
+    def __init__(self, oyk: "Oykunucu", yer: Y.Yerlesim, cozucu, girdi: Girdi, sabitler: tuple[int, ...],
+                 iz: Iz | None = None):
         self.o = oyk
+        self.iz = iz
+        self.bellek = dict(girdi.bellek)        # GK-E4a: yönlendirilmiş bellek sözcükleri
+        self.donus = dict(girdi.donus)
+        self._sozcukler: dict[tuple[int, int], int] = {}
         self.yer = yer
         self.cozucu = cozucu
         self.girdi = girdi
@@ -797,6 +1192,17 @@ class _Kosu:
         self.kopya_mi = getattr(cozucu, "kopya_mi", None)
         self.kopya = ""                         # adayın değişmez veri kopyası gözlenebilire ulaştı
         self.yuklu_sayfa: set[int] = set()
+
+    def sozcuk(self, devir: int, adres8: int) -> int:
+        """Tembel belleğin sözcüğü: yönlendirilmişse o, değilse girdinin kipine göre."""
+        anahtar = (devir, adres8)
+        v = self._sozcukler.get(anahtar)
+        if v is None:
+            v = self.bellek.get(anahtar)
+            if v is None:
+                v = kip_sozcugu(self.girdi.kip, self.girdi.tohum, devir, adres8, self.sabitler)
+            self._sozcukler[anahtar] = v
+        return v
 
     def _sinif(self, adres: int, boyut: int) -> str:
         s1 = bellek_sinifi(adres, self.yer, self.sabit_araliklari, self.goruntu)
@@ -852,16 +1258,22 @@ class _Kosu:
         if all(adres + k in kaynak for k in range(boyut)):
             return
         b = bytearray(boyut)
+        taze = s in (TEMBEL, G.VERI)            # bütün baytlar tembel bellekten mi (yönlendirilebilir kaynak)
+        devir = self.devir
         for k in range(boyut):
             a = adres + k
             if a in kaynak:
                 b[k] = kaynak[a]
+                taze = False
             elif s == G.VERI and self.devir == 0:
                 b[k] = self.goruntu.baytlar(a, 1)[0]    # yazılabilir görüntü: ilk değer (devir 0)
+                taze = False
             elif s in (TEMBEL, G.VERI):
                 devir = 0 if any(x <= a < y for x, y in self.yenilenmeyen) else self.devir
-                b[k] = (bellek_sozcugu(self.girdi.tohum, devir, a, self.sabitler) >> (8 * (a & 7))) & 0xFF
+                b[k] = (self.sozcuk(devir, a & ~7) >> (8 * (a & 7))) & 0xFF
         self.o._bellek_yaz(adres, bytes(b))
+        if taze and self.iz is not None and len(self.iz.yukleme) < IZ_SINIRI:
+            self.iz.yukleme.append((devir, adres, boyut, int.from_bytes(b, "little")))
 
     def saklama(self, adres: int, boyut: int, deger: bytes) -> None:
         s = self._sinif(adres, boyut)
@@ -933,10 +1345,14 @@ class Oykunucu:
         return ad if ad is not None else f"değer:{adres:#x}"
 
     def calistir(self, yer: Y.Yerlesim, cozucu, girdi: Girdi, sabitler: tuple[int, ...],
-                 bitis: float | None = None) -> Gozlem:
-        """Bir tarafı bir girdiyle çalıştırır. Çağrı ve sistem çağrısı hiçbir zaman yürütülmez."""
+                 bitis: float | None = None, iz: Iz | None = None) -> Gozlem:
+        """Bir tarafı bir girdiyle çalıştırır. Çağrı ve sistem çağrısı hiçbir zaman yürütülmez.
+        ``iz`` verilirse gövdedeki karşılaştırmaların işlenenleri, tembel bellek yüklemeleri ve çağrı
+        dönüşleri kaydedilir (GK-E4a üreteci; yürütmeyi değiştirmez)."""
         g = Gozlem()
-        kosu = _Kosu(self, yer, cozucu, girdi, sabitler)
+        kosu = _Kosu(self, yer, cozucu, girdi, sabitler, iz)
+        cozumler: dict[int, tuple | None] = {}
+        iz_sayac: dict[int, int] = {}
         g.ozgun = yer.ozgun
         g.okunan = kosu.okunan
         self.geri.kosu = kosu
@@ -968,6 +1384,10 @@ class Oykunucu:
         def cagri_uygula() -> None:
             nonlocal cagri
             etki = cagri_etkisi(girdi.tohum, cagri, sabitler)
+            if girdi.kip or kosu.donus:
+                etki = donus_uygula(etki, girdi.kip, kosu.donus, girdi.tohum, cagri)
+            if iz is not None:
+                iz.donus.append((cagri, etki[0][1], etki[1][1]))
             g.son_cagri = (etki[0][1], etki[1][1], etki[2][1])
             for ad, deger in etki:
                 self.yaz(ad, deger)
@@ -1047,6 +1467,22 @@ class Oykunucu:
                         cagri_uygula()
                         donus_kaydet()
                         return bitir("dönüş")
+                if iz is not None and govde:
+                    if pc not in cozumler:
+                        cozumler[pc] = kiyas_coz(w)
+                    kc = cozumler[pc]
+                    if kc is not None and iz_sayac.get(pc, 0) < IZ_NOKTA_SINIRI and len(iz.kiyas) < IZ_SINIRI:
+                        iz_sayac[pc] = iz_sayac.get(pc, 0) + 1
+                        tur_c, gen, rn, ikinci = kc
+                        a_ = (self.oku(f"x{rn}") if rn != 31 else 0) & _maske(gen)
+                        if tur_c == "kiyas":
+                            if ikinci[0] == "imm":
+                                iz.kiyas.append((pc, tur_c, gen, a_, ikinci[1], None, False))
+                            else:
+                                b_ = islenen_genislet(self.oku(f"x{ikinci[1]}") if ikinci[1] != 31 else 0, ikinci[2])
+                                iz.kiyas.append((pc, tur_c, gen, a_, b_ & _maske(gen), None, True))
+                        else:
+                            iz.kiyas.append((pc, tur_c, gen, a_, 0, ikinci, False))
                 tur_k = kosullu_tur(w) if govde else ""
                 if tur_k == "seçim":
                     kosul = (w >> 12) & 0xF
@@ -1066,6 +1502,7 @@ class Oykunucu:
                     if kosu.tuzak:
                         if kosu.tuzak_adresi is not None:
                             g.tuzak_sozcugu = kosu.tuzak_adresi & ~7
+                            g.tuzak_adresi = kosu.tuzak_adresi
                         g.olaylar.append(Olay("tuzak", kosu.tuzak.split(":")[0], (), kosu.kesit_al()))
                         return bitir("tuzak", kosu.tuzak)
                     return bitir(HUKUMSUZ, "öykünücü hatası: " + type(e).__name__)
@@ -1093,20 +1530,78 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
     b = HukumBirikimi(baglam if baglam is not None else _cozucu_baglami(cozucu))
     kosulan: tuple[set, set] = (set(), set())
     yonler: tuple[dict, dict] = ({}, {})
-    for girdi in girdiler_uret(sabitler, n, tohum):
-        ga = oyk.calistir(ya, cozucu, girdi, sabitler, bitis)
-        gb = None if ga.son == HUKUMSUZ else oyk.calistir(yb, cozucu, girdi, sabitler, bitis)
-        for k, gz in enumerate((ga, gb)):
+    yonlu = YONLU_KIYAS or TUZAK_ONARIMI
+    uretec = Uretec(sabitler) if yonlu else None
+
+    def kapsam_ekle(gozlemler) -> None:
+        for k, gz in enumerate(gozlemler):
             if gz is not None:
                 kosulan[k].update(gz.kosulan)
                 for a, y in gz.yonler.items():
                     yonler[k].setdefault(a, set()).update(y)
+
+    def kos(girdi: Girdi, tek_taraf: bool) -> tuple[Gozlem, Gozlem | None]:
+        iz_a, iz_b = (Iz(), Iz()) if uretec is not None else (None, None)
+        ga = oyk.calistir(ya, cozucu, girdi, sabitler, bitis, iz_a)
+        gb = None if (tek_taraf and ga.son == HUKUMSUZ) else oyk.calistir(yb, cozucu, girdi, sabitler, bitis, iz_b)
+        if uretec is not None and ga.son != HUKUMSUZ and gb is not None and gb.son != HUKUMSUZ:
+            uretec.gozle("a", girdi, iz_a, ga)
+            uretec.gozle("b", girdi, iz_b, gb)
+        return ga, gb
+
+    # 1. taban girdileri (GK-E1): ilk hükümsüz ya da ilk kesin fark hükmü verir
+    bitti = False
+    for girdi in girdiler_uret(sabitler, n, tohum):
+        ga, gb = kos(girdi, True)
+        kapsam_ekle((ga, gb))
         if b.ekle(girdi.dizin, ga, gb) is not None:
+            bitti = True
             break
+    # 2. ek girdiler (GK-E4a): yapılı bellek, sonra üretecin kuyruğu. Ek girdide iki taraf da aynı nedenle
+    #    hükümsüzse girdi atlanır (yeni yol küme dışı komuta ya da bütçeye vardı); tek taraf hükümsüzse
+    #    çift hükümsüzdür (taraflar ayrıştı ama fark gösterilemedi).
+    ek = {"yapili": 0, "atlanan": 0}
+    if not bitti and (YAPILI_BELLEK or yonlu):
+        sira = collections.deque(yapili_girdiler(sabitler, tohum, n) if YAPILI_BELLEK else ())
+        dizin = n + N_YAPILI
+        yonlu_bitis = t0 + SURE_BUTCESI_SN * YONLU_SURE_PAYI
+        while time.monotonic() < yonlu_bitis:
+            if sira:
+                girdi = sira.popleft()
+                ek["yapili"] += 1
+            else:
+                girdi = uretec.sonraki(dizin) if uretec is not None else None
+                if girdi is None:
+                    break
+                dizin += 1
+            ga, gb = kos(girdi, False)
+            if ga.son == HUKUMSUZ or gb.son == HUKUMSUZ:
+                if ga.son == gb.son and ga.neden == gb.neden and not ga.neden.startswith("bütçe: süre"):
+                    ek["atlanan"] += 1
+                    continue
+                if ga.neden.startswith("bütçe: süre") or gb.neden.startswith("bütçe: süre"):
+                    break
+                tek = ga if ga.son == HUKUMSUZ else gb
+                if not b.arayuz:                # arayüz farkı görülmüşse o hüküm kalır (karşı örneği var)
+                    b.bitti = CiftHukmu(HUKUMSUZ, "tek taraf hükümsüz (ek girdi): " + tek.neden,
+                                        girdi=girdi.dizin, disarida=tek.disarida)
+                break
+            kapsam_ekle((ga, gb))
+            if b.ekle(girdi.dizin, ga, gb) is not None:
+                break
     h = b.sonuc()
-    h.sure_sn = time.monotonic() - t0
     h.kapsam = {"a": kapsam_ozeti(ya.baytlar, ya.taban, kosulan[0], yonler[0]),
                 "b": kapsam_ozeti(yb.baytlar, yb.taban, kosulan[1], yonler[1])}
+    if uretec is not None or ek["yapili"]:
+        h.kapsam["uretec"] = {**ek, **(uretec.ozet() if uretec is not None else {})}
+    if KAPSAM_KAPISI and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):
+        eksik = kapsam_karari(h.kapsam)
+        if eksik:
+            kapi = CiftHukmu(HUKUMSUZ, f"kapsam: {eksik} ({h.hukum}, {h.girdi_sayisi} girdi)")
+            kapi.kapsam, kapi.kural, kapi.arayuz = h.kapsam, h.kural, h.arayuz
+            kapi.girdi_sayisi, kapi.adim = h.girdi_sayisi, h.adim
+            h = kapi
+    h.sure_sn = time.monotonic() - t0
     return h
 
 
