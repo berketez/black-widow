@@ -107,6 +107,26 @@ Bugün çıktı yalnız kod içeriyor; programın verisi (`.data`, `.rodata`, di
 | H-2 (Opus; ölçüm) | **Bağımsız küme:** KR-2'nin dört ek kaydı ölçüm kümesine bakılarak yapıldı; hiç bakılmamış en az 5 kripto + 5 kriptosuz ikilide yeniden ölçüm | isabet ve yanlış alarm, KR-2'nin sayılarıyla yan yana |
 | H-3 = KR-4 (Mythos; tasarım + ilk dilim) | Yapıyla tanıma: sabit taşımayan çekirdekler (kaçan 300 işlevin 292'si): tur yapısı, döndürme miktarları, permütasyon dizinleri, durum genişliği (P-code üstünde) | aile başına kesinlik ≥ eşik; kapsama önce → sonra |
 
+## I. Geri kurma düzeltmeleri ad hattını kırıyor (2 Aralık'ta üç kez görüldü)
+
+Kalıp: decompile çıktısını iyileştiren bir değişiklik, ad kanallarının girdisini değiştiriyor ve hiç ölçülmemiş bir yol ateşleniyor. (1) İmza işleme → `type_based` / `dataflow` parametre dalları (GK-AS3, GK-AD1). (2) İmza işleme → çakışma eklerinin kayması (58 bağ). (3) Değişken argümanlı çağrıya argümanların geri gelmesi (GK-VA1) → çağrıya `__func__` dizgileri geliyor, `string_context/oz_ad` kanalı günlükleme işlevine yeni ve yanlış bir işlev adı veriyor; adın bildirimi olmadığı için geçtiği 165 dosyanın 0'ı derleniyor (mac/tmux). GK-VA1'in örnekleminde adayını kaybeden 11 işlevin 11'i bu yüzden.
+
+| Paket | İş | Kabul |
+|---|---|---|
+| I-1 (Opus; küçük) | `string_context/oz_ad`: bir dizgi birçok ayrı çağıranda geçiyorsa (çağrılanın değil çağıranın adı: `__func__` kalıbı) çağrılana ad kanıtı sayılmaz; kanıt çağıranın adı için kullanılır | GK-VA1'in `kanit_v2` kolunda 165 dosyanın derlenmesi geri gelir; 119'luk sette işlev adı kaybı 0 |
+| I-2 (ana oturum; kalıcı kapı) | **Ad hattı kapısı:** decompile metnini değiştiren her paket, K ↔ kol `ad_bagi_olc.py` sayımını (değişen işlev adı, yeni kanal ateşlemesi, doğru → yanlış) dönüş mesajında verir; yeni ateşleyen kanal A-14 anlamında yeni kanaldır | ORTAK brifine madde olarak girer |
+| I-3 (Opus) | Ürün, bildirimi olmayan bir adı çağrı yerine yazmaz: yeni işlev adı adayı verildiğinde tanım ve bütün başvurular birlikte yeniden adlandırılır ya da hiçbiri (GK-VA1'de aday yalnız çağrı yerlerine yazılmış) | "çağrıda geçen ama tanımı / bildirimi olmayan ad" sayısı 0 |
+
+## Açık küçük kusurlar (2 Aralık'ta bulundu; paket bekliyor)
+
+- Bayrak açıkken README'nin dosya sayısı önsöz dosyalarını da sayıyor (GK-M1; ÇA-D'nin dosyası).
+- zstd'de `analysis/algorithms.md` satır sırası koşudan koşuya değişiyor (belirlenimcilik; GK-M1 buldu).
+- `tests/test_source_matcher_core.py::…highlight_js` ağa çıkıyor (bugün hiç kırmızıya dönmedi; işaretlenmeli).
+- sqlite3 test takımında yüke / süreye duyarlı en az bir test var (aynı mutant bir koşuda yaşadı, öbüründe öldü; GK-E4b tanık sayımını oynatır).
+- GK-MÖ1'in Mac ad dönüşümü işlev ile veriyi ayırmıyor (bugün etkisiz; GK-VT3 buldu).
+- GK-VT3'ün düşürdüğü 3 dosya: bildirim doğru (`char *`), Ghidra'nın işlev dönüş tipi tamsayı (dönüş tipi onarımı: F-3 ile).
+- `c_comment_generator`'ın `if (...)` sonrası satır sonu penceresi (OP-1 buldu); `-std` sabitinin tek yere toplanması; KR-1'in `kripto_tanima_olc.py`'sinde Mach-O önek varsayımı.
+
 ## Bu planın kapsamadıkları (bilerek)
 
 C dışındaki diller (GK-L), model katmanı (GK-J / GK-K), çıktı ağacının kalan paketleri (ÇA-E … ÇA-H), MCP ve paketleme. Sıraları `gerikurma/GERI_KURMA_TASARIM.md` ve `SONRAKI_OTURUM.md`'de; bu plan onların önüne geçmez, yalnız 2 Aralık'ta ölçülen açıkları kapatır.
