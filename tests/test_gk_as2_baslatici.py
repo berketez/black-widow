@@ -330,6 +330,28 @@ def test_donus_dieleri():
     assert len(r) == 3
 
 
+def test_donus_dieleri_dwz_ek_dosyasi():
+    """Debian dbgsym: tipler dwz'nin ek dosyasında (``<alt 0x…>``); ek dosya içi başvuru ek dosyada."""
+    d = {
+        "0x00000100": _die("DW_TAG_subprogram", DW_AT_type="<alt 0x2a>", DW_AT_low_pc="0x0000000000001000"),
+        "0x00000110": _die("DW_TAG_subprogram", DW_AT_abstract_origin="<alt 0x40>",
+                           DW_AT_low_pc="0x0000000000002000"),
+        "0x00000120": _die("DW_TAG_subprogram", DW_AT_abstract_origin="<alt 0x99>",
+                           DW_AT_low_pc="0x0000000000003000"),
+        "0x0000002a": _die("DW_TAG_base_type", DW_AT_byte_size="0x01"),
+    }
+    alt = {
+        "0x0000002a": _die("DW_TAG_typedef", DW_AT_type='0x00000030 "x"'),
+        "0x00000030": _die("DW_TAG_base_type", DW_AT_byte_size="0x04"),
+        "0x00000040": _die("DW_TAG_subprogram", DW_AT_type='0x0000002a "t"'),
+    }
+    r = O.donus_dieleri(d, alt)
+    assert r[0x1000]["boy"] == 4                 # ek dosyadaki typedef → ek dosyadaki int
+    assert r[0x2000]["void"] is False and r[0x2000]["boy"] == 4
+    assert r[0x3000]["void"] is None             # zincir kopuk: void iddia edilmez
+    assert O.donus_dieleri(d)[0x1000]["boy"] is None   # ek dosya yoksa boy bilinmiyor
+
+
 def test_void_donus_ikili_siniflari():
     liste = [
         {"adres": "00101000", "eylem": "isle", "okuma_boylari": [8]},

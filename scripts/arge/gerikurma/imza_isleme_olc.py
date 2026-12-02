@@ -798,12 +798,26 @@ def _dwarf_dieleri(dsym: Path) -> dict[str, dict]:
     return dieler
 
 
-def _ref(deger: str) -> str:
-    return "0x%08x" % int(deger.split()[0], 16)
+def _ref(deger: str, uzay: str = "") -> tuple[str, str] | None:
+    """DIE başvurusu → (uzay, ofset). ``<alt 0x…>``: dwz'nin ek dosyası (``alt``); öbürü aynı uzay."""
+    s = deger.strip()
+    if s.startswith("<alt"):
+        m = re.match(r"<alt\s+(0x[0-9a-fA-F]+)>", s)
+        return ("alt", "0x%08x" % int(m.group(1), 16)) if m else None
+    try:
+        return (uzay, "0x%08x" % int(s.split()[0], 16))
+    except (ValueError, IndexError):
+        return None
 
 
-def _tip_boyu(dieler: dict, off: str, derinlik: int = 0) -> int | None:
-    d = dieler.get(off)
+def _die(uzaylar: dict[str, dict], ref: tuple[str, str] | None) -> dict | None:
+    if ref is None:
+        return None
+    return (uzaylar.get(ref[0]) or {}).get(ref[1])
+
+
+def _tip_boyu(uzaylar: dict[str, dict], ref: tuple[str, str] | None, derinlik: int = 0) -> int | None:
+    d = _die(uzaylar, ref)
     if d is None or derinlik > 16:
         return None
     if "DW_AT_byte_size" in d["attr"]:
@@ -812,53 +826,74 @@ def _tip_boyu(dieler: dict, off: str, derinlik: int = 0) -> int | None:
         except ValueError:
             return None
     if d["tag"] in _DWARF_NITELEYICI and "DW_AT_type" in d["attr"]:
-        return _tip_boyu(dieler, _ref(d["attr"]["DW_AT_type"]), derinlik + 1)
+        return _tip_boyu(uzaylar, _ref(d["attr"]["DW_AT_type"], ref[0]), derinlik + 1)
     if d["tag"] in ("DW_TAG_pointer_type", "DW_TAG_reference_type"):
         return ISARETCI_BOYU
     return None
 
 
-def donus_dieleri(dieler: dict[str, dict]) -> dict[int, dict]:
+def donus_dieleri(dieler: dict[str, dict], alt: dict[str, dict] | None = None) -> dict[int, dict]:
     """Kod üreten (low_pc'li) her işlevin kaynaktaki dönüşü: adres → {ad, void, boy, tip}.
 
     ``DW_AT_type`` işlev DIE'sinde ya da ``DW_AT_abstract_origin`` / ``DW_AT_specification``
-    zincirinde aranır; hiçbirinde yoksa kaynak dönüşü ``void``'dir. ``boy``: tipin bayt sayısı
-    (typedef / niteleyici zinciri izlenir; çözülemezse None).
+    zincirinde aranır (dwz'nin ek dosyası ``alt`` dahil); hiçbirinde yoksa kaynak dönüşü
+    ``void``'dir. ``boy``: tipin bayt sayısı (typedef / niteleyici zinciri izlenir; çözülemezse —
+    ör. ek dosya yoksa — None). Zincir ek dosyada kopuyorsa ``void`` iddia edilmez: ``bilinmiyor``.
     """
+    uzaylar = {"": dieler, "alt": alt or {}}
     sonuc: dict[int, dict] = {}
     for off, d in dieler.items():
         if d["tag"] != "DW_TAG_subprogram" or "DW_AT_low_pc" not in d["attr"]:
             continue
-        zincir, cur = [off], off
+        zincir = [d]
+        refler: list[tuple[str, str]] = [("", off)]
+        kopuk = False
         for _ in range(4):
-            attr = dieler[cur]["attr"]
+            attr = zincir[-1]["attr"]
             sonraki = next((attr[a] for a in ("DW_AT_abstract_origin", "DW_AT_specification")
                             if a in attr), None)
             if sonraki is None:
                 break
-            cur = _ref(sonraki)
-            if cur not in dieler:
+            ref = _ref(sonraki, refler[-1][0])
+            dd = _die(uzaylar, ref)
+            if dd is None:
+                kopuk = True
                 break
-            zincir.append(cur)
-        tip = next((dieler[z]["attr"]["DW_AT_type"] for z in zincir
-                    if "DW_AT_type" in dieler[z]["attr"]), None)
-        ad = next((dieler[z]["attr"]["DW_AT_name"] for z in zincir
-                   if "DW_AT_name" in dieler[z]["attr"]), "?").strip('"')
+            zincir.append(dd)
+            refler.append(ref)
+        tip_i = next((i for i, z in enumerate(zincir) if "DW_AT_type" in z["attr"]), None)
+        ad = next((z["attr"]["DW_AT_name"] for z in zincir if "DW_AT_name" in z["attr"]),
+                  "?").strip('"')
         try:
             adres = int(d["attr"]["DW_AT_low_pc"].split()[0], 16)
         except ValueError:
             continue
-        if tip is None:
-            sonuc[adres] = {"ad": ad, "void": True, "boy": None, "tip": "void"}
-        else:
-            m = re.search(r'"(.*)"', tip)
-            sonuc[adres] = {"ad": ad, "void": False, "boy": _tip_boyu(dieler, _ref(tip)),
-                            "tip": m.group(1) if m else "?"}
+        if tip_i is None:
+            sonuc[adres] = ({"ad": ad, "void": None, "boy": None, "tip": "bilinmiyor"} if kopuk
+                            else {"ad": ad, "void": True, "boy": None, "tip": "void"})
+            continue
+        # Tip başvurusunun uzayı: tipi taşıyan DIE'nin bulunduğu uzay.
+        uzay = refler[tip_i][0]
+        tip = zincir[tip_i]["attr"]["DW_AT_type"]
+        m = re.search(r'"(.*)"', tip)
+        sonuc[adres] = {"ad": ad, "void": False, "boy": _tip_boyu(uzaylar, _ref(tip, uzay)),
+                        "tip": m.group(1) if m else "?"}
     return sonuc
 
 
+def dwz_ek_dosyasi(dsym: Path) -> Path | None:
+    """Debian dbgsym'in dwz ek dosyası (``usr/lib/debug/.dwz/<üçlü>/<paket>.debug``); tekse."""
+    p = Path(dsym)
+    kok = next((u for u in p.parents if u.name == ".build-id"), None)
+    if kok is None:
+        return None
+    adaylar = sorted(kok.parent.glob(".dwz/*/*.debug"))
+    return adaylar[0] if len(adaylar) == 1 else None
+
+
 def dwarf_donusleri(dsym: Path) -> dict[int, dict]:
-    return donus_dieleri(_dwarf_dieleri(dsym))
+    ek = dwz_ek_dosyasi(dsym)
+    return donus_dieleri(_dwarf_dieleri(dsym), _dwarf_dieleri(ek) if ek else None)
 
 
 def _gecisler(a: dict, b: dict) -> dict:
@@ -915,7 +950,7 @@ def dogruluk(gercek_dosya: Path, kollar: dict[str, Path], elf: bool,
                 continue
             dg = donus_g.get(int(adres, 16))
             dv = donus_void_mu(x["donus"])
-            if dg is not None and dv is not None:
+            if dg is not None and dg["void"] is not None and dv is not None:
                 s = donus_sinifi(dv, dg["void"])
                 donus[s] += 1
                 donus_k[adres] = s
@@ -1006,6 +1041,8 @@ def void_donus_ikili(liste: list[dict], fonk_adresleri: set[int], donus_ham: dic
         g = donus.get(a)
         if g is None:
             s = "dwarf_yok"
+        elif g["void"] is None:
+            s = "dwarf_zinciri_kopuk"
         elif a in uretim:
             s = "derleyici_uretimi_" + ("void" if g["void"] else "deger")
         elif g["void"]:
