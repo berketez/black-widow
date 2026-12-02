@@ -128,6 +128,54 @@
       "test": "tests/test_gk_b_types_h.py::test_dokum_yoksa_metin_yine_onarilir",
       "find": "            content, self.types_h_stats = repair_types_header(\n                content, ghidra_types, predeclared, ghidra_words)\n",
       "replace": "            self.types_h_stats = None\n"
+    },
+    {
+      "id": "gktk_urun_code_islev_isaretcisi",
+      "desc": "GK-TK: ürünün types.h satırı eski hâline döner (code işlev işaretçisi: bir kat fazla çözme)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_uretilen_types_h_code_islev_tipi_derleyiciyle",
+      "find": "    \"typedef void    code(void);\",\n",
+      "replace": "    \"typedef void    (*code)(void);\",\n"
+    },
+    {
+      "id": "gktk_urun_code_satiri_bicimi",
+      "desc": "GK-TK: ürün satırı eski hâline döner; satır biçimi testi yakalamalı (derleyicisiz)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_code_satiri_islev_tipi",
+      "find": "    \"typedef void    code(void);\",\n",
+      "replace": "    \"typedef void    (*code)(void);\",\n"
+    },
+    {
+      "id": "gktk_urun_code_prototip_farkli",
+      "desc": "GK-TK: code işlev tipi ama prototipi farklı (code * artık void (*)(void) değil)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_uretilen_types_h_code_islev_tipi_derleyiciyle",
+      "find": "    \"typedef void    code(void);\",\n",
+      "replace": "    \"typedef void    code(int);\",\n"
+    },
+    {
+      "id": "gktk_onsoz_arge_code_islev_isaretcisi",
+      "desc": "GK-TK: GK-0 önsözü (derlenebilirlik.py) eski satıra döner",
+      "module": "scripts/arge/gerikurma/derlenebilirlik.py",
+      "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_islev_tipi_ve_iki_arac_ayni",
+      "find": "typedef void code(void);\n",
+      "replace": "typedef void (*code)(void);\n"
+    },
+    {
+      "id": "gktk_onsoz_olcum_code_islev_isaretcisi",
+      "desc": "GK-TK: GK-0 önsözü (gk_derlenebilirlik.py) eski satıra döner",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_islev_tipi_ve_iki_arac_ayni",
+      "find": "typedef void code(void);\n",
+      "replace": "typedef void (*code)(void);\n"
+    },
+    {
+      "id": "gktk_onsoz_olcum_derleyiciyle",
+      "desc": "GK-TK: GK-0 önsözü (gk_derlenebilirlik.py) eski satıra döner; derleyici sınaması yakalamalı",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_derleyiciyle",
+      "find": "typedef void code(void);\n",
+      "replace": "typedef void (*code)(void);\n"
     }
   ]
 }
