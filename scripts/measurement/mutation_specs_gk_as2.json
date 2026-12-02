@@ -168,7 +168,7 @@
       "desc": "V1 kanit politikasında da uygulanır (öntanım davranışı değişir)",
       "module": "karadul/ghidra/imza_karari.py",
       "test": "tests/test_gk_as2_v1.py::test_kanit_ayni_girdide_engeli_korur",
-      "find": "    if (politika == POLITIKA_KANIT_V1 and not donus_isle\n",
+      "find": "    if (politika in _V1_POLITIKALARI and not donus_isle\n",
       "replace": "    if (politika != POLITIKA_HEPSI and not donus_isle\n",
       "expect": "killed"
     },
@@ -186,8 +186,8 @@
       "desc": "V1 deposu bulunamayınca dönüş yine işlenir (engel geri konmaz)",
       "module": "karadul/ghidra/imza_isleme.py",
       "test": "tests/test_gk_as2_v1.py::test_yedekli_isleme_v1_boyunu_gecirir_ve_depo_yoksa_engeli_geri_koyar",
-      "find": "        imzayi_isle(program, func, kayit, int(kr.param_n), False, SourceType.ANALYSIS)\n        return",
-      "replace": "        imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS)\n        return",
+      "find": "        imzayi_isle(program, func, kayit, int(kr.param_n), False, SourceType.ANALYSIS, **dg)\n        return",
+      "replace": "        imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS, **dg)\n        return",
       "expect": "killed"
     },
     {
@@ -204,8 +204,8 @@
       "desc": "yedekli işleme V1 boyunu imzayi_isle'ye geçirmez",
       "module": "karadul/ghidra/imza_isleme.py",
       "test": "tests/test_gk_as2_v1.py::test_yedekli_isleme_v1_boyunu_gecirir_ve_depo_yoksa_engeli_geri_koyar",
-      "find": "                        donus_boy=kr.donus_boy)",
-      "replace": "                        donus_boy=None)",
+      "find": "                        donus_boy=kr.donus_boy, **dg)",
+      "replace": "                        donus_boy=None, **dg)",
       "expect": "killed"
     },
     {

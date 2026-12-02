@@ -576,9 +576,88 @@ def komut_cagri_yeri(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# aday_secili: verilen işlevlerin aday nesneleri (K2'nin girdisi; GK-DÖ1'in `aday` biçimi)
+# ---------------------------------------------------------------------------
+def _betik(ad: str):
+    import importlib.util
+
+    yol = Path(__file__).resolve().parent / f"{ad}.py"
+    spec = importlib.util.spec_from_file_location(f"gkva1_{ad}", yol)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def komut_aday_secili(args: argparse.Namespace) -> int:
+    """Adresi verilen işlevlerin birimlerini derler (K1 düzeyleri + K2 profili) ve K1 hükmünü yazar.
+
+    Çıktı ``donusum_olc.py k2 --girdi``'nin okuduğu biçimdedir. Kaynak: birim K4'te geçiyorsa
+    ürünün kendi dosyası, yalnız K5'te geçiyorsa K5'in gölge kaynağı; ikisinde de geçmiyorsa
+    aday nesnesi yoktur (K2 hükümsüz verir; sayılır).
+    """
+    DO = _betik("donusum_olc")
+    K2, CK = DO._k2_betigi(), DO._betik("cift_kumesi")
+    UO = DO.UO
+    olcum, kok = Path(args.olcum).expanduser().resolve(), Path(args.kok).expanduser().resolve()
+    (kok / "tmp").mkdir(parents=True, exist_ok=True)
+    e = args.etiket
+    c = DO.Cikti(e, Path(args.s8_taban).expanduser().resolve(), K2)
+    g4 = DO._gecen(DO._kol(olcum, UO.DONUSUM_TABAN_KOLU, e))
+    g5 = DO._gecen(DO._kol(olcum, "K5", e))
+    adresler = {int(a, 16) for a in args.adres}
+    secilen: list[dict] = []
+    for dosya, liste in sorted(c.basliklar.items()):
+        for ad, adres, boyut in liste:
+            if adres not in adresler:
+                continue
+            kume = DO.KUME_TABAN if dosya in g4 else (DO.KUME_DONUSUMLU if dosya in g5
+                                                      else "derlenmiyor")
+            secilen.append({"kume": kume, "cikti": e, "dosya": dosya, "islev": ad,
+                            "adres": f"{adres:x}", "boyut": boyut})
+    profiller = (*K2.kk.DERLEME_PROFILLERI, "k2")
+    derleme: dict[tuple[str, str], dict] = {}
+    for k in secilen:
+        anahtar = (k["kume"], k["dosya"])
+        if anahtar in derleme or k["kume"] == "derlenmiyor":
+            continue
+        kaynak = ((olcum / "K5" / e.replace("/", "__") / UO.GOLGE_DIZINI / k["dosya"])
+                  if k["kume"] == DO.KUME_DONUSUMLU else c.proje / k["dosya"])
+        onsoz = UO._onsoz_yolu(olcum / UO.DONUSUM_TABAN_KOLU / e.replace("/", "__") / "onsoz",
+                               k["dosya"])
+        derleme[anahtar] = DO.birimi_derle(CK, K2, c, kok, k["kume"], k["dosya"], kaynak, onsoz,
+                                           profiller)
+    cozucu = K2.kk.BagliCozucu(c.ozgun, c.ad_adresi, simge_oneki=c.onek)
+    komut = K2.kk.objdump_coz(c.ham, c.ozgun)
+    for k in secilen:
+        d = derleme.get((k["kume"], k["dosya"])) or {"nesne": {}, "hata": {"hepsi": "derlenmiyor"}}
+        k["nesne_k2"] = d["nesne"].get("k2")
+        k["derleme_hatasi"] = d["hata"]
+        k["k1"] = DO.k1_hukmu(K2, c, cozucu, komut, d["nesne"], k["islev"], int(k["adres"], 16),
+                              k["boyut"])
+    bulunamayan = sorted(adresler - {int(k["adres"], 16) for k in secilen})
+    _yaz(Path(args.cikti), {"sema": SEMA, "olcum": "aday_secili", "s8_taban": str(args.s8_taban),
+                            "etiket": e, "bulunamayan_adres": ["%x" % a for a in bulunamayan],
+                            "uptime": _uptime(), "kayitlar": secilen})
+    for k in secilen:
+        print(k["adres"], k["kume"], k["dosya"], "k2_nesnesi" if k["nesne_k2"] else "nesne_yok",
+              k["k1"]["hukum"], flush=True)
+    print("bulunamayan", ["%x" % a for a in bulunamayan], flush=True)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
+    s = alt.add_parser("aday_secili")
+    s.add_argument("--s8-taban", required=True)
+    s.add_argument("--olcum", required=True, help="urun_onsoz_olc.py olc'un --cikti kökü (K4 ve K5)")
+    s.add_argument("--kok", required=True, help="aday nesnelerinin yazılacağı kök (kendi koşu kökün)")
+    s.add_argument("--etiket", default="mac/tmux")
+    s.add_argument("--adres", nargs="+", required=True)
+    s.add_argument("--cikti", required=True)
+    s.set_defaults(isle=komut_aday_secili)
     t = alt.add_parser("tanima")
     t.add_argument("--s8-taban", default=str(S8_TABAN))
     t.add_argument("--yalniz", nargs="*")

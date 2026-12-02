@@ -81,8 +81,27 @@ ELLE = {
 }
 
 
+ELLE.update({
+    # x0 bitişik olmayan bir yuvaya, x1 … x7 bitişik saklanır: k = 1 (x0 öbeğe girmez)
+    "bitisik_degil": ("ff8301d1fdfb00a9e00f00f9e18b02a9e39303a9e59b04a9e72f00f9e8068012f8ffff97"
+                      "fdfb40a9ff830191c0035fd6"),
+    # [sp] yazılır, sonra sp'nin adresi argüman olarak geçer: [sp] yerel, giden yuva değil
+    "adres_yerel": "ff8300d1fd7b01a9e00300f9e0030091fcffff97fd7b41a9ff830091c0035fd6",
+})
+
+
 def _tani(kume: dict, ad: str, abi: str) -> VA.Tani:
     return VA.tani(bytes.fromhex(kume[ad]), KOD_ADRESI, abi)
+
+
+def test_aapcs64_bitisik_olmayan_x0_obege_girmez():
+    t = _tani(ELLE, "bitisik_degil", VA.ABI_AAPCS64)
+    assert t.degisken and t.adli_gp == 1
+
+
+def test_cagri_yeri_sp_adresi_gecen_yerel_giden_degildir():
+    (c,) = VA.cagri_yerleri(bytes.fromhex(ELLE["adres_yerel"]), KOD_ADRESI)
+    assert c.yuva_n == 0
 
 
 def _cagrilar(kume: dict, ad: str) -> list[VA.CagriYeri]:

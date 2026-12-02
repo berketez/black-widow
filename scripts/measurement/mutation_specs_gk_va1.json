@@ -1,0 +1,230 @@
+{
+  "_comment": "GK-VA1: değişken argümanlı işlevin tanınması (karadul/ghidra/degisken_arguman.py: L1 ∧ L2, A1, Apple çağrı yeri kanıtı) + kanit_v2 kararı (imza_karari.degisken_karari, cagri_yeri_karari, sayim) + işleme tarafının saf parçaları (imza_isleme.gp_sirali_n, IslevKaydi.ozet, program_abi). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_va1.json",
+  "mutants": [
+    {
+      "id": "va1_gr_offs_kayar",
+      "desc": "__gr_offs bir yazmaç kayar (adlandırılmış sayı yanlış sabitle eşlenir)",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_gr_offs_ve_sabitler",
+      "find": "    return -YUVA * (ARG_YAZMAC_N - k)",
+      "replace": "    return -YUVA * (ARG_YAZMAC_N - k + 1)",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_l2_atlanir",
+      "desc": "L2 aranmaz: yalnız L1 tutan aday değişken argümanlı sayılır",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_aapcs64_yalniz_l1_adaydir_karar_vermez",
+      "find": "    l2 = gr_offs(k) & _MASKE32 in sabitler",
+      "replace": "    l2 = True or gr_offs(k) & _MASKE32 in sabitler",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_k_sifir_kabul",
+      "desc": "sekiz yazmacın hepsi saklanınca (k = 0) da karar verilir",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_aapcs64_sekiz_yazmacin_hepsi_saklanirsa_k_sifir_karar_yok",
+      "find": "    if k == 0:   # x0 … x7'nin hepsi bitişik saklanmış",
+      "replace": "    if k == 0 and False:   # x0 … x7'nin hepsi bitişik saklanmış",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_giris_degeri_denetlenmez",
+      "desc": "saklanan yazmacın giriş değerini taşıdığı denetlenmez",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_aapcs64_ezilmis_yazmac_giris_degeri_sayilmaz",
+      "find": "boy == YUVA and no in giris\n",
+      "replace": "boy == YUVA\n",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_bitisiklik_gevser",
+      "desc": "saklama alanının bitişikliği yerine yalnız sıra aranır (x0 öbeğe girer)",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_aapcs64_bitisik_olmayan_x0_obege_girmez",
+      "find": "gp_yuva[k - 1] == gp_yuva[k] - YUVA",
+      "replace": "gp_yuva[k - 1] <= (gp_yuva[k] - YUVA)",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_bellek_kacisi_sayilmaz",
+      "desc": "va_start adresinin belleğe yazılması kaçış sayılmaz",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_apple_va_start_adresi_kacinca_degisken",
+      "find": "                        kacis.append((int(i.address), cfa[no], \"bellek\"))",
+      "replace": "                        pass",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_negatif_kayma_kabul",
+      "desc": "yerel değişkenin adresi (giriş sp'sinin altı) gelen argüman alanı sayılır",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_apple_degisken_argumansiz_islev_taninmaz",
+      "find": "                if deger >= 0 and deger % YUVA == 0:\n                    yeni_cfa[hedef] = deger",
+      "replace": "                if deger % YUVA == 0:\n                    yeni_cfa[hedef] = deger",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_pencere_sinirsiz",
+      "desc": "komut penceresi sınırı uygulanmaz",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_pencere_en_fazla_komutla_sinirli",
+      "find": "        if len(komutlar) >= EN_FAZLA_KOMUT:",
+      "replace": "        if len(komutlar) >= EN_FAZLA_KOMUT and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_okunan_yuva_giden",
+      "desc": "işlevin sonradan okuduğu yuva giden argüman sayılır (yerel değişken argüman olur)",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_cagri_yeri_okunan_yuva_giden_degildir",
+      "find": "        return kayma not in okunan and (adres_alt is None or kayma < adres_alt)",
+      "replace": "        return adres_alt is None or kayma < adres_alt",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_adresi_alinan_giden",
+      "desc": "adresi alınan yerelin yuvası giden argüman sayılır",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_cagri_yeri_sp_adresi_gecen_yerel_giden_degildir",
+      "find": "            if kaynak == _SP and hedef not in (_SP, _FP):\n                adres_alt = 0",
+      "replace": "            if kaynak == _SP and hedef not in (_SP, _FP):\n                pass",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_belirsiz_kesin_sayilir",
+      "desc": "öncül öbekte yazılan çağrı yeri kesin sayılır (argüman uydurma yolu açılır)",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_cagri_yeri_oncul_obekte_yazma_belirsizdir",
+      "find": "kesin=not onceki_yazma, kuyruk=kuyruk))",
+      "replace": "kesin=True, kuyruk=kuyruk))",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_cagri_sonrasi_yuva_sifirlanmaz",
+      "desc": "önceki çağrının yuvaları sonraki çağrıya taşınır",
+      "module": "karadul/ghidra/degisken_arguman.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_cagri_yeri_ardisik_iki_cagri_ayri_sayilir",
+      "find": "                                   kesin=not onceki_yazma, kuyruk=kuyruk))\n            yazilan = set()",
+      "replace": "                                   kesin=not onceki_yazma, kuyruk=kuyruk))\n            yazilan = set(yazilan) | {16}",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_karar_fp_gormez",
+      "desc": "adlandırılmış kayan nokta parametresi izi olan işlev de işlenir",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_v2_aapcs64_adlandirilmis_kayan_nokta_izi_islenmez",
+      "find": "        if not kanit.fp_adsiz:",
+      "replace": "        if not kanit.fp_adsiz and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_karar_depolama_gormez",
+      "desc": "ilk k parametrenin x0 … x(k−1) olduğu denetlenmez",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_v2_aapcs64_depolama_uymazsa_islenmez",
+      "find": "        if oz.gp_sirali_n < k:",
+      "replace": "        if oz.gp_sirali_n < k and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_karar_celiski_gormez",
+      "desc": "Apple: çağıranların ortak sayısı D ile çelişse de işlenir",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_v2_apple_cagiranlarin_ortak_sayisi_celisirse_islenmez",
+      "find": "    if len(sayilar) == 1 and sayilar != {d}:",
+      "replace": "    if len(sayilar) == 1 and sayilar != {d} and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_karar_yigin_gormez",
+      "desc": "Apple: yığında adlandırılmış yuvası olan işlev de işlenir",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_v2_apple_yiginda_adlandirilmis_yuva_islenmez",
+      "find": "    if kanit.yigin_adli:",
+      "replace": "    if kanit.yigin_adli and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_apple_depolama_gormez",
+      "desc": "Apple: parametrelerin hepsinin sıralı yazmaçta olduğu denetlenmez",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_v2_apple_parametre_yazmacta_degilse_islenmez",
+      "find": "    if oz.gp_sirali_n != d:",
+      "replace": "    if oz.gp_sirali_n != d and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_eski_politikaya_sizar",
+      "desc": "değişken argüman kuralı kanit / kanit_v1 / hepsi politikalarında da uygulanır",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_eski_politikalar_kaniti_gormez",
+      "find": "    if politika == POLITIKA_KANIT_V2 and oz.degisken_kanit is not None:",
+      "replace": "    if oz.degisken_kanit is not None:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_cagri_yeri_belirsizde_yazar",
+      "desc": "kanıtı kesin olmayan çağrı yerine de özel imza yazılır",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_cagri_yeri_karari_yalniz_kesin_kanitta",
+      "find": "    if not kesin or adli < 0 or yuva_n < 0:",
+      "replace": "    if adli < 0 or yuva_n < 0:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_aralik_ust_sinir",
+      "desc": "AAPCS64'te adlandırılmış sayının üst sınırı kalkar (k = 8 işlenir)",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_v2_aapcs64_aralik_disi_sayi_islenmez",
+      "find": "AAPCS64_EN_COK_ADLI = 7",
+      "replace": "AAPCS64_EN_COK_ADLI = 70",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_sayim_hep_yazar",
+      "desc": "kanit / kanit_v1 raporuna da degisken_islenen alanı girer",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_sayimda_degisken_yalniz_varsa_yazilir",
+      "find": "    if degisken:   # yalnız değişken argüman kararı varsa",
+      "replace": "    if True:   # yalnız değişken argüman kararı varsa",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_v2_v1_donusunu_dusurur",
+      "desc": "kanit_v2 void engelinde V1 dönüşünü uygulamaz",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_v2_kanit_yoksa_v1_gibi_davranir",
+      "find": "_V1_POLITIKALARI = (POLITIKA_KANIT_V1, POLITIKA_KANIT_V2)",
+      "replace": "_V1_POLITIKALARI = (POLITIKA_KANIT_V1,)",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_gp_sira_denetlenmez",
+      "desc": "parametrelerin x0, x1, … sırasında olduğu denetlenmez",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_gp_sirali_n_sirayi_ve_yazmaci_denetler",
+      "find": "        if ad != \"x%d\" % n:",
+      "replace": "        if ad != \"x%d\" % n and False:",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_ozet_kanitsiz_sayar",
+      "desc": "kanıt yokken de sıralı yazmaç sayısı özete girer (eski politikaların özeti değişir)",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_ozet_kaniti_ve_sirali_sayiyi_tasir",
+      "find": "gp_sirali_n=gp_sirali_n(self.parametreler) if self.degisken_kanit is not None else 0)",
+      "replace": "gp_sirali_n=gp_sirali_n(self.parametreler))",
+      "expect": "killed"
+    },
+    {
+      "id": "va1_abi_islemciye_bakmaz",
+      "desc": "AArch64 olmayan programda da ölçüt uygulanır",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_program_abi_bicime_ve_islemciye_bakar",
+      "find": "        if str(program.getLanguage().getProcessor()) != \"AARCH64\":",
+      "replace": "        if str(program.getLanguage().getProcessor()) != \"AARCH64\" and False:",
+      "expect": "killed"
+    }
+  ]
+}
