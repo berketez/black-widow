@@ -193,6 +193,8 @@ class _FunctionInfo:
 
 #: GK-AD1: imza işleme geçişinin koşu raporu (``static/`` altında; bayrak kapalıyken YOK).
 IMZA_ISLEME_RAPORU = "ghidra_imza_isleme.json"
+#: GK-AD1: yüksek değişken dökümü (``static/ghidra_output/``; ``vars[].storage``).
+YUKSEK_DEGISKEN_DOKUMU = ("ghidra_output", "pcode.jsonl")
 #: GK-AD1: imza işlemesinden gelen parametrelerde ad yerine kanıt satırı yazan kanallar (A-14:
 #: bayrak kapalıyken hiç ateşlenmeyen, ölçülmemiş dal = yeni kanal; ad için Wilson alt ≥ 0,909).
 #: Ölçüm (GK-AD1, Debian 7 ikili, gevşek, EV2): ``type_based`` 30 / 2 023 (Wilson alt %1,0;
@@ -201,6 +203,9 @@ IMZA_ISLEME_RAPORU = "ghidra_imza_isleme.json"
 IMZA_PARAM_KANIT_KANALLARI: frozenset[str] = frozenset({"type_based", "dataflow"})
 #: Kanıt satırı adayının stratejisi (seçimden önce ad adaylarından ayrılır; ad yazmaz).
 STRATEGY_IMZA_PARAM_KANIT = "imza_param_kanit"
+#: Yerel kimliğe giren depolama alanları (GK-AS3 ``ad_bagi_olc.KIMLIK_ALANLARI`` ile aynı tanım).
+YEREL_KIMLIK_ALANLARI = ("register", "stack")
+_DEPOLAMA = re.compile(r"^\((\w+),\s*(0x[0-9a-fA-F]+|-?\d+),\s*(\d+)\)$")
 
 
 def _static_yolu(functions_json: Path, *parcalar: str) -> Path | None:
@@ -214,6 +219,45 @@ def _static_yolu(functions_json: Path, *parcalar: str) -> Path | None:
         if yol.is_file():
             return yol
     return None
+
+
+def _yerel_kimlikler(dokum: Path | None) -> dict[str, dict[str, tuple[str, int]]]:
+    """İşlev adı → {Ghidra adı → (alan, ofset)}; yüksek değişken dökümünden (GK-AS3 tanımı).
+
+    Kimliğe yalnız ``YEREL_KIMLIK_ALANLARI`` girer; aynı (alan, ofset)'i paylaşan değişkenler
+    (paylaşılan yazmaç) ve çözülemeyen depolama kimliksizdir (çakışma ekinde bugünkü sıra).
+    """
+    if dokum is None:
+        return {}
+    out: dict[str, dict[str, tuple[str, int]]] = {}
+    try:
+        with open(dokum, encoding="utf-8") as fh:
+            for satir in fh:
+                if '"vars"' not in satir:
+                    continue
+                try:
+                    kayit = json.loads(satir)
+                except ValueError:
+                    continue
+                ad = kayit.get("n")
+                degiskenler = kayit.get("vars") or []
+                if not ad or not degiskenler:
+                    continue
+                yerler: dict[str, tuple[str, int] | None] = {}
+                sayac: dict[tuple[str, int], int] = {}
+                for v in degiskenler:
+                    m = _DEPOLAMA.match(str(v.get("storage") or ""))
+                    yer = None
+                    if m and m.group(1) in YEREL_KIMLIK_ALANLARI:
+                        yer = (m.group(1), int(m.group(2), 0))
+                        sayac[yer] = sayac.get(yer, 0) + 1
+                    g = str(v.get("name") or "")
+                    # aynı ad iki kez (iki depolama) → kimliksiz
+                    yerler[g] = None if g in yerler else yer
+                out[ad] = {g: y for g, y in yerler.items() if y is not None and sayac[y] == 1}
+    except OSError:
+        return {}
+    return out
 
 
 @dataclass
@@ -2342,6 +2386,10 @@ class CVariableNamer:
         if self._imza_isleme_acik:
             for info in self._functions.values():
                 info.imza_isleme = True
+        # GK-AD1: yerel ad çakışma ekinin sırası depolama kimliğinden.
+        self._yerel_kimlik = _yerel_kimlikler(
+            _static_yolu(functions_json, *YUKSEK_DEGISKEN_DOKUMU),
+        )
 
         try:
             self._load_strings(strings_json)
@@ -2687,7 +2735,11 @@ class CVariableNamer:
         # verilen genel adlar (yerel ad bir genel adı gölgelemesin).
         local_used: dict[str, set[str]] = {}
         ordered_keys = [k for k in self._candidates if not self._is_local_name_key(k)]
-        ordered_keys += [k for k in self._candidates if self._is_local_name_key(k)]
+        # GK-AD1: yerel anahtarlar işlev içinde depolama kimliği sırasıyla (ek, Ghidra adının
+        # sırasını değil değişkeni izlesin); kimliği kurulamayan bugünkü sırayla sonra.
+        ordered_keys += self._yerel_ek_sirasi(
+            [k for k in self._candidates if self._is_local_name_key(k)],
+        )
 
         for key in ordered_keys:
             candidates = self._candidates[key]
@@ -4421,6 +4473,37 @@ class CVariableNamer:
                 for k, ad, g, cf in sorted(rows)
             ]
         return dict(sorted(kanit.items()))
+
+    def _yerel_ek_sirasi(self, keys: list[str]) -> list[str]:
+        """GK-AD1: aynı işlevde aynı adı isteyen yerel anahtarların sırası depolama kimliğinden.
+
+        Yalnız (işlev, en iyi aday adı) grubunda 2+ anahtar varsa grubun kendi konumları içinde
+        yeniden sıralanır (öbür anahtarların sırası aynı). Kimliği olan önce (alan, ofset),
+        kimliği kurulamayan bugünkü sırayla sonra. Ad seçimi (``unique_name``) bu sırayı izler.
+        """
+        kimlik = getattr(self, "_yerel_kimlik", None) or {}
+        if not kimlik:
+            return keys
+        gruplar: dict[tuple[str, str], list[int]] = {}
+        for i, key in enumerate(keys):
+            cands = self._candidates.get(key) or []
+            if not cands or "::" not in key:
+                continue
+            best = max(cands, key=lambda c: c.confidence)
+            gruplar.setdefault((key.split("::", 1)[0], best.new_name), []).append(i)
+        out = list(keys)
+        for (func_name, _ad), konumlar in gruplar.items():
+            if len(konumlar) < 2:
+                continue
+            kf = kimlik.get(func_name) or {}
+
+            def _sira(i: int, kf: dict = kf) -> tuple:
+                yer = kf.get(keys[i].split("::", 1)[1])
+                return (0, yer[0], yer[1], i) if yer is not None else (1, "", 0, i)
+
+            for hedef, kaynak in zip(konumlar, sorted(konumlar, key=_sira)):
+                out[hedef] = keys[kaynak]
+        return out
 
     def _split_role_candidates(self) -> dict[str, list[dict[str, Any]]]:
         """Rol adaylarını (``api_param_reverse``) ad adaylarından ayır (P12a / AD-02).

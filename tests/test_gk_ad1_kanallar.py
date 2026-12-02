@@ -152,3 +152,83 @@ def test_uctan_uca_imza_isleme_kanit_bolumu_var(tmp_path):
     assert pf.get("param_1", {}).get("strategy") != "type_based"
 
 
+# --- çakışma eki ---------------------------------------------------------------------------------
+
+def test_yerel_kimlikler_okuma(tmp_path):
+    p = tmp_path / "pcode.jsonl"
+    p.write_text(json.dumps({"n": "F", "vars": [
+        {"name": "lVar1", "storage": "(register, 0x4010, 8)"},
+        {"name": "lVar2", "storage": "(register, 0x4008, 8)"},
+        {"name": "iVar3", "storage": "(register, 0x4000, 4)"},
+        {"name": "param_1", "storage": "(register, 0x4000, 8)"},
+        {"name": "uVar4", "storage": "(unique, 0x1000, 8)"},
+        {"name": "local_10", "storage": "(stack, 0xfffffffffffffff0, 8)"},
+        {"name": "xVar5", "storage": "(register, 0x4020, 8)"},
+        {"name": "xVar5", "storage": "(register, 0x4028, 8)"},
+    ]}) + "\n", encoding="utf-8")
+    k = cn._yerel_kimlikler(p)["F"]
+    assert k["lVar1"] == ("register", 0x4010) and k["lVar2"] == ("register", 0x4008)
+    assert "iVar3" not in k and "param_1" not in k  # paylaşılan yazmaç
+    assert "uVar4" not in k  # unique alan
+    assert "xVar5" not in k  # aynı ad iki depolama
+    assert k["local_10"] == ("stack", 0xfffffffffffffff0)
+    assert cn._yerel_kimlikler(None) == {}
+    assert cn._yerel_kimlikler(tmp_path / "yok.jsonl") == {}
+
+
+def _aday(eski: str, yeni: str, conf: float = 0.5) -> cn._NamingCandidate:
+    return cn._NamingCandidate(old_name=eski, new_name=yeni, confidence=conf,
+                               strategy="local_var", reason="Usage pattern: x")
+
+
+def test_yerel_ek_sirasi_kimlikten():
+    n = _namer()
+    for g in ("lVar1", "lVar2", "uVar9"):
+        n._add_candidate(_aday(g, "field_ptr"), func_name="F")
+    n._add_candidate(_aday("lVar3", "other"), func_name="F")
+    keys = list(n._candidates)
+    n._yerel_kimlik = {"F": {"lVar1": ("register", 0x4010), "lVar2": ("register", 0x4008)}}
+    out = n._yerel_ek_sirasi(keys)
+    # aynı adı isteyen grup kendi konumlarında: kimlikli önce (ofset sırası), kimliksiz sonra
+    assert out == ["F::lVar2", "F::lVar1", "F::uVar9", "F::lVar3"]
+    n._yerel_kimlik = {}
+    assert n._yerel_ek_sirasi(keys) == keys
+
+
+def test_yerel_ek_sirasi_tek_aday_grubu_yerinde():
+    n = _namer()
+    n._add_candidate(_aday("lVar2", "a"), func_name="F")
+    n._add_candidate(_aday("lVar1", "b"), func_name="F")
+    keys = list(n._candidates)
+    n._yerel_kimlik = {"F": {"lVar1": ("register", 0x4000), "lVar2": ("register", 0x4008)}}
+    assert n._yerel_ek_sirasi(keys) == keys
+
+
+def test_yerel_ek_sirasi_en_iyi_aday_adiyla_gruplar():
+    n = _namer()
+    n._add_candidate(_aday("lVar2", "x", 0.3), func_name="F")
+    n._add_candidate(_aday("lVar2", "field_ptr", 0.6), func_name="F")
+    n._add_candidate(_aday("lVar1", "field_ptr", 0.5), func_name="F")
+    keys = list(n._candidates)
+    n._yerel_kimlik = {"F": {"lVar1": ("register", 0x4000), "lVar2": ("register", 0x4008)}}
+    assert n._yerel_ek_sirasi(keys) == ["F::lVar1", "F::lVar2"]
+
+
+def test_uctan_uca_ek_depolamayi_izler(tmp_path):
+    """İki yerel aynı adı ister; eksiz ad düşük ofsetli değişkene gider (Ghidra adı sırası değil)."""
+    pc = [{"n": "FUN_00101000", "vars": [
+        {"name": "lVar1", "storage": "(register, 0x4010, 8)"},
+        {"name": "lVar2", "storage": "(register, 0x4008, 8)"},
+    ]}]
+    _r1, prov1 = _kos(_kur(tmp_path / "a", imza=False, pcode=pc))
+    _r2, prov2 = _kos(_kur(tmp_path / "b", imza=False, pcode=None))
+    pf1 = prov1["per_function"].get("FUN_00101000", {})
+    pf2 = prov2["per_function"].get("FUN_00101000", {})
+    if "lVar1" in pf1 and "lVar2" in pf1 and pf1["lVar1"]["new_name"] != pf1["lVar2"]["new_name"]:
+        a1, a2 = pf1["lVar1"]["new_name"], pf1["lVar2"]["new_name"]
+        b1, b2 = pf2["lVar1"]["new_name"], pf2["lVar2"]["new_name"]
+        if a1 == a2 + "_2" or a2 == a1 + "_2":
+            # kimlikli: lVar2 (0x4008) eksiz; kimliksiz (bugünkü sıra): lVar1 eksiz
+            assert len(a2) < len(a1) and len(b1) < len(b2)
+    else:
+        pytest.skip("gövde bu iki yerele aynı adı vermedi")
