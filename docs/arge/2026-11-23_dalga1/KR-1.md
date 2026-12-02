@@ -10,12 +10,12 @@
 |---|---|---|
 | 1 | Envanter | bitti (aşağıda) — `cc48e157` |
 | 2 | Küme + aile eşlemesi + ön kayıt | `KR-1_on_kayit.md` — `6c8ab543`; ek kayıt 1 (zlib kalıbı, payda 333 → 331) `5a55da0e` |
-| 3 | Ölçüm betiği + testler | `e917da9f`, `9def156b` (41 test) |
+| 3 | Ölçüm betiği + testler | `e917da9f`, `9def156b`, `0a50a217` (41 test) |
 | 4 | A-42 tek ikili | bitti: sqlite3 yeniden oynatması ürün kaydını birebir verdi (7 / 7) → büyük ölçüm koşuldu |
-| 5 | Kümenin kalanı | bitti (Debian 5 ikili, 331 aile işlevi); libcrypto koşusu 09:59 başladı (TAHMİN 20–35 dk, sert sınır 30 dk) |
+| 5 | Kümenin kalanı | bitti: Debian 5 ikili (331 aile işlevi); libcrypto 09:57–10:17 (20 dk; TAHMİN 20–35 dk tuttu, 30 dk sınırının altında); kendi derleme redis kripto dylib (35 işlev) |
 | 6 | Yanlış alarm kolu | bitti (5 kriptosuz ikili) |
-| 7 | Sonuç tablosu + öneri | aşağıda |
-| 8 | Tam takım | 10:13'te başladı (çalışma verisi bağları yok: bağ kurma izin sınıflayıcısınca reddedildi) |
+| 7 | Sonuç tablosu + öneri | bitti (aşağıda) — `fd745897`, `f209449c` |
+| 8 | Tam takım | bitti: 12 109 geçti / 135 atlandı / 7 kaldı (7'si çalışma verisi bağı yokluğundan; bağ kurma izin sınıflayıcısınca reddedildi) |
 
 ## Envanter (hüküm 1; kod okuyarak, ölçümden önce)
 
@@ -237,5 +237,11 @@ Doğru etiket alan aile işlevi / aile işlevi. "Adsız" = K1 + K2-adsız. libcr
 
 ## Koşu kökü ve disk
 
-`~/karadul_olcum/runs/dalga1-2026-11-23/KR1/` — bitişte `ozet/` dışı silinir (aşağıdaki "Temizlik" satırı).
+`~/karadul_olcum/runs/dalga1-2026-11-23/KR1/`. **Temizlik (10:24):** `ozet/` dışındaki ara ürünler silindi: `urun/` 819 MB, `libcrypto/` 1,3 GB, `derleme/` 20 MB (`du` toplamı ≈ 2,2 GB; libcrypto girdisi APFS klonu olduğundan gerçek kazanç biraz daha az). Kalan `ozet/` 3,0 MB (ölçüm JSON'ları, özetler, künyeler, yeniden üretme betikleri; içerik `ozet/OKU.md`). Arka planda süreç kalmadı. Tam takım 10:13 ağacıyla koşuldu; sonra yalnız bu paketin betiği ve testi değişti (`0a50a217`), testin son hâli 41 geçti.
+
+## Commit'ler (kendi dalında; push / merge yok)
+
+`5d8a609c` ilerleme dosyası · `cc48e157` envanter · `6c8ab543` ön kayıt · `5a55da0e` ön kayıt ek kaydı 1 · `e917da9f` ölçüm aracı + 39 test · `ddc979c1` ilerleme · `9def156b` araç ayrıntıları · `fd745897` Debian sonuçları · `0a50a217` Mach-O kolu · `f209449c` kendi derleme + libcrypto + öneri · (bu commit) kapanış.
+
+## PAKET BİTTİ
 
