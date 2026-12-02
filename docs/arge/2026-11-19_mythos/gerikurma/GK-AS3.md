@@ -16,9 +16,9 @@ Bu paket ölçümdür: ürün koduna dokunmaz, ürün koşusu yapmaz, Ghidra kuy
 | 6 | Debian 7 ikilide doğruluk | bitti 10:51–10:52 (aşağıda): DIE başına doğru → yanlış 96, yanlış → doğru 24 (gevşek) |
 | 7 | "Kaydı" örneklerinin elle incelemesi | bitti (aşağıda): 58 / 58 incelendi; gerçekten başka değişken 49 |
 | 8 | Karar tablosu | bitti (aşağıda): kabul ölçütü (0 kayan bağ) tutmuyor; asıl ad maliyeti kanal değişimi |
-| 9 | İkinci koşu, mutasyon | ikinci koşu bitti (10 / 10 bayt eşit); son kodda mutasyon tam takımdan sonra |
-| 10 | Tam takım | sürüyor (10:55'te başladı; TAHMİN bitiş 11:10–11:15) |
-| 11 | Koşu kökü temizliği | — |
+| 9 | İkinci koşu, mutasyon | bitti: ikinci koşu 10 / 10 bayt eşit; son kodda mutasyon 17 / 17 |
+| 10 | Tam takım | bitti: 12 635 geçti / 60 atlandı / 0 kaldı (879 sn) |
+| 11 | Koşu kökü temizliği | bitti: `ozet/` dışı silindi (117 916 KB); kalan `ozet/` 464 KB |
 
 ## Kalem 1 — girdiler, kayıtlar, döküm alanları
 
@@ -78,7 +78,7 @@ Bu paket ölçümdür: ürün koduna dokunmaz, ürün koşusu yapmaz, Ghidra kuy
 
 - **Kayan bağ payı (B1'in paydası = kimliği iki kolda da kurulan aynı anahtarlı aynı adlı bağ = korundu + kaydı):** K ↔ EV2 **58 / 14 208 (%0,41)**; K ↔ E 61 / 14 380 (%0,42). Kimliği K'da kurulan bütün bağa göre 58 / 23 135.
 - **Kayıt ve tür (K ↔ EV2):** R1 (parametre) kaydı **0** (korundu 142, adı değişti 79, düştü 1 193, belirsiz 9; eklendi 73); R2 kaydı 58 (korundu 14 008, anahtar değişti 1 307, adı değişti 4 657, düştü 3 196, belirsiz 13 986; eklendi 10 130). Parametre: kaydı **0** (korundu 6 651, adı değişti 3 485, düştü 1 210, belirsiz 17; eklendi 5 923). Yerel: kaydı **58** (korundu 7 499, anahtar değişti 1 307, adı değişti 1 251, düştü 3 179, belirsiz 13 978; eklendi 4 280).
-- **Kanal (K ↔ EV2'de kayanlar):** R2 `local_var` 57, R2 `dataflow` 1; 58'in 58'inde iki kolun köken gerekçesi ve stratejisi **aynı** (`naming_provenance.json` `reason` / `strategy`; ör. "Usage pattern: field_ptr" iki tarafta). Depolama: yazmaç → yazmaç 57, yığın → yığın 1. İkili: debian/tmux 26, mac/tmux 17, zstd 10, sqlite3 4, htop 1; cat, sort, tree 0.
+- **Kanal (K ↔ EV2'de kayanlar):** R2 `local_var` 57, R2 `dataflow` 1; 58'in 58'inde iki kolun köken gerekçesi ve stratejisi **aynı** (`naming_provenance.json` `reason` / `strategy`; ör. "Usage pattern: <desen>" iki tarafta aynı desen). Depolama: yazmaç → yazmaç 57, yığın → yığın 1. İkili: debian/tmux 26, mac/tmux 17, zstd 10, sqlite3 4, htop 1; cat, sort, tree 0.
 - **Kimliği kurulabilen bağ payı (B4; K tarafı):** **23 135 / 38 635 (%59,9)**. Parametre 11 296 / 11 363 (%99,4; kurulamayan: depolama çözülemedi 42, işlev adı çok adresli 13, işlev dökümde yok 12). Yerel 11 839 / 27 272 (%43,4; kurulamayan: paylaşılan yazmaç 11 257, `unique` 4 077, depolama çözülemedi 77, `VARIABLE` 16, çok adresli 6). Kol tarafı EV2 28 096 / 44 405 (%63,3).
 - **Belirsizin alt sütunu (K ↔ EV2, 13 995):** iki kolda temsilci varnode'u aynı 9 703, farklı 942, temsilci yok 3 350. "Aynı anahtar, aynı ad, farklı temsilci" alt kümesi kaymanın görünmeyen payının üst sınırına ipucu verir; kimlik kurulamadığı için sayılmadı.
 - **İşlev adları (hüküm 5; `islev_adi_K_{E,EV2}.json`):** K ↔ E **3**, K ↔ EV2 **3**, aynı üçü: debian/tmux 2 kazanıldı, mac/tmux 1 kaybedildi; üçü de `string_context/oz_ad` kanalı (GK-AS1 / GK-AS2 ile aynı; E ↔ EV2 0).
@@ -94,7 +94,7 @@ Bu paket ölçümdür: ürün koduna dokunmaz, ürün koşusu yapmaz, Ghidra kuy
 | aynı değişken, yalnız temsilci varnode'u farklı | 5 | sqlite3 `FUN_0012e084` `iVar1`, mac/tmux `FUN_100048074` `lVar1`, `FUN_10007dba8` `uVar3`, `FUN_100093254` `uVar16` (tanımlar iki kolda birebir), tmux `FUN_0012f800` `local_458` (aynı dizi; temsilci dizinin başka bir öğesi, dizi tipi büyüdü) |
 | elle karar verilemeyen | 1 | mac/tmux `FUN_10008ab58` `lVar17` (EV2'de tanım satırı yok) |
 
-- **Gerçekten başka değişkene giden pay: 49 / 58 (%84,5).** Kaymanın düzeneği: R2'nin `local_var` / `dataflow` kanalları adı **her kolda o kolun decompile'ından yeniden** türetiyor (gerekçe iki kolda aynı desen: `field_ptr`, `next_ptr`, `accumulator`, `status`, `idx` …); aynı desene uyan birkaç değişkene çakışma ekiyle (`_2`, `_3`) verilen adlar Ghidra anahtarının sırasını izliyor. İmza işleme bir değişken ekleyince / çıkarınca numaralandırma kayıyor ve ekli ad komşu değişkene geçiyor. Eski koldan taşınan (bayat) bir ad yok: 58'in 58'inde gerekçe EV2'nin kendi değişkeni için de doğru.
+- **Gerçekten başka değişkene giden pay: 49 / 58 (%84,5).** Kaymanın düzeneği: R2'nin `local_var` / `dataflow` kanalları adı **her kolda o kolun decompile'ından yeniden** türetiyor (gerekçe iki kolda aynı kullanım deseni: alan işaretçisi, sonraki işaretçi, toplayıcı, durum, sıra numarası …); aynı desene uyan birkaç değişkene çakışma ekiyle (`_2`, `_3`) verilen adlar Ghidra anahtarının sırasını izliyor. İmza işleme bir değişken ekleyince / çıkarınca numaralandırma kayıyor ve ekli ad komşu değişkene geçiyor. Eski koldan taşınan (bayat) bir ad yok: 58'in 58'inde gerekçe EV2'nin kendi değişkeni için de doğru.
 - **Kayan bağların doğruluğu (Debian'daki 41'i; `tmp/kayan_dog.py`):** K'da yanlış 14 / yargılanamayan 27 / doğru 0; EV2'de yanlış 10 / yargılanamayan 31 / doğru 0. Kayma, kaynakta doğru olan bir adı yanlış değişkene taşımadı (ölçülebilen kısımda).
 
 ## Kalem 6 — Debian 7 ikilide doğruluk (10:51–10:52, yük altında: `uptime` 10:51 12,36 / 9,51 / 9,27; `kosu1/ozet/dogruluk_KEEV2.json`)
@@ -251,3 +251,30 @@ Kurtarılan ad depoya yazılmaz (`ozet/kosu1/kayan_K_EV2.json`'da). Depolama: al
 | 55 | mac/tmux | `FUN_10008f6a4` | `lVar3` | local_var | reg 0x40b8/8 | reg 0x4008/8 | başka değişken |
 | 56 | mac/tmux | `FUN_10008f6a4` | `lVar4` | local_var | reg 0x40c0/8 | reg 0x40b8/8 | başka değişken |
 | 57 | mac/tmux | `FUN_100093254` | `uVar16` | local_var | reg 0x4098/4 | reg 0x40b8/4 | temsilci farkı |
+
+## Test, mutasyon, tam takım
+
+- Test `tests/test_gk_as3_ad_bagi.py` **21** (kalem 3). Mutasyon `scripts/measurement/mutation_specs_gk_as3.json` son kodda **17 / 17 öldü** (`ozet/mutasyon_son.txt`; 11:14). Var olan hiçbir dosyaya dokunulmadı: eski mutasyon tanımlarını yeniden koşmak gerekmedi (betik `imza_isleme_olc.py`, `function_f1.py`, `ad_bicimi.py`'yi yalnız içe aktarıyor).
+- **Tam takım** (worktree, geçici veri bağları `sigs`, `vendor`, `signatures_homebrew*.json`, `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules`; bitince kaldırıldı): **12 635 geçti / 60 atlandı / 0 kaldı** (152 seçilmedi; 879 sn, 10:55–11:10, yük altında: `uptime` 10:55 14,89 / 11,95 / 10,33; `ozet/tam_takim.log`). Ağa çıkan `test_source_matcher_core.py::TestIntegration::test_resolve_and_fingerprint_highlight_js` bu koşuda geçti.
+
+## Sapmalar
+
+- Ön kayda ölçümden sonra eklenen yalnız bilgi sütunu: "belirsiz"in alt sütunu (iki kolda temsilci aynı mı) ve görünmeyen kaymanın zayıf üst sınırı (290). Sınıf tanımları değişmedi.
+- DWARF okuyucusu S8 doğruluk koşusunun ilk denemesinde `DW_OP_regx B<n>` biçimiyle durdu (sayı bekliyordu); düzeltildi, test güncellendi, koşu baştan yapıldı (`cat` küçük sınamasında `regx` yoktu: küçük sınamanın sayıları etkilenmedi).
+- Elle inceleme 30 yerine 58'in tamamı. Elle sınıf yalnız tanım ifadelerinin karşılaştırmasına dayanıyor (gövdenin bütünü okunmadı); "karar yok" 1.
+- K ↔ E için kanal kanal geçiş tablosu belgeye yazılmadı (özet JSON'da var; toplamları K ↔ EV2 ile neredeyse aynı).
+
+## Koşu kökü
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/GKAS3/` — en çok ≈ 115 MB. Paket sonunda silinen ara ürün **117 916 KB (≈ 115 MB)**: `kosu1/`, `kosu2/` (bağ başına dökümler; kurtarılan ve DWARF adları), `kucuk/` (A-42), `tmp/` (DWARF metin dökümleri, yama betikleri). **Kalan yalnız `ozet/`, 464 KB** (özetler `ozet/kosu1/`, betikler `ozet/betikler/`, künye `ozet/KUNYE.md`, mutasyon ve tam takım çıktıları, kayan bağ tablosu). Worktree'deki geçici veri bağları kaldırıldı; arka planda süreç yok. Yeni ürün ağacı açılmadı; Ghidra kuyruğuna girilmedi.
+
+## Commit'ler
+
+- `0d566bff` Belge: GK-AS3 ön kaydı
+- `a72b08aa` Ölçüm: betik, testler, mutasyon tanımı; A-42 küçük sınaması
+- `3fc19142` Ölçüm: S8 yapısal sayım, Debian 7 ikili doğruluk, kayan bağların elle incelemesi
+- `c62319c6` Belge: karar tablosu, ikinci koşu, ön kaydın hükmü
+- `af7a1e45` Belge: kayan bağların tamamı
+- (bu commit) Belge: test, mutasyon, tam takım, koşu kökü; paket bitti
+
+## PAKET BİTTİ
