@@ -22,8 +22,8 @@
       "desc": "bayrak kapalıyken de kanal kanıta iner",
       "module": "karadul/reconstruction/c_namer.py",
       "test": "tests/test_gk_ad1_kanallar.py",
-      "find": "return bool(func_info.imza_isleme) and strategy in IMZA_PARAM_KANIT_KANALLARI",
-      "replace": "return bool(func_info.imza_isleme) or strategy in IMZA_PARAM_KANIT_KANALLARI"
+      "find": "        return imza and strategy in IMZA_PARAM_KANIT_KANALLARI",
+      "replace": "        return imza or strategy in IMZA_PARAM_KANIT_KANALLARI"
     },
     {
       "id": "gkad1_dataflow_kumede_yok",
@@ -152,6 +152,14 @@
       "test": "tests/test_gk_ad1_kanallar.py",
       "find": "    for kok in (ust, ust.parent / \"static\"):",
       "replace": "    for kok in (ust,):"
+    },
+    {
+      "id": "gkad1_ordek_tip_bayrak",
+      "desc": "alanı olmayan işlev bilgisi bayrak açık sayılır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_gk_ad1_kanallar.py",
+      "find": "        imza = bool(getattr(func_info, \"imza_isleme\", False))",
+      "replace": "        imza = bool(getattr(func_info, \"imza_isleme\", True))"
     }
   ]
 }

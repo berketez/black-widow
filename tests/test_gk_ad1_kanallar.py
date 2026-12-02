@@ -112,6 +112,16 @@ def test_type_based_donus_tipi_dali_degismez():
     assert c and all(x.strategy == "type_based" for x in c)
 
 
+def test_ordek_tipli_islev_bilgisi_bayrak_kapali():
+    """``imza_isleme`` alanı olmayan işlev bilgisi (eski çağıran) bugünkü gibi ad adayı üretir."""
+    from types import SimpleNamespace
+    n = _namer()
+    fi = SimpleNamespace(name="FUN_00101000", address="00101000", return_type="",
+                         params=[{"name": "param_1", "type": "int"}])
+    n._strategy_type_based(fi)
+    assert [x.strategy for x in n._candidates["FUN_00101000::param_1"]] == ["type_based"]
+
+
 def test_kanit_kanallari_tanimi():
     assert cn.IMZA_PARAM_KANIT_KANALLARI == frozenset({"type_based", "dataflow"})
     n = _namer()

@@ -4445,8 +4445,13 @@ class CVariableNamer:
         return {key: [index.role(key, s) for s in strings] for key, strings in wanted.items()}
 
     def _imza_param_kanit_mi(self, func_info: _FunctionInfo, strategy: str) -> bool:
-        """GK-AD1: bu kanalın bu işlevdeki parametre önerisi ad değil kanıt satırı mı."""
-        return bool(func_info.imza_isleme) and strategy in IMZA_PARAM_KANIT_KANALLARI
+        """GK-AD1: bu kanalın bu işlevdeki parametre önerisi ad değil kanıt satırı mı.
+
+        ``imza_isleme`` alanı olmayan işlev bilgisi (eski çağıranlar, ördek tipli testler)
+        bayrak kapalı sayılır: davranış bugünkü gibi.
+        """
+        imza = bool(getattr(func_info, "imza_isleme", False))
+        return imza and strategy in IMZA_PARAM_KANIT_KANALLARI
 
     def _add_param_candidate(self, func_info: _FunctionInfo, cand: _NamingCandidate) -> None:
         """Parametre adayı; imza işlemesinden gelen parametrede eşik altı kanal kanıt yazar."""
