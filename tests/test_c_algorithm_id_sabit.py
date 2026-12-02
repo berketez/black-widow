@@ -345,7 +345,10 @@ class TestOrtakSabit:
     def test_md5_t_degerleri_ortak_adi_bastirir(self) -> None:
         lines = [f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(MD5_INIT)]
         lines += [f"uVar{i} = uVar{i} + 0x{v:x};" for i, v in enumerate(MD5_T[:4])]
-        assert _names(_fn(lines)) == {"MD5"}
+        # KR-2: liste olarak (baskınlık kuralıyla bastırılmayan ortak aday ikinci bir "MD5"
+        # kaydı olarak dönerdi; küme bunu gizler)
+        ident = CAlgorithmIdentifier()
+        assert [m.name for m in ident._scan_constants(_fn(lines), "f", "0x1")] == ["MD5"]
 
     def test_sha512_k_ile_kesin(self) -> None:
         lines = [f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(SHA512_H)]

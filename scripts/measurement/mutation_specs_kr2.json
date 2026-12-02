@@ -1,0 +1,245 @@
+{
+  "_comment": "KR-2 (kripto tanımanın onarımı, ilk dilim) mutasyon koruması: her iddia dalı, baskınlık / ayırt edici kanıt, her yeni aile, adres eşlemesi, başlık deseni, gövde kesmesi, ölçüm aracının aday çevirisi. Her mutant bir kuralı bozar; ilgili test KIRMIZI olmalı (killed). Mutantların uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_kr2.json",
+  "mutants": [
+    {
+      "id": "kr2_iddia_hep_cekirdek",
+      "desc": "başlangıç grubu da çekirdek sayılır (uses dalı ölür)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestIddiaTablosu",
+      "find": "                    core = core or group.claim == CLAIM_CORE",
+      "replace": "                    core = True"
+    },
+    {
+      "id": "kr2_iddia_hic_cekirdek",
+      "desc": "hiçbir grup çekirdek sayılmaz (core dalı ölür)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestIddiaTablosu",
+      "find": "                    core = core or group.claim == CLAIM_CORE",
+      "replace": "                    core = core and group.claim == CLAIM_CORE"
+    },
+    {
+      "id": "kr2_uses_ad_eki_yok",
+      "desc": "uses iddiasının adına ek konmaz (ad kanalına sızar)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestIddiaTablosu::test_baslangic_degerleri_kullanir",
+      "find": "                name=name if core else name + CLAIM_USES_NAME_SUFFIX,",
+      "replace": "                name=name,"
+    },
+    {
+      "id": "kr2_ortak_cekirdek_herhangi",
+      "desc": "ortak etikette bir adayın çekirdek olması yeter (all → any)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestIddiaTablosu::test_ortak_etikette_karisik_iddia_kullanir",
+      "find": "            core = all(core_hit.get(m, False) for m in members)",
+      "replace": "            core = any(core_hit.get(m, True) for m in members)"
+    },
+    {
+      "id": "kr2_baskinlik_yok",
+      "desc": "baskınlık kuralı kalkar (SHA-1 başlangıcına MD5 / MD4 adaylığı döner)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestOrtakSahip::test_sha1_baslangici_md5_degil",
+      "find": "                if not any(matched_all.get(a, set()) < matched_all.get(b, set()) for b in co_owners)",
+      "replace": "                if True"
+    },
+    {
+      "id": "kr2_kesin_ortak_bastirmaz",
+      "desc": "kesin eşleşen sahip ortak adayı bastırmaz (SHA-256 K ile BLAKE2s/SHA-256 de çıkar)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestOrtakSahip::test_sha256_k_ayirt_eder",
+      "find": "            if co_owners & definite.keys():\n                continue\n            members = sorted(",
+      "replace": "            members = sorted("
+    },
+    {
+      "id": "kr2_blake2s_yok",
+      "desc": "BLAKE2s ortak sahip kaydı silinir (BLAKE2s IV yine 'SHA-256' olur)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestOrtakSahip::test_blake2s_ya_da_sha256",
+      "find": "    \"BLAKE2s\": {\n        \"iv\": [",
+      "replace": "    \"BLAKE2s_\": {\n        \"iv\": ["
+    },
+    {
+      "id": "kr2_ripemd_sag_k_bozuk",
+      "desc": "RIPEMD-160 sağ K'nin ilki bozulur (tanımdan hesap tutmaz)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTablolari::test_ripemd160_k",
+      "find": "        \"k_right\": [0x50A28BE6,",
+      "replace": "        \"k_right\": [0x50A28BE7 ,"
+    },
+    {
+      "id": "kr2_sm3_t_bozuk",
+      "desc": "SM3 T_0 tek bit bozulur (standart örnek çıktısı tutmaz)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTablolari::test_sm3_standart_ornegi",
+      "find": "            0x79CC4519, 0xF3988A32,",
+      "replace": "            0x79CC4518 , 0xF3988A32,"
+    },
+    {
+      "id": "kr2_siphash_bozuk",
+      "desc": "SipHash v3 sabiti bozulur",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTablolari::test_siphash_ascii",
+      "find": "0x6C7967656E657261, 0x7465646279746573]",
+      "replace": "0x6C7967656E657261, 0x7465646279746574 ]"
+    },
+    {
+      "id": "kr2_xxhash64_bozuk",
+      "desc": "xxHash64 PRIME64_1 bozulur (asal değil)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTablolari::test_xxhash_asallar",
+      "find": "            0x9E3779B185EBCA87, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9,",
+      "replace": "            0x9E3779B185EBCA88 , 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9,"
+    },
+    {
+      "id": "kr2_xxhash32_iki_asal",
+      "desc": "ek kayıt 1 geri alınır: xxHash32 iki asalla etiketlenir (PRNG çifti yanlış alarmı)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTespiti::test_xxhash32_iki_asal_prng_cifti_yetmez",
+      "find": "    \"xxHash32\": 3,\n}",
+      "replace": "    \"xxHash32\": 2,\n }"
+    },
+    {
+      "id": "kr2_crc32c_tablo_bozuk",
+      "desc": "CRC-32C tablo başı bozulur",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTablolari::test_crc32c",
+      "find": "0xF26B8303, 0xE13B70F7",
+      "replace": "0xF26B8304 , 0xE13B70F7"
+    },
+    {
+      "id": "kr2_crc64_tek_polinom_yetmez",
+      "desc": "CRC-64 tek polinomla etiketlenmez (eşik 1 → 2)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTespiti::test_crc_tek_polinom",
+      "find": "    \"CRC-64\": 1,\n    # KR-2 ek kayıt 1",
+      "replace": "    \"CRC-64\": 22,\n    # KR-2 ek kayıt 1"
+    },
+    {
+      "id": "kr2_mt_matris_bozuk",
+      "desc": "MT19937 matris sabiti bozulur (C++ [rand.predef] çıktısı tutmaz)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTablolari::test_mt19937",
+      "find": "        \"matrix_tempering\": [0x9908B0DF, 0x9D2C5680, 0xEFC60000],",
+      "replace": "        \"matrix_tempering\": [0x9908B0DE , 0x9D2C5680, 0xEFC60000],"
+    },
+    {
+      "id": "kr2_mt64_kaydirma_yanlis",
+      "desc": "ek kayıt 2: MT19937-64 kaydırılmış maske yanlış kaydırma (b >> 16)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestYeniAileTablolari::test_mt64_derlenmis_karistirma",
+      "find": "        \"tempering_shifted\": [0x71D67FFFEDA60000 >> 17,",
+      "replace": "        \"tempering_shifted\": [0x71D67FFFEDA60000 >> 016 ,"
+    },
+    {
+      "id": "kr2_govde_5000_kesik",
+      "desc": "sabit taraması yeniden gövde başında (kesik gövde)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestGovdeKesmesi::test_sabit_taramasi_tam_govde",
+      "find": "                    const_matches = self._scan_constants(func_body, func_name, func_addr)",
+      "replace": "                    const_matches = self._scan_constants(func_body[:5000], func_name, func_addr)"
+    },
+    {
+      "id": "kr2_api_tam_govde",
+      "desc": "API taraması da tam gövdede (yapı / API davranışı değişir)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestGovdeKesmesi::test_api_taramasi_govde_basinda_kalir",
+      "find": "                    api_matches = self._scan_apis(head, func_name, func_addr)",
+      "replace": "                    api_matches = self._scan_apis(func_body, func_name, func_addr)"
+    },
+    {
+      "id": "kr2_ayrac_dizgi_sayilir",
+      "desc": "dizgi / yorum içindeki ayraçlar sayılır",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestGovdeKesmesi::test_dizgi_ve_yorumdaki_ayrac_sayilmaz",
+      "find": "    r'\"(?:\\\\.|[^\"\\\\\\n])*\"|\\'(?:\\\\.|[^\\'\\\\\\n])*\\'|//[^\\n]*|/\\*.*?\\*/|[{}]',",
+      "replace": "    r'[{}]',"
+    },
+    {
+      "id": "kr2_baslik_adresi_yok",
+      "desc": "dosya başlığından adres okunmaz",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestAdres::test_extract_functions_adres_sirasi",
+      "find": "            address = _header_address_before(content, start)\n",
+      "replace": "            address = \"\"\n"
+    },
+    {
+      "id": "kr2_baslik_arada_kod_kabul",
+      "desc": "başlık ile imza arasında kod olsa da başlık adresi alınır",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestAdres::test_arada_kod_varsa_baslik_baskasinin",
+      "find": "    if _PREPROCESSOR_LINE_RE.sub(\"\", between).strip():\n        return \"\"",
+      "replace": "    if False:\n        return \"\""
+    },
+    {
+      "id": "kr2_ad_dizini_cift_ad",
+      "desc": "aynı adı taşıyan işlevler ad dizinine girer",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestAdres::test_ad_dizini_yalniz_tekil_adlar",
+      "find": "    return {n: a for n, a in index.items() if seen[n] == 1}",
+      "replace": "    return {n: a for n, a in index.items() if seen[n] >= 1}"
+    },
+    {
+      "id": "kr2_donus_tipi_eski_liste",
+      "desc": "dönüş tipi deseni eski sabit listeye döner (uint64_t tanınmaz)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni",
+      "find": "    rf\"(?!{_C_STATEMENT_KEYWORDS}\\b)[A-Za-z_]\\w*(?:\\s*\\*+\\s*|\\s+)\"",
+      "replace": "    rf\"(?!{_C_STATEMENT_KEYWORDS}\\b)(?:void|int|long|undefined\\d?)(?:\\s*\\*+\\s*|\\s+)\""
+    },
+    {
+      "id": "kr2_anahtar_sozcuk_islev",
+      "desc": "anahtar sözcük dışlaması kalkar ('else if (x) {' işlev sayılır)",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni::test_anahtar_sozcuk_islev_degil",
+      "find": "FUNC_NAME_PATTERN: str = rf\"(?!{_C_STATEMENT_KEYWORDS}\\b)(\\w+)\"",
+      "replace": "FUNC_NAME_PATTERN: str = r\"(\\w+)\""
+    },
+    {
+      "id": "kr2_yorum_adres_eslemesi_yok",
+      "desc": "yorum üreticisi adres dizinine bakmaz (yeniden adlandırılan işlevin etiketi düşer)",
+      "module": "karadul/reconstruction/c_comment_generator.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestGorunurluk::test_yeniden_adlandirilan_islev_adresle_bulunur",
+      "find": "    if own and own in by_address:\n        return list(by_address[own])",
+      "replace": "    if own and own in by_address and False:\n        return list(by_address[own])"
+    },
+    {
+      "id": "kr2_yorum_adla_baska_adres",
+      "desc": "adla eşlemede başka adresteki eşleşme de alınır",
+      "module": "karadul/reconstruction/c_comment_generator.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestGorunurluk::test_adla_eslemede_baska_adresin_etiketi_alinmaz",
+      "find": "        if not own or not _algo_address(a) or _algo_address(a) == own",
+      "replace": "        if True"
+    },
+    {
+      "id": "kr2_bolunmus_imza_yok",
+      "desc": "satırlara bölünmüş imza tanınmaz",
+      "module": "karadul/reconstruction/c_comment_generator.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni::test_yorum_uretici_imza_deseni",
+      "find": "    window = \"\\n\".join(lines[i:i + _SIG_MAX_LINES])",
+      "replace": "    window = lines[i]"
+    },
+    {
+      "id": "kr2_yorum_imza_basinda",
+      "desc": "algoritma yorumu bölünmüş imzanın içine (ilk satırın altına) yazılır",
+      "module": "karadul/reconstruction/c_comment_generator.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestGorunurluk::test_bolunmus_imzada_yorum_imzanin_altinda",
+      "find": "                insert_at = sig_end.get(line_no, line_no) + 1",
+      "replace": "                insert_at = line_no + 1"
+    },
+    {
+      "id": "kr2_yorum_metni_iddiasiz",
+      "desc": "yorum metni iddiayı taşımaz (eski ad)",
+      "module": "karadul/reconstruction/c_comment_generator.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestGorunurluk::test_yeniden_adlandirilan_islev_adresle_bulunur",
+      "find": "                    f\"ALGORITHM: {describe_algorithm(algo)} \"",
+      "replace": "                    f\"ALGORITHM: {algo.name} \""
+    },
+    {
+      "id": "kr2_olcum_aday_cevirisi_yok",
+      "desc": "ölçüm aracı adaylı etiketi tek ad olarak çevirir",
+      "module": "scripts/measurement/kripto_tanima_olc.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestOlcumAraci::test_aday_aileleri",
+      "find": "        a, g = etiket_aileleri(ad, esleme)\n        aileler |= a",
+      "replace": "        a, g = etiket_aileleri(\"x\" + ad, esleme)\n        aileler |= a"
+    }
+  ]
+}

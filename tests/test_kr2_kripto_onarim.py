@@ -123,6 +123,22 @@ class TestIddiaTablosu:
         assert m.claim == CLAIM_USES
         assert m.name == "MD4/MD5/RIPEMD-160/SHA-1" + CLAIM_USES_NAME_SUFFIX
 
+    def test_ortak_etikette_karisik_iddia_kullanir(self, monkeypatch) -> None:
+        """Aynı sabit bir sahipte çekirdek, öbüründe başlangıç grubundaysa ortak etiket 'uses'
+        (çekirdek iddiası her adayda çekirdek kanıtı ister; sentetik tablo)."""
+        from karadul.reconstruction import c_algorithm_id as cai
+
+        monkeypatch.setitem(cai.CONST_GROUP_CLAIM, "AlgA", {"g": CLAIM_CORE})
+        monkeypatch.setitem(cai.CONST_GROUP_CLAIM, "AlgB", {"h": CLAIM_USES})
+        ident = CAlgorithmIdentifier()
+        vals = [0x5A5AC3E1D2B4F607, 0x13579BDF2468ACE1]
+        ident._const_groups, ident._const_owners = cai._build_const_index(
+            {"AlgA": {"g": vals}, "AlgB": {"h": vals}},
+        )
+        (m,) = ident._scan_constants(_fn(_assign(vals)), "f", "0x1")
+        assert m.candidates == ["AlgA", "AlgB"]
+        assert m.claim == CLAIM_USES
+
     def test_ad_kanalina_yalniz_cekirdek(self) -> None:
         """Algoritma şablonlu ad önerisi yalnız tam aile adını tanır."""
         from karadul.reconstruction.engineering.semantic_namer import _normalize_algo_name
@@ -175,7 +191,8 @@ class TestOrtakSahip:
 
     def test_sha256_k_ayirt_eder(self) -> None:
         vals = SIG["BLAKE2s"]["iv"] + SIG["SHA-256"]["k_constants"][:2]
-        assert _names(_fn(_assign(vals))) == {"SHA-256"}
+        # tek eşleşme: kesin sahip ortak adayı bastırır (ikinci bir "SHA-256" kaydı yok)
+        assert [(m.name, m.claim) for m in _scan(_fn(_assign(vals)))] == [("SHA-256", CLAIM_CORE)]
 
     def test_sha1_baslangici_md5_degil(self) -> None:
         """Baskınlık: beş sabitin dördünü açıklayan MD5 / MD4 etikete girmez."""
@@ -501,7 +518,8 @@ class TestBaslikDeseni:
         assert [f[0] for f in funcs] == ["FUN_00101000"]
 
     def test_anahtar_sozcuk_islev_degil(self) -> None:
-        text = "else if (x) {\n  y = 1;\n}\nreturn f(x) {\n}\n"
+        # tip yerinde de ad yerinde de anahtar sözcük olamaz ("static if", "WORD while")
+        text = "else if (x) {\n  y = 1;\n}\nreturn f(x) {\n}\nstatic if (x) {\n}\nWORD while (y) {\n}\n"
         assert CAlgorithmIdentifier()._extract_functions(text, {}, "dosya") == [
             ("dosya", text, "unknown")
         ]
