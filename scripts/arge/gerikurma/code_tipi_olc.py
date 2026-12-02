@@ -1072,6 +1072,62 @@ def komut_dav_olc(a: argparse.Namespace) -> int:
     return 0
 
 
+def komut_deney(a: argparse.Namespace) -> int:
+    """P3 DUR incelemesi: ``fark_var`` veren işlevin tek değişkenli varyantları (``.c`` ya da birim
+    önsözünde metin değişikliği), aynı K2 profili ve içerme düzeniyle derlenir ve öykünülür (Ghidra
+    kuyruğundan). Varyant yalnız ``--kok`` altına yazılır; girdi ağaçları değişmez."""
+    KA, CK, _ = _k2_modulleri()
+    K1 = KA.K1
+    O = KA.O
+    from karadul.reconstruction.gerikurma import karsilastir_komut as kk
+    tanimlar = json.loads(Path(a.tanim).read_text(encoding="utf-8"))
+    kok = Path(a.kok).expanduser().resolve()
+    (kok / "tmp").mkdir(parents=True, exist_ok=True)
+    taban = Path(a.taban).expanduser().resolve()
+    proje_kok = Path(a.t2_proje).expanduser().resolve()
+    derlen = Path(a.t2)
+    oyk = O.Oykunucu()
+    ciktilar: dict[str, UrunCiktisi] = {}
+    sonuc = []
+    for t in tanimlar:
+        e, dosya = t["cikti"], t["dosya"]
+        proje = proje_kok / S8_ANAHTARLARI[e] / "out" / "src"
+        if e not in ciktilar:
+            ciktilar[e] = UrunCiktisi(e, taban, proje, K1)
+        c = ciktilar[e]
+        metin = (proje / dosya).read_text(encoding="utf-8")
+        onsoz = _onsoz(derlen, e, dosya).read_text(encoding="utf-8")
+        for f, r in t.get("c", []):
+            assert metin.count(f) == 1, (t["ad"], f)
+            metin = metin.replace(f, r)
+        for f, r in t.get("onsoz", []):
+            assert onsoz.count(f) == 1, (t["ad"], f)
+            onsoz = onsoz.replace(f, r)
+        d = kok / t["ad"]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / Path(dosya).name).write_text(metin, encoding="utf-8")
+        (d / "onsoz.h").write_text(onsoz, encoding="utf-8")
+        ek = [f"--target={c.uclu}", *([] if c.macho else K1.ELF_EK_BAYRAKLARI), *KA.K2_PROFILI[1:],
+              *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI, f"-I{proje / 'include'}",
+              "-include", str(proje / "include" / "types.h"), "-include", str(d / "onsoz.h"), "-std=c11"]
+        hedef = d / "aday.o"
+        tamam, hata, _ = CK.derle(kok, proje, CK.CLANG, KA.K2_PROFILI[0], [], str(d / Path(dosya).name), hedef,
+                                  tuple(ek))
+        kayit = {k: t[k] for k in ("ad", "cikti", "dosya", "islev", "aciklama")}
+        if not tamam:
+            kayit.update(hukum=None, neden=f"derlenmedi: {hata[:200]}")
+        else:
+            h, _ = O.urun_cifti(oyk, kk.Nesne.oku(hedef), c.onek + t["islev"], c.goruntu, c.ad_adresi, c.onek,
+                                int(t["adres"], 16), t["boyut"])
+            s = h.sozluk()
+            kayit.update({k: s.get(k) for k in ("hukum", "neden", "kanal", "ayrinti")})
+        sonuc.append(kayit)
+        print(f"{t['ad']}: {kayit.get('hukum')} | {kayit.get('neden')} | {(kayit.get('ayrinti') or '')[:120]}",
+              flush=True)
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 # ------------------------------------------------------------------ GK-TK2: yükseltme sınıfı (P5)
 _DAR = re.compile(r"^(?:unsigned |signed )?(?:char|short|_Bool|bool)$|^(?:u?int(?:8|16)_t)$")
 
@@ -1373,6 +1429,14 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--t2-proje", required=True)
     x.add_argument("--cikti", required=True)
     x.set_defaults(islem=komut_dav_olc)
+    x = alt.add_parser("deney")
+    x.add_argument("--tanim", required=True, help="varyant tanımları (JSON listesi)")
+    x.add_argument("--kok", required=True)
+    x.add_argument("--taban", required=True)
+    x.add_argument("--t2-proje", required=True)
+    x.add_argument("--t2", required=True, help="derlen T2 çıktısı (birim önsözleri)")
+    x.add_argument("--cikti", required=True)
+    x.set_defaults(islem=komut_deney)
     x = alt.add_parser("ast_say")
     x.add_argument("--proje", required=True, help="T1 klon kökü")
     x.add_argument("--derlen", required=True, help="derlen T1 çıktısı (birim önsözleri)")
