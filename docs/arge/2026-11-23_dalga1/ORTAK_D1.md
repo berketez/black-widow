@@ -266,3 +266,4 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | Paket (10:4x'ten sonra) | Yazabileceği dosyalar |
 |---|---|
 | GK-AS3 | yalnız yeni dosyalar: `scripts/arge/gerikurma/ad_bagi_olc.py`, `tests/test_gk_as3_ad_bagi.py`, `scripts/measurement/mutation_specs_gk_as3.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-AS3*.md` |
+| KR-2 | `karadul/reconstruction/c_algorithm_id.py`, `karadul/reconstruction/c_comment_generator.py` (yalnız işlev başlığı deseni ve algoritma yorumunun işleve bağlandığı yer), `karadul/pipeline/steps/algorithm_id.py`, `tests/test_c_algorithm_id_sabit.py`, `tests/test_step_algorithm_id.py`, yeni `tests/test_kr2_kripto_onarim.py`, `scripts/measurement/{kripto_tanima_olc.py,kripto_aile_esleme.json,mutation_specs_kr2.json}`, `docs/arge/2026-11-23_dalga1/KR-2*.md`. Ghidra kuyruğuna girer (ürün koşuları) |
