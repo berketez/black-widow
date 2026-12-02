@@ -202,3 +202,23 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | GK-AS1 | (yukarıdaki satır; 12:29'da gönderildi) |
 | ÇA-D | `karadul/reconstruction/output_formatter.py` (README, ağaç dökümü, kopyalama sonrası yol düzeltmesi), `karadul/reconstruction/report_generator.py` + rapor şablonları (yeni bölüm), yeni `tests/test_ca_d_rapor.py`, `scripts/measurement/{mutation_specs_ca_d.json,rapor_agac_olc.py}`, `docs/arge/2026-11-19_mythos/cikti/{CA-D,on_kayit_CA_D}.md` |
 
+
+## 11. 2 Aralık eki (2026-12-02'de gönderilen paketler)
+
+§10'un "taban", "bu dilim" ve "disk" satırlarının yerine bunlar geçerlidir; §10'un "Ghidra kuyruğu", "yük", "dönmeden önce" satırları, 12:3x disk kuralı (paket bitişte kendi kökünde `ozet/` dışını siler; 5 GB sınırı), §9'un "girdiler" satırı, §7'nin A-42 kuralı ve eski mutasyon tanımları kuralı, §6'nın eksik çalışma verisi bağları aynen.
+
+- **Taban:** main, kısa hash'i gönderim iletisinde (origin/main `82595172` + bugünün belge commit'leri). Ürün kodu ve testler `30af2fac`'taki gibi: **tam takım 12 126 geçti / 55 atlandı / 0 kaldı** (912 sn, yük altında). 30 Kasım'da main'e girenler: GK-D3, GK-KT, GK-AS0, GK-E1, ÇA-B, ÇA-C, GK-VT1, GK-D4, GK-E2, ÇA-D, GK-AS1 (+ `config.py`'de üç imza işleme alanı, öntanım kapalı). Atlanan 55'in 7'si silinen dış örnek köklerinden (senin işin değil; ayrı paket). Worktree'n başka bir commit'ten açıldıysa işe başlamadan `git merge --ff-only <hash>` ile tabana gel; olmuyorsa DUR ve bildir.
+- **Kararlar:** A-46 (P-code öykünmesi beş koşulla serbest), A-47 (K2 damga yazmaz), A-48 (K1 `bayt_eş` etiket yazabilir; yeni kabul kuralı ayrı ön kayıt + N1 ister).
+- **Bu dilim, aynı anda en çok 4 ajan** (Berke, 2 Aralık). Kümeler ayrıktır (aşağıdaki tablo).
+- **Bugünkü S8 ürün tabanı (salt okunur girdi):** `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_82595172/` (main `82595172`; sabit ürün ağacı `~/karadul_olcum/urun-82595172`; `static/ghidra_data.json` dahil). Koşu 08:02'de başladı; kökte `BITTI` dosyası varsa tamamdır, yoksa `ilerleme.txt`'ye bak ve bekle (≈ 15 dk). Eski taban `ANA/s8_taban_ed28e36b` yalnız eski kıyaslar için.
+- **Silinmiş kökler (30 Kasım; artık YOK):** `GKVT1/s8_*`, `CAC/`, `CAB/` ara ürünleri, `GKKT/yeniden`, `dogrulama/{cac,gkkt,gkvt1}`, `dogrulama/gkas1/{K,E}`; ayrıca §10'daki liste. Her paketin `ozet/` dizini duruyor.
+- **Disk:** boş alan 08:00'de 295 GB. 5 GB'ı aşacak veri üretmeden önce dur ve bildir. Kopya gerekiyorsa APFS klonu (`cp -c`).
+- **Ayak izi:** dönüş mesajının sonunda `## Ayak izi` başlığıyla oluşturduğun dizinleri ve yaklaşık boyutlarını listele (koşu kökü, `GKD/` altına yazdıkların, worktree'deki geçici bağlar).
+- **Artık süreç:** `until grep … sleep` biçiminde bekleme döngüsü bırakma; beklediğin satırın gerçekten yazıldığını bil, her döngüye süre sınırı koy; dönmeden önce `pgrep -P` ile denetle.
+
+| Paket (2 Aralık) | Yazabileceği dosyalar (tam liste gönderim metninde) |
+|---|---|
+| GK-AS2 | `scripts/arge/gerikurma/imza_isleme_olc.py`, `karadul/ghidra/{imza_karari,imza_isleme}.py`, `tests/test_gk_as1_imza_{karari,isleme}.py`, yeni `tests/test_gk_as2_*.py`, `scripts/measurement/mutation_specs_gk_as{1,2}.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-AS2*.md`. Ghidra kuyruğuna girer |
+| GK-TK | `karadul/reconstruction/c_project_builder.py` (yalnız `GHIDRA_TYPEDEF_LINES`'taki `code` satırı), `scripts/arge/gerikurma/derlenebilirlik.py` ve `scripts/measurement/gk_derlenebilirlik.py` (yalnız GK-0 önsözündeki `code` satırı), `tests/test_gk_b_types_h.py`, `scripts/measurement/mutation_specs_gk_b.json`, yeni `scripts/arge/gerikurma/code_tipi_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-TK*.md`. Ghidra kuyruğuna girer |
+| GK-VT2 | `karadul/reconstruction/gerikurma/bildirim.py` (veri bildirimi), `scripts/arge/gerikurma/urun_onsoz_olc.py` (yalnız K4 kolu), `tests/test_gk_c_bildirim.py`, yeni `tests/test_gk_vt2_veri_bildirimi.py`, `scripts/measurement/mutation_specs_gk_{c,kt,vt2}.json`, yeni `scripts/arge/gerikurma/veri_bildirimi_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-VT2*.md`. Ghidra kuyruğuna girer (yalnız K2 denetimi) |
+| GK-E3 | `karadul/reconstruction/gerikurma/{oykun,yerlestir,goruntu}.py`, `scripts/arge/gerikurma/{k2_aday_olc,k2_kucuk_olc}.py`, `tests/test_gk_e1_oykun.py`, `tests/test_gk_e2_urun_yolu.py`, yeni `tests/test_gk_e3_kurallar.py`, `scripts/measurement/mutation_specs_gk_e{1,2,3}.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-E3*.md`. Ghidra kuyruğuna girer |

@@ -589,3 +589,17 @@ Berke (10:0x): "kaldığımız yerden devam edelim"; (10:2x) "aynı anda 4 ajan 
 
 **Push:** Berke'nin onayıyla (14:1x) yapıldı: `98462fd7..639b34ad` (159 commit); bu satırın commit'i ayrıca gönderildi. main = origin/main.
 
+
+## 2 Aralık (uygulama oturumu 8; 07:58 – )
+
+Berke (07:5x): "kaldığımız yerden devam edebiliriz … aynı anda 4 ajan çalışacak şekilde gidelim, astrayı çok kullanma, çok önemli durumlarda kullan." Ana oturum Mythos; uygulama paketleri Opus `xhigh`; Astra bu dilimde kullanılmıyor.
+
+- **Taban:** main `82595172` = origin/main; depo temiz. Disk 08:00: dolu 671,3 GB, boş 295,0 GB.
+- **S8 tabanı bugünkü ürünle yenileniyor** (30 Kasım'ın 7. işi): sabit ürün ağacı `~/karadul_olcum/urun-82595172`, kök `ANA/s8_taban_82595172/` (08:02'de başladı; arka planda, Ghidra kuyruğundan). Bugünkü paketlerin ortak salt okunur girdisi.
+- **İlk dört paket (gönderim metinleri `gonderim/GK{AS2,TK,VT2,E3}.md`; dosya kümeleri ayrık, ORTAK_D1 §11):**
+  - **GK-AS2:** `imza_isleme_olc.py` başlatıcısının onarımı (bayrak sessizce uygulanmıyordu) + çıktı kökü argüman + E kolunun yeniden üretimi (`derle_E.json`) + `void` engelinin onarımı (V1: çağıranın okuduğu genişlikte `undefined<boy>` dönüş; önce `dbgsym`'le gerçek dönüş dağılımı ölçülür). 30 Kasım'ın 1. ve 2. işi (ad bağı kayma ölçümü hariç: sonraki paket).
+  - **GK-TK:** `code` tipi işlev tipi olur (`types.h` + GK-0 önsözü); K2'nin bulduğu dört yanlış davranan adayın onarımı; "ölü kod" yorumunun yoklaması. 30 Kasım'ın 3. işinin ilk yarısı.
+  - **GK-VT2:** önsözde veri bildirimi veri dökümünden ve kullanım biçiminden; dizi bildirilip değer kullanılan ad kalkar. 3. işin ikinci yarısı + 6. işten GK-VT2.
+  - **GK-E3:** K2'de dönmez çağrı ve bellek tuzağı kuralları (kabul yönlü: ön kayıt + N1; 7 gerçek fark `fark_var` kalmalı). 4. iş.
+- **Sırada (ajan boşaldıkça):** atlanan 7 testin örnekleri (5. iş), ad bağı kayma ölçümü (GK-AS3; GK-AS2'den sonra), GK-DÖ, ÇA-E, ÇA-F, GK-H ön işi.
+- **Berke'den beklenen (30 Kasım'dan):** K2'nin bağımsız ölçüm zemini (A-47 c).
