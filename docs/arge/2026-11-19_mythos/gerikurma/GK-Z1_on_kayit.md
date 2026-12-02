@@ -44,3 +44,7 @@
 - Küçük örneklemde tek taraflı %95 üst sınırıyla verilir; **eşik değildir**, damga açmaz (A-47).
 - Tanık program düzeyindedir: işlevin özgünü ile mutantının işlev düzeyinde farklı davrandığı, kaynağın anlamının değiştiğinden ve testin programı farklı bulmasından çıkarılır. Mutasyon yalnız işlevin satır içine alındığı bir çağıranda etkili olabilir; K2 ise işlevin kendi simgesini karşılaştırır. `fark_yok` incelemesi bunu da sınar.
 - Tek program (zstd) ve tek derleyici; ≥ 3 program şartı (A-14 / K-3) bu dilimde yok.
+
+## 4. Ek (08:40; duman sonrası, ana ölçümden ÖNCE)
+
+Duman (sıranın ilk 10 işlevi; 08:39): öldü 3, çökme 2, yaşadı 5 (bir adayda derlenmedi, sıradaki aday kullanıldı); mutant başına 7,6–12,3 sn (yük altında). Öldü payı 3 / 10 Z4'ün alt ucunda: 160 işlevle 50 tanık hedefine yetmeyebilir. **Örneklem 160 → 320 işleve genişletildi** (aynı tohumlu sıranın öneki; başka hiçbir sabit değişmedi). Ana sayı ilk 160'ta ayrıca verilir (asıl ön kaydın örneklemi); 320'nin tamamı "ek örneklemle" etiketli. Bütçe kuralı (10:30) aynen. Z4–Z8 değişmedi.
