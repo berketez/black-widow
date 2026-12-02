@@ -186,3 +186,68 @@ K ↔ EV2 belirsiz 13 995'in, kolda aynı anahtarlı eşi olan 10 665'inde: ayn�
 - **B5: TUTTU.** İkinci koşu 10 / 10 özet bayt eşit.
 - **B6: TUTTU.** Test 21 (≥ 12), mutant 17 / 17 öldü (≥ 8).
 - **A-42 küçük sınaması: TUTTU** (kalem 4).
+
+## Ek — K ↔ EV2 kayan bağların tamamı (58; kanal, iki depolama, elle sınıf)
+
+Kurtarılan ad depoya yazılmaz (`ozet/kosu1/kayan_K_EV2.json`'da). Depolama: alan, ofset / boy (Ghidra AArch64: x0 = 0x4000, adım 8; v0 = 0x5000, adım 0x20). Hepsi R2 kaydı; `debian/*` ikilileri kısaltılmış. Elle sınıf sayımı: başka değişken 49, bölme / birleştirme 3, temsilci farkı 5, karar yok 1.
+
+| # | ikili | işlev | anahtar | kanal | K | EV2 | elle |
+|---|---|---|---|---|---|---|---|
+| 0 | sqlite3 | `FUN_0011a820` | `uVar5` | local_var | reg 0x4098/8 | reg 0x4018/8 | bölme / birleştirme |
+| 1 | sqlite3 | `FUN_0011bee0` | `pcVar12` | local_var | reg 0x40c0/8 | reg 0x4028/8 | başka değişken |
+| 2 | sqlite3 | `FUN_0011eb60` | `uVar12` | local_var | reg 0x53e4/4 | reg 0x53e0/4 | başka değişken |
+| 3 | sqlite3 | `FUN_0012e084` | `iVar1` | local_var | reg 0x4000/4 | reg 0x4008/4 | temsilci farkı |
+| 4 | htop | `FUN_001214ac` | `uVar8` | local_var | reg 0x4098/8 | reg 0x40a8/8 | başka değişken |
+| 5 | tmux | `FUN_0012a460` | `uVar23` | local_var | reg 0x53c8/8 | reg 0x40e0/4 | başka değişken |
+| 6 | tmux | `FUN_0012a460` | `uVar24` | local_var | reg 0x53e0/8 | reg 0x53c8/8 | başka değişken |
+| 7 | tmux | `FUN_0012a460` | `uVar25` | local_var | reg 0x53e8/8 | reg 0x53e0/8 | başka değişken |
+| 8 | tmux | `FUN_0012f800` | `local_458` | dataflow | sta 0xfffffffffffffba8/1 | sta 0xffffffffffffffa0/8 | temsilci farkı |
+| 9 | tmux | `FUN_00163640` | `puVar11` | local_var | reg 0x40e0/8 | reg 0x40d0/8 | başka değişken |
+| 10 | tmux | `FUN_00163640` | `puVar4` | local_var | reg 0x40a8/8 | reg 0x4098/8 | başka değişken |
+| 11 | tmux | `FUN_00163640` | `puVar6` | local_var | reg 0x40b8/8 | reg 0x40a8/8 | başka değişken |
+| 12 | tmux | `FUN_00163640` | `puVar8` | local_var | reg 0x40c8/8 | reg 0x40b8/8 | başka değişken |
+| 13 | tmux | `FUN_0016994c` | `puVar3` | local_var | reg 0x4018/8 | reg 0x4000/8 | bölme / birleştirme |
+| 14 | tmux | `FUN_00180460` | `uVar3` | local_var | reg 0x5360/8 | reg 0x5380/8 | başka değişken |
+| 15 | tmux | `FUN_00180460` | `uVar4` | local_var | reg 0x5380/8 | reg 0x5388/8 | başka değişken |
+| 16 | tmux | `FUN_00180460` | `uVar5` | local_var | reg 0x5388/8 | reg 0x53a0/8 | başka değişken |
+| 17 | tmux | `FUN_00180460` | `uVar6` | local_var | reg 0x53a0/8 | reg 0x53a8/8 | başka değişken |
+| 18 | tmux | `FUN_00180460` | `uVar7` | local_var | reg 0x53a8/8 | reg 0x53c0/8 | başka değişken |
+| 19 | tmux | `FUN_00180460` | `uVar8` | local_var | reg 0x53c0/8 | reg 0x53c8/8 | başka değişken |
+| 20 | tmux | `FUN_00180460` | `uVar9` | local_var | reg 0x53c8/8 | reg 0x53e0/8 | başka değişken |
+| 21 | tmux | `FUN_0019e720` | `uVar6` | local_var | reg 0x4008/4 | reg 0x4098/4 | başka değişken |
+| 22 | tmux | `FUN_0019e720` | `uVar7` | local_var | reg 0x4098/4 | reg 0x40d0/4 | başka değişken |
+| 23 | tmux | `FUN_001a4160` | `lVar3` | local_var | reg 0x4098/8 | reg 0x4008/8 | başka değişken |
+| 24 | tmux | `FUN_001a4160` | `lVar4` | local_var | reg 0x40c0/8 | reg 0x4098/8 | başka değişken |
+| 25 | tmux | `FUN_001a4864` | `lVar3` | local_var | reg 0x4098/8 | reg 0x4008/8 | başka değişken |
+| 26 | tmux | `FUN_001a4864` | `lVar4` | local_var | reg 0x40c8/8 | reg 0x4098/8 | başka değişken |
+| 27 | tmux | `FUN_001a4a2c` | `lVar4` | local_var | reg 0x4098/8 | reg 0x4008/8 | başka değişken |
+| 28 | tmux | `FUN_001a4a2c` | `lVar5` | local_var | reg 0x40c0/8 | reg 0x4098/8 | başka değişken |
+| 29 | tmux | `FUN_001a4bc8` | `lVar4` | local_var | reg 0x4098/8 | reg 0x4008/8 | başka değişken |
+| 30 | tmux | `FUN_001a4bc8` | `lVar5` | local_var | reg 0x40c0/8 | reg 0x4098/8 | başka değişken |
+| 31 | zstd | `FUN_00126f48` | `psVar12` | local_var | reg 0x40d0/8 | reg 0x40d8/8 | başka değişken |
+| 32 | zstd | `FUN_0012ae2c` | `uVar28` | local_var | reg 0x4070/4 | reg 0x4068/4 | başka değişken |
+| 33 | zstd | `FUN_0012ba88` | `iVar17` | local_var | reg 0x40a0/4 | reg 0x4098/4 | başka değişken |
+| 34 | zstd | `FUN_0012ba88` | `iVar18` | local_var | reg 0x40a8/4 | reg 0x40a0/4 | başka değişken |
+| 35 | zstd | `FUN_0012ba88` | `iVar19` | local_var | reg 0x40b0/4 | reg 0x40a8/4 | başka değişken |
+| 36 | zstd | `FUN_001552e0` | `lVar16` | local_var | reg 0x4048/8 | reg 0x4050/8 | başka değişken |
+| 37 | zstd | `FUN_00156900` | `puVar11` | local_var | reg 0x4008/8 | reg 0x4000/8 | başka değişken |
+| 38 | zstd | `FUN_00156d40` | `puVar11` | local_var | reg 0x4008/8 | reg 0x4000/8 | başka değişken |
+| 39 | zstd | `FUN_001bb2b0` | `uVar20` | local_var | reg 0x40a0/8 | reg 0x40a8/8 | başka değişken |
+| 40 | zstd | `FUN_001c37a0` | `uVar15` | local_var | reg 0x40b0/4 | reg 0x40b8/4 | başka değişken |
+| 41 | mac/tmux | `FUN_100010350` | `pvVar15` | local_var | reg 0x40a8/8 | reg 0x4098/8 | başka değişken |
+| 42 | mac/tmux | `FUN_100048074` | `lVar1` | local_var | reg 0x40a0/8 | reg 0x4040/8 | temsilci farkı |
+| 43 | mac/tmux | `FUN_100048518` | `puVar11` | local_var | reg 0x40a0/8 | reg 0x4048/8 | başka değişken |
+| 44 | mac/tmux | `FUN_10007dba8` | `uVar3` | local_var | reg 0x4098/4 | reg 0x4010/4 | temsilci farkı |
+| 45 | mac/tmux | `FUN_10008ab58` | `lVar16` | local_var | reg 0x40b0/8 | reg 0x40b8/8 | bölme / birleştirme |
+| 46 | mac/tmux | `FUN_10008ab58` | `lVar17` | local_var | reg 0x40b8/8 | reg 0x40c0/8 | karar yok |
+| 47 | mac/tmux | `FUN_10008b0a4` | `lVar6` | local_var | reg 0x40b8/8 | reg 0x40b0/8 | başka değişken |
+| 48 | mac/tmux | `FUN_10008b570` | `lVar3` | local_var | reg 0x4098/8 | reg 0x4008/8 | başka değişken |
+| 49 | mac/tmux | `FUN_10008ba58` | `lVar4` | local_var | reg 0x4098/8 | reg 0x4008/8 | başka değişken |
+| 50 | mac/tmux | `FUN_10008cfa8` | `lVar4` | local_var | reg 0x4098/8 | reg 0x4040/8 | başka değişken |
+| 51 | mac/tmux | `FUN_10008f02c` | `lVar4` | local_var | reg 0x40b0/8 | reg 0x4008/8 | başka değişken |
+| 52 | mac/tmux | `FUN_10008f02c` | `lVar5` | local_var | reg 0x40b8/8 | reg 0x40b0/8 | başka değişken |
+| 53 | mac/tmux | `FUN_10008f178` | `lVar4` | local_var | reg 0x40b0/8 | reg 0x4008/8 | başka değişken |
+| 54 | mac/tmux | `FUN_10008f178` | `lVar5` | local_var | reg 0x40b8/8 | reg 0x40b0/8 | başka değişken |
+| 55 | mac/tmux | `FUN_10008f6a4` | `lVar3` | local_var | reg 0x40b8/8 | reg 0x4008/8 | başka değişken |
+| 56 | mac/tmux | `FUN_10008f6a4` | `lVar4` | local_var | reg 0x40c0/8 | reg 0x40b8/8 | başka değişken |
+| 57 | mac/tmux | `FUN_100093254` | `uVar16` | local_var | reg 0x4098/4 | reg 0x40b8/4 | temsilci farkı |
