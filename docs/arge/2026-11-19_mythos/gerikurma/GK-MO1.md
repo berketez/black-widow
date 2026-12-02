@@ -12,12 +12,12 @@
 |---|---|---|
 | 1 | Sayım + üretildiği yerler + dönüşüm noktası | bitti (ön kayıt §1, §3) |
 | 2 | Ön kayıt | bitti, `48050f44` (10:39) |
-| 3 | Kural + testler | bitti, `ae5db4b2` (30 test) |
+| 3 | Kural + testler | bitti, `ae5db4b2` (30 test; sabit nokta testiyle 31) |
 | 4 | mac/tmux "sonra"; ELF bayt eşitliği (M6) | bitti (aşağıda): ELF 7 / 7 bayt eşit |
 | 5 | Derlenebilirlik, bağlama (M1–M3) | bitti (aşağıda); tüketici yaması `yamalar/GKMO1__{imza_tablosu,urun_onsoz_olc}.py.patch` |
-| 6 | K1 / K2 (M4, M5), ad hattı (M7) | bekliyor |
-| 7 | Mutasyon (M8) | bekliyor |
-| 8 | Tam takım | bekliyor |
+| 6 | K1 / K2 (M4, M5), ad hattı (M7) | bitti (aşağıda); K2'de yeni `fark_var_arayuz` 1 incelendi |
+| 7 | Mutasyon (M8) | bitti: 14 / 14, eski 134 / 134 |
+| 8 | Tam takım | bitti: 12 529 / 60 / 0 |
 
 ## Kalem 1 — sayım ve dönüşüm noktası
 
@@ -121,3 +121,42 @@ Araç: `baglama_yokla.py olc` (K4 + `-c` + `nm`; değiştirilmedi), iki kol (ön
 `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -rs` (worktree kökünden, HEAD `83f09243`; çalışma verisi bağları geçici symlink, sonra kaldırıldı, commit'lenmedi): **12 529 geçti / 60 atlandı / 0 kaldı** (152 seçilmedi), 726,5 sn. Beklenen: ana oturumun `dfce9f57` koşusu 12 457 / 60 / 0 (`dogrulama/tam_takim_dfce9f57.txt`) + KR-1'in 41 testi (`dfce9f57`'den sonra girdi) + bu paketin 31 testi = 12 529: **aynı.** Ağa çıkan `test_source_matcher_core…highlight_js` bu koşuda geçti. Günlük `ozet/tam_takim.log`.
 
 **K2 100 çift:** 11:15:04'ten beri kuyrukta bekliyor (iki yuva KR2 `libcrypto` ve GKE4A `paketA` uzun koşularında; 11:25'te 10 dakikayı geçti). Bekleniyor; bekletme dosyası konmadı.
+
+**K2 100 çift (önce 11:27:38–11:28:17, sonra 11:33:21–11:34:04; kuyrukta 12 + 5 dk bekleme; yük 5,73 → 4,99, yük altında):** 100 / 100 birim derlendi (iki kolda).
+
+| mac (100 çift, aynı çiftler) | önce | sonra |
+|---|---|---|
+| `fark_yok` | 71 | 72 |
+| `fark_yok:iki_taraf_tuzak` | 4 | 4 |
+| `fark_var` | 6 | 6 |
+| `fark_var_arayuz` | 9 | **10** |
+| `hükümsüz` | 10 (içe aktarılan ad eşlenemedi 3, adım bütçesi 3, SIMD 3, değişmez veri kopyası 1) | 8 (adım bütçesi 4, SIMD 3, değişmez veri kopyası 1) |
+| başvuru çözüm yolu | adres taşıyan ad 68, ad haritası 51, değişmez veri 8 | adres taşıyan ad 68, **içe aktarılan ad 43**, ad haritası 12, değişmez veri 8 |
+
+- Değişen çift 2 (98 çiftin hükmü birebir aynı): ikisi de önce `hükümsüz: yerleştirme: içe aktarılan ad eşlenemedi` (aday `__X` simgesine bağlıydı). Biri → `fark_yok`, öbürü → **`fark_var_arayuz`** (yeni; "kanal b", ayrıntı `_bzero:d1`). Saf `fark_var` 6 → 6 (aynı çiftler).
+- **DUR ve inceleme (yeni `fark_var_arayuz`):** işlev `FUN_100082bc8` (`src/subsystem_group_0/`; K1 `geçmedi`). Özgün 32 baytı `ldp q0, q1, [x1]` / `stp q0, q1, [x0]` ile kopyalayıp `bl _bzero` çağırıyor: çağrı anında `d1` (q1'in alt yarısı) kopyalanan veriyi taşıyor; aday (`-O1 -fno-builtin`) kopyayı başka yazmaçla yapıyor. `bzero` GK-KT imza tablosunda YOK (`TABLO.get("bzero")` None; GK-KT'nin "Mach-O'da ISO C / POSIX temel işlevleri tablo dışı" kalemi): K2 A-47 gereği çağrılan imzası bilinmeyince **tam yazmaç karşılaştırması** yapıyor ve `d1`'i fark sayıyor. `bzero(void *, size_t)` `d1`'i okumaz: bu gözlenebilir bir davranış farkı DEĞİL, K2'nin imzasız içe aktarım için ihtiyatlı arayüz modelinin sonucu. Dönüşümün payı: çift önce ad eşlenemediği için hiç sınanmıyordu; şimdi sınanıyor ve modelin ihtiyatlı yönünde (aday reddedilir, yanlış kabul değil) hüküm veriyor. Yanlış ad yazımından gelen bir fark değil. Öneri: `bzero` / `memcpy` / `memset` / `strlen` … Mach-O için tabloya (GK-KT sonraki dilim i); o zaman `_bzero` çağrısında yalnız `x0`, `x1` karşılaştırılır. Ürün koduna dokunulmadı.
+- K2 damga yazmadı (A-47); özgün ikili ve aday nesneler yalnız okundu, işlevler P-code yorumlayıcısında yürüdü (A-46).
+
+## Ön kaydın hükmü (M1–M8)
+
+| | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| M1 | Mach-O öneki mac/tmux 51 → ≤ 3 | 51 → **0** (R ve Y); çakışan 3 ad derlenen birimlerde yok | **tuttu** |
+| M2 | çekirdek 322 → 385–411 | önce kolu 325 (tabandan sonraki `code` değişikliği); sonra **417** (Y) / 416 (R) = GK-H0'ın aynı kökteki üst sınırı 417 | **tutmadı** (aralığın üstünde; aralık 322 tabanına göre yazılmıştı, önce kolunun üst sınırı 417 ölçümden sonra görüldü) |
+| M3 | K4 ≥ 609, düşen 0 (tüketici yamasıyla); yamasız araçta TAHMİN 5–120 düşer | (Y) 616 → **616**, düşen 0, yeni 0; (R) 616 → 603, düşen **13** (hepsi bildirimsiz çağrı) | **tuttu** (iki kol da) |
+| M4 | K1 `geçti` ≥ 253, geriye giden 0; İ-3 ham yol > 0 | önce 259 → sonra **261**; geriye giden **0**; İ-3 ham yuva 4 `farklı` → **214 `eş`** | **tuttu** |
+| M5 | K2 mac 100 çift: yeni `fark_var` 0 | saf `fark_var` 6 → 6 (yeni 0); **yeni `fark_var_arayuz` 1** (önce `hükümsüz`; imzasız `_bzero` çağrısında `d1`) | **tutmadı** (harfiyen; yeni arayüz farkı 1). İnceleme yukarıda: K2 modelinin ihtiyatlı yönü, ad yazımından değil |
+| M6 | ELF 7 / 7 bayt eşit | **7 / 7** (bütün proje ağacı) | **tuttu** |
+| M7 | `naming_map.json` değişen 0; değişen tanım adının hepsi içe aktarılan | `naming_map.json` kurucunun dışında (değişmez; ürün koşusuyla ölçülmedi); tanım adı giden 216 / 216 içe aktarılan, gelen 216 / 216 C adı; öbür kayıt 0; dizinde `c_adi` dışında değişen 0 | **tuttu** |
+| M8 | mutant ≥ 8, hepsi ölür; eski tanımlar ölür | **14 / 14**; eski 134 / 134 | **tuttu** |
+
+## Kapanış
+
+- Commit'ler (dal `worktree-agent-a17ec10f1c77b602c`): `48050f44` ön kayıt; `ae5db4b2` kural + 30 test + ölçüm betiği; `5ec22c6f` ELF / bağlama ölçümü + iki tüketici yaması; `e21bc3e5` K1, ad hattı, mutasyon tanımı, sabit nokta testi; `83f09243` hüküm 4 / 6, davranış listesi, mutasyon; `2851479f` K2 küçük sınama; `465d31fe` tam takım; bu commit K2 ve kapanış.
+- Yamalar (uygulanmadı; `git apply --check` temiz): `docs/arge/2026-11-23_dalga1/yamalar/GKMO1__imza_tablosu.py.patch`, `GKMO1__urun_onsoz_olc.py.patch`. Main'e alınırken ikisi birlikte uygulanmalı; uygulanmadan ürün değişikliği main'e girerse K4 / K3 ölçümü mac/tmux'ta 13 dosya düşük gösterir.
+- Ürün koşusu yapılmadı (Ghidra'lı `analyze` yok): "sonra" çıktısı kurucunun yeniden oynatması; sabit ürün ağacı (`urun-<hash>`) açılmadı. Ghidra kuyruğuna yalnız K2 öykünmesi için girildi (4 koşu).
+- Bilinen sınırlar: (1) `veri_bildirimi_olc.py` (GK-VT2) ve KR-1'in `kripto_tanima_olc.py`'si Mach-O adlarını `_` önekli varsayıyor olabilir: C adıyla yazılan çıktıda **ölçülmedi**; (2) Mach-O hedef setinde (Ollama vb.) etki **ölçülmedi**; (3) `naming_map.json` yalnız yapım gereğiyle (kurucu yazmıyor) değişmez sayıldı.
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKMO1/`: ara ürünler silindi (11:35): yeniden oynatma ağaçları `once/` 66 MB + `sonra/` 66 MB, bağlama koşuları 4 × ≈ 19 MB (75 MB), K1 koşuları 2 × 22 MB, K2 nesneleri 1,0 MB, ölçüm kopyası `yamali/` 24 MB, taban kodu `taban_kod/` 11 MB, boş `_oynat/`; toplam ≈ 285 MB. Ad düzeyindeki ayrıntı (`ozet/ayrinti_*.json`, 88 KB) da silindi. Kalan yalnız `ozet/` (332 KB): sayım, kıyas, bağlama / K1 / K2 özetleri, mutasyon ve tam takım günlükleri, yeniden üretme betikleri (`oynat_hepsi.sh`, `yama_uret.py`, `yama_yaz.sh`, `k2_kos.sh`, `eski_mutasyon.sh`, `baglama_kiyas.py`, `k2_kiyas.py`, `m7_olc.py`, …). Girdi kökü `ANA/s8_taban_82595172` değişmedi (yeniden oynatma köklerindeki `ws` bağları yalnız bağ olarak silindi).
+- Worktree'deki geçici veri bağları (8) tam takımdan sonra kaldırıldı; `git status` temiz. Arka planda bu paketin süreci yok (`pgrep -P` boş; makinede görünen `mutation_specs_kr2` ve `dogrulama-d1` süreçleri başka paketlerin).
+
+## PAKET BİTTİ
