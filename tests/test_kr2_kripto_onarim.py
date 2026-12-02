@@ -519,7 +519,8 @@ class TestBaslikDeseni:
 
     def test_ghidra_dizi_donusu_ve_alt_satirda_parantez(self) -> None:
         """Ek kayıt 3 (libcrypto): "uint8_t  [16]" dönüşü; ad ile "(" ayrı satırda."""
-        dizi = ("uint8_t  [16]\n_ChaCha20_ctr32_sve(ulong *param_1,long len,\n"
+        # parametrede bir düzey iç içe ayraç: "uint8_t (*ctx) [16]" (libcrypto'daki biçim)
+        dizi = ("uint8_t  [16]\n_ChaCha20_ctr32_sve(ulong *param_1,uint8_t (*ctx) [16],long len,\n"
                 "                   ulong *buf)\n\n{\n  return 0;\n}\n")
         alt = ("ulong _ec_point_ladder_step\n                (EC_GROUP *param_1,EC_POINT *param_2,\n"
                "                BN_CTX *param_5)\n\n{\n  return 0;\n}\n")

@@ -1198,6 +1198,9 @@ FUNC_RETURN_TYPE_PATTERN: str = (
 )
 #: İşlev adı (yakalama grubu 1); anahtar sözcük olamaz.
 FUNC_NAME_PATTERN: str = rf"(?!{_C_STATEMENT_KEYWORDS}\b)(\w+)"
+#: Parametre listesi (yakalama grubu 2): bir düzey iç içe ayraç olabilir: "uint8_t (*ctx) [16]",
+#: "code *(*cb)(int)" (KR-2 ek kayıt 3; eski "[^)]*" ilk ")"de duruyordu).
+FUNC_PARAMS_PATTERN: str = r"\(((?:[^()]|\([^()]*\))*)\)"
 
 # Ayraç eşlemesinde atlanan yorum / dizgi / karakter sabitleri ve sayılan ayraçlar.
 _BRACE_OR_NONCODE = re.compile(
@@ -1527,7 +1530,7 @@ class CAlgorithmIdentifier:
     # tanımlayıcı (KR-2; tek tanım FUNC_RETURN_TYPE_PATTERN): eski sabit liste tip kurtarma
     # sonrası uint64_t / int32_t / ulonglong / __pid_t dönen işlevleri ayıklamıyordu.
     _FUNC_RE = re.compile(
-        r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*\(([^)]*)\)\s*\{",
+        r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*" + FUNC_PARAMS_PATTERN + r"\s*\{",
         re.MULTILINE,
     )
 

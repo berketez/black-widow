@@ -26,6 +26,7 @@ from karadul.config import CPU_PERF_CORES, Config
 from karadul.reconstruction.c_algorithm_id import (
     CRYPTO_APIS,
     FUNC_NAME_PATTERN,
+    FUNC_PARAMS_PATTERN,
     FUNC_RETURN_TYPE_PATTERN,
     AlgorithmMatch,
     describe_algorithm,
@@ -892,7 +893,7 @@ def _logic_bounds_check(m: re.Match, ctx: str) -> str:
 # Eski sabit tip listesi tip kurtarma sonrası uint64_t / int32_t / uint8_t dönen işlevleri
 # bulamıyordu (sqlite3'te 1 144 işlevin 135'i); algoritma yorumu ve belge bloğu yazılmıyordu.
 _FUNC_SIG_RE = re.compile(
-    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*\(([^)]*)\)\s*\{?",
+    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*" + FUNC_PARAMS_PATTERN + r"\s*\{?",
     re.MULTILINE,
 )
 
@@ -904,7 +905,7 @@ _FUNC_RE = _FUNC_SIG_RE
 _SIG_MAX_LINES: int = 32
 # Ad ile "(" arasında satır sonu olabilir (KR-2 ek kayıt 3: Ghidra "ulong uzun_ad\n   (EC_GROUP *…").
 _SIG_MULTI_RE = re.compile(
-    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*\(([^)]*)\)",
+    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*" + FUNC_PARAMS_PATTERN,
 )
 
 
