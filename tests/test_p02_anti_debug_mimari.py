@@ -25,6 +25,7 @@ import pytest
 
 from karadul.analyzers.anti_debug_detector import AntiDebugDetector, code_layout
 from scripts.measurement.p02_pozitif.pe_sentetik import Kod, pe_olustur
+from tests._dis_ornek import ornek, yok_iletisi
 
 # ---------------------------------------------------------------------------
 # İkili kurucular
@@ -405,7 +406,7 @@ class TestIthalKatalogu:
 
 DEBIAN_PWD = Path.home() / (
     "karadul_olcum/n1_debian13/coreutils/pwd/ws/workspaces/pwd/20261021_103050/raw/pwd")
-POZITIF = Path.home() / "karadul_olcum/runs/onarim-2026-11-18/P02/pozitif"
+POZITIF = ornek("p02", "pozitif")  # TS-1: kalıcı örnek kökü (tests/_dis_ornek.py)
 
 
 @pytest.mark.skipif(not DEBIAN_PWD.is_file(), reason="Debian coreutils pwd yerelde yok")
@@ -418,7 +419,7 @@ def test_gercek_debian_aarch64_pwd_rdtsc_yok():
 
 
 @pytest.mark.skipif(not (POZITIF / "ad_macos_evrensel").is_file(),
-                    reason="P02 pozitif seti üretilmemiş (scripts/measurement/p02_pozitif/uret.sh)")
+                    reason=yok_iletisi("P02 pozitif seti", POZITIF / "ad_macos_evrensel"))
 def test_gercek_pozitif_evrensel_macos():
     """clang ile derlenmiş ptrace + sysctl + rdtsc örneği: x86-64 diliminde 2 rdtsc."""
     det = AntiDebugDetector(binary_path=POZITIF / "ad_macos_evrensel")

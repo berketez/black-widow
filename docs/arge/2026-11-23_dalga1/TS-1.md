@@ -9,4 +9,25 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/TS1.md`. Ajan: Opus (developer)
 
 ## Kalemler
 
-(her kalem bitince aşağıya eklenir)
+### 0. Tek kök tanımı — `tests/_dis_ornek.py` (yeni)
+
+- `kok()` = `KARADUL_TEST_ORNEKLERI` varsa o, yoksa `~/karadul_olcum/test_ornekleri`; `ornek(*parçalar)`; `yok_iletisi(ne, yol)` atlama iletisini kurar ("… yok: <yol> (kurmak için: bash scripts/measurement/test_ornekleri_kur.sh; kök KARADUL_TEST_ORNEKLERI ile değişir)"). Kabuk betikleri kökü `python -m tests._dis_ornek <parçalar>` ile buradan okur: varsayılan yol depoda tek yerde yazılı.
+- Var olan bir test yardımcı modülü yoktu (`tests/` altında `_*.py` yok; `tests/__init__.py` boş, testler `from tests.… import` kullanabiliyor).
+
+### 1. P02 pozitif seti (2 test) — yeniden koşuyor
+
+- `uret.sh`: yalnız çıktı yolu (+ başlık yorumu) değişti: `CIKTI` artık `python -m tests._dis_ornek p02 pozitif` = `~/karadul_olcum/test_ornekleri/p02/pozitif`. sha256 günlüğü betiğin eski düzeniyle `$CIKTI/../pozitif_sha256.txt` = `test_ornekleri/p02/pozitif_sha256.txt`.
+- Üretim (09:01, yük 19,7): `bash scripts/measurement/test_ornekleri_kur.sh p02` (betik `uret.sh`'yi `PATH=/usr/bin:/bin:$PATH` ile çağırır: PATH'te önce gelen `/opt/anaconda3/bin/lipo` yerine Apple `lipo`). Araçlar: Apple clang 21.0.0 (clang-2100.4.1.1), `/opt/homebrew/bin/upx` 5.3.1 (P02'nin 18 Kasım'daki UPX sürümü kayıtlı değil; 1 Aralık 22:27'de kurulmuş bir sürüm), `/opt/anaconda3/bin/python` (sentetik PE). **Hiçbir ikili çalıştırılmadı**; UPX yalnız masum özgünlerin kopyalarını paketledi.
+- 11 / 11 dosya üretildi (eksik araç / özgün yok; `pnpm` altındaki `fastlist-0.3.0-x64.exe` duruyor). sha256'lar `test_ornekleri/p02/pozitif_sha256.txt` ve `p02/kaynak.json`'da:
+
+| dosya | boyut (B) | kaynak | sha256 |
+|---|---|---|---|
+| `ad_macos_x86_64` / `ad_macos_arm64` / `ad_macos_evrensel` | 8 784 / 33 840 / 50 224 | `antidebug_macos.c` (clang, lipo) | `2ba079a2…` / `eb19e11e…` / `9c431264…` |
+| `ad_linux_x86_64.o` / `ad_linux_aarch64.o` | 1 952 / 2 040 | `antidebug_linux.c` (clang `-c`) | `4bcec8f5…` / `04331511…` |
+| `ad_pe_x64.exe` / `ad_pe_x86.exe` | 1 536 / 1 536 | `pe_sentetik.py` | `26d13e55…` / `83a180d1…` |
+| `upx_w32.exe` | 57 344 | pip distlib `w32.exe` kopyası, UPX | `97d480e5…` |
+| `upx_fastlist_x64.exe` | 131 072 | pnpm `fastlist-0.3.0-x64.exe` kopyası, UPX | `32fc8d64…` |
+| `upx_t64_arm.exe` | 93 184 | pip distlib `t64-arm.exe` kopyası, UPX | `393bf7b4…` |
+| `upx_pwd_aarch64` | 22 104 | `n1_debian13` coreutils `pwd` kopyası, UPX | `17b09891…` |
+
+- Testler: `test_p02_anti_debug_mimari.py` + `test_p02_packer_giris.py` 54 / 54 geçti; `test_gercek_pozitif_evrensel_macos` ve `TestKatmanSayaci::test_farkli_katmanlar_sayilir` **geçti** (UPX 5.3.1 çıktısında da üç katman, güven ≥ 0,95). Kök yokken (`KARADUL_TEST_ORNEKLERI=/nonexistent_ts1`) ikisi de yeni iletiyle atlanıyor, 52 geçti. Testlerde yalnız yol (`ornek(…)`) ve atlama iletisi (`yok_iletisi(…)`) değişti; iddialar aynen.

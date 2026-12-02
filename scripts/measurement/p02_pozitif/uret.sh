@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# P02 gerçek pozitif setini üretir (ikililer depo DIŞINDA):
-#   ~/karadul_olcum/runs/onarim-2026-11-18/P02/pozitif/
-# Worktree kökünden: bash scripts/measurement/p02_pozitif/uret.sh
+# P02 gerçek pozitif setini üretir (ikililer depo DIŞINDA, kalıcı test örnek kökünde; TS-1):
+#   <kök>/p02/pozitif/   (kök: tests/_dis_ornek.py; öntanım ~/karadul_olcum/test_ornekleri, KARADUL_TEST_ORNEKLERI)
+# Worktree kökünden: bash scripts/measurement/p02_pozitif/uret.sh  (ya da scripts/measurement/test_ornekleri_kur.sh p02)
 # Araçlar: Apple clang (x86_64 + arm64 Mach-O, x86_64/aarch64 ELF nesnesi), /opt/homebrew/bin/upx,
 # capstone (PE denetimi). Kaynaklar masum ikililerin KOPYASINI paketler; özgünlere dokunmaz.
 set -euo pipefail
 
 KOK="$(cd "$(dirname "$0")" && pwd)"
-CIKTI="${HOME}/karadul_olcum/runs/onarim-2026-11-18/P02/pozitif"
+CIKTI="$(cd "$KOK/../../.." && PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m tests._dis_ornek p02 pozitif)"
 UPX=/opt/homebrew/bin/upx
 PY=/opt/anaconda3/bin/python
 mkdir -p "$CIKTI"

@@ -19,6 +19,7 @@ import pytest
 import karadul.analyzers.packer_fingerprint as pf
 from karadul.analyzers.packer_fingerprint import PackerFingerprintDetector, parse_pe_layout
 from scripts.measurement.p02_pozitif.pe_sentetik import pe_olustur
+from tests._dis_ornek import ornek, yok_iletisi
 
 UPX_SAPLAMA = bytes.fromhex("60be004041008dbe00d0feff5783cdffeb10909090909090")  # UPX 5.3.0 w32
 FSG_SAPLAMA = bytes.fromhex("bbd0014000bf00104000be00000000")
@@ -95,9 +96,9 @@ class TestKatmanSayaci:
 
     def test_farkli_katmanlar_sayilir(self, tmp_path):
         """Bölüm adı + dizgi + giriş deseni: üç katman."""
-        poz = Path.home() / "karadul_olcum/runs/onarim-2026-11-18/P02/pozitif/upx_w32.exe"
+        poz = ornek("p02", "pozitif", "upx_w32.exe")  # TS-1: kalıcı örnek kökü
         if not poz.is_file():
-            pytest.skip("P02 pozitif seti üretilmemiş")
+            pytest.skip(yok_iletisi("P02 pozitif seti", poz))
         upx = next(f for f in PackerFingerprintDetector(poz).detect() if f.packer_name == "UPX")
         assert upx.layers_matched == 3
         assert upx.confidence >= 0.95
