@@ -234,3 +234,8 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | GK-TK2 (09:0x; GK-TK main'e girdikten sonra) | `karadul/reconstruction/c_project_builder.py` (yalnız `code` satırı), `scripts/arge/gerikurma/{derlenebilirlik,onsoz_olc,code_tipi_olc}.py`, `scripts/measurement/gk_derlenebilirlik.py` (yalnız `code` satırı), yeni `karadul/reconstruction/gerikurma/islev_adresi.py`, `tests/test_gk_b_types_h.py`, yeni `tests/test_gk_tk2_islev_adresi.py`, `scripts/measurement/mutation_specs_gk_{b,tk2}.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-TK2*.md`. Ghidra kuyruğuna girer |
 
 **09:0x güncellemesi (taban):** GK-TK main'e girdi (`code` artık işlev tipi: `typedef void code(void);`, ürün `types.h` ve GK-0 önsözü; yama `GKTK__onsoz_olc.py.patch` uygulandı: main `24382d82`). GK-VT2 ana oturumca doğrulandı (S8 K3 1 785 → K4 1 807 birebir; mutasyon 19 / 19). Birleşik main'in tam takımı henüz koşulmadı; ajanların ayrı ayrı sayıları: GK-VT2 12 161 / 55 / 0, GK-TK 12 129 / 55 / 1 (kalan tek test yamayla geçiyor). Beklenen birleşik: 12 126 + 35 + 4 = 12 165 geçti / 55 atlandı / 0 kaldı.
+
+| Paket (09:1x'ten sonra; yuva boşalınca) | Yazabileceği dosyalar |
+|---|---|
+| GK-H0 | yalnız yeni dosyalar: `scripts/arge/gerikurma/baglama_yokla.py`, `tests/test_gk_h0_baglama_yokla.py`, `scripts/measurement/mutation_specs_gk_h0.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-H0*.md` |
+| KR-1 | yalnız yeni dosyalar: `scripts/measurement/{kripto_tanima_olc.py,kripto_aile_esleme.json}`, `tests/test_kr1_kripto_olcum.py`, `docs/arge/2026-11-23_dalga1/KR-1*.md`. Ghidra kuyruğuna girer (ürün koşuları; sabit ürün ağacı `urun-82595172`) |
