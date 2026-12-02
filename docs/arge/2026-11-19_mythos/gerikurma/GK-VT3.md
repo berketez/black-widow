@@ -118,3 +118,28 @@ Araç `veri_tablosu_olc.py kiyas` → `GKVT3/ozet/kiyas_taban9f.json`.
 | V6 | `sdk` sınaması hepsi geçer | 8 / 8 | **tuttu** |
 | V7 | belirlenimcilik | eşit (3 çıktı) | **tuttu** |
 | V8 | yeni mutant ≥ 10 hepsi ölür; eski tanımlar ölür | 15 / 15; eski 70 öldü + 1 HATA (`gkkt_k3_tablosuz`, GK-MÖ1'in bayatlattığı başka paketin satırı) | **tuttu** (eski tanımdaki hata bu paketten değil) |
+
+## Kalem 8 — tam takım
+
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider -rs`, worktree kökünden, HEAD `2a31e760` (ürün ve test kodu son durumla aynı; sonraki commit'ler yalnız belge ve ölçüm betiği): **12 865 geçti / 69 atlandı / 0 kaldı** (152 seçilmedi), 806,8 sn, yük altında (`uptime` 12:59 11,56 / 12,32 / 10,19 → 13:13 10,41 / 13,06 / 12,29; başka ajanların Ghidra ve derleme koşuları da sürüyordu). Bu paketin eklediği test 23 (`tests/test_gk_vt3_veri_tablosu.py`); öbür test dosyalarında değişiklik yok. Tabanın (`b8513c67`) kendi tam takımını koşmadım: beklenen sayı burada doğrulanmadı (12 865 − 23 = 12 842 tabanın sayısı olmalı; doğrulanmadı). Ağa çıkan `test_source_matcher_core.py::TestIntegration::test_resolve_and_fingerprint_highlight_js` kırmızı değil. Günlük `GKVT3/ozet/tam_takim.log`.
+- Çalışma verisi bağları (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` (3), `sigs_macos_system.json`, `scripts/node_modules`) geçici symlink olarak kuruldu, koşudan sonra kaldırıldı, commit'lenmedi.
+
+## Kuralın son metni
+
+İçe aktarılan kitaplık verisinin (`symbols.json`'da `U`, aynı ad `U` dışı türde yok, Ghidra işlev adı değil) koddaki yazımı — ELF: simge ya da `_` + simge; Mach-O: ham simge ya da baştaki `_`'si atılmış C adı; yazım programın tanımlı simgesi değil ve önsözün `ust_veri` dalında görülüyor — simgenin C adı `imza_tablosu.VERI_TABLOSU`'nda ise ve tablodaki tipin andığı adlar kipin tip kümesindeyse önsöz satırı `extern <tip> <yazım>;` (kaynak etiketi `veri_tablosu`; döküm verildiyse biçim kaydı kural `tablo`). Bir yazım birden çok farklı kayda eşlenirse ya da tip adı kümede yoksa bugünkü kural (GK-VT2 karar tablosu / `extern undefined1 AD[];`). Yuva yazımı (`PTR_<simge>_<adres>`) ve programın kendi verisi kural dışı. Çağıranın aracı `veri` arayüzü taşımıyorsa (`imza_tablosu=None`) önsöz bayt eşit. Ad değişmez (bağlama GK-H'nin işi).
+
+## Sonraki adım için not (K2 körlüğü ve bağlama)
+
+- Tip artık doğru (`_stderr` için 4 476 dönüşümün 4 442'si gereksizleşti) ama ad yanlış kaldı: K2'nin 131 / 131 `hükümsüz`ü ve bağlamanın `vi diğer` sınıfı (1 → 6 ad / 70 başvuru) aynı nedene, ELF'te Ghidra'nın `_` örtüşme önekiyle yazdığı içe aktarılan veri adına (`_stderr` ↔ kitaplıkta `stderr`) dayanıyor. İki yol: ürün tarafında ad onarımı (GK-MÖ1'in Mach-O dalına benzer bir ELF dalı: `_X` → `X`, `X` içe aktarılan veri, `_X` programda tanımlı değil) ya da önsözde `__asm__("stderr")` etiketi. İkisi de bu paketin kapsamı dışında; ölçüm aracı (`veri_tablosu_olc.py aday` + `donusum_olc.py k2`) aynı örneklemi yeniden koşmaya hazır.
+- `__stack_chk_guard` satırlarındaki 2 317 K4 hatası veri tipinden değil: çoğu `__stack_chk_fail(&__stack_chk_guard,0,…)` çağrısında işlev imzasının (`void (void)`) argüman sayısıyla çatışması (GK-KT tablosu / Ghidra artığı).
+
+## Koşu kökü ve temizlik
+
+- `~/karadul_olcum/runs/dalga1-2026-11-23/GKVT3/`: ara ürünler silindi (≈ 799 MB: `once_{taban9f,E,EV2}`, `sonra_{taban9f,E,EV2}`, `once_kod`, `sonra_kod`, `aday`, `baglama_{once,sonra}`, `kucuk_sonra`, `kesif`); kalan yalnız `ozet/` (616 KB: sayım, kıyas, K1 / K2 özetleri, bağlama tabloları, mutasyon ve tam takım günlükleri, koşu betikleri `kos_*.sh` ve günlükleri, küçük keşif betikleri `ozet/kesif/`). `*_ayrinti.json` dosyaları üçüncü taraf adları taşır: yalnız koşu kökünde, commit'lenmedi.
+- Arka planda süreç yok (`pgrep` ile denetlendi). Disk: kullanılan 689,0 GB (13:13).
+
+## Commit'ler
+
+`d88acf1f` sayım aracı + ilerleme · `c2f06e7d` ön kayıt · `188d04f3` tablo + SDK sınaması · `be4d09ed` önsöz kuralı · `4d2a6937` kaynak etiketi düzeltmesi · `528cc43a` mutasyon tanımı + test · `61bdb59f` / `654550fb` / `8919437b` / `5ef8f652` ölçüm aracı · `2a31e760` / `bd303a88` / `3f050326` / `5008f56d` ve bu commit: ilerleme.
+
+## PAKET BİTTİ
