@@ -26,14 +26,12 @@ from pathlib import Path
 import pytest
 
 from karadul.config import Config
+from tests._dis_ornek import ornek, yok_iletisi
 
 _SCRIPTS = Config().scripts_dir
 _UNPACK = _SCRIPTS / "smart-webpack-unpack.mjs"
 _SAY = _SCRIPTS / "measurement" / "p20b_webpack_say.mjs"
-_FIDDLE = (
-    Path.home() / "karadul_olcum" / "runs" / "onarim-2026-11-18" / "P20" / "ornek"
-    / "fiddle_app" / ".webpack"
-)
+_FIDDLE = ornek("p20", "fiddle_app", ".webpack")  # TS-1: kalıcı örnek kökü (tests/_dis_ornek.py)
 
 
 def _node_ok() -> bool:
@@ -194,7 +192,8 @@ _FIDDLE_MAIN = _FIDDLE / "main" / "index.js"
 
 
 @needs_node
-@pytest.mark.skipif(not _FIDDLE_MAIN.is_file(), reason="Fiddle örneği yok (P20 ölçüm kökü)")
+@pytest.mark.skipif(not _FIDDLE_MAIN.is_file(),
+                    reason=yok_iletisi("Fiddle 0.39.0 örneği (yerel zip'ten açılır)", _FIDDLE_MAIN))
 def test_real_fiddle_main_matches_independent_count(tmp_path):
     """Gerçek webpack 5 paketi: çıkarılan küme == bağımsız sayım (915), uydurma 0."""
     out = tmp_path / "out"
