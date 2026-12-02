@@ -15,7 +15,7 @@
 - Araç `scripts/arge/gerikurma/code_tipi_olc.py say` (yeni; yorum / dizgi dışı belirteç sınıflaması). Girdi `ANA/s8_taban_82595172` (`BITTI` 08:16:21). Özet `GKTK/ozet/say_s8_82595172.json`.
 - `code` taşıyan dosya **412 / 7 127**; geçişler: `(code *)` dönüşümü 807 (247 dosya), `(code **)` dönüşümü 490 (224), `code *` bildirimi 228 (170), **çıplak `code` 1 geçiş / 1 dosya** (debian/sort `FUN_00104020.c`: `*(code *)(… + 1) == (code)0x0`; Ghidra `code`'u 1 baytlık değer gibi karşılaştırıyor). `code **` bildirimi, çıplak değişken / alan / parametre / dönüş tipi / `sizeof(code)`: 0. Ham `grep -w code` 2 645 eşleşme veriyor; farkı yorumlardaki İngilizce "code" sözcüğü (sınıflayıcı her yorum dışı belirteci tam bir kez sayar).
 - Ghidra'nın tanımı (kaynaktan; ağa çıkılmadı): `ghidra_12.1.2_PUBLIC/Ghidra/Features/Decompiler/src/decompile/cpp/ghidra_arch.cc:345` `types->setCoreType("code",1,TYPE_CODE,false);` (aynısı `sleigh_arch.cc:233`); `type.hh:87` `TYPE_CODE = 11, ///< Data is actual executable code`; `type.hh:758–761` `TypeCode`: "Datatype object representing executable code. Sometimes, this holds the "function" being pointed to by a function pointer"; `type.cc:4109–4110` "core "code" Datatype … has no prototype attached to it and is appropriate for anonymous function pointers". → `code` işlevin kendisidir (boyut 1), işlev işaretçisi `code *`.
-- Keşif (ölçüm değil; yapay dosya `GKTK/kesif/t.c`): yeni tipte `code *p; p = FUN_1;` (dönüşümsüz işlev ataması) clang 21'de `-Wincompatible-function-pointer-types` **hatası** (öntanımlı hata, `-w` ile de); eski tipte aynı satır yalnız uyarıydı. `(*(code *)x)(1, 2)` iki tipte de "too many arguments" hatası (`(void)` prototipi).
+- Keşif (ölçüm değil; yapay dosya `GKTK/ozet/kesif/t.c`): yeni tipte `code *p; p = FUN_1;` (dönüşümsüz işlev ataması) clang 21'de `-Wincompatible-function-pointer-types` **hatası** (öntanımlı hata, `-w` ile de); eski tipte aynı satır yalnız uyarıydı. `(*(code *)x)(1, 2)` iki tipte de "too many arguments" hatası (`(void)` prototipi).
 
 ### Sıra 2 — ön kayıt (commit `b09a5b19`, ölçümden ve kod değişikliğinden önce)
 
@@ -81,6 +81,14 @@
 - **T4:** `code` taşıyan öbür 3 çiftte yeni `fark_var` **0** (DUR koşulu oluşmadı); hüküm değişimi 2 çiftte `fark_var_arayuz` → `hükümsüz` (yeni derleme hatası; ön kayıtta öngörülen yol). **Tuttu.**
 - **K1 (hüküm 6, yalnız kayıt; `code_tipi_olc.py k1_dort`, `ozet/k1_dort.json`):** dört işlev yeni önsöz + GKD birim önsözüyle beş profilde derlendi, `bayt_es_bagli`: **0 / 4 `geçti`** (beş profilin hepsinde "boyut farklı"; örnek `FUN_0010c720`: özgün 5 komut, K2 profilindeki aday 4 — özgünün `mov x16,x2`'si yok, nesne yazmacı farklı).
 
+### Sıra 7 — GK-A kapısı (T5; 08:30:12–08:51:20, yük altında 8,7 → 19,2)
+
+- Ölçüm: GK-A'nın kendi aracı (`scripts/measurement/gk_derlenebilirlik.py`, yeni önsözle; dondurulmuş kopya `ozet/kapi/arac/`, sha256 `27f56f8ff817…` = commit `85c4bb46`'daki dosya), kapının tabanının önsöz kipi girdileriyle: `s8_taban_534e252b` 8 çıktı + `ollama_ba_kapali` (13 159 dosya); önsöz kipi ana + hedef üçlüsü (sözdizimi) ve hedef üçlüsü nesne kipi; `--is 3`. Betik `ozet/kapi/kos.sh`. (İlk başlatma 1 dakika içinde durdurulup dondurulmuş kopyayla yeniden başlatıldı: mutasyon koşusu depodaki aracı değiştireceği için.)
+- **Kapının kendi `karsilastir`'ı: çıkış 2** ("KOŞUL FARKLI (karşılaştırılamaz)"; koşulun tek farklı alanı `onsoz_sha256`: `54beeb58…` → `38e56f51…`). Taban (`ANA/dogrulama/gka_taban_gkb/gk_taban_gkb.json`) değiştirilmedi.
+- **Birim düzeyinde** (`code_tipi_olc.py kapi`: koşulun öbür alanları eşit doğrulandıktan sonra aracın kendi `karsilastir_birimler` işleviyle; `ozet/kapi/kapi_onsoz.json` / `.txt`): **27 / 27 önsöz anahtarında geriye 0, kayıp 0, ilerleme 0, yeni birim 0**; basamak sayımları (B0 / B1 / yok) ve geçen dosya her anahtarda aynı (cat 5, sort 32, tree 8, htop 69, sqlite3 57, zstd 164, debian/tmux 243, mac/tmux 299, Ollama 852).
+- Neden değişmedi: önsöz kipinde birim önsözü yok; `code *` yuvasına işlev adresi yazan dosyalar (S8'de düşen 7'nin kalıbı) bu kipte zaten bildirimsiz `FUN_…` yüzünden geçmiyor; ürün kipinde düşenler (Sıra 5) burada görünmez.
+- **T5 tuttu** (çıkış 2 öngörüldüğü gibi; birim düzeyinde geriye giden 0, TAHMİN 0–30 içinde). Ürün kipi anahtarları bu pakette koşulmadı: kapının ürün kipi girdisi (`ANA/dogrulama/gkb/s8`) eski `types.h`'li yeniden oynatmadır; ürün kipindeki etki Sıra 5'te (K2 zinciri) ölçüldü. Tabanı ana oturum yeniler.
+
 ### Sıra 8 — yoklama: "OPAQUE_PRED … DEAD CODE" yorumu (salt okunur; kod değişmedi)
 
 Araç `code_tipi_olc.py yokla` (ürünün kalıpları `OpaquePredicateDetector.ALWAYS_*_PATTERNS` yalnız okunur); girdi `ANA/s8_taban_82595172`; `ozet/yoklama_olu_kod.json`.
@@ -106,3 +114,44 @@ Araç `code_tipi_olc.py yokla` (ürünün kalıpları `OpaquePredicateDetector.A
 3. **Prototipsiz `code`** (Ghidra: "no prototype attached"): bugünkü `(void)` prototipiyle `(*(code *)X)(a, b)` "too many arguments … expected 0" hatası veriyor (eski tipte de). Sayım (`derlen/sonra/K2` hata kayıtları, satırında `(code *)` / `(code **)` dönüşümü olan): **322 hata / 143 dosya; 33 dosyada tek engel bu** (TAHMİN: `typedef void code();` ile `-std=c11`'de bu 33 dosyanın bir kısmı geçer; derlenerek sınanmadı; C23'te `()` = `(void)`). Prototipsiz tip K2'de argüman aktarımını değiştirmez (dört çiftte Ghidra çağrıyı argümansız yazmış).
 4. **Dört çiftin kalan farkı** (argümansız dolaylı kuyruk çağrısı, "Treating indirect jump as call"): `code` tipinin değil decompile çıktısının kusuru; G-3 (çağrılanın arayüzü özgün ikiliden) ya da çıktıda argüman yazmaçlarının korunması.
 5. **`onsoz_olc.onsoz_kipi_tipleri`** işlev tipi typedef'ini tanımıyor: yama `yamalar/GKTK__onsoz_olc.py.patch` (Sıra 4).
+
+### Keşif — prototipsiz `code` (öneri 3'ün derlenebilirlik sınaması; ürün değil, 08:54)
+
+Sıra 5'in "sonra" klonlarının kopyasında (`cp -c`) `types.h`'nin satırı elle `typedef void    code();` yapıldı (ürün kodu değişmedi; yalnız ölçüm), aynı K2 zinciri (`ozet/kesif_prototipsiz/`, `ozet/kesif_prototipsiz_kiyas*.json`):
+
+- S8 geçen dosya: `code(void)` 1 698 → `code()` **1 747** (+49, düşen 0); tabana (eski tip, 1 705) göre +46 yeni geçen, 4 düşen (htop `Action_setBindings`, `Platform_setBindings`, debian/tmux `FUN_0016eea0`, mac/tmux `FUN_1000582e4`: dönüş tipi farklı işlev ataması prototipsizde de uyumsuz). İşlev işaretçisi tanısı 270 → 151 (55 dosya). Çıktı başına yeni geçen: sort 3, sqlite3 13, htop 7, debian/tmux 7, zstd 7, mac/tmux 9.
+- **Davranış ölçülmedi** (K2 bu 46 dosyada koşulmadı); prototipsiz çağrıda argümanlar varsayılan yükseltmeyle geçer (tamsayı / işaretçi argümanında AArch64'te aynı yazmaçlar; `float` → `double` farkı olası). C23'te `()` = `(void)`; ürün `-std=c11` yazıyor. Karar ve ölçüm ayrı paketin (ön kayıt + K2).
+
+### Sıra 10 — tam takım (08:38:03–08:53:23)
+
+- Geçici bağlar (`vendor`, `sigs`, `signatures.lmdb`, üç `signatures_homebrew*.json`, `sigs_macos_system.json`, `scripts/node_modules` → ana ağaç) koşudan önce kuruldu, commit'lenmedi, sonra kaldırıldı (`git status` temiz).
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider -rfs`: **12 129 geçti / 55 atlandı / 1 kaldı** (152 seçilmedi), 911,5 sn, yük altında (başta 11,56 / 10,48 / 8,52; sonda 11,85 / 15,49 / 13,59; GK-A kapısı ölçümüyle eşzamanlı). Günlük `ozet/tam_takim.log`, künye `ozet/tam_takim_kunye.txt`.
+- Taban (ORTAK_D1 §11, `30af2fac`) 12 126 / 55 / 0 + bu paketin 4 testi = 12 130 test: 12 129 + 1 = 12 130, atlanan aynı (55).
+- **Kalan 1: `tests/test_gk_c_bildirim.py::test_onsoz_kipi_tipleri`** — bu paketin önsöz satırının yan etkisi (Sıra 4): `onsoz_olc.onsoz_kipi_tipleri()` `typedef void code(void);`'dan `code`'u çıkaramıyor. Dosya bu paketin değil; yama `docs/arge/2026-11-23_dalga1/yamalar/GKTK__onsoz_olc.py.patch` (`git apply --check` temiz; geçici uygulanınca `test_gk_c_bildirim.py` 36 / 36). Ana oturum yamayı önsöz commit'iyle (`85c4bb46`) birlikte almalı.
+
+## Kapanış
+
+**İlk satır (gerçek sayı):** dört çiftin K2 hükmü `fark_var` ×4 → `fark_var_arayuz` ×4 (kesin fark 4 → 0; okuma zinciri özgünle aynı, kalan fark Ghidra çıktısının düşürdüğü argüman); S8'de ürün kipinde (K2 zinciri) geçen dosya **1 705 → 1 698** (düşen 7, yeni geçen 0; düşenlerin 7'si de `-Wincompatible-function-pointer-types`).
+
+| | Hüküm |
+|---|---|
+| T1 (çıplak `code` dosyası 1) | **tuttu** (1; "önce" de geçmiyordu, düşene katkı 0) |
+| T2 (düşen ≤ 20, başka neden 0) | **tuttu** (7, hepsi işlev işaretçisi uyumsuzluğu) |
+| T3 (dört çift `fark_yok` / K1 `geçti` 4 / 4) | **tutmadı: 0 / 4** — kesin `fark_var` 4 → 0, dördü `fark_var_arayuz` (kanal b); K1 0 / 4 |
+| T4 (`code` taşıyan öbür çiftlerde yeni `fark_var` 0) | **tuttu** (0; 2 çift yeni derleme hatasıyla `hükümsüz`); `code` taşıyan çift TAHMİN 10–40 tutmadı (7) |
+| T5 (kapı çıkış 2; birim düzeyinde geriye gidenler T2 nedenli) | **tuttu** (çıkış 2; 27 / 27 anahtarda geriye 0) |
+| T6 (mutant ≥ 3, hepsi ölür; GK-B'ninkiler yine ölür) | **tuttu** (6 yeni + 16 GK-B = 22 / 22; eski tanımlarla 185 / 185) |
+
+Doğrulanmayan / dikkat:
+
+- Tam takımda 1 kırmızı (yan etki; yama bekliyor). Yama uygulanmadan önsöz satırı main'e girerse GK-C önsöz kipi (K1 kolu) `code`'lu imzaları `tip_eksik` sayar.
+- İşlev işaretçisi tanısı sayımı dosya başına saklanan ilk 400 hata kaydından; hata farkı dosya dosya bu sayımla açıklandı (artış = tanı, 135 / 136 dosya; kalan 1 çıplak `code`).
+- Dört çiftin `fark_var_arayuz`'u decompile çıktısının argüman kaybı; `code` onarımı bunu kapatamaz.
+- Ürün kipi GK-A anahtarları ve 119 / Ollama ürün kipi bu pakette ölçülmedi.
+- Prototipsiz `code` keşfi yalnız derlenebilirlik; davranışı ölçülmedi.
+
+Commit'ler (dal `worktree-agent-a907545285874747a`, `dd2dda14`'ten sonra): `cd28d047` sayım aracı + ilerleme · `b09a5b19` **ön kayıt** · `2e9b8150` ürün satırı + 2 test · `85c4bb46` GK-0 önsözü + 2 test + yama · `41cbb371` S8 ölçümü · `e48b4956` K2 / K1 · `0600bcb7` mutantlar · `5bbc3690` yoklama · `d86d30dd` öneriler + kapı alt komutu · `935d2073` mutasyon sonucu · bu kapanış commit'i.
+
+Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKTK/`: ara ürün silindi (≈ 698 MB `du`; APFS klonları iki kez sayılır), kalan yalnız `ozet/` 1,3 MB (özet JSON'ları, günlükler, kapı betiği ve dondurulmuş araç, mutasyon günlükleri, tam takım günlüğü). Sabit ürün ağacı `~/karadul_olcum/urun-2e9b8150` (66 MB, `git worktree`; ORTAK_D0 §3 gereği silinmedi, ana oturum siler). `GKD/` altına yazılmadı (aday derlemesi kendi kökümde). Disk 08:56'da kullanılan 677,8 GB, boş 288,5 GB. Ana ağaca yazılmadı; push yapılmadı.
+
+## PAKET BİTTİ
