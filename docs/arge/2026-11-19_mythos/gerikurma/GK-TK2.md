@@ -79,9 +79,12 @@
   - **Hüküm: dördünde de prototip suçlu değil** (argüman tipleri birebir yazılmış prototipli işlev işaretçisiyle derlenen `.text` baytları prototipsizle aynı; dört argüman da tamsayı / işaretçi, yükseltme yok) **ve dönüşüm suçlu değil** (dört dosyada `islev_adresi` hiçbir şey yazmadı). Bu dört `fark_var` dosyalar derlenebilir olunca görünür hâle gelen, decompile çıktısının (deyim sırası) ve K2 kolu önsözünün (veri bildirimi) kusurlarıdır.
 - **P4 — dört çift** (`k2_derle` / `k2_olc`, üç önsöz kolu; `ozet/k2_derle.json`, `ozet/k2_olc.json`): eski önsözle 7 / 7 derlendi ve 7 / 7 GK-E2 nesnesiyle bayt eşit (sağlama); `code(void)` ve `code()` 5 / 7 derlendi (önsöz kipinde dönüşüm yok: `Action_setBindings`, `FUN_1000582e4` yine derlenmiyor); **5 / 5 nesne `code(void)` ↔ `code()` bayt eşit**. Dört çift: `fark_var` → `fark_var_arayuz` (GK-TK) → **`fark_var_arayuz` (kanal b)**: sqlite3 `FUN_0010c720` x0, x2; `FUN_0010c6a0` x0, x2; `FUN_0010c5a0` x0, x4; debian/tmux `FUN_0016fdc0` x1. Prototipsiz tip argüman **aktarmıyor**: Ghidra çağrıyı argümansız yazmış (`(**(code **)(…))();`), aktarılacak argüman metinde yok. `code()` kolunda yeni `fark_var` 0.
 
-### Sıra 8 — GK-A kapısı (P6; 09:09'dan beri, `--is 1`, yük altında)
+### Sıra 8 — GK-A kapısı (P6; 09:09:09–10:00:50, `--is 1`, yük altında: 4,6 → 13,7)
 
-(sonuç aşağıda, kapı bitince)
+- Ölçüm: GK-A'nın kendi aracı, yeni önsözle (dondurulmuş kopya `ozet/kapi/arac/gk_derlenebilirlik.py`, sha256 `4280d2e29003…` = commit `f4a8ef56`'daki dosya), kapının tabanının önsöz kipi girdileriyle (`s8_taban_534e252b` 8 çıktı + `ollama_ba_kapali`); önsöz kipi ana + hedef üçlüsü (sözdizimi) ve hedef üçlüsü nesne kipi. Betik `ozet/kapi/kos.sh` (GK-TK'ninkinin aynısı; yalnız kök, worktree ve `--is 1`). Adımlar: S8 sözdizimi 8 dk 52 sn, S8 nesne 4 dk 18 sn, Ollama sözdizimi 25 dk 22 sn, Ollama nesne 13 dk 9 sn.
+- **Kapının kendi `karsilastir`'ı: çıkış 2** ("KOŞUL FARKLI (karşılaştırılamaz)"; tek farklı alan `onsoz_sha256`; `ozet/kapi/karsilastir_resmi_cat.txt`). Taban değiştirilmedi.
+- **Birim düzeyinde** (`code_tipi_olc.py kapi`; koşulun öbür alanları eşit; aracın kendi `karsilastir_birimler`'i; `ozet/kapi/kapi_onsoz.json` / `.txt`): **27 / 27 önsöz anahtarında geriye 0, kayıp 0**; ilerleme: htop 5, sqlite3 13, debian/tmux 4, zstd 3, mac/tmux 4, cat / sort / tree 0 (her üç kipte aynı; S8 toplam 29 birim), Ollama 11. Geçen dosya (K): htop 69 → 74, sqlite3 57 → 70, debian/tmux 243 → 247, zstd 164 → 167, mac/tmux 299 → 303, Ollama 852 → 863; cat 5, sort 32, tree 8 aynı.
+- **P6 tuttu** (çıkış 2; geriye 0; ilerleme 40 birim, TAHMİN 0–40 içinde, üst sınırda). Ürün kipi anahtarları bu pakette koşulmadı (kapının ürün kipi girdisi eski `types.h`'li yeniden oynatma; ürün kipindeki etki Sıra 6'da K2 zinciriyle ölçüldü). Tabanı ana oturum yeniler.
 
 ### Sıra 9 — mutasyon (09:44:44–09:48:38; yük 4,0 → 9,4; `GKTK2/ozet/mutasyon/`)
 
