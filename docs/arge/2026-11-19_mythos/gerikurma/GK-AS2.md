@@ -227,3 +227,15 @@ EV2'de bile K'da geçip düşen 168 dosyanın 116'sı "yalnız `eksik_bildirim_i
 - Tam takım iki kez koşuldu (V1'in son biçiminden sonra kod değişti).
 - S8 EV2'nin ürün çıktısı da silinmedi (ana oturumun E / EV istisnasına ek; V1'in son biçimi olduğu için K4 ölçümünde gerekebilir). Gerekmiyorsa ana oturum siler.
 - Ad bağı kayma ölçümü bu pakette yok (gönderim hükmü 7).
+
+### Koşu kökü
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/GKAS2/` — en çok ≈ 4,1 GB (09:50). Paket sonunda silinen ara ürün **407 244 KB (≈ 398 MB)**: `cat_K`, `cat_E`, `cat_EV`, `cat_EV2`, `cat_EV2b`, `cat_EV2c` (küçük sınama koşuları), `olcum/` (K2 derleme ara ürünü, 183 MB), `tmp/`. **Kalan (≈ 3,7 GB):**
+
+- `ozet/` **1,1 MB** (özet JSON'lar, günlükler, mutasyon ve tam takım çıktıları, betikler `ozet/betikler/`, koşu künyeleri ve kendi denetim kayıtları `ozet/kosu/`).
+- `s8_E/` **1,23 GB** ve `s8_EV/` **1,23 GB** — ana oturumun hükmüyle silinmedi (K4 ölçümü; 8 ikili, `out/src` + `ws/workspaces/*/*/static/` dahil, inceltilmedi).
+- `s8_EV2/` **1,24 GB** — V1'in son biçimi; ana oturumun istisnasında adı yok ama K4'te gerekebilir diye silinmedi (gerekmiyorsa tek dizin).
+
+Ürün ağaçları (ORTAK_D0 §3; ana oturum siler): `~/karadul_olcum/urun-e53efe20`, `~/karadul_olcum/urun-9d2f7095`, `~/karadul_olcum/urun-f77d5104` (her biri ≈ 66 MB, altı veri bağı). Worktree'deki geçici veri bağları kaldırıldı. Arka planda bırakılan süreç yok.
+
+## PAKET BİTTİ
