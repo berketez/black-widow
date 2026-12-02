@@ -80,13 +80,31 @@ class IslevKaydi:
     donus_depolama: Any = None
     donus_void: bool = False
     cagrilar: tuple = ()
+    degisken_kanit: Any = None     # GK-VA1: K.DegiskenKanit (yalnız ``kanit_v2`` doldurur)
 
     def ozet(self) -> K.IslevOzeti:
         return K.IslevOzeti(
             adres=self.adres,
             param_n=len(self.parametreler) if self.durum == "tamam" else None,
             varargs=self.varargs, donus_void=self.donus_void, atlama=self.atlama,
-            cagrilar=self.cagrilar)
+            cagrilar=self.cagrilar, degisken_kanit=self.degisken_kanit,
+            gp_sirali_n=gp_sirali_n(self.parametreler) if self.degisken_kanit is not None else 0)
+
+
+def gp_sirali_n(parametreler: list) -> int:
+    """Baştan kaç parametre sırayla ``x0, x1, …`` yazmacında (GK-VA1: adlandırılmışların denetimi)."""
+    n = 0
+    for _, _, depo in parametreler:
+        try:
+            if depo is None or not depo.isRegisterStorage():
+                break
+            ad = str(depo.getRegister().getBaseRegister().getName())
+        except Exception:  # noqa: BLE001 — okunamayan depo: sıra orada biter
+            break
+        if ad != "x%d" % n:
+            break
+        n += 1
+    return n
 
 
 def atlama_nedeni(program: Any, func: Any) -> str | None:
@@ -279,12 +297,15 @@ def v1_donusu(program: Any, model_adi: str | None, boy: int) -> Any:
 
 
 def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_isle: bool,
-                kaynak: Any, donus_boy: int | None = None) -> None:
+                kaynak: Any, donus_boy: int | None = None, degisken: bool = False) -> None:
     """Kayıttan ``commitParamsToDatabase(hf, True, COMMIT | NO_COMMIT, kaynak)``'ın aynısı.
 
     ``param_n`` > kayıttaki sayı ise (genişletme) eklenen parametreler ``undefined<n>``;
     depolamaları çağrı düzeninden. Uymazsa ``ValueError`` (işlenmez, sayılır). ``donus_boy``
     (GK-AS2 V1): dönüş geçiş 1'inki yerine ``undefined<donus_boy>`` (``v1_donusu``).
+    ``degisken`` (GK-VA1): imza ``...`` ile işlenir; ``param_n`` adlandırılmış sayıdır ve
+    kayıttakinden küçükse baştaki ``param_n`` parametre alınır (AAPCS64: yazmaç saklama alanına
+    dökülen argüman yazmaçları parametre değildir).
     """
     from ghidra.program.model.data import DefaultDataType, Undefined
     from ghidra.program.model.listing import (
@@ -315,6 +336,8 @@ def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_
                 raise ValueError("genişletme: ilk parametrelerin depolaması çağrı düzenini tutmuyor")
         for i in range(d, param_n):
             params.append(ParameterImpl("param_%d" % (i + 1), ek_tip, yerler[i + 1], program))
+    elif param_n < d and degisken:
+        params = params[:param_n]
     elif param_n < d:
         raise ValueError("işlenecek sayı kayıttakinden küçük")
     if donus_isle and donus_boy:
@@ -339,8 +362,9 @@ def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_
         ozel = ozel or not donus.getVariableStorage().equals(func.getReturn().getVariableStorage())
     if ozel:
         func.updateFunction(kayit.model, donus, jparams, FUT.CUSTOM_STORAGE, True, kaynak)
-    if bool(func.hasVarArgs()) != kayit.varargs:
-        func.setVarArgs(kayit.varargs)
+    varargs = bool(kayit.varargs or degisken)
+    if bool(func.hasVarArgs()) != varargs:
+        func.setVarArgs(varargs)
 
 
 def v1_tip_kilidi_mi(kayit: IslevKaydi, donus_boy: int | None) -> bool:
@@ -368,23 +392,167 @@ def _isle_v1_yedekli(program: Any, func: Any, kayit: IslevKaydi, kr: K.Karar,
     """
     from ghidra.program.model.symbol import SourceType
 
+    # GK-VA1: ``...`` ile işle. Değişken argüman kararı yokken çağrılar eskisiyle birebir aynıdır.
+    dg = {"degisken": True} if kr.degisken else {}
     if kr.donus_boy and ikinci and v1_tip_kilidi_mi(kayit, kr.donus_boy):
-        imzayi_isle(program, func, kayit, int(kr.param_n), True, SourceType.ANALYSIS)
+        imzayi_isle(program, func, kayit, int(kr.param_n), True, SourceType.ANALYSIS, **dg)
         if sayac is not None:
             sayac["v1_tip_kilidi"] = sayac.get("v1_tip_kilidi", 0) + 1
         return
     if kr.donus_boy:
         try:
             imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS,
-                        donus_boy=kr.donus_boy)
+                        donus_boy=kr.donus_boy, **dg)
             return
         except ValueError as exc:
             if not str(exc).startswith("v1_donus"):
                 raise
             hatalar["v1_donus_engel_geri"] = hatalar.get("v1_donus_engel_geri", 0) + 1
-        imzayi_isle(program, func, kayit, int(kr.param_n), False, SourceType.ANALYSIS)
+        imzayi_isle(program, func, kayit, int(kr.param_n), False, SourceType.ANALYSIS, **dg)
         return
-    imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS)
+    imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS, **dg)
+
+
+# ---------------------------------------------------------------------------
+# GK-VA1: değişken argümanlı işlevler (yalnız ``kanit_v2``)
+# ---------------------------------------------------------------------------
+def program_abi(program: Any) -> str | None:
+    """Tanıma ölçütünün ABI'si; AArch64 Mach-O / ELF değilse None (kural uygulanmaz)."""
+    from karadul.ghidra import degisken_arguman as VA
+
+    try:
+        if str(program.getLanguage().getProcessor()) != "AARCH64":
+            return None
+        bicim = str(program.getExecutableFormat())
+    except Exception:  # noqa: BLE001
+        return None
+    if "Mach-O" in bicim:
+        return VA.ABI_APPLE
+    if "ELF" in bicim:
+        return VA.ABI_AAPCS64
+    return None
+
+
+def islev_kodu(program: Any, func: Any, en_fazla: int) -> bytes:
+    """İşlevin giriş adresini içeren aralığın baytları (en çok ``en_fazla``; salt okur)."""
+    import jpype
+
+    giris = func.getEntryPoint()
+    aralik = func.getBody().getRangeContaining(giris)
+    if aralik is None:
+        return b""
+    n = int(min(aralik.getMaxAddress().subtract(giris) + 1, en_fazla))
+    if n <= 0:
+        return b""
+    tampon = jpype.JArray(jpype.JByte)(n)
+    try:
+        okunan = int(program.getMemory().getBytes(giris, tampon))
+    except Exception:  # noqa: BLE001 — okunamayan bellek: kanıt yok
+        return b""
+    return bytes((int(b) & 0xFF) for b in tampon[:okunan])
+
+
+def degisken_kanitlari(program: Any, kayitlar: list[IslevKaydi], funcs: dict[str, Any]
+                       ) -> tuple[dict[str, bytes], dict[str, Any]]:
+    """Tanıma: işlenebilir ve geçiş 1'i tamam işlevlerde ``kayit.degisken_kanit`` doldurulur.
+
+    Döner: (adres → makine kodu, rapor). Ölçüt ``degisken_arguman.tani`` (saf).
+    """
+    from karadul.ghidra import degisken_arguman as VA
+
+    abi = program_abi(program)
+    rapor: dict[str, Any] = {"abi": abi, "taninan": 0, "aday": 0, "izlenemedi": 0}
+    kodlar: dict[str, bytes] = {}
+    if abi is None:
+        return kodlar, rapor
+    for k in kayitlar:
+        if k.atlama in ("thunk", "dis"):
+            continue
+        f = funcs[k.adres]
+        kod = islev_kodu(program, f, VA.EN_FAZLA_KOMUT * 4)
+        if len(kod) < 4:
+            continue
+        kodlar[k.adres] = kod
+        if k.atlama is not None or k.durum != "tamam":
+            continue
+        t = VA.tani(kod, int(f.getEntryPoint().getOffset()), abi)
+        rapor["aday"] += int(t.aday)
+        rapor["izlenemedi"] += int(t.izlenemedi)
+        if t.degisken:
+            rapor["taninan"] += 1
+            k.degisken_kanit = K.DegiskenKanit(
+                abi=abi, adli_gp=t.adli_gp, yigin_adli=t.yigin_adli,
+                fp_adsiz=t.vr_offs in (None, VA.VR_OFFS_ADSIZ))
+    return kodlar, rapor
+
+
+def cagri_yeri_imzasi(program: Any, cagiran: Any, yer: int, cagrilan: Any, adli: int,
+                      yuva_n: int) -> None:
+    """Çağrı yerine özel imza: çağrılanın imzasının ilk ``adli`` parametresi + ``yuva_n`` adet
+    ``undefined8`` (``...`` yok). Çağrılan veritabanında ``...`` ile işli olduğu için Ghidra ek
+    parametreleri çağrı düzeninin değişken argüman kuralıyla yerleştirir (Apple: yığın).
+    """
+    import jpype
+    from ghidra.program.model.data import (
+        FunctionDefinitionDataType, ParameterDefinition, ParameterDefinitionImpl, Undefined,
+    )
+    from ghidra.program.model.pcode import HighFunctionDBUtil
+
+    imza = FunctionDefinitionDataType(cagrilan, False)
+    eski = list(imza.getArguments())
+    if len(eski) < adli:
+        raise ValueError("çağrı yeri: çağrılanın parametresi adlandırılmış sayıdan az")
+    from karadul.ghidra import degisken_arguman as VA
+
+    tip = Undefined.getUndefinedDataType(VA.YUVA)
+    yeni = eski[:adli] + [ParameterDefinitionImpl(None, tip, None) for _ in range(yuva_n)]
+    imza.setArguments(jpype.JArray(ParameterDefinition)(yeni))
+    imza.setVarArgs(False)
+    adres = cagiran.getEntryPoint().getNewAddress(int(yer))
+    HighFunctionDBUtil.writeOverride(cagiran, adres, imza)
+
+
+def cagri_yerlerini_isle(program: Any, kayitlar: list[IslevKaydi], funcs: dict[str, Any],
+                         kodlar: dict[str, bytes], adli: dict[str, int]) -> dict[str, int]:
+    """GK-VA1 (Apple arm64): değişken argümanlı işlenen işlevlere yapılan, kanıtı kesin çağrı
+    yerlerine özel imza yazar. ``adli``: işlenen değişken argümanlı işlev → adlandırılmış sayı.
+    Kanıtı kesin olmayan çağrı yeri ve kuyruk çağrısı olduğu gibi kalır, sayılır.
+    """
+    from karadul.ghidra import degisken_arguman as VA
+
+    giris = {int(f.getEntryPoint().getOffset()): a for a, f in funcs.items()}
+    sayac = {"cagri": 0, "kesin": 0, "belirsiz": 0, "kuyruk": 0, "yazilan": 0, "hata": 0,
+             "yuva_toplami": 0}
+    tx = program.startTransaction("GK-VA1: cagri yeri imzasi")
+    try:
+        for k in kayitlar:
+            kod = kodlar.get(k.adres)
+            if not kod:
+                continue
+            f = funcs[k.adres]
+            for c in VA.cagri_yerleri(kod, int(f.getEntryPoint().getOffset())):
+                hedef = giris.get(c.hedef) if c.hedef is not None else None
+                if hedef not in adli:
+                    continue
+                sayac["cagri"] += 1
+                if c.kuyruk:
+                    sayac["kuyruk"] += 1
+                    continue
+                n = K.cagri_yeri_karari(adli[hedef], c.yuva_n, c.kesin)
+                if n is None:
+                    sayac["belirsiz"] += 1
+                    continue
+                sayac["kesin"] += 1
+                try:
+                    cagri_yeri_imzasi(program, f, c.adres, funcs[hedef], adli[hedef], c.yuva_n)
+                    sayac["yazilan"] += 1
+                    sayac["yuva_toplami"] += c.yuva_n
+                except Exception:  # noqa: BLE001 — çağrı yeri olduğu gibi kalır, sayılır
+                    logger.debug("çağrı yeri imzası yazılamadı (%x)", c.adres, exc_info=True)
+                    sayac["hata"] += 1
+    finally:
+        program.endTransaction(tx, True)
+    return sayac
 
 
 def _bellek_mb() -> float | None:
@@ -419,6 +587,9 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
     rapor["gecis_1"] = gecis(program, decompile_edilecek, funcs, func_timeout, is_parcacigi,
                              cagrilar_da=True)
     bellek.append(_bellek_mb() or 0.0)
+    kodlar: dict[str, bytes] = {}
+    if politika == K.POLITIKA_KANIT_V2:   # GK-VA1: tanıma (öbür politikalarda kanıt toplanmaz)
+        kodlar, rapor["degisken_arguman"] = degisken_kanitlari(program, kayitlar, funcs)
     ozetler = {k.adres: k.ozet() for k in kayitlar}
     kararlar = K.kararlar(ozetler, politika)
     rapor["karar"] = K.sayim(kararlar)
@@ -480,6 +651,23 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
                          "sayi_degisti": sayi_degisti, "hata": dict(sorted(hatalar2.items()))}
     if v1_sayac:   # yalnız V1 tip kilidi uygulandıysa (kanit / hepsi raporu değişmez)
         rapor["isleme_2"].update(v1_sayac)
+    if politika == K.POLITIKA_KANIT_V2:
+        # GK-VA1: değişken argümanlı işlenenler ve (Apple) çağrı yerine özel imzalar. İşleme 2'den
+        # SONRA: çağrı yeri imzası çağrılanın son imzasından (dönüş tipi dahil) kurulur.
+        from karadul.ghidra import degisken_arguman as VA
+
+        dr = rapor["degisken_arguman"]
+        adli = {k.adres: int(kararlar[k.adres].param_n) for k in islenen
+                if kararlar[k.adres].degisken}
+        dr["islenen"] = len(adli)
+        nedenler: dict[str, int] = {}
+        for k in kayitlar:
+            kr = kararlar[k.adres]
+            if k.degisken_kanit is not None and kr.eylem == K.EYLEM_ISLENMEZ:
+                nedenler[kr.neden] = nedenler.get(kr.neden, 0) + 1
+        dr["islenmeyen_neden"] = dict(sorted(nedenler.items()))
+        if dr["abi"] == VA.ABI_APPLE and adli:
+            dr["cagri_yeri"] = cagri_yerlerini_isle(program, kayitlar, funcs, kodlar, adli)
     rapor["bellek_mb"] = {"gecis_sonlari": bellek, "en_buyuk": max(bellek) if bellek else None}
     rapor["sure_sn"] = round(time.monotonic() - t_bas, 3)
     return rapor

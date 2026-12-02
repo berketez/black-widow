@@ -26,6 +26,15 @@ işlevin var olan dönüşü korunur. Değişken argümanlı işlev genişletilm
   kalır. Çağıranlar farklı boy okuyorsa ``Karar.okuma_farkli`` işaretlenir ve sayılır. İkinci
   işlemede (tip kilidi) dönüş, geçiş 2'nin tipi ``void`` değil ve boyu aynıysa o tiple işlenir
   (``imza_isleme``). Öntanım (``OLAGAN_POLITIKA``) değişmez.
+* ``kanit_v2`` (GK-VA1): ``kanit_v1``'in aynısı + **değişken argüman kuralı**: makine kodundan
+  değişken argümanlı tanınan işlev (``degisken_arguman.tani``; ``IslevOzeti.degisken_kanit``)
+  adlandırılmış parametre sayısıyla ve ``...`` ile işlenir (``Karar.degisken``). AAPCS64: sayı
+  çağrılandan (``k``; geçiş 1'in ilk ``k`` parametresi ``x0 … x(k−1)`` olmalı, adlandırılmış kayan
+  nokta parametresi izi olmamalı). Apple arm64: sayı geçiş 1'in ``D``'si (hepsi sıralı genel amaçlı
+  yazmaçta; yığında adlandırılmış yuva yok); çağıranların ortak yazmaç argümanı sayısı ``D``'den
+  farklıysa işlenmez (``degisken_adli_celiski``). Kural uymazsa işlev işlenmez ve sayılır (yanlış
+  sayıyla ``...`` işlenmez). Çağrı yeri (Apple; ``cagri_yeri_karari``): yalnız kesin kanıtlı çağrı
+  yerinde adlandırılmış + giden yuva sayısı kadar parametreli özel imza; **argüman uydurulmaz**.
 """
 from __future__ import annotations
 
@@ -39,7 +48,12 @@ POLITIKA_KANIT_V1 = "kanit_v1"
 #: V1'in uygulandığı en geniş okuma (bayt). Ghidra'nın skaler ``undefined`` tipleri 1 … 8 bayt;
 #: daha genişi ``undefined1[n]`` dizisi olur ve C'de dizi dönülemez (EV: zstd'de 23 dosya düştü).
 V1_EN_BUYUK_BOY = 8
-POLITIKALAR: tuple[str, ...] = (POLITIKA_HEPSI, POLITIKA_KANIT, POLITIKA_KANIT_V1)
+#: GK-VA1: ``kanit_v1`` + değişken argüman kuralı (tanıma makine kodundan).
+POLITIKA_KANIT_V2 = "kanit_v2"
+#: ``void`` engelinde V1 kuralını uygulayan politikalar.
+_V1_POLITIKALARI = (POLITIKA_KANIT_V1, POLITIKA_KANIT_V2)
+POLITIKALAR: tuple[str, ...] = (POLITIKA_HEPSI, POLITIKA_KANIT, POLITIKA_KANIT_V1,
+                                POLITIKA_KANIT_V2)
 #: Bayrak açıkken öntanımlı politika (tasarım §3.1).
 OLAGAN_POLITIKA = POLITIKA_KANIT
 
@@ -50,6 +64,18 @@ EYLEM_ISLENMEZ = "islenmez"
 #: İşlenmeme nedenleri (karar işlevinin kendisinin verdikleri; işlenebilirlik nedenleri kayıttan gelir).
 NEDEN_TUTARSIZ = "tutarsiz"
 NEDEN_DECOMPILE_YOK = "decompile_yok"
+#: GK-VA1: değişken argüman kararının nedeni ve tanınan ama işlenmeyen işlevin nedenleri.
+NEDEN_DEGISKEN = "degisken_arguman"
+NEDEN_DEGISKEN_DEPOLAMA = "degisken_adli_depolama"
+NEDEN_DEGISKEN_FP = "degisken_adli_fp"
+NEDEN_DEGISKEN_YIGIN = "degisken_adli_yigin"
+NEDEN_DEGISKEN_CELISKI = "degisken_adli_celiski"
+#: ABI adları (``degisken_arguman.ABI_*`` ile aynı dizgiler; karar işlevi o modüle bağlanmaz).
+ABI_APPLE = "apple_arm64"
+ABI_AAPCS64 = "aapcs64"
+#: AAPCS64'te değişken argümanlı işlevin adlandırılmış genel amaçlı parametre sayısı aralığı.
+AAPCS64_EN_AZ_ADLI = 1
+AAPCS64_EN_COK_ADLI = 7
 
 
 @dataclass(frozen=True)
@@ -60,6 +86,16 @@ class Cagri:
     arg_n: int            # çağrı noktasındaki argüman sayısı
     donus_okundu: bool    # çağrıdan sonra dönüş yazmacı okunuyor mu
     donus_boy: int = 0    # okunan dönüş değerinin bayt sayısı (CALL çıkışının boyu; okunmuyorsa 0)
+
+
+@dataclass(frozen=True)
+class DegiskenKanit:
+    """GK-VA1: ``degisken_arguman.tani``'nın karar işlevine giren kısmı (yalnız sayılar)."""
+
+    abi: str                       # ABI_APPLE | ABI_AAPCS64
+    adli_gp: int | None = None     # AAPCS64: k (adlandırılmış genel amaçlı parametre)
+    yigin_adli: int | None = None  # Apple: yığındaki adlandırılmış yuva sayısı
+    fp_adsiz: bool = True          # AAPCS64: adlandırılmış kayan nokta parametresi izi yok
 
 
 @dataclass(frozen=True)
@@ -77,6 +113,8 @@ class IslevOzeti:
     donus_void: bool = False
     atlama: str | None = None
     cagrilar: tuple[Cagri, ...] = ()
+    degisken_kanit: DegiskenKanit | None = None   # GK-VA1 (yalnız ``kanit_v2`` doldurur)
+    gp_sirali_n: int = 0   # geçiş 1'in baştan kaç parametresi sırayla x0, x1, … yazmacında
 
 
 @dataclass(frozen=True)
@@ -87,6 +125,7 @@ class Karar:
     neden: str                  # karar nedeni (sayım anahtarı)
     donus_boy: int | None = None   # V1: dönüş bu boyda ``undefined<boy>`` işlenir (None: geçiş 1'inki)
     okuma_farkli: bool = False     # V1: okuyan çağıranlar farklı boy okuyor (en geniş seçildi)
+    degisken: bool = False         # GK-VA1: imza ``...`` ile işlenir (param_n = adlandırılmış sayı)
 
 
 def cagri_haritasi(ozetler: Iterable[IslevOzeti]) -> dict[str, list[Cagri]]:
@@ -96,6 +135,43 @@ def cagri_haritasi(ozetler: Iterable[IslevOzeti]) -> dict[str, list[Cagri]]:
         for c in oz.cagrilar:
             harita.setdefault(c.hedef, []).append(c)
     return harita
+
+
+def degisken_karari(oz: IslevOzeti, gelen: list[Cagri]) -> tuple[int | None, str]:
+    """GK-VA1: değişken argümanlı tanınan işlevin adlandırılmış sayısı ya da işlenmeme nedeni.
+
+    ``(sayı, NEDEN_DEGISKEN)`` ya da ``(None, neden)``. ``oz.degisken_kanit`` dolu olmalı.
+    """
+    kanit = oz.degisken_kanit
+    d = int(oz.param_n or 0)
+    if kanit.abi == ABI_AAPCS64:
+        k = kanit.adli_gp
+        if k is None or not AAPCS64_EN_AZ_ADLI <= k <= AAPCS64_EN_COK_ADLI:
+            return None, NEDEN_DEGISKEN_DEPOLAMA
+        if not kanit.fp_adsiz:
+            return None, NEDEN_DEGISKEN_FP
+        if oz.gp_sirali_n < k:
+            return None, NEDEN_DEGISKEN_DEPOLAMA
+        return k, NEDEN_DEGISKEN
+    if kanit.yigin_adli:
+        return None, NEDEN_DEGISKEN_YIGIN
+    if oz.gp_sirali_n != d:
+        return None, NEDEN_DEGISKEN_DEPOLAMA
+    sayilar = {c.arg_n for c in gelen}
+    if len(sayilar) == 1 and sayilar != {d}:
+        return None, NEDEN_DEGISKEN_CELISKI
+    return d, NEDEN_DEGISKEN
+
+
+def cagri_yeri_karari(adli: int, yuva_n: int, kesin: bool) -> int | None:
+    """GK-VA1 (Apple): çağrı yerine özel imzanın parametre sayısı; kanıt kesin değilse None.
+
+    Argüman uydurulmaz: sayı yalnız çağıranın aynı düz akışta giden argüman alanına yazdığı
+    bitişik yuvalardan gelir (``degisken_arguman.cagri_yerleri``).
+    """
+    if not kesin or adli < 0 or yuva_n < 0:
+        return None
+    return adli + yuva_n
 
 
 def karar_ver(oz: IslevOzeti, gelen: list[Cagri], politika: str) -> Karar:
@@ -109,12 +185,17 @@ def karar_ver(oz: IslevOzeti, gelen: list[Cagri], politika: str) -> Karar:
     okuyan_boylar = [int(c.donus_boy) for c in gelen if c.donus_okundu]
     donus_isle = not (oz.donus_void and okuyan_boylar)
     v1 = {}
-    if (politika == POLITIKA_KANIT_V1 and not donus_isle
+    if (politika in _V1_POLITIKALARI and not donus_isle
             and 0 < max(okuyan_boylar) <= V1_EN_BUYUK_BOY):
         # V1: dönüş, okuyan çağıranların en geniş okumasında undefined<boy> olarak işlenir.
         donus_isle = True
         v1 = {"donus_boy": max(okuyan_boylar), "okuma_farkli": len(set(okuyan_boylar)) > 1}
     d = oz.param_n
+    if politika == POLITIKA_KANIT_V2 and oz.degisken_kanit is not None:
+        adli, neden = degisken_karari(oz, gelen)
+        if adli is None:
+            return Karar(EYLEM_ISLENMEZ, None, False, neden)
+        return Karar(EYLEM_ISLE, adli, donus_isle, neden, degisken=True, **v1)
     if politika == POLITIKA_HEPSI:
         return Karar(EYLEM_ISLE, d, donus_isle, "hepsi")
     sayilar = [c.arg_n for c in gelen]
@@ -174,5 +255,9 @@ def sayim(kararlar_: Mapping[str, Karar]) -> dict[str, dict[str, int]]:
     void = {"donus_islenmedi": donus_engeli}
     if v1_boy:   # yalnız V1 kararı varsa (``kanit`` / ``hepsi`` raporu değişmez)
         void.update({"v1_boyla_islenen": dict(sorted(v1_boy.items())), "v1_okuma_farkli": v1_farkli})
-    return {"eylem": dict(sorted(eylem.items())), "islenmeyen_neden": dict(sorted(neden.items())),
-            "void_engeli": void}
+    sonuc = {"eylem": dict(sorted(eylem.items())), "islenmeyen_neden": dict(sorted(neden.items())),
+             "void_engeli": void}
+    degisken = sum(1 for k in kararlar_.values() if k.degisken)
+    if degisken:   # yalnız değişken argüman kararı varsa (``kanit`` / ``kanit_v1`` raporu değişmez)
+        sonuc["degisken_islenen"] = degisken
+    return sonuc
