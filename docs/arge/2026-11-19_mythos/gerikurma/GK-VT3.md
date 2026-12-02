@@ -52,3 +52,21 @@ Araç `veri_tablosu_olc.py kiyas` → `GKVT3/ozet/kiyas_taban9f.json`.
 - K4'te satırında içe aktarılan veri yazımı geçen hata: stderr 4 298 → 100, stdout 222 → 40, stdin 19 → 2, optarg 11 → 3, environ 5 → 2, program_invocation_name 2 → 0, program_invocation_short_name 2 → 3, optind 1 → 0; tablo dışı `__stack_chk_guard` 2 317 → 2 317 ve öbür tablo dışı 152 → 152 (değişmedi).
 - mac/tmux hiç değişmedi: tablo adları orada yalnız yuva yazımıyla geçiyor (kural dışı).
 - K4 kazancının küçüklüğü (+67, beklenti +80 … +300): `_stderr` geçen birimlerin çoğunda başka hata da var (K5'te o birimler zaten dönüşümle geçiyordu; K5 geçen sayısı değişmedi). Kazancın 61'i zstd'de.
+
+## Kalem 6 — K1 / K2 örneklemi (V4, V5) ve bağlama
+
+- Örneklem aracı `veri_tablosu_olc.py aday` (`654550fb`): havuz = taban kökünde önce ve sonra K5'te geçen, dönüşüm sayısı azalan dosyaların işlevleri ("dönüşümü kalkan"). Her işlev iki nesneyle: **önce** = main'in K5 gölgesi (dönüşümlü metin) + main'in K4 önsözü; **sonra** = bu paketin K4 önsözü + özgün metin (dönüşüm kalmadıysa) ya da bu paketin K5 gölgesi. Tohum 20261202.
+- **Havuz 131 işlev (131 dosya: zstd 113, tree 8, cat 3, sort 3, sqlite3 3, htop 1; Debian tmux ve mac/tmux 0): gönderimin "≥ 150" örneklemi taban kökünde sağlanamadı; örneklem havuzun tamamı (131).** Dosya başına önce → sonra dönüşüm: çoğu 1–5 → 0, 13 dosyada 5 → 3.
+- Derleme (12:58:22–12:59:33, 70,9 sn, `--is 1`, yük 13,4): 262 birim, her kolda 130 / 131 derlendi (1 birim iki kolda da derlenmedi).
+- **K1 (`bayt_eş`):** önce `geçmedi` 130 / `hükümsüz` 1 → sonra `geçmedi` 130 / `hükümsüz` 1 (neden: "boyut farklı" 124, "bayt farklı" 6; iki kolda aynı). K1'de kazanç yok, kayıp yok.
+- K2: `donusum_olc.py k2` (değiştirilmeden), Ghidra kuyruğunda `GKVT3 k2:orneklem` (12:59:35'te kuyruğa girdi; önde GKM1 / GKAS2 / GKAD1 / GKVA1 koşuları). Sonuç aşağıda.
+
+## Kalem 7 — mutasyon (V8)
+
+- Yeni `scripts/measurement/mutation_specs_gk_vt3.json`: **15 mutant, 15 öldü** (`ozet/mutasyon_gk_vt3.log`). İlk koşuda `gkvt3_tanimli_yazim_dislanmaz` yaşadı → yeni test (`test_yazim_programin_tanimli_simgesiyse_tablo_yok`) eklendi, ikinci koşuda öldü. Tasarlanan 16. mutant (bir yazımın birden çok kayda eşlenmesi) bugünkü tabloda ulaşılamaz (eşdeğer mutant): tanımdan çıkarıldı.
+- Eski tanımlar (dokunduğum iki dosyaya bakanlar; `ozet/mutasyon_eski.log`): `gk_vt2` 19 / 19, `gk_c3` 17 / 17, `gk_c` 18 / 18 öldü; `gk_kt` 16 öldü + **1 HATA**: `gkkt_k3_tablosuz` (modül `scripts/arge/gerikurma/urun_onsoz_olc.py`, `find` metni `I.Arayici(bicim(g))` artık dosyada yok: GK-MÖ1 satırı `I.Arayici(bicim(g), c_adlari(g))` yaptı). Bu paketin dosyası değil (ORTAK_D1 §7 kuralı: başka paketin dosyasına bakan mutanta dokunulmaz): **bildirildi, düzeltilmedi.** Bayatlayan kendi dosyama bakan `find` metni 0.
+
+## V6 / V7
+
+- V6 (SDK sınaması): kalem 3'te; **tuttu.**
+- V7 (belirlenimcilik): `urun_onsoz_olc.py belirlenimci` (cat, zstd, mac/tmux; K1–K4 önsöz kümesi özeti iki bağımsız üretimde): üçünde de eşit (`ozet/belirlenimcilik_v7.json`). **Tuttu.**
