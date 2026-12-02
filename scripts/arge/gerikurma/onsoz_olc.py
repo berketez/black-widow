@@ -77,6 +77,11 @@ def onsoz_kipi_tipleri() -> frozenset[str]:
         if m:
             adlar.add(m.group(1))
             continue
+        # İşlev tipi typedef'i (GK-TK: ``typedef void code(void);``): ad parametre listesinden önce.
+        m = re.search(r"([A-Za-z_]\w*)\s*\([^()]*\)\s*;$", deyim)
+        if m:
+            adlar.add(m.group(1))
+            continue
         son = re.findall(r"[A-Za-z_]\w*", deyim)
         if son:
             adlar.add(son[-1])
