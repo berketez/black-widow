@@ -24,3 +24,31 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKVT3.md`. Taban: main `b8513c6
 - **Ön kayıttan bir sapma (adı):** satırın kaynak etiketi `imza_tablosu` değil `veri_tablosu` (`KAYNAK_VERI_TABLOSU`). Neden: cat / tree küçük sınamasında `urun_onsoz_olc.tablo_ozeti` (dokunma listesinde) `imza_tablosu` kaynaklı her önsöz satırını işlev kaydı sayıp `AttributeError` verdi; `donusum._cagrilan` da bu etiketi "çağrılan tablodan" diye okuyor. Ayrı etiketle işlev tablosunu okuyan araçlar değişmeden çalışıyor. Kural metni (ne yazılır) aynı.
 - Testler: yeni `tests/test_gk_vt3_veri_tablosu.py` 23 test (tablo yapısı, olgular, girmeyenler, metin, biçime göre arama, yazım eşlemesi, `Arayici.veri` tip kuralı, SDK 4 test, önsöz dalı: kapalıyken bayt eşit, düz işlev aracı tabloyu açmaz, ELF önek + doğrudan yazım, programın kendi verisi, yuva kural dışı, tip eksikse eski kural, Mach-O ham + C adı, döküm verilse de aynı satır ve kural `tablo`, belirlenimcilik, programın tanımlı yazımı, uçtan uca `-Werror=int-conversion`: önce kalır, sonra geçer). Eski test dosyalarında bayatlayan yok (GK-KT / GK-VT2 / GK-C / GK-C3 / GK-DÖ1 / GK-C2 / GK-MÖ1 / GK-H0 dosyaları geçti).
 - Ölçüm "önce" ve "sonra" kolları dondurulmuş kod kopyalarıyla: `GKVT3/once_kod` (main `b8513c67`), `GKVT3/sonra_kod` (`4d2a6937`). Böylece mutasyon koşusu ölçümü etkilemiyor.
+
+## Kalem 5 — ölçüm (K4 / K5; üç kök) — sürüyor
+
+- Komutlar: `GKVT3/ozet/kos_once.sh` (12:41–, `--is 2`, dondurulmuş main kodu) ve `kos_sonra.sh` (12:47–, `--is 1`, dondurulmuş `4d2a6937`). Yük altında: `uptime` 12:41 5,5 → 12:53 17,8 (başka ajanların Ghidra ve derleme koşuları).
+- A-42 küçük sınama (cat + tree, 12:47): K4 cat 46 → 46, tree 26 → 31; K5 cat 57 → 57, tree 68 → 68. Beklentiyle çelişmedi, büyük ölçüme geçildi.
+- **Ara bulgu (taban kökü K4; 12:53):** geçen 1 847 → 1 914 (+67); **düşen 3** (cat, sort, Debian tmux: üçü de aynı biçim `uint64_t FUN_…(void) { return _program_invocation_short_name; }`). Önce `extern undefined8 …;` (tamsayı) dönüş tipiyle uyuşuyordu; sonra `extern char *…;` (glibc'nin belgelediği tip) Ghidra'nın işleve verdiği `uint64_t` dönüş tipiyle `-Wint-conversion` hatası veriyor. Yanlış olan bildirim değil, işlevin dönüş tipi (özgün işlev `char *` döndürüyor). Üçü de sonra K5'te dönüşümle (1 dönüşüm: dönüş yerinde `veri_simgesi_degeri`) geçiyor. Ön kayıttaki "düşen 0" beklentisi K4'te TUTMADI; kural değiştirilmedi.
+
+### Taban kökü (`ANA/s8_taban_9f346e41`, bugünkü ürün, bayrak kapalı) — önce 12:41–12:47 (`--is 2`), sonra 12:47–12:58 (`--is 1`)
+
+Araç `veri_tablosu_olc.py kiyas` → `GKVT3/ozet/kiyas_taban9f.json`.
+
+| Çıktı | K4 önce → sonra (düşen) | K5 önce → sonra (düşen) | K5 dönüşüm önce → sonra |
+|---|---|---|---|
+| cat | 46 → 46 (1) | 57 → 57 (0) | 138 → 121 |
+| sort | 101 → 101 (1) | 123 → 123 (0) | 418 → 383 |
+| tree | 26 → 31 (0) | 68 → 68 (0) | 565 → 529 |
+| sqlite3 | 104 → 105 (0) | 118 → 118 (0) | 591 → 568 |
+| htop | 155 → 156 (0) | 220 → 220 (0) | 1 248 → 1 228 |
+| Debian tmux | 443 → 442 (1) | 629 → 629 (0) | 4 953 → 4 940 |
+| zstd | 356 → 417 (0) | 514 → 514 (0) | 6 698 → 2 397 |
+| mac/tmux | 616 → 616 (0) | 1 097 → 1 097 (0) | 7 526 → 7 526 |
+| **Toplam** | **1 847 → 1 914** (+67; düşen 3) | **2 826 → 2 826** (düşen 0, yeni 0) | **22 137 → 17 692** (−4 445) |
+
+- "Önce" sayıları gönderimdekilerle: dönüşüm 22 137 birebir aynı; K4 1 807 / K5 2 765 ise `s8_taban_82595172` içindi, bugünkü tabanda (GK-MÖ1, KR-2, OP-1 … sonrası ürün) 1 847 / 2 826.
+- K5 dönüşüm ifade türüne göre: `veri_simgesi_degeri` **5 374 → 932**; öbür türler aynı (± 5). `veri_simgesi_degeri` dönüşümünün yazıldığı ad (özgün birimde dönüşüm konumundaki belirteç): önce stderr 4 268 / stdout 183 / stdin 17 / optarg 6 / environ 2 (tablo adları toplam **4 476**), içe aktarılan olmayan (programın `_DAT_…` vb.) 898; sonra tablo adları **34** (stderr 20, stdout 7, optarg 4, program_invocation_short_name 3), içe aktarılmayan 898. Tablo adlarına yazılan dönüşümün **%99,2'si** kalktı.
+- K4'te satırında içe aktarılan veri yazımı geçen hata: stderr 4 298 → 100, stdout 222 → 40, stdin 19 → 2, optarg 11 → 3, environ 5 → 2, program_invocation_name 2 → 0, program_invocation_short_name 2 → 3, optind 1 → 0; tablo dışı `__stack_chk_guard` 2 317 → 2 317 ve öbür tablo dışı 152 → 152 (değişmedi).
+- mac/tmux hiç değişmedi: tablo adları orada yalnız yuva yazımıyla geçiyor (kural dışı).
+- K4 kazancının küçüklüğü (+67, beklenti +80 … +300): `_stderr` geçen birimlerin çoğunda başka hata da var (K5'te o birimler zaten dönüşümle geçiyordu; K5 geçen sayısı değişmedi). Kazancın 61'i zstd'de.
