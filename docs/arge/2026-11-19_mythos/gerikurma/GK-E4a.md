@@ -137,7 +137,7 @@ Aynı kod, anahtarlar adım adım açılarak (`zemin_olc.py k2 --adim`; adımlar
 
 - **zstd:** geliştirme örneklemi dışında kalan evrenin tamamı = **118 işlev** (ön kayıttaki "162" yanlıştı: seçim evreni "kapsanan + simgeli + belirsiz olmayan satırı olan" 438 işlevdir; ön kayıt eki 1, sınama K2'sinden önce commit `974261c9`). Öldü **24** (24'ü iki koşuda aynı testle), yaşadı 53, çökme 25, zaman aşımı 3, bayt eşit 3, aday yok 7, derlenmedi 3; 501 sn. Geliştirme örneklemiyle kesişim 0.
 - **sqlite3 (ilk 100 işlev; 10:59 – 11:11, 741 sn):** öldü **30** (30'u iki koşuda aynı testle), yaşadı 46, çökme 14, derlenmedi 3, bayt eşit 4, aday yok 3. Geliştirme örneklemiyle kesişim 0.
-- **Asıl sınama kümesi: 24 + 30 = 54 tanık.** Ek örneklem (sqlite3 sonraki 100 işlev; ön kayıt eki 1): ⟦SINAMA2URETIM⟧
+- **Asıl sınama kümesi: 24 + 30 = 54 tanık.** Ek örneklem (sqlite3 sonraki 100 işlev; ön kayıt eki 1): 11:11 – 11:23, 680 sn: öldü **29** (29'u iki koşuda), yaşadı 43, çökme 17, zaman aşımı 1, derlenmedi 2, bayt eşit 4, aday yok 4; geliştirme ve asıl sınama örneklemiyle kesişim 0.
 
 **K2 (dondurulmuş motor `a3282ff7ac5577e8…`; Ghidra kuyruğu; asıl ölçüm adım `kapi`, her program için BİR KEZ: zstd 11:06, sqlite3 11:13; `once` ve `tuzak` aynı dondurulmuş kodun anahtarlarıdır, kural değiştirmek için değil katkıyı ayırmak için koştu; `GKE4A/ozet/{zstd,sqlite3}_k2_sinama_<adım>.json`, `sinama_ozet.json`):**
 
@@ -226,7 +226,18 @@ Aynı kod, anahtarlar adım adım açılarak (`zemin_olc.py k2 --adim`; adımlar
   **(1)–(3) aynı kalıp, üç ayrı ikilide:** kırmızı-siyah ağaç silme işlevi (BSD `tree.h` `RB_REMOVE` açılımı). Karşı örnek girdide üreteç bir işaretçi alanını sıfırlamış (hedef "sıfır / sıfır dışı"); özgün o alandan okuyup boş sayfa tuzağına düşüyor, aday aynı noktada okumadan dönüyor. İki kod o girdide gerçekten farklı yükleme yapıyor; ama girdi ağacın değişmezini bozuyor (işlevin ön koşulunun dışı). **"Anlamsız girdinin belirtisi" sınıfına yazıyorum; kesin değil:** adayda ölü bir yüklemenin derleyicice silinmesi de (K2 profili `-fno-delete-null-pointer-checks` içermiyor) decompile çıktısındaki gerçek bir fark da aynı izi verir; ayırmak komut düzeyinde inceleme ister (yapılmadı). **Risk (GK-E4b ve GK-E3'ün tuzak kuralı için):** tuzak gözlenebilir olay sayıldığı ve üreteç artık işaretçi alanlarını bilerek 0 / geçerli yaptığı için "bir taraf tuzak, öbürü dönüş" ayrışması ürün yolunda yanlış alarm üretebilir; GK-E3'ün bellek tuzağı kuralı yalnız iki tarafın da tuzağa düştüğü durumu kapsıyor. Bayt eşit 200 işlevde (Ölçüm 1) bu kalıp 0.
 - **Yeni arayüz 9 çift** (`fark_yok → fark_var_arayuz`): incelenmedi (arayüz kanalı kesin değil; sayıldı).
 - **Süre (çift başına; yük 11–14):** ortanca 0,28 → **0,69 sn**; %95 0,83 → **8,1 sn**; en çok 30,7 sn (bir çift yönlendirilmiş girdilerin süre payına — 30 sn — takıldı); koşu 84 → 403 sn. Bayt eşit kümede (Ölçüm 1) ortanca 0,32 sn / %95 1,7 sn.
-⟦KUCUK⟧
+- **GK-E1 küçük sınaması (GK-D küçük tree kümesi, 10 işlev, 128 hücre; "önce" = GK-E3'ün `kucuk10_acik.json`'ı — adım `once`'ın o motoru birebir verdiği üç ayrı kümede imzayla görüldü —, "sonra" = dondurulmuş motor `kucuk10_kapi.json`; 11:19 – 11:27, 489 sn; geçiş `kucuk10_gecis.json`):**
+
+  | Kol (çiftler gerçekte) | Hücre | `fark_var` | arayüz | `fark_yok` | `hükümsüz` (kapsam / öbür) |
+  |---|---|---|---|---|---|
+  | P(c) aynı derleme (aynı kod) | 50 | 0 → **0** | 0 → 0 | 43 → 36 | 7 → 14 (7 / 7) |
+  | P(a) aynı derleyici, ayrı düzey (eşdeğer) | 40 | 7 → **10** | 1 → 2 | 24 → 18 | 8 → 10 (2 / 8) |
+  | P(b) clang ↔ gcc (eşdeğer) | 20 | 8 → **10** | 6 → 6 | 2 → 0 | 4 → 4 |
+  | N1 bozuk çift | 18 | 6 → **10** | 0 → 2 | 8 → 2 | 4 → 4 |
+
+  - P(c): yeni üreteç aynı kodda yanlış alarm üretmiyor (0 → 0); kapı 43 `fark_yok`'un 7'sini düşürüyor (−O0 gövdelerinde koşullu payı < 0,75).
+  - **Dikkat — eşdeğer çiftlerde `fark_var` arttı: P(a) 7 → 10 / 40, P(b) 8 → 10 / 20.** Yeni 5 hücrenin karşı örnekleri: `_filtercheck` ×3 (bir taraf `__sprintf_chk`, öbürü `strcpy` çağırıyor: derleyicinin kitaplık çağrısı dönüşümü; anlamca eşdeğer, olay dizisi farklı), `_nextpc` −O0 ↔ −O1 (kanal c, çerçeve dışı yazma içeriği), `_emit_tree` −O1 ↔ −O2 (bir taraf boş sayfa tuzağı, öbürü `lstat` çağrısı: değerlendirme sırası / silinmiş yükleme). Bunlar gözlem modelinin GK-E1'den beri bilinen yanlış alarm sınıfları (tabanda zaten 15 / 60); **üreteç onları yaratmıyor ama daha çok girdiyle daha çok açığa çıkarıyor (20 / 60).** Ürün yolundaki karşılığı Ölçüm 2'nin (1)–(3) çiftleri. Kabul yönlü değil (yanlış ret); ama "K2'nin `fark_var`'ı = aday bozuk" okuması bu oranla yapılamaz. GK-E4b'den önce ele alınması gereken ayrı iş: kitaplık çağrısı eşdeğerliği ve tek taraf tuzak için kural (ön kayıt + N1'le).
+  - Süre: çift başına ortanca 0,47 → 0,91 sn, %95 1,3 → **13,2 sn**, en çok 18,2 sn (koşu 72 → 489 sn).
 
 ## Ön kaydın hükmü (G1–G10)
 
