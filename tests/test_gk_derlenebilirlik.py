@@ -25,14 +25,16 @@ KOK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KOK / "scripts" / "measurement"))
 
 import gk_derlenebilirlik as G  # noqa: E402
+from tests._dis_ornek import ornek  # noqa: E402
 
 CLANG_VAR = G.derleyici_kunyesi(G.C_DERLEYICISI) is not None
 clang_gerek = pytest.mark.skipif(not CLANG_VAR, reason=f"derleyici yok: {G.C_DERLEYICISI} (sayı üretilmez)")
 
 ARGE_BETIGI = KOK / "scripts" / "arge" / "gerikurma" / "derlenebilirlik.py"
-OLCUM = Path.home() / "karadul_olcum" / "runs" / "dalga1-2026-11-23"
-CAT_SRC = OLCUM / "ANA" / "s8_taban_534e252b" / "debian" / "coreutils" / "cat" / "out" / "src"
-GK0 = OLCUM / "GK0"
+# TS-1: kalıcı örnek kökü (tests/_dis_ornek.py): cat_src = S8 tabanı 534e252b'nin cat out/src klonu;
+# gk0/{onsoz,urun_s8}/debian__cat/dosyalar.jsonl = GK-0'nun 24 Kasım kayıtları (30 Kasım'da silindi, kopyası yok).
+CAT_SRC = ornek("gk0", "cat_src")
+GK0 = ornek("gk0")
 
 
 def _arge_modulu():
@@ -438,7 +440,9 @@ _ALANLAR = ("durum", "satir_sayisi", "islev_sayisi", "hata_K", "hata_G", "hata_k
 @pytest.mark.parametrize("kok, eski_jsonl, ek", _GERCEK, ids=["onsoz", "urun"])
 def test_gercek_cat_gk0_ile_dosya_dosya_ayni(tmp_path, kok, eski_jsonl, ek):
     if not kok.is_dir() or not eski_jsonl.is_file():
-        pytest.skip(f"ölçüm kökü yok: {kok} / {eski_jsonl}")
+        pytest.skip(f"GK-0'nun 24 Kasım dosya kayıtları silindi (30 Kasım; GK0/ozet'te kopyası yok); aynı clang ile "
+                    f"yeniden üretmek kendisiyle karşılaştırma olur (TS-1): {eski_jsonl}" if not eski_jsonl.is_file()
+                    else f"ölçüm girdisi yok: {kok} (kurmak için: bash scripts/measurement/test_ornekleri_kur.sh gk0)")
     surum = G.derleyici_kunyesi(G.C_DERLEYICISI)["clang_surumu"]
     if surum != "Apple clang version 21.0.0 (clang-2100.4.1.1)":
         pytest.skip(f"GK-0'nun clang sürümü değil: {surum}")
