@@ -11,8 +11,8 @@ API hiç çağrılmasa bile. Çağrı yeri ve argüman görülmüyordu.
   (PR_SET_DUMPABLE, 0) ve sysctl mib'i (CTL_KERN, KERN_PROC, KERN_PROC_PID,
   getpid()) + P_TRACED denetimi okunur.
 
-Gerçek Ghidra çıktısı sınamaları (``urun-yeni2-f30ac9a``, salt okur) dosya yoksa
-atlanır. Ghidra biçiminde ELLE yazılmış decompile metinleri birim sınamasıdır,
+Gerçek Ghidra çıktısı sınamaları (kalıcı örnek kökü ``test_ornekleri/p02b``; TS-1)
+dosya yoksa atlanır. Ghidra biçiminde ELLE yazılmış decompile metinleri birim sınamasıdır,
 gerçek örnek kanıtı değildir: gerçek bir anti-debug ikilisinin Ghidra çıktısı
 yerelde yok (Ghidra koşusu bu pakette yapılmadı).
 """
@@ -29,8 +29,9 @@ from karadul.analyzers.anti_debug_detector import (
     GhidraCallSites,
     _sysctl_mib,
 )
+from tests._dis_ornek import ornek, yok_iletisi
 
-KOSU = Path.home() / "karadul_olcum/runs/urun-yeni2-f30ac9a"
+KOSU = ornek("p02b")  # TS-1: kalıcı örnek kökü (tests/_dis_ornek.py); urun_kos düzeninde
 
 
 def _gd(anahtar: str) -> Path | None:
@@ -214,7 +215,7 @@ class TestArguman:
         assert _uygula(cs, [_ithal("prctl_import", "prctl", "linux", 0.15, "ptrace")]) == {}
 
 
-@pytest.mark.skipif(not KOSU.exists(), reason="hazır Ghidra çıktısı (urun-yeni2-f30ac9a) yok")
+@pytest.mark.skipif(not KOSU.exists(), reason=yok_iletisi("hazır Ghidra çıktısı (P02b)", KOSU))
 class TestGercekGhidraCiktisi:
     """Masum geliştirme setinin gerçek Ghidra çıktıları (salt okur)."""
 

@@ -31,3 +31,12 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/TS1.md`. Ajan: Opus (developer)
 | `upx_pwd_aarch64` | 22 104 | `n1_debian13` coreutils `pwd` kopyası, UPX | `17b09891…` |
 
 - Testler: `test_p02_anti_debug_mimari.py` + `test_p02_packer_giris.py` 54 / 54 geçti; `test_gercek_pozitif_evrensel_macos` ve `TestKatmanSayaci::test_farkli_katmanlar_sayilir` **geçti** (UPX 5.3.1 çıktısında da üç katman, güven ≥ 0,95). Kök yokken (`KARADUL_TEST_ORNEKLERI=/nonexistent_ts1`) ikisi de yeni iletiyle atlanıyor, 52 geçti. Testlerde yalnız yol (`ornek(…)`) ve atlama iletisi (`yok_iletisi(…)`) değişti; iddialar aynen.
+
+### 2. P02b çağrı yeri (2 test) — yeniden koşuyor
+
+- Girdiler: ikililer `~/karadul_olcum/n1_debian13/` altında duruyor (test onları oradan okur; sha256 timeout `bd653cdd…`, tmux `0ad19f45…`). Testin Ghidra çıktısından okuduğu: `static/ghidra_output/call_graph.json` + detektörün metnini istediği decompile dosyaları.
+- **timeout:** bugünkü ürünle Ghidra kuyruğundan koşuldu (`TS1 p02b:debian/coreutils/timeout`, sabit ağaç `urun-82595172` = main `82595172`, Karadul 1.24.1; 08:56:47 → 08:57:43, 56 sn, çıkış 0; yük 18,3 → 18,4, yük altında). Komut `TS1/ozet/kos_p02b_timeout.sh` (ORTAK_D0 §6'daki S8 komutunun tek ikilisi).
+- **tmux:** Ghidra koşusu gerekmedi: bugünkü S8 tabanı (`ANA/s8_taban_82595172/debian/tmux/tmux`, aynı ürün ağacı) aynı ikilinin (sha256 eşit: `0ad19f45…`) çıktısını taşıyor; oradan salt okunarak klonlandı.
+- Okuma kümesi kurulurken ölçüldü (`GhidraCallSites.function_text` sarılarak, testin yaptığı tarama): timeout `FUN_001029a0`, tmux `FUN_001b5820`. Kalıcı köke yalnız `call_graph.json` + bu iki decompile dosyası girdi (urun_kos düzeninde, böylece testin `_gd` yardımcısı değişmedi). sha256: timeout `call_graph.json` `c2d59617…`, `FUN_001029a0.c` `8c623578…`; tmux `call_graph.json` `9c933396…`, `FUN_001b5820.c` `f99ba115…` (tamamı `p02b/kaynak.json`'da). Boyut 3,2 MB (tmux çizgesi 3,0 MB).
+- **Beklenen değerler bugünkü üründe tuttu** (testi değiştirmeden): timeout `prctl_set_dumpable` güven 0,30, kanıtta `FUN_001029a0` (`prctl(4,0)`), çağrı yeri katmanı `calisti`; tmux'ta `prctl*` bulgusu yok. `tests/test_p02b_cagri_yeri.py` 17 / 17 geçti; kök yokken iki test yeni iletiyle atlanıyor.
+- Risk (yazılı): kalıcı köke decompile dizininin tamamı değil okuma kümesi girdi. Detektör ileride başka bir işlevin metnini isterse o metin bulunmaz; kurma betiği okuma kümesini her kurulumda yeniden ölçer, ama eski kök bayatlar. Çare: `bash scripts/measurement/test_ornekleri_kur.sh p02b` (kaynak koşu yoksa `P02B_GHIDRA=1`).
