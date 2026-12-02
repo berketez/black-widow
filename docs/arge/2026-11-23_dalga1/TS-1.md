@@ -81,3 +81,42 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/TS1.md`. Ajan: Opus (developer)
 | `gk0/` | 142 | 5,1 MB | `cat_src/` = `ANA/s8_taban_534e252b/debian/coreutils/cat/out/src` (109 C dosyası + başlık / derleme dosyaları); `aday_gka_k0/` = `GKA/k0/eski_{onsoz,urun}` (testin OKUMADIĞI aday referans); `sha256.txt` | `test_gk_derlenebilirlik` (atlanıyor) |
 
 Depoya giren: yalnız betikler (`tests/_dis_ornek.py`, `scripts/measurement/test_ornekleri_kur.sh`, `uret.sh`'nin yolu) ve bu belge. Üçüncü taraf ikili, Ghidra çıktısı, çıkarılmış paket, ölçüm kaydı depoya girmedi.
+
+## Sonuç: sekiz testin önce → sonra durumu
+
+| Test | Önce (taban `30af2fac`, 12 126 / 55 / 0) | Sonra |
+|---|---|---|
+| `test_p02_anti_debug_mimari.py::test_gercek_pozitif_evrensel_macos` | atlandı ("P02 pozitif seti üretilmemiş") | **geçti** |
+| `test_p02_packer_giris.py::TestKatmanSayaci::test_farkli_katmanlar_sayilir` | atlandı | **geçti** |
+| `test_p02b_cagri_yeri.py::TestGercekGhidraCiktisi::test_coreutils_timeout_set_dumpable_zayif` | atlandı ("urun-yeni2-f30ac9a yok") | **geçti** (bugünkü ürünün Ghidra çıktısıyla) |
+| `test_p02b_cagri_yeri.py::TestGercekGhidraCiktisi::test_tmux_prctl_set_name_iddia_yok` | atlandı | **geçti** |
+| `test_gk_derlenebilirlik.py::test_gercek_cat_gk0_ile_dosya_dosya_ayni[onsoz]` | atlandı ("ölçüm kökü yok") | atlandı: GK-0'nun 24 Kasım dosya kayıtları silindi, GK0/ozet'te kopyası yok; aynı clang ile yeniden üretmek kendisiyle karşılaştırma olur (aday referans kalem 5'te, karar ana oturumun) |
+| `test_gk_derlenebilirlik.py::test_gercek_cat_gk0_ile_dosya_dosya_ayni[urun]` | atlandı | atlandı (aynı neden) |
+| `test_p20b_webpack_harita.py::test_real_fiddle_main_matches_independent_count` | atlandı ("Fiddle örneği yok") | **geçti** (yerel zip'ten; sapma kalem 4'te) |
+| `test_saglamlik_denetle.py::test_gercek_kosu_tree` | atlandı ("HEAD koşusu yok"; 18 Kasım akşamından beri) | **geçti** (bugünkü S8 tabanının tree koşusuyla) |
+
+**6 / 8 yeniden koşuyor, 2 / 8 (GK-0 kolları) nedenli atlanıyor.** Altı test dosyası birlikte: 133 geçti / 2 atlandı / 0 kaldı.
+
+## Tam takım (sonda bir kez)
+
+- 09:10:11 → 09:23:12, 778 sn (yük altında: 9,21 → 12,46 / 14 çekirdek), commit `cda12df3`, worktree'de geçici veri bağlarıyla (`vendor`, `sigs`, `signatures*.json`, `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules`; commit'lenmedi, sonra kaldırıldı). Çıktı `TS1/ozet/tam_takim.log` (`-rs`).
+- **12 132 geçti / 49 atlandı / 0 kaldı** = taban 12 126 + 6, 55 − 6. Kalan 49 atlamanın dökümü: `test_bayrak_on_paketi` 17 (tasarım gereği), `test_gk_e1_oykun` 13 + `test_gk_e2_urun_yolu` 7 (`KARADUL_OYKUN_TESTI` yok), `test_python_pipeline_hardening` 4 + `test_pyz_archive` 1 (`/private/tmp/pycdc_e2e` ikilisi yok), TypeForge 3, `test_gk_derlenebilirlik` 2 (bu paket), Faz 2 1, binaryninja 1.
+
+## Riskler / ana oturuma notlar
+
+1. **P20 sapması:** gönderim "atlanır kalır" diyordu; zip yerelde olduğu için indirmeden kuruldu ve test koşuyor. İstenmezse `rm -rf ~/karadul_olcum/test_ornekleri/p20`.
+2. **GK-0 aday referansı** (`GKA/k0/eski_*`, kalıcı kökte `gk0/aday_gka_k0/`): bağlanırsa iki kol bugün geçiyor; GK-TK'nin önsöz `code` değişikliği main'e girdikten sonra önsöz kolu yeniden değerlendirilmeli.
+3. **Okuma kümesi kopyaları** (p02b, saglamlik): ürün / denetçi ileride başka dosya okursa kök bayatlar; `test_ornekleri_kur.sh` okuma kümesini her kurulumda yeniden ölçer. p02b'nin timeout kaynağı (TS-1'in koşu kökü) silindi: yeniden kurulumda `P02B_GHIDRA=1` gerekir (tmux kaynağı `ANA/s8_taban_82595172` durdukça oradan).
+4. `uret.sh` bare `lipo` çağırıyor; PATH'te önce conda `lipo` var. Dosyada yalnız çıktı yolunu değiştirme iznim vardı: kurma betiği `uret.sh`'yi `PATH=/usr/bin:/bin:$PATH` ile çağırıyor; `uret.sh`'yi doğrudan koşan bunu bilmeli.
+5. UPX 5.3.1 ile üretilen pozitifler P02'nin 18 Kasım setinden (UPX sürümü kayıtsız) farklı olabilir; test iddiası (üç katman, güven ≥ 0,95) bu sürümde tutuyor.
+6. Mutasyon koşulmadı: bu paket ürün kodu ve test iddiası değiştirmedi (yalnız yol ve atlama iletisi); canlanan testlerin iddiaları yazıldıkları paketlerde mutasyonla sınanmıştı.
+
+## Ayak izi
+
+- Kalıcı kök `~/karadul_olcum/test_ornekleri/` (yeni, silinmez): 3 290 dosya, `du` 41 MB (çoğu APFS klonu).
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/TS1/`: paket bitişinde ara ürünler silindi (`p02b_timeout/` 23 MB: Ghidra çalışma alanı + önbellek; `gk_aday/` 4,2 MB; `gk_sinama_kok/` 5,1 MB; toplam ≈ 32 MB); kalan yalnız `ozet/` 408 KB (betikler, günlükler, künyeler, tam takım çıktısı).
+- Geçici dizinler: P20 zip açma dizini (`test_ornekleri/p20/.acik.*`, betik içinde silindi), Ollama arm64 dilimi (`TS1/ol2_dilim/`, silindi).
+- Worktree'deki geçici bağlar (yedi veri bağı + `scripts/node_modules`) kaldırıldı; `git status` temiz. Arka planda süreç yok.
+- Disk: dolu 692,8 GB (09:25; başta ölçülmedi, 09:10'da 690,9 GB; fark başka ajanların da işini içerir).
+
+## PAKET BİTTİ
