@@ -148,6 +148,36 @@ Ek araç: `ozet/incele/hizala.py` (iki dökümü hizalar; yalnız yazmaç adı f
 - (b) zstd K2 ikinci koşusu (09:05, `ozet/zstd_k2_ana_k2.json`): hüküm imzası `140515db9e5b889b…` — birinci koşuyla **birebir aynı**; sayılar aynı (10 / 17 / 6 / 47).
 - (a) zstd tanıklarının testleri yeniden (09:11 – 09:14, 3 işçi, bağlı ikililer aynen; `ozet/zstd_tekrar_ana.json`): **80 tanığın 79'u yine öldü**, 78'inin üç komut sonucu birebir aynı. İki sapma: `HIST_countFast_wksp` (`c4752b2f4b42`; `fuzzer` ilk koşuda `sinyal`, ikincide `kaldi`; yine öldü; K2'de hükümsüz) ve `ZSTD_decompressBlock_deprecated` (`fe3bf59c8f1d`; `fuzzer` ilk koşuda `kaldi`, ikincide `sinyal` → sınıf **öldü → çökme**; K2'de `fark_var`). Mutantlar kararsız davranıyor (büyük olasılıkla ilklenmemiş bellek okuması); taban takım iki koşuda kararlıydı. Ön kaydın "sınıfı değişen tanık 0" beklentisi **tutmadı (1 / 80)**. Bu tanık çıkarılırsa zstd: 79 tanık, `fark_var` 9 / arayüz 17 / `fark_yok` 6 / hükümsüz 47; `fark_yok` / hükümlü 6 / 32 = %18,75 (ana sayı değişmiyor sayılır: sapan tanık `fark_yok` değil).
 
+## Ön kaydın hükmü (Z1–Z8)
+
+| No | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| Z1 | sarmalayıcının üç sınaması tutar | 3 / 3 (+ bellek) | tuttu (ön kayıttan önce görülmüştü) |
+| Z2 | ≥ 2 programın takımı kabukta koşar (tree yok, zstd ve sqlite3 koşar) | zstd 6 komut, sqlite3 15 dosya; tree takım yok | tuttu (görülen) |
+| Z3 | kararsız test payı | zstd 0 / 6, sqlite3 0 / 15 | görülen; mutant evresi Z7 (a)'da |
+| Z4 | öldü payı %30–%65; çökme + zaman aşımı %5–%30; ilk 160'tan ≥ 50 tanık (zstd) | zstd ilk 160: öldü **%29,3**, çökme %27,9, tanık **43**; zstd 320: %27,6 / %28,3, 80 tanık. sqlite3 (ek 2, beklenti öldü %30–%70): **%31,4** | zstd öldü payı **tutmadı** (alt sınırın 0,7 ve 2,4 puan altı); çökme payı tuttu; ≥ 50 tanık ilk 160'ta **tutmadı** (43), ek örneklemle 80; sqlite3 öldü payı tuttu |
+| Z5 | tanıklarda `fark_yok` / hükümlü: ana oturumun TAHMİNİ %5–%25; benimki %10–%40; hükümsüz %20–%60 | zstd 320: **%18,2** (6 / 33); zstd ilk 160: %31,3 (5 / 16); sqlite3: **%21,1** (8 / 38); birleşik: **%19,7** (14 / 71; üst %29,1). Hükümsüz: zstd %58,8 (47 / 80), sqlite3 %13,6 (6 / 44) | `fark_yok` payı iki aralıkta da tuttu (zstd ilk 160 ana oturumun aralığının dışında, benimkinin içinde); hükümsüz zstd'de tuttu, sqlite3'te **tutmadı** (alt sınırın altında) |
+| Z6 | tanıklarda K1 `geçti` 0 | zstd 0 / 160 hücre, sqlite3 0 / 88 hücre | tuttu |
+| Z7 | (a) tanık testleri yeniden: sınıfı değişen 0; (b) K2 ikinci koşusu aynı imza | (a) zstd 79 / 80 yine öldü, 1 tanık çökmeye döndü (sqlite3'te (a) koşulmadı: bağlı `testfixture`'lar boyutu yüzünden silinmişti); (b) zstd `140515db…`, sqlite3 `9cd04a82…` iki koşuda aynı | (a) **tutmadı** (1 / 80), (b) tuttu |
+| Z8 | durağan sınama testi geçer | `tests/test_gk_z1_zemin.py` 16 / 16; tam takımda da | tuttu |
+
+## Maliyet ve tam ölçüm (GK-E4) için TAHMİN
+
+- Ölçülen (yük altında, 4 işçi): zstd işlev başına 2,2 sn duvar saati (mutant başına 10,95 sn ortanca), sqlite3 9,8 sn (mutant başına 16,4 sn ortanca; iki "her dosyada zaman aşımı" mutantı dahil). K2: 80 tanık ≈ 1 dk, 44 tanık < 1 dk.
+- Hükümlü tanık verimi: zstd 33 / 320 işlev = %10,3; sqlite3 38 / 160 = %23,8.
+- 0 / n'nin tek taraflı %95 üst sınırının ≤ %1 olması için program başına n ≥ 268 hükümlü tanık: zstd ≈ 2 600 işlev-mutantı (evrende 482 işlev var: işlev başına ≈ 5–6 mutant gerekir), sqlite3 ≈ 1 130 işlev (evren 1 183; sığıyor).
+- **TAHMİN:** zstd 1,5–3 saat, sqlite3 2–4 saat (dosya başına zaman sınırı 60 → 20 sn indirilirse alt uca yakın); iki program 3,5–7 saat, Ghidra kuyruğu payı ihmal edilebilir. K-3'ün "en az 3 program" şartı için üçüncü takım gerekir: A-49'un listesinde tree'nin takımı yok (yeni program Berke'nin kararı).
+- Bugünkü üreteçle oran ≈ %20: eşik (≤ %1) hangi n'de olursa olsun tutmaz; tam ölçüm, GK-E3'ün üreteç / kapsam işlerinden SONRA anlamlı.
+
+## Tam takım (09:14 – 09:27)
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` (geçici çalışma verisi bağlarıyla; sonra kaldırıldı): **12 142 geçti / 55 atlandı / 0 kaldı** (764,65 sn, yük altında, başlangıçta yük 16,36 / 13,89 / 13,58). Taban 12 126 + bu paketin 16 testi = 12 142. Günlük `GKZ1/ozet/gunluk/tam_takim.log`.
+
+## Olay: 5 GB sınırı aşıldı (sqlite3 üretimi; 09:26'da fark edildi ve silindi)
+
+- Bir sqlite3 mutantı (`39abe73c0dfe`, `sqlite3Insert`, `srcTab = pParse->nTab++;` silindi) altı test dosyasında (`join`, `update`, `delete`, `rollback`, `limit`, `vacuum`) kendi `testdir/test.db`'sini 2 GB'a büyüttü: sarmalayıcının dosya boyu sınırı (`RLIMIT_FSIZE` 2 048 MB) her dosyayı kesti, ama kök başına toplam sınır yoktu. Toplam ≈ 12 GB gerçek veri (`diskutil` "Volume Used" 692,7 → 680,0 GB silmeden sonra). Gönderim metninin "5 GB'ı aşacak veri üretmeden önce dur ve bildir" kuralı **çiğnendi**: bu davranışı (mutantın sonsuz ekleme döngüsü) önceden görmedim; fark ettiğim anda kendi koşu kökümdeki o dizini sildim (ara ürün; paket bitişte zaten silinecekti).
+- Sonraki dilim için önlem: dosya boyu sınırı takıma göre (sqlite3 test veritabanları için 256 MB yeter; yoklamadaki en büyük ölçülmedi) ve sarmalayıcıya kök başına toplam bayt kotası (koşu sırasında yoklanır, aşınca ağaç öldürülür). Bu pakette yazılmadı.
+
 ## A-49'un altı koşulu — nasıl sağlandı
 
 1. **Yalnız kendi derlediğimiz üç program:** `zemin_olc.A49_PROGRAMLARI` = tree 2.2.1, zstd 1.5.7, sqlite3 3.46.1 (`kimlik_v1/x_*`; redis yok, testi var). Çalışan her ikili koşu kökünde, bu oturumda, bu makinenin clang'ıyla kaynaktan derlendi (zstd: kendi derleme sürücümüz; sqlite3: `configure` + `make testfixture`). İndirilmiş hazır ikili, Debian ikilisi, mac uygulaması çalıştırılmadı. Araç olarak kullanılanlar: clang, `make`, `/bin/sh`, `cp`, llvm-profdata / llvm-cov, `objdump`, sqlite3 takımının yorumlayıcısı anaconda Tcl 8.6 (Sıra 2'deki yargı).
