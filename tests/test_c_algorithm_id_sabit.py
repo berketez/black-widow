@@ -230,6 +230,7 @@ class TestZayifVeSayi:
         assert CONST_MIN_DISTINCT == 2
         assert CONST_MIN_DISTINCT_OVERRIDES == {
             "CRC32": 1, "Keccak/SHA-3": 3, "CRC-32C": 1, "CRC-64": 1,  # KR-2: CRC-32C, CRC-64
+            "xxHash32": 3,  # KR-2 ek kayıt 1: PRIME32_1 + PRIME32_2 çifti zstd'nin PRNG'lerinde de geçer
         }
 
     def test_tek_ayirt_edici_sabit_yetmez(self) -> None:

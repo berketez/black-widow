@@ -88,6 +88,10 @@ CONST_MIN_DISTINCT_OVERRIDES: dict[str, int] = {
     # CRC32 gibi: bit bit gerçeklemenin tek tanımlayıcı sabiti polinomdur (KR-2).
     "CRC-32C": 1,
     "CRC-64": 1,
+    # KR-2 ek kayıt 1 (ölçüm kümesine bakılarak; bağımsız değil): PRIME32_1 + PRIME32_2 çifti
+    # xxHash'in tur işlevi olduğu kadar zstd'nin kendi sözde rastgele üreteçlerinin de çarpanıdır
+    # (datagen RDG_rand, lorem, dibio: Debian zstd'de 4 yanlış alarm). Üç farklı asal istenir.
+    "xxHash32": 3,
 }
 #: Küçük değerli bir tablonun (bütün değerleri <= CONST_WEAK_MAX) kanıt sayılması için
 #: listedeki dizinin en az bu kadar öğesi olmalı ve dizinin tamamı sırayla görünmeli.
@@ -451,10 +455,15 @@ ALGORITHM_SIGNATURES: dict[str, dict[str, list[int]]] = {
     # 10 000'inci çıktısını verir. 0x5555555555555555 (d) zayıf, listede yok.
     "MT19937": {
         "matrix_tempering": [0x9908B0DF, 0x9D2C5680, 0xEFC60000],
+        # KR-2 ek kayıt 2: derleyici "(y << s) & M" karıştırmasını "(y & (M >> s)) << s" yazar;
+        # Ghidra ayrıştırmasında maske kaydırılmış görünür (redis genrand64_int64). B >> 7, C >> 15.
+        "tempering_shifted": [0x9D2C5680 >> 7, 0xEFC60000 >> 15],
         "seed_multiplier": [0x6C078965],
     },
     "MT19937-64": {
         "matrix_tempering": [0xB5026F5AA96619E9, 0x71D67FFFEDA60000, 0xFFF7EEE000000000],
+        # b >> 17, c >> 37 (ek kayıt 2; yukarıdaki gibi)
+        "tempering_shifted": [0x71D67FFFEDA60000 >> 17, 0xFFF7EEE000000000 >> 37],
         "seed_multiplier": [0x5851F42D4C957F2D],
     },
     "Whirlpool": {
@@ -551,8 +560,12 @@ CONST_GROUP_CLAIM: dict[str, dict[str, str]] = {
     "SipHash": {"init": CLAIM_USES},
     "xxHash32": {"primes": CLAIM_CORE},
     "xxHash64": {"primes": CLAIM_CORE},
-    "MT19937": {"matrix_tempering": CLAIM_CORE, "seed_multiplier": CLAIM_USES},
-    "MT19937-64": {"matrix_tempering": CLAIM_CORE, "seed_multiplier": CLAIM_USES},
+    "MT19937": {
+        "matrix_tempering": CLAIM_CORE, "tempering_shifted": CLAIM_CORE, "seed_multiplier": CLAIM_USES,
+    },
+    "MT19937-64": {
+        "matrix_tempering": CLAIM_CORE, "tempering_shifted": CLAIM_CORE, "seed_multiplier": CLAIM_USES,
+    },
     "Whirlpool": {"sbox": CLAIM_CORE},
     "CAST5": {"sbox1_start": CLAIM_CORE},
     "IDEA": {"mul_mod": CLAIM_CORE},

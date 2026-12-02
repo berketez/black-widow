@@ -381,6 +381,22 @@ class TestYeniAileTablolari:
         (f,) = SIG["MT19937-64"]["seed_multiplier"]
         assert _mt19937_64_10000(a, b, c, f) == 9981545732273789042  # C++ [rand.predef]
 
+    def test_mt_kaydirilmis_karistirma_maskeleri(self) -> None:
+        """Ek kayıt 2: (y << s) & M derlenince (y & (M >> s)) << s; maske tanımdan kaydırılır."""
+        _, b32, c32 = SIG["MT19937"]["matrix_tempering"]
+        assert SIG["MT19937"]["tempering_shifted"] == [b32 >> 7, c32 >> 15]
+        _, b64, c64 = SIG["MT19937-64"]["matrix_tempering"]
+        assert SIG["MT19937-64"]["tempering_shifted"] == [b64 >> 17, c64 >> 37]
+
+    def test_mt64_derlenmis_karistirma(self) -> None:
+        """redis genrand64_int64'ün Ghidra biçimi: kaydırılmış maskeler + tohum çarpanı."""
+        text = _fn([
+            "uVar1 = uVar1 >> 0x1d & 0x5555555555555555 ^ uVar1;",
+            "uVar1 = (uVar1 & 0x38eb3ffff6d3) << 0x11 ^ uVar1;",
+            "uVar1 = (uVar1 & 0x7ffbf77) << 0x25 ^ uVar1;",
+        ])
+        assert _names(text) == {"MT19937-64"}
+
     def test_yeni_degerler_zayif_degil(self) -> None:
         for algo in ("SM3", "SipHash", "xxHash32", "xxHash64", "CRC-32C", "CRC-64",
                      "MT19937", "MT19937-64", "RIPEMD-160"):
@@ -394,7 +410,7 @@ class TestYeniAileTespiti:
         ("SM3", "t_rotated", 2, "SM3"),
         ("SM3", "iv", 2, "SM3" + CLAIM_USES_NAME_SUFFIX),
         ("SipHash", "init", 2, "SipHash" + CLAIM_USES_NAME_SUFFIX),
-        ("xxHash32", "primes", 2, "xxHash32"),
+        ("xxHash32", "primes", 3, "xxHash32"),
         ("xxHash64", "primes", 2, "xxHash64"),
         ("MT19937", "matrix_tempering", 2, "MT19937"),
         ("MT19937-64", "matrix_tempering", 2, "MT19937-64"),
@@ -415,6 +431,11 @@ class TestYeniAileTespiti:
     ])
     def test_crc_tek_polinom(self, value: int, name: str) -> None:
         assert _names(_fn([f"uVar1 = uVar1 >> 1 ^ 0x{value:x};"])) == {name}
+
+    def test_xxhash32_iki_asal_prng_cifti_yetmez(self) -> None:
+        """Ek kayıt 1: PRIME32_1 * x ^ PRIME32_2 (zstd datagen / lorem PRNG'si) xxHash değil."""
+        p1, p2 = SIG["xxHash32"]["primes"][:2]
+        assert _names(_fn([f"uVar1 = uVar1 * 0x{p1:x} ^ 0x{p2:x};"])) == set()
 
     def test_mt_tohum_carpani_tek_basina_yetmez(self) -> None:
         """MT19937-64 tohum çarpanı PCG / LCG'lerde de geçer: tek başına etiket yok."""

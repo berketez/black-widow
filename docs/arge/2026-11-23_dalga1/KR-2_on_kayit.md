@@ -101,3 +101,10 @@ Yeni ailelerde en az ayırt edici sabit sayısı: CRC-32C ve CRC-64 1 (CRC32 gib
 ## 6. Ölçüm planı
 
 Önce: KR-1 aracı + ürün kodu `urun-82595172` (S8 yedi ikili + KR-2 kökünde yeniden üretilen cksum, redis-cli, redis-check-rdb, kendi derleme, libcrypto). Sonra: aynı kayıtlı ayrıştırılmış C üstünde KR-2 dalının kodu ve aracı (yeniden oynatma); görünürlük için KR-2 dalının sabit ürün ağacıyla gerçek ürün koşusu (sqlite3, redis-check-rdb, kendi derleme; zaman kalırsa libcrypto, 30 dk sınırı).
+
+## Ek kayıt 1 ve 2 (11:00–11:04; Debian kümesinin "sonra" yeniden oynatması ölçüldükten SONRA — bağımsız değil)
+
+Ön kayıttaki kuralla ölçülen "sonra" sayıları silinmez, ayrı tutulur (`ozet/olc_sonra_onkayit_kurali/`, `ozet_*_sonra_onkayit_kurali.json`): Debian K1 doğru 29, **`core` iddiasında 4 yanlış alarm** (hepsi zstd: `xxHash32` etiketi, zstd'nin kendi sözde rastgele üreteçleri `RDG_rand` / `LOREM_rand` / `DiB_rand` PRIME32_1 + PRIME32_2 çarpanını kullanıyor). Ölçüm kümesine bakılarak iki kural değişikliği yapıldı; sonuç tablolarında iki kural ayrı satırda yazılır:
+
+1. **xxHash32 için en az 3 farklı asal** (`CONST_MIN_DISTINCT_OVERRIDES["xxHash32"] = 3`). PRIME32_1 + PRIME32_2 çifti tek başına xxHash değildir. Bedeli: yalnız bu iki asalı taşıyan iki gerçek xxHash32 işlevi (sıfırlama ve güncelleme) kaybedilir.
+2. **MT karıştırma maskelerinin derlenmiş biçimi** (`tempering_shifted`, çekirdek): derleyici `(y << s) & M` işlemini `(y & (M >> s)) << s` yazar; redis `genrand64_int64`'ün Ghidra çıktısında `0x38eb3ffff6d3` (= b >> 17) ve `0x7ffbf77` (= c >> 37) görünüyor. Değerler tanımdan kaydırmayla üretilir (test).
