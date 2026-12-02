@@ -13,7 +13,8 @@
 | 5 | `cat`, `sort`, sonra 8 ikili: E ve EV2 (C2–C4) | bitti 10:46–10:48 |
 | 6 | Davranış (C5, C6) | bitti 10:48–10:58: C5, C6 TUTTU |
 | 7 | Mutasyon (C8) | bitti: 17 / 17 + eski 54 / 54 |
-| 8 | Tam takım | koşuyor (10:59; TAHMİN 15–20 dk) |
+| 8 | Tam takım | bitti 10:58–11:11: 12 554 geçti / 60 atlandı / 0 kaldı |
+| 9 | Koşu kökü temizliği | bitti 11:14 |
 
 ## Kalem 1 — sayım ve sınıflama (10:31–10:37, yük altında: `uptime` 10:36 12,99)
 
@@ -156,3 +157,16 @@
 - Ön kayıttan sonra kurala iki daraltma eklendi (tanım tarafı dizi, boş tip); sayılara etkisi 0 (kalan 308 / 709 ön kayıttakiyle aynı).
 - Davranış ölçümü yalnız EV2 için ön kayıtlıydı; E kolu aynı yöntemle ayrıca ölçüldü (tam takımla eşzamanlı olduğu için `--is 2`).
 - K1 / K2 adayları K4'ün kipiyle (`types.h` + K4 önsözü) derlendi; GK-D / GK-E2'nin ürün yolu GK-0 önsözünü kullanıyor. Seçim: dosyanın "geçtiği" kip budur.
+
+### Test, mutasyon, tam takım
+
+- Yeni test `tests/test_gk_c3_celiski.py` **56**; bayatlayan test yok (`test_gk_c_bildirim.py` değişmeden geçiyor).
+- Mutasyon: yeni 17 / 17; GK-C 18 / 18 (bayatlayan 1 `find` düzeltildi), GK-KT 17 / 17, GK-VT2 19 / 19 (`ozet/mutasyon_gk_*.txt`).
+- **Tam takım** (son kod `213ae0af`'ın kodu = `4bb9f392` + betik / belge; geçici veri bağlarıyla: `vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` (3), `sigs_macos_system.json`, `scripts/node_modules`; `config.py` yamasız): **12 554 geçti / 60 atlandı / 0 kaldı** (152 seçim dışı; 806 sn, yük altında: `uptime` 10:58 19,84, 11:11 10,64; `ozet/tam_takim.log`). Ağa çıkan `test_source_matcher_core.py::TestIntegration::test_resolve_and_fingerprint_highlight_js` bu koşuda geçti. Tabanın (`df8fa8f4`) kendi sayısını koşmadım; ana oturumun `dfce9f57` beklentisi 12 448 / 60 / 0 idi, bu paketin eklediği 56 ile 12 504 beklenirdi — 50'lik fark `dfce9f57`'den sonra main'e giren testlerden olmalı (doğrulanmadı). Bağlar koşudan sonra kaldırıldı.
+
+### Koşu kökü ve ayak izi
+
+- `~/karadul_olcum/runs/dalga1-2026-11-23/GKC3/` en çok ≈ 305 MB (11:13). Silinen ara ürün **299 180 KB (≈ 292 MB)**: `olcum_once_{taban,E,EV2}`, `olcum_sonra_{taban,E,EV2,kucuk_E,kucuk_EV2}` (K4 dosya kayıtları ve önsözler), `davranis`, `davranis_E`, `davranis_kucuk` (nesne dosyaları), `belirlenimcilik`. **Kalan `ozet/` 12 716 KB (≈ 12,4 MB):** sınıflama özetleri ve ad düzeyindeki ayrıntı (`sinif_*`), kıyaslar (`kiyas_*`), K4 ölçüm özetleri (`olcum_ozetleri/`, 60 dosya), davranış (`davranis_*.json`, `k2_*.json`, `fark_incele_*.json`), belirlenimcilik, mutasyon ve tam takım çıktıları, koşu künyeleri (`kosu/`), betikler (`betikler/`).
+- Girdi kökleri (`ANA/`, `GKAS2/`) yalnız okundu; `GKD/` altına yazılmadı. Ürün ağacı açılmadı (`urun-68a8de17` var olanı, yalnız okundu). Arka planda süreç kalmadı.
+
+## PAKET BİTTİ
