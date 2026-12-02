@@ -94,3 +94,27 @@ Araç `veri_tablosu_olc.py kiyas` → `GKVT3/ozet/kiyas_taban9f.json`.
 - Çift çift: 131 / 131 `hükümsüz → hükümsüz`; **yeni `fark_var` 0** (V5 tuttu). `hükümsüz` payı %100 → %100 (V4: "azalmaz" beklentisi tuttu; kazanç yok).
 - **K2 körlüğünün nedeni koddan doğrulandı:** örnek aday nesnesi (`debian/zstd` `FUN_001e1c80`, sonra kolu) `/usr/bin/nm -u`: `U _stderr`; özgün ikilinin `symbols.json`'ında `stderr` var, `_stderr` yok. Bu paket bildirimin TİPİNİ düzeltti, ADI değil: aday nesne hâlâ `_stderr` simgesine başvuruyor ve K2'nin yerleştiricisi bu adı özgünün içe aktarımıyla eşleyemiyor. Önce kolunda da aynı (dönüşüm de adı değiştirmez). Çare bu pakette değil: (a) ürün tarafında ad bağlama (ELF'te Ghidra'nın `_` örtüşme önekli içe aktarılan veri adı → C adı; GK-MÖ1'in Mach-O dalına benzer bir ELF dalı ya da önsözde `extern FILE *_stderr __asm__("stderr");`), ya da (b) K2 yerleştiricisinde `_X` → `X` eşlemesi (ELF, `X` içe aktarılan veri). `oykun.py` / `yerlestir.py`'ye dokunulmadı.
 - Örneklem havuzu 131 (zstd 113): gönderimin "≥ 150"si sağlanamadı. Havuzun yapısı gereği (dönüşümü azalan dosyaların neredeyse hepsi `_stderr`'li) bu örneklemde K2'nin dönüşüm öncesi / sonrası davranış farkını gösterebileceği tek bir çift yok.
+
+### Bağlama yoklaması (`baglama_yokla.py`, GK-H0 aracı değiştirilmeden; cat + tree + zstd; taban kökü; önce main kodu, sonra bu paketin kodu; 13:07–13:10, `--is-sayisi 1`, yük 15,2 → 12,3; `ozet/baglama_{once,sonra}/`)
+
+| | K4 geçen → nesne | çözülmeyen ad / başvuru | i içe aktarım | iii veri adresli | ii eksik birim | **vi diğer (`_` + içe aktarılan veri)** | imza tutarsız ad |
+|---|---|---|---|---|---|---|---|
+| önce | 428 → 428 | 126 / 362 | 51 / 254 | 52 / 66 | 22 / 41 | **1 / 1** | 3 |
+| sonra | 494 → 493 | 164 / 723 | 71 / 461 | 61 / 145 | 26 / 47 | **6 / 70** | 5 |
+
+- Çözülmeyen başvurunun artması derlenen birim sayısının artmasından (zstd +61 dosya). Bu paketin sınıfı `vi diğer`: `_stderr` ve ailesi artık daha çok birimde derleniyor ve bağlamada çözülmüyor (1 → 6 ad, 1 → 70 başvuru). K2'deki körlükle aynı kök: ad `_stderr`, kitaplıktaki simge `stderr`.
+- zstd'de 1 dosya K4'te (konak, `-fsyntax-only`) geçip hedef üçlüsüyle `-c`'de düşüyor: "call to undeclared function '_'" (hedefle sözdizimi de geçmiyor). K4 ile hedefli derleme arasındaki bilinen fark; bu paketin kuralından değil, dosya bu pakette yeni geçtiği için görünür oldu. İncelenmedi.
+- İmza tutarlılığında yeni `donus` sınıfı (birim × bildirim 55, ad 2): yeni derlenen birimlerin işlev bildirimlerinden; veri bildirimi değil ("birimler arası farklı satırla bildirilen veri adı: 0" iki kolda da). İncelenmedi.
+
+## Ön kaydın hükmü
+
+| No | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| V1 | K4 artar (taban +80 … +300), düşen 0 | taban 1 847 → 1 914 (+67), E 2 661 → 2 782 (+121), EV2 3 021 → 3 149 (+128); **düşen 3** (her kökte aynı 3 dosya) | **tutmadı** (artış tabanda eşiğin altında; düşen 3) |
+| V2 | K5 düşmez (0 … +30), düşen 0 | taban 2 826 → 2 826, E 3 234 → 3 234, EV2 3 795 → 3 796; düşen 0 | **tuttu** |
+| V3 | dönüşüm azalır; tablo adlarına yazılan ≥ %80 kalkar; toplam −2 000 … −5 000 | taban 22 137 → 17 692 (−4 445), E 13 264 → 8 774 (−4 490), EV2 14 527 → 10 038 (−4 489); tablo adlarına yazılan %99,2 / %99,5 / %99,5 kalktı | **tuttu** |
+| V4 | `hükümsüz` payı azalmaz (± 5 puan) | %100 → %100 (131 / 131, örneklem 131 < 150) | **tuttu** (kazanç yok; neden: ad bağlama) |
+| V5 | yeni `fark_var` 0 | 0 | **tuttu** |
+| V6 | `sdk` sınaması hepsi geçer | 8 / 8 | **tuttu** |
+| V7 | belirlenimcilik | eşit (3 çıktı) | **tuttu** |
+| V8 | yeni mutant ≥ 10 hepsi ölür; eski tanımlar ölür | 15 / 15; eski 70 öldü + 1 HATA (`gkkt_k3_tablosuz`, GK-MÖ1'in bayatlattığı başka paketin satırı) | **tuttu** (eski tanımdaki hata bu paketten değil) |
