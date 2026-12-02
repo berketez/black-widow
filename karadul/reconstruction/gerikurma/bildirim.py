@@ -42,6 +42,12 @@ Uydurma yok (tasarım §9.2 risk 2; gönderim hükmü 2)
   (``veri_karari``; karar tablosu ``gerikurma/GK-VT2_on_kayit.md`` §2). Tipi
   dökümden gelmeyen ve değer olarak kullanılan ad için bildirim yazılmaz
   (``veri_bicimi_belirsiz``). Döküm verilmezse önsöz bugünküyle bayt eşittir.
+* GK-VT3: içe aktarılan kitaplık VERİSİNİN (``symbols.json``'da ``U``) koddaki yazımı
+  (``stderr``; ELF'te ``_stderr``; Mach-O'da ham simge ya da C adı) ve simgenin C adı
+  belgeli veri tablosundaysa (``imza_tablosu.VERI_TABLOSU``; çağıranın ``imza_tablosu``
+  aracının ``veri`` arayüzü) bildirim tablodan yazılır (``extern FILE *_stderr;``, kaynak
+  ``imza_tablosu``); döküm verilsin verilmesin aynı satır. Yuva yazımı (``PTR_<simge>_…``)
+  ve programın kendi verisi kural dışı (ön kayıt ``gerikurma/GK-VT3_on_kayit.md`` §2).
 
 Belirlenimcilik: aynı girdiden aynı metin (bildirimler ada göre sıralı).
 """
@@ -82,6 +88,7 @@ KAYNAK_DOKUM_ERISIM = "dokum_erisim"  # tanımsız adreste tek erişim genişli�
 NEDEN_VERI_BICIMI_BELIRSIZ = "veri_bicimi_belirsiz"   # değer olarak kullanılan ad; tip dökümden gelmiyor
 
 BICIM_TEKIL = "tekil"
+KURAL_VERI_TABLOSU = "tablo"   # GK-VT3: veri bildirimi kitaplık veri tablosundan (karar tablosunun önünde)
 BICIM_DIZI = "dizi"
 BICIM_YAZILMADI = "yazilmadi"
 
@@ -202,6 +209,8 @@ class Evren:
     #: GK-VT2: veri dökümü verildiyse ad → karar; boşsa veri bildirimi bugünkü biçim.
     veri_kararlari: Mapping[str, VeriKarari] = dataclasses.field(default_factory=dict)
     veri_dokumu_durumu: str | None = None   # None = döküm verilmedi; "tamam" / "kesildi"
+    #: GK-VT3: koddaki yazım → veri tablosunun cevabı (``imza_tablosu.VeriCevabi``); tablo kapalıysa boş.
+    veri_tablosu: Mapping[str, Any] = dataclasses.field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -560,6 +569,7 @@ def evren_kur(
     kapalı (veri bildirimi bugünkü biçim, önsöz bayt eşit).
     """
     tipler = frozenset(bilinen_tipler)
+    semboller = list(semboller)   # GK-VT3: iki kez okunur (veri adları + içe aktarılan veri)
     tanimlar: dict[str, list[Tanim]] = {}
     for anahtar in sorted(birimler):
         for t in birim_tanimlari(birimler[anahtar], anahtar):
@@ -604,12 +614,47 @@ def evren_kur(
     evren = Evren(
         islevler=kararlar, veri_adlari=frozenset(veri), bilinen_tipler=tipler,
         tanim_sayisi=sum(len(v) for v in tanimlar.values()), ghidra_disi_ad=ghidra_disi,
+        veri_tablosu=veri_tablosu_kur(semboller, frozenset(veri), islev_adlari, tipler, imza_tablosu),
     )
     if veri_dokumu is None:
         return evren
     return dataclasses.replace(
         evren, veri_kararlari=veri_kararlari_kur(birimler, evren, veri_dokumu),
         veri_dokumu_durumu=str(veri_dokumu.get("durum", "")))
+
+
+def veri_tablosu_kur(semboller: Iterable[Mapping], veri_adlari: frozenset[str], islev_adlari: Iterable[str],
+                     tipler: frozenset[str], imza_tablosu: Any) -> dict[str, Any]:
+    """GK-VT3: koddaki veri yazımı → veri tablosunun cevabı (ön kayıt §2 madde 1–3).
+
+    Yalnız içe aktarılan (``U``) simgeler; aynı ad programda ``U`` dışı türle de varsa simge ve
+    yazım kural dışı (programın kendi verisi). Yazım adayları simge, ``_`` + simge, simge[1:];
+    eşlemeyi ve tabloyu çağıranın aracı (``imza_tablosu.Arayici.veri``; biçime bağlı) verir.
+    Bir yazım birden çok farklı kayda eşleniyorsa yazılmaz. Araç ``veri`` arayüzü taşımıyorsa boş.
+    """
+    sorgu = getattr(imza_tablosu, "veri", None)
+    if sorgu is None:
+        return {}
+    ice: set[str] = set()
+    tanimli: set[str] = set()
+    for s in semboller:
+        if not isinstance(s, Mapping):
+            continue
+        ad = str(s.get("name", "") or "")
+        if _AD_RE.fullmatch(ad):
+            (ice if s.get("type") == "U" else tanimli).add(ad)
+    islevler = frozenset(islev_adlari)
+    adaylar: dict[str, dict[str, Any]] = {}
+    for simge in sorted(ice - tanimli - islevler):
+        for yazim in sorted({simge, "_" + simge, simge[1:]}):
+            if not yazim or yazim in tanimli or yazim in islevler:
+                continue
+            if yazim not in veri_adlari and not (yazim.startswith("_") and yazim[1:] in veri_adlari):
+                continue   # önsözün `ust_veri` dalının görmediği yazım (`_veri_adi_mi`)
+            cevap = sorgu(yazim, simge, tipler)
+            if cevap is not None:
+                adaylar.setdefault(yazim, {})[cevap.kayit.ad] = cevap
+    return {y: next(iter(c.values())) for y, c in sorted(adaylar.items()) if len(c) == 1}
 
 
 # ---------------------------------------------------------------------------
@@ -897,7 +942,15 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
         if kaynak is not None:
             vk = _veri_kullanimi(ad, kullanim[ad], kod)
             vkarar = evren.veri_kararlari.get(ad) if evren.veri_kararlari else None
-            if vkarar is None:
+            tablo = evren.veri_tablosu.get(ad) if kaynak == KAYNAK_UST_VERI else None
+            if tablo is not None and tablo.satir is not None:
+                # GK-VT3: içe aktarılan kitaplık verisi, tipi belgeli tablodan (kullanım biçimi satırı değiştirmez).
+                bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=KAYNAK_IMZA_TABLOSU, satir=tablo.satir))
+                if vkarar is not None:
+                    veri_bicimleri.append(VeriBicimi(ad=ad, bicim=BICIM_TEKIL, kaynak=KAYNAK_IMZA_TABLOSU,
+                                                     kural=KURAL_VERI_TABLOSU,
+                                                     deger_istiyor=vkarar.deger_istiyor(vk)))
+            elif vkarar is None:
                 bildirimler.append(Bildirim(ad=ad, tur="veri", kaynak=kaynak,
                                             satir=VERI_BICIMI.format(ad=ad)))
             else:
