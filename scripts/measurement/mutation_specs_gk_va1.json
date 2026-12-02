@@ -104,9 +104,9 @@
       "id": "va1_cagri_sonrasi_yuva_sifirlanmaz",
       "desc": "önceki çağrının yuvaları sonraki çağrıya taşınır",
       "module": "karadul/ghidra/degisken_arguman.py",
-      "test": "tests/test_gk_va1_degisken_arguman.py::test_cagri_yeri_ardisik_iki_cagri_ayri_sayilir",
+      "test": "tests/test_gk_va1_degisken_arguman.py::test_cagri_yeri_sonraki_cagri_onceki_yuvalari_devralmaz",
       "find": "                                   kesin=not onceki_yazma, kuyruk=kuyruk))\n            yazilan = set()",
-      "replace": "                                   kesin=not onceki_yazma, kuyruk=kuyruk))\n            yazilan = set(yazilan) | {16}",
+      "replace": "                                   kesin=not onceki_yazma, kuyruk=kuyruk))\n            yazilan = set(yazilan)",
       "expect": "killed"
     },
     {

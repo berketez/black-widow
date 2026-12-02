@@ -99,6 +99,13 @@ def test_aapcs64_bitisik_olmayan_x0_obege_girmez():
     assert t.degisken and t.adli_gp == 1
 
 
+def test_cagri_yeri_sonraki_cagri_onceki_yuvalari_devralmaz():
+    # stp x1,x2,[sp]; bl; bl — ikinci çağrıdan önce yazma yok (çağrılan gelen yuvayı ezebilir)
+    kod = bytes.fromhex("ff8300d1fd7b01a9e10b00a9fdffff97fcffff97fd7b41a9ff830091c0035fd6")
+    c1, c2 = VA.cagri_yerleri(kod, KOD_ADRESI)
+    assert (c1.yuva_n, c2.yuva_n) == (2, 0) and c2.kesin
+
+
 def test_cagri_yeri_sp_adresi_gecen_yerel_giden_degildir():
     (c,) = VA.cagri_yerleri(bytes.fromhex(ELLE["adres_yerel"]), KOD_ADRESI)
     assert c.yuva_n == 0
