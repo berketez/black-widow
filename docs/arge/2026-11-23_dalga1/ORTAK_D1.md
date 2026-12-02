@@ -225,3 +225,9 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | GK-Z1 (08:2x'te gönderildi; beşinci ajan) | yalnız yeni dosyalar: `scripts/arge/gerikurma/{zemin_korumali,zemin_olc}.py`, `tests/test_gk_z1_zemin.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-Z1*.md`. Ghidra kuyruğuna girer (öykünme) |
 | TS-1 (08:5x'te gönderildi) | dış köke bakan altı test dosyası (yalnız örnek yolu ve atlama iletisi), yeni `tests/_dis_ornek.py`, `scripts/measurement/p02_pozitif/uret.sh` (çıktı yolu), yeni `scripts/measurement/test_ornekleri_kur.sh`, `docs/arge/2026-11-23_dalga1/TS-1.md` |
 | OP-1 (08:5x'te gönderildi) | `karadul/deobfuscators/opaque_predicate.py`, yeni `tests/test_op1_opak_yuklem.py`, yeni `scripts/measurement/{opak_yorum_say.py,mutation_specs_op1.json}`, `docs/arge/2026-11-23_dalga1/OP-1*.md`. Ghidra kuyruğuna girer (S8 yeniden koşusu gerekirse) |
+
+**08:5x güncellemesi (§11 "taban" satırına ek):** GK-VT2 main'e girdi (`5c1aa978`; önsözde veri bildirimi veri dökümünden; `urun_onsoz_olc.py`'de yeni kol K4 ve `--s8-taban`; ajanın sayısı S8 K3 1 785 → K4 1 807, dizi bildirilip değer kullanılan ad geçişi 5 302 → 0; ajanın tam takımı 12 161 geçti / 55 atlandı / 0 kaldı; ana oturumun doğrulaması sürüyor).
+
+| Paket (08:5x'ten sonra) | Yazabileceği dosyalar |
+|---|---|
+| GK-DÖ1 (**Mythos**) | yeni `karadul/reconstruction/gerikurma/donusum.py`, `scripts/arge/gerikurma/urun_onsoz_olc.py` (yalnız K5 kolu), yeni `scripts/arge/gerikurma/donusum_olc.py`, yeni `tests/test_gk_do1_donusum.py`, `scripts/measurement/mutation_specs_gk_{do1,c2,vt2}.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-DO1*.md`. Ghidra kuyruğuna girer (öykünme) |
