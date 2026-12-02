@@ -182,7 +182,9 @@ def test_tuzak_olumlu_ayri_kanit_satiri():
     h = hb.sonuc()
     assert h.hukum == O.FARK_YOK_TUZAK != O.FARK_YOK and h.kural == {O.KURAL_TUZAK: 1}
     assert h.sozluk()["kural"] == {O.KURAL_TUZAK: 1}
-    # aynı sınıf bugün de eşit: etiket değişmez, kural sayılmaz
+    # aynı sınıf bugün de eşit: etiket değişmez, kural sayılmaz (kural işlevi de aynı sınıfı kapatmaz)
+    assert not O.tuzak_es(_tuz(O.BOS), _tuz(O.BOS), 0)
+    assert O.tuzak_es(a, b, 0)
     hb = O.HukumBirikimi()
     hb.ekle(0, _tuz(O.BOS), _tuz(O.BOS))
     assert hb.sonuc().hukum == O.FARK_YOK and hb.sonuc().kural == {}
