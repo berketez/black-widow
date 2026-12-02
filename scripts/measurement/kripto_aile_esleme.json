@@ -514,6 +514,42 @@
     "SHA-256",
     "SHA-512"
    ]
+  },
+  {
+   "kalip": "^blake2[bs]$",
+   "aileler": [
+    "BLAKE2"
+   ]
+  },
+  {
+   "kalip": "^ripemd-160$|^md4$",
+   "aileler": [
+    "MD4/RIPEMD/Whirlpool/Tiger"
+   ]
+  },
+  {
+   "kalip": "^sm3$",
+   "aileler": [
+    "SM3"
+   ]
+  },
+  {
+   "kalip": "^siphash$",
+   "aileler": [
+    "SipHash"
+   ]
+  },
+  {
+   "kalip": "^xxhash(32|64)$",
+   "aileler": [
+    "xxHash"
+   ]
+  },
+  {
+   "kalip": "^mt19937(-64)?$",
+   "aileler": [
+    "PRNG (MT/xorshift)"
+   ]
   }
  ],
  "genel_etiketler": [
@@ -555,6 +591,7 @@
   "K9_son_ad": "ürün çıktısındaki son işlev adı (naming_map) -> ad_kaliplari (bütün ad kanalları birlikte)"
  },
  "ek_kayit": [
-  "2 (09:55, büyük ölçümden önce): zlib kalıbı (?<![a-z])(un)?compress2?$ -> ^(un)?compress2?$; blake2b_compress ve lzf_compress zlib ailesine de düşüyordu (test yakaladı)."
+  "2 (09:55, büyük ölçümden önce): zlib kalıbı (?<![a-z])(un)?compress2?$ -> ^(un)?compress2?$; blake2b_compress ve lzf_compress zlib ailesine de düşüyordu (test yakaladı).",
+  "KR-2 (2026-12-02, ölçümden önce): aile eşlemesi (ad_kaliplari) değişmedi. Yalnız etiket_kaliplari'na sabit katmanının KR-2'de eklenen aday adları için altı ek kayıt (BLAKE2b / BLAKE2s, RIPEMD-160 / MD4, SM3, SipHash, xxHash32 / 64, MT19937 / -64); CRC-32C ve CRC-64 var olan ^crc kalıbına düşer. Sabit katmanının etiketi aday listesiyle (candidates) geliyorsa her aday ayrı çevrilir (kripto_tanima_olc.aday_aileleri)."
  ]
 }

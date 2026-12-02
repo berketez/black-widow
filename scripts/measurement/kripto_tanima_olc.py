@@ -80,6 +80,11 @@ URUN_SABIT_AILESI = {
     "Twofish": "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED",
     "Poly1305": "Poly1305", "GOST": "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED",
     "Keccak/SHA-3": "SHA-3/Keccak", "BLAKE2": "BLAKE2", "Whirlpool": "MD4/RIPEMD/Whirlpool/Tiger",
+    # KR-2'de eklenen / yeniden adlandırılan ürün sabit aileleri
+    "BLAKE2b": "BLAKE2", "BLAKE2s": "BLAKE2", "RIPEMD-160": "MD4/RIPEMD/Whirlpool/Tiger",
+    "MD4": "MD4/RIPEMD/Whirlpool/Tiger", "SM3": "SM3", "SipHash": "SipHash",
+    "xxHash32": "xxHash", "xxHash64": "xxHash", "CRC-32C": "CRC", "CRC-64": "CRC",
+    "MT19937": "PRNG (MT/xorshift)", "MT19937-64": "PRNG (MT/xorshift)",
     "CAST5": "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED",
     "IDEA": "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED",
     "Serpent/TEA/XTEA": "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED",
@@ -127,6 +132,33 @@ def etiket_aileleri(etiket: str, esleme: dict[str, Any]) -> tuple[frozenset[str]
             aileler.update(uyan)
     genel = any(g in kucuk for g in esleme["genel"])
     return frozenset(aileler), genel
+
+
+def aday_aileleri(adaylar: Iterable[str], esleme: dict[str, Any]) -> tuple[frozenset[str], bool]:
+    """KR-2: sabit katmanının aday aile adlarının (``candidates``) aile kümesi (her aday ayrı
+    çevrilir; belirsiz etiketin aile kümesi adaylarınkinin birleşimi)."""
+    aileler: set[str] = set()
+    genel = False
+    for ad in adaylar:
+        a, g = etiket_aileleri(ad, esleme)
+        aileler |= a
+        genel = genel or g
+    return frozenset(aileler), genel
+
+
+def cagri_grafigi(ws: Path) -> dict[int, set[int]]:
+    """``static/ghidra_call_graph.json`` (``edges``: from / to onaltılık adres) → çağıran → çağrılanlar."""
+    yol = Path(ws) / "static/ghidra_call_graph.json"
+    if not yol.exists():
+        return {}
+    d = json.loads(yol.read_text(encoding="utf-8"))
+    sonuc: dict[int, set[int]] = defaultdict(set)
+    for k in d.get("edges", []) if isinstance(d, dict) else []:
+        try:
+            sonuc[int(str(k["from"]), 16)].add(int(str(k["to"]), 16))
+        except (KeyError, ValueError):
+            continue
+    return dict(sonuc)
 
 
 def siniflandir(etiket_ailesi: frozenset[str], genel: bool, gt_ailesi: frozenset[str] | None,
@@ -353,10 +385,15 @@ def katman_tara(decompiled: Path, functions_json: Path, strings_json: Path) -> d
     Dönüş: ``etiketler`` [(katman, işlev adı, etiket adı, ad_kullanir)], ``ayiklanan`` {ad: (gövde
     uzunluğu, kesik mi)}, ``tam_govde`` {ad: tam gövde}, ``urun_tekrar`` (identify() sonucu).
     """
+    from karadul.reconstruction import c_algorithm_id as _cai
     from karadul.reconstruction.c_algorithm_id import CAlgorithmIdentifier, _strip_ghidra_warnings
+    # KR-2: sabit taraması tam gövdede, yapı / API gövde başında (ürünle aynı); eski kodda sınır yok.
+    bas = getattr(_cai, "STRUCT_API_BODY_MAX_CHARS", None)
     alg = CAlgorithmIdentifier()
     tum = alg.identify(decompiled, functions_json, strings_json)
     etiketler: list[tuple[str, str, str, bool]] = []
+    # (işlev adı, etiket adı) -> (iddia, adaylar); yalnız K1 (KR-2 alanları; eski kodda boş)
+    iddia: dict[tuple[str, str], tuple[str, list[str]]] = {}
     ayiklanan: dict[str, tuple[int, bool]] = {}
     tam_govde: dict[str, str] = {}
     for c in sorted(Path(decompiled).rglob("*.c")):
@@ -367,12 +404,15 @@ def katman_tara(decompiled: Path, functions_json: Path, strings_json: Path) -> d
             tam_govde[ad] = tam
             for m in alg._scan_constants(govde, ad, adres):
                 etiketler.append(("K1_sabit", ad, m.name, False))
+                iddia[(ad, m.name)] = (getattr(m, "claim", ""), list(getattr(m, "candidates", []) or []))
+            if bas is not None:
+                govde = govde[:bas]
             for m in alg._scan_structural(govde, ad, adres):
                 etiketler.append(("K2_yapi", ad, m.name, m.name.split(" (")[0] in
                                   tuple(k.split(" (")[0] for k in K2_AD_KULLANAN)))
             for m in alg._scan_apis(govde, ad, adres):
                 etiketler.append(("K3_api", ad, m.name, True))
-    return {"etiketler": etiketler, "ayiklanan": ayiklanan, "tam_govde": tam_govde,
+    return {"etiketler": etiketler, "ayiklanan": ayiklanan, "tam_govde": tam_govde, "iddia": iddia,
             "urun_tekrar": [(a.name, a.function_name, a.detection_method) for a in tum.algorithms]}
 
 
@@ -382,9 +422,10 @@ def yapi_kismi(govde: str, aileler: Iterable[str], esleme: dict[str, Any]) -> di
     Ürünün gördüğü gövdeyle (ilk 5 000 karakter) çalışır. En çok kanıt türü bulan desen döner:
     {desen, tur, eslesme, esik_tur, esik_eslesme}; ilgili desen yoksa None.
     """
+    from karadul.reconstruction import c_algorithm_id as _cai
     from karadul.reconstruction.c_algorithm_id import (
         STRUCT_MIN_DISTINCT_KINDS, STRUCTURAL_PATTERNS, _code_only, _without_comments)
-    govde = govde[:5000]
+    govde = govde[:getattr(_cai, "STRUCT_API_BODY_MAX_CHARS", 5000)]
     kod, dizgili = _code_only(govde), _without_comments(govde)
     aileler = set(aileler)
     en_iyi = None
@@ -558,7 +599,10 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
     etiketler: list[dict[str, Any]] = []
     for katman, fad, etiket, ad_kullanir in tar["etiketler"]:
         adr = ad_adres(fad, ghidra)
-        etiketler.append({"katman": katman, "adres": adr, "etiket": etiket, "ad_kullanir": ad_kullanir})
+        kay = {"katman": katman, "adres": adr, "etiket": etiket, "ad_kullanir": ad_kullanir}
+        if katman == "K1_sabit" and (fad, etiket) in tar.get("iddia", {}):
+            kay["iddia"], kay["adaylar"] = tar["iddia"][(fad, etiket)]
+        etiketler.append(kay)
 
     # K4 mühendislik
     eng = ws / "reconstructed/engineering_algorithms.json"
@@ -588,6 +632,8 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
     for e in etiketler:
         if e["katman"] in ("K5_imza_vt", "K9_son_ad"):
             ea, genel = ad_aileleri(e["etiket"], esleme), False
+        elif e.get("adaylar"):
+            ea, genel = aday_aileleri(e["adaylar"], esleme)
         else:
             ea, genel = etiket_aileleri(e["etiket"], esleme)
         gtf = gt_aile.get(e["adres"]) if e["adres"] in gt else None
@@ -601,6 +647,15 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
         if e["katman"] in ("K1_sabit", "K2_yapi", "K3_api"):
             e["yorumda"] = e["adres"] in yorumlar["yorum"]
             e["belgede"] = e["adres"] in yorumlar["belge"]
+    # KR-2: "uses" (kullanır / başlatır) iddiasının doğruluğu: iddia edilen aile işlevin kendi
+    # gerçek ailesinde ya da Ghidra çağrı grafiğinde doğrudan çağırdığı işlevlerin gerçek ailelerinde.
+    cagrilan = cagri_grafigi(ws)
+    for e in etiketler:
+        if e.get("iddia") == "uses" and e["adres"] in gt:
+            komsu = set(gt_aile.get(e["adres"]) or ())
+            for c in cagrilan.get(e["adres"], ()):
+                komsu |= set(gt_aile.get(c) or ())
+            e["kullanir_dogrulandi"] = bool(set(e["aileler"]) & komsu)
     sonuc["etiketler"] = [{k: (hex(v) if k == "adres" and v is not None else v) for k, v in e.items()}
                           for e in etiketler]
     referans = referans_sabitler()
@@ -752,9 +807,19 @@ def ozetle(kayitlar: Iterable[dict[str, Any]]) -> dict[str, Any]:
     sabit_tasiyan: Counter[str] = Counter({"islev": 0, "K1_dogru": 0, "adsiz_dogru": 0})
     adsiz_kapsama = 0
     gorunur = {"dogru_k13": 0, "yorumda": 0, "belgede": 0, "son_adda": 0, "hicbiri": 0}
+    # KR-2: K1 etiketleri iddia düzeyine göre (core / uses / "iddiasiz" eski kod) ve "uses" doğrulaması
+    iddia_sinif: dict[str, Counter[str]] = defaultdict(Counter)
     for k in kayitlar:
         for e in k.get("etiketler", []):
             etiket_sinif[e["katman"]][e["sinif"]] += 1
+            if e["katman"] == "K1_sabit":
+                kol = e.get("iddia") or "iddiasiz"
+                iddia_sinif[kol][e["sinif"]] += 1
+                if "kullanir_dogrulandi" in e:
+                    iddia_sinif[kol]["kullanir_dogrulandi" if e["kullanir_dogrulandi"]
+                                     else "kullanir_dogrulanamadi"] += 1
+                if e["sinif"] in (KR_YANLIS_ALARM, KR_YANLIS_AILE) and (e.get("yorumda") or e.get("belgede")):
+                    iddia_sinif[kol]["yanlis_ve_ciktida_gorunen"] += 1
             if e["sinif"] in (KR_YANLIS_ALARM, KR_YANLIS_AILE) and (e.get("yorumda") or e.get("belgede")):
                 etiket_sinif[e["katman"]]["yanlis_ve_ciktida_gorunen"] += 1
             if e["katman"] == "K2_yapi" and not e["ad_kullanir"]:
@@ -821,6 +886,7 @@ def ozetle(kayitlar: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "kacan_yapi_alt": dict(yapi_alt.most_common()),
         "kacan_aile": {a: dict(c) for a, c in sorted(kacan_aile.items())},
         "gorunurluk": gorunur,
+        "K1_iddia": {kol: dict(c) for kol, c in sorted(iddia_sinif.items())},
     }
 
 

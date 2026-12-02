@@ -588,3 +588,47 @@ class TestGorunurluk:
         ])
         assert set(index) == {"a", "b"}
         assert set(index.by_address) == {"108110"}
+
+
+# ---------------------------------------------------------------------------
+# 6. Ölçüm aracı (kripto_tanima_olc): aday aileleri, çağrı grafiği
+# ---------------------------------------------------------------------------
+
+
+class TestOlcumAraci:
+    @pytest.fixture(scope="class")
+    def olc(self):
+        import importlib.util
+        yol = Path(__file__).resolve().parents[1] / "scripts/measurement/kripto_tanima_olc.py"
+        spec = importlib.util.spec_from_file_location("kripto_tanima_olc_kr2", yol)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_aday_aileleri(self, olc) -> None:
+        esleme = olc.esleme_yukle()
+        assert olc.aday_aileleri(["BLAKE2s", "SHA-256"], esleme) == (
+            frozenset({"BLAKE2", "SHA-256"}), False,
+        )
+        assert olc.aday_aileleri(["RIPEMD-160", "SHA-1"], esleme)[0] == {
+            "MD4/RIPEMD/Whirlpool/Tiger", "SHA-1",
+        }
+        for ad, aile in [("SM3", "SM3"), ("SipHash", "SipHash"), ("xxHash64", "xxHash"),
+                         ("CRC-64", "CRC"), ("CRC-32C", "CRC"), ("MT19937-64", "PRNG (MT/xorshift)"),
+                         ("MD4", "MD4/RIPEMD/Whirlpool/Tiger"), ("BLAKE2b", "BLAKE2")]:
+            assert olc.aday_aileleri([ad], esleme)[0] == {aile}, ad
+
+    def test_eski_etiketler_ayni_aileye(self, olc) -> None:
+        """Aile eşlemesi değişmedi: eski ürün adları eskisi gibi çevrilir."""
+        esleme = olc.esleme_yukle()
+        assert olc.etiket_aileleri("MD5/SHA-1", esleme)[0] == {"MD5", "SHA-1"}
+        assert olc.etiket_aileleri("BLAKE2", esleme)[0] == {"BLAKE2"}
+        assert olc.etiket_aileleri("BLAKE2/SHA-512", esleme)[0] == {"BLAKE2", "SHA-512"}
+
+    def test_cagri_grafigi(self, olc, tmp_path: Path) -> None:
+        (tmp_path / "static").mkdir()
+        (tmp_path / "static/ghidra_call_graph.json").write_text(
+            '{"edges": [{"from": "00101000", "to": "00102000"}, {"from": "00101000", "to": "x"}]}',
+        )
+        assert olc.cagri_grafigi(tmp_path) == {0x101000: {0x102000}}
+        assert olc.cagri_grafigi(tmp_path / "yok") == {}
