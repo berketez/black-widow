@@ -513,7 +513,7 @@ def tekrar(a: argparse.Namespace) -> None:
         return {"kimlik": m["kimlik"], "ilk": {k: v["sonuc"] for k, v in ilk["test"].items()}, "ikinci": sonuclar,
                 "sinif2": mutant_sinifi(sonuclar, taban, kararli)}
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(a.isci, ES_ZAMANLI)) as havuz:
         sonuc = list(havuz.map(is_, taniklar))
     ayni = sum(1 for r in sonuc if r["sinif2"] == OLDU and r["ilk"] == r["ikinci"])
     _kayit(OZET / f"zstd_tekrar_{a.etiket}.json", {"tanik": len(sonuc), "yine_oldu_ayni_sonuc": ayni,
@@ -1072,6 +1072,7 @@ def main() -> None:
     k.add_argument("--etiket", required=True)
     k.add_argument("--adet", type=int, default=1000)
     k.add_argument("--bellek", type=int, default=8192)
+    k.add_argument("--isci", type=int, default=ES_ZAMANLI, help="eşzamanlı iş (başka iş sürerken toplam ≤ 4)")
     k.set_defaults(islem=tekrar)
     k = alt.add_parser("k2")
     k.add_argument("--etiket", required=True)
