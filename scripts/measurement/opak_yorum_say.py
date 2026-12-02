@@ -219,6 +219,7 @@ def komut_yeniden(arg) -> int:
     sonuc: dict = {"kok": str(kok), "hedef": str(hedef), "eski_kaynak": arg.eski_kaynak,
                    "anahtarlar": {}, "uretim": time.strftime("%Y-%m-%dT%H:%M:%S")}
     top: collections.Counter = collections.Counter()
+    aday_top: collections.Counter = collections.Counter()
     t0 = time.time()
     for anahtar in ANAHTARLAR:
         ws = _ws_dizini(kok, anahtar)
@@ -243,6 +244,8 @@ def komut_yeniden(arg) -> int:
         farkli_ham: list[str] = []
         farkli_soyulmus: list[str] = []
         say: collections.Counter = collections.Counter()
+        aday: collections.Counter = collections.Counter()
+        aday_ornek: list[dict] = []
         for ad in s8_dosyalar:
             a = (s8_dir / ad).read_bytes()
             yf = yeni_dir / ad
@@ -252,6 +255,15 @@ def komut_yeniden(arg) -> int:
                 continue
             b = yf.read_bytes()
             _say_metin(b.decode("utf-8", errors="replace"), say)
+            # Aday sayacı (yorum yazmayan; yalnız onarımlı dedektörde var).
+            dr = deobf._opaque_detector.detect_in_code(
+                YORUM.sub("", b.decode("utf-8", errors="replace")))
+            for c in getattr(dr, "candidates", []):
+                aday[(c.pattern_name, c.reason)] += 1
+                if len(aday_ornek) < 50:
+                    aday_ornek.append({"dosya": ad, "satir": c.line_number,
+                                       "kalip": c.pattern_name, "neden": c.reason,
+                                       "kosul": c.expression})
             if a == b:
                 ham_esit += 1
             else:
@@ -263,6 +275,7 @@ def komut_yeniden(arg) -> int:
             else:
                 farkli_soyulmus.append(ad)
         top.update(say)
+        aday_top.update(aday)
         sonuc["anahtarlar"][anahtar] = {
             "s8_dosya": len(s8_dosyalar), "yeni_dosya": len(yeni_dosyalar),
             "ham_esit": ham_esit, "soyulmus_esit": soyulmus_esit,
@@ -270,6 +283,8 @@ def komut_yeniden(arg) -> int:
             "farkli_soyulmus": farkli_soyulmus[:20],
             "farkli_soyulmus_sayisi": len(farkli_soyulmus),
             "yorum": _sayac_json(say),
+            "aday": {"%s/%s" % k: n for k, n in sorted(aday.items())},
+            "aday_ornek": aday_ornek,
             "adim_basarili": sonuc_d.success,
             "opaque_predicates_found": sonuc_d.stats.get("opaque_predicates_found"),
             "adim_hatalari": sonuc_d.errors[:5],
@@ -278,12 +293,14 @@ def komut_yeniden(arg) -> int:
             anahtar, len(yeni_dosyalar), len(s8_dosyalar), ham_esit, soyulmus_esit,
             json.dumps(_sayac_json(say)["toplam"])), flush=True)
     sonuc["toplam_yorum"] = _sayac_json(top)
+    sonuc["toplam_aday"] = {"%s/%s" % k: n for k, n in sorted(aday_top.items())}
     sonuc["sure_sn"] = round(time.time() - t0, 1)
     sonuc["sekiz_soyulmus_esit"] = sum(
         1 for v in sonuc["anahtarlar"].values()
         if v["farkli_soyulmus_sayisi"] == 0 and v["s8_dosya"] == v["yeni_dosya"])
     Path(arg.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({"toplam_yorum": sonuc["toplam_yorum"],
+                      "toplam_aday": sonuc["toplam_aday"],
                       "sekiz_soyulmus_esit": sonuc["sekiz_soyulmus_esit"],
                       "sure_sn": sonuc["sure_sn"]}, ensure_ascii=False))
     return 0

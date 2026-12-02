@@ -14,6 +14,7 @@ from karadul.deobfuscators.opaque_predicate import (
     OpaquePredicateDetector,
     _butun_kosul,
     _ust_duzey_bol,
+    _ust_duzey_dusuk_oncelik,
 )
 
 
@@ -143,14 +144,20 @@ OLUMSUZ = [
     "x == true || y",
     "true || x ? a : b",
     "a || false && b",
+    "false && b || a",
     "!false && x",
     "x = false && y",
     "01 == 1",
     "1 == 1.5",
     "-1 == 1",
     "x - 1 == 1",
+    "true || x, y",
+    # kalıp eklenmez: sabit zincirin SON işleneniyse eski kalıp da eşleşmiyordu
+    "iVar1 == 0 || true",
+    "iVar1 == 0 && false",
     # kesik koşul (dengesiz ayraç): hüküm yok
     "(iVar1 != iVar1",
+    "true || x) && (y",
 ]
 
 
@@ -187,6 +194,42 @@ def test_aday_tip_bilinmiyorsa_yorum_yok_sayac_var(kosul, kalip, neden):
     assert (c.pattern_name, c.reason, c.can_simplify) == (kalip, neden, False)
 
 
+# ------------------------------------- kalıp kendi başına belirteç bütün ---
+
+# Kalıplar ``search`` ile kullanılsa bile tanımlayıcı / sayı / alan / dizin
+# parçasından eşleşmez (koşulun tamamı kuralına ek savunma).
+KALIP_PARCA_ORNEKLERI = [
+    ("self_inequality", "DAT_00222a00 != 0"),
+    ("self_inequality", "*param_2 != param_2[1]"),
+    ("self_inequality", "a.x != x"),
+    ("self_equality", "param_1 == 1"),
+    ("self_equality", "p->x == x"),
+    ("self_equality", "x == x->next"),
+    ("self_equality", "f == f(1)"),
+    ("constant_self_compare", "x_1 == 1"),
+    ("constant_self_compare", "a.1 == 1"),
+    ("different_constants", "0x10 == 1"),
+    ("different_constants", "a.4 == 2"),
+    ("consecutive_product_even", "ax * (x + 1) % 2 == 0"),
+    ("consecutive_product_odd", "ax * (x + 1) % 2 != 0"),
+    ("or_one_nonzero", "f(x | 1) != 0"),
+    ("or_one_nonzero", "(x | 1) != 0x10"),
+    ("self_compare", "g(x & 1) == (x & 1)"),
+    ("self_compare", "(x & 1) == (x & 1)[0]"),
+    ("int_division_property", "12 * (uVar1 / 2) <= uVar1"),
+    ("int_division_property", "2 * (uVar1 / 2) <= uVar12"),
+    ("true_or", "is_true || x"),
+    ("false_and", "s.false && x"),
+]
+
+
+@pytest.mark.parametrize("kalip,metin", KALIP_PARCA_ORNEKLERI)
+def test_kalip_arama_ile_de_parca_eslesmez(kalip, metin):
+    det = OpaquePredicateDetector()
+    desen = {ad: p for p, ad in det.ALWAYS_TRUE_PATTERNS + det.ALWAYS_FALSE_PATTERNS}[kalip]
+    assert desen.search(metin) is None, (kalip, metin, desen.search(metin))
+
+
 # -------------------------------------------------------- yardımcılar ------
 
 def test_butun_kosul_dis_ayrac_ve_denge():
@@ -195,6 +238,17 @@ def test_butun_kosul_dis_ayrac_ve_denge():
     assert _butun_kosul("(a") is None
     assert _butun_kosul("a)") is None
     assert _butun_kosul('strcmp(s, ")") == 0') == 'strcmp(s, ")") == 0'
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("x = y", True), ("x <<= 1", True), ("x += 1", True), ("a ? b : c", True),
+    ("a, b", True), ("x == y", False), ("x != y", False), ("x <= y", False),
+    ("x >= y", False), ("f(a, b) == c", False), ("(x = y) && z", False),
+])
+def test_ust_duzey_dusuk_oncelik(metin, beklenen):
+    # Atama dalı geçerli C'de zincir hükmünü tek başına değiştirmez (atama
+    # zincirin ilk işlenenine yapışır); sözleşmesi burada sınanır.
+    assert _ust_duzey_dusuk_oncelik(metin) is beklenen
 
 
 def test_ust_duzey_bol_ayrac_ici_bolmez():

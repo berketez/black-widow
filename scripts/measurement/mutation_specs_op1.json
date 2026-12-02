@@ -1,0 +1,149 @@
+{
+  "_comment": "OP-1 opak yüklem kuralı (karadul/deobfuscators/opaque_predicate.py) mutasyon koruması. Her mutant bir iddia kuralını bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_op1.json",
+  "mutants": [
+    {
+      "id": "op1_sol_sinir",
+      "desc": "sol belirteç sınırı sözcük karakterini dışlamaz (DAT_00222a00 != 0 → 0 != 0)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_kalip_arama_ile_de_parca_eslesmez",
+      "find": "_SOL = r\"(?<![\\w.>])\"",
+      "replace": "_SOL = r\"(?<![.>])\"",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_sag_sinir_dizin",
+      "desc": "sağ sınır dizin devamını dışlamaz (*p != p[1] → p != p)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_kalip_arama_ile_de_parca_eslesmez",
+      "find": "_SAG = r\"(?![\\w\\[(.]|->)\"",
+      "replace": "_SAG = r\"(?![\\w(.]|->)\"",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_kosulun_tamami",
+      "desc": "kalıp koşulun tamamı yerine bir alt ifadede iddia eder (uVar2 - 1 == 1)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "            m = pattern.fullmatch(whole)",
+      "replace": "            m = pattern.search(whole)",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_nan_kapisi",
+      "desc": "x != x tipi bilinmeden iddia eder (dVar1 != dVar1 NaN denetimi)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_aday_tip_bilinmiyorsa_yorum_yok_sayac_var",
+      "find": "            return \"tip_bilinmiyor_nan\"",
+      "replace": "            return None",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_isaret_kapisi",
+      "desc": "2*(x/2) <= x işaretli x'te de iddia eder",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_aday_tip_bilinmiyorsa_yorum_yok_sayac_var",
+      "find": "            return \"isaret_bilinmiyor\"",
+      "replace": "            return None",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_sekizlik",
+      "desc": "sıfırla başlayan sabit ondalık okunur (010 == 10 iddia edilmez)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumlu_gercek_opak_yuklem_iddia_edilir",
+      "find": "        if len(metin) > 1 and metin.startswith(\"0\"):",
+      "replace": "        if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_esit_sabitler",
+      "desc": "C değeri eşit iki sabit (01 == 1) farklı sayılır",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "            if sol is None or sag is None or sol == sag:",
+      "replace": "            if sol is None or sag is None:",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_false_and_ya_da",
+      "desc": "false && b || a ölü sayılır (üst düzey || denetimi kalkar)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "        if islec == \"&&\" and len(_ust_duzey_bol(whole, \"||\")) > 1:",
+      "replace": "        if islec == \"&&\" and len(_ust_duzey_bol(whole, \"||\")) > 99:",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_zincir_isleneni",
+      "desc": "sabit, işlenenin içinde geçse yeter (!true || x, x == true || y)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "        return any(p == sabit for p in parcalar[:-1])",
+      "replace": "        return any(sabit in p for p in parcalar[:-1])",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_zincir_son_islenen",
+      "desc": "sabit son işlenense de iddia eder (kalıpta olmayan x || true)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "        return any(p == sabit for p in parcalar[:-1])",
+      "replace": "        return any(p == sabit for p in parcalar)",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_ucluk_islec",
+      "desc": "üst düzey ?: denetlenmez (true || x ? a : b)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "        if ch in \"?,\":",
+      "replace": "        if ch in \",\":",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_virgul_islec",
+      "desc": "üst düzey virgül denetlenmez (true || x, y)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "        if ch in \"?,\":",
+      "replace": "        if ch in \"?\":",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_atama",
+      "desc": "üst düzey atama düşük öncelikli sayılmaz (x = y, x <<= 1)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_ust_duzey_dusuk_oncelik",
+      "find": "                continue  # '<=' / '>=' ('<<=' / '>>=' atamadır)\n            return True",
+      "replace": "                continue  # '<=' / '>=' ('<<=' / '>>=' atamadır)\n            continue",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_ayrac_dengesi",
+      "desc": "kesik (dengesiz) koşulda hüküm verilir (true || x) && (y)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_olumsuz_yanlis_eslesme_yorum_yazmaz",
+      "find": "    if not s or not _dengeli(s):",
+      "replace": "    if not s:",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_dis_ayrac",
+      "desc": "dış ayraç, eşi son karakter olmasa da soyulur ((a) && (b) → a) && (b)",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_butun_kosul_dis_ayrac_ve_denge",
+      "find": "        if kapanis != len(s) - 1:",
+      "replace": "        if kapanis is None:",
+      "expect": "killed"
+    },
+    {
+      "id": "op1_aday_yorumsuz",
+      "desc": "aday (tip bilinmiyor) da yorum yazar",
+      "module": "karadul/deobfuscators/opaque_predicate.py",
+      "test": "tests/test_op1_opak_yuklem.py::test_aday_tip_bilinmiyorsa_yorum_yok_sayac_var",
+      "find": "                if claimed:\n                    result.matches.append(match)",
+      "replace": "                if claimed or True:\n                    result.matches.append(match)",
+      "expect": "killed"
+    }
+  ]
+}
