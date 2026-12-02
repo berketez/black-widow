@@ -241,3 +241,5 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | KR-1 | yalnız yeni dosyalar: `scripts/measurement/{kripto_tanima_olc.py,kripto_aile_esleme.json}`, `tests/test_kr1_kripto_olcum.py`, `docs/arge/2026-11-23_dalga1/KR-1*.md`. Ghidra kuyruğuna girer (ürün koşuları; sabit ürün ağacı `urun-82595172`) |
 
 **09:2x güncellemesi (taban):** GK-E3 main'e girdi (`51685be6`; K2'de dönmez çağrı kuralları D-tablo / D-son ve bellek tuzağı kuralı; yeni kanıt satırı `fark_yok:iki_taraf_tuzak`; `k2_aday_olc.py`'de `--kurallar acik|kapali`; ajanın tam takımı 12 140 / 66 / 0; ana oturumun doğrulaması sürüyor). Öykünücülü testler `KARADUL_OYKUN_TESTI=1` yokken atlanır: tam takımda atlanan sayısı 55 → 66. Beklenen birleşik (GK-VT2 + GK-TK + GK-E3): 12 126 + 35 + 4 + 14 = 12 179 geçti / 66 atlandı / 0 kaldı (henüz koşulmadı).
+
+**09:3x güncellemesi (taban):** TS-1 main'e girdi (`fbde6faa`; dış örnekler `~/karadul_olcum/test_ornekleri/`'nde, yol `tests/_dis_ornek.py`'de; tam takımda atlanan 6 azalır). Beklenen birleşik (GK-VT2 + GK-TK + GK-E3 + TS-1): 12 126 + 35 + 4 + 14 + 6 = 12 185 geçti / 60 atlandı / 0 kaldı (henüz koşulmadı).
