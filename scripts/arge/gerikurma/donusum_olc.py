@@ -286,9 +286,441 @@ def komut_sinifla_ozet(a: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Ölçüm 1 — K4 → K5 kıyası
+# ---------------------------------------------------------------------------
+def _gecen(kayitlar: dict[str, dict]) -> set[str]:
+    return {d for d, r in kayitlar.items() if r.get("durum") == "tamam" and r["hata_K"] == 0}
+
+
+def _kol(olcum: Path, kol: str, etiket: str) -> dict[str, dict]:
+    return {r["dosya"]: r for r in _jsonl(olcum / kol / etiket.replace("/", "__") / "dosyalar.jsonl")}
+
+
+def do1_kiyas(olcum: Path) -> dict:
+    sonuc = []
+    for etiket in UO.S8_ETIKETLERI:
+        if not (olcum / "K5" / etiket.replace("/", "__") / "dosyalar.jsonl").is_file():
+            continue
+        k4, k5 = _kol(olcum, UO.DONUSUM_TABAN_KOLU, etiket), _kol(olcum, "K5", etiket)
+        g4, g5 = _gecen(k4), _gecen(k5)
+        oz = _json(olcum / "K5" / etiket.replace("/", "__") / "ozet.json")["donusum"]
+        yeni = sorted(g5 - g4)
+        # dönüşümden sonra da geçmeyen: kalan hataların hepsi reddedilen dönüşüm mü
+        yalniz_ret = [d for d, r in k5.items() if d not in g5 and r.get("durum") == "tamam"
+                      and (r.get("donusum") or {}).get("reddedilen")
+                      and r["hata_K"] == sum((r["donusum"]["reddedilen"]).values())]
+        sonuc.append({
+            "etiket": etiket, "dosya": len(k5), "gecen": [len(g4), len(g5)],
+            "yeni_gecen": yeni, "dusen": sorted(g4 - g5),
+            "yeni_gecen_donusumsuz": [d for d in yeni if not (k5[d].get("donusum") or {}).get("uygulanan")],
+            "yeni_gecen_dagilim": dict(sorted(collections.Counter(
+                k5[d]["donusum"]["uygulanan"] for d in yeni).items())),
+            "yeni_gecen_islev": sum(k5[d].get("islev_sayisi", 0) for d in yeni),
+            "hata_K": [sum(r.get("hata_K", 0) for r in k.values() if r.get("durum") == "tamam") for k in (k4, k5)],
+            "yalniz_reddedilen_yuzunden_gecmeyen": sorted(yalniz_ret),
+            "donusum": oz,
+        })
+    return {"ciktilar": sonuc}
+
+
+def do1_kiyas_md(r: dict) -> str:
+    c = r["ciktilar"]
+    out = ["# GK-DÖ1 — K4 → K5 (açık dönüşüm)\n",
+           "| Çıktı | `.c` | geçen K4 → **K5** | yeni geçen | düşen | etiketli dosya (geçen) | dönüşüm | ikinci tur | "
+           "geri alınan | yalnız reddedilen yüzünden geçmeyen | hata K4 → K5 |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+
+    def satir(ad, xs):
+        t = lambda f: sum(f(x) for x in xs)  # noqa: E731
+        out.append(
+            f"| {ad} | {_y(t(lambda x: x['dosya']))} | {_y(t(lambda x: x['gecen'][0]))} → **{_y(t(lambda x: x['gecen'][1]))}** | "
+            f"{_y(t(lambda x: len(x['yeni_gecen'])))} | {_y(t(lambda x: len(x['dusen'])))} | "
+            f"{_y(t(lambda x: x['donusum']['etiketli_dosya']))} ({_y(t(lambda x: x['donusum']['etiketli_gecen_dosya']))}) | "
+            f"{_y(t(lambda x: x['donusum']['donusum_toplam']))} | {_y(t(lambda x: x['donusum']['ikinci_tur_dosya']))} | "
+            f"{_y(t(lambda x: sum(x['donusum']['geri_alinan_dosya'].values())))} | "
+            f"{_y(t(lambda x: len(x['yalniz_reddedilen_yuzunden_gecmeyen'])))} | "
+            f"{_y(t(lambda x: x['hata_K'][0]))} → {_y(t(lambda x: x['hata_K'][1]))} |")
+
+    for x in c:
+        satir(x["etiket"], [x])
+    if len(c) > 1:
+        satir("**toplam**", c)
+    for baslik, alan in (("Yazılan dönüşümlerin dalı", "uygulanan_dal"), ("Yazılmayan geçişler (karar | dal)", "reddedilen")):
+        say: collections.Counter = collections.Counter()
+        for x in c:
+            say.update(x["donusum"][alan])
+        out += [f"\n## {baslik}\n", "| | geçiş |", "|---|---|"] + [f"| `{k}` | {_y(n)} |" for k, n in say.most_common()]
+    dag: collections.Counter = collections.Counter()
+    hepsi: collections.Counter = collections.Counter()
+    for x in c:
+        dag.update({int(k): v for k, v in x["yeni_gecen_dagilim"].items()})
+        hepsi.update({int(k): v for k, v in x["donusum"]["dosya_basina_dagilim"].items()})
+
+    def kova(d):
+        return {"1": d[1], "2": d[2], "3–5": sum(v for k, v in d.items() if 3 <= k <= 5),
+                "6–10": sum(v for k, v in d.items() if 6 <= k <= 10), ">10": sum(v for k, v in d.items() if k > 10)}
+
+    out += ["\n## Dosya başına dönüşüm sayısı (dosya)\n", "| Dönüşüm | yeni geçen dosyalarda | etiketli bütün dosyalarda |", "|---|---|---|"]
+    out += [f"| {k} | {_y(v)} | {_y(kova(hepsi)[k])} |" for k, v in kova(dag).items()]
+    out.append(f"\n- yeni geçen dosyalardaki işlev: {_y(sum(x['yeni_gecen_islev'] for x in c))}; "
+               f"dönüşüm yazılmadan yeni geçen dosya: {_y(sum(len(x['yeni_gecen_donusumsuz']) for x in c))}")
+    return "\n".join(out) + "\n"
+
+
+def komut_kiyas(a: argparse.Namespace) -> int:
+    r = do1_kiyas(a.olcum.expanduser().resolve())
+    hedef = a.cikti.expanduser().resolve()
+    _yaz(hedef / f"do1_kiyas_{a.ad}.json", r)
+    (hedef / f"do1_kiyas_{a.ad}.md").write_text(do1_kiyas_md(r), encoding="utf-8")
+    print(do1_kiyas_md(r).split("\n## ")[0])
+    return 0 if all(not x["dusen"] for x in r["ciktilar"]) else 2
+
+
+# ---------------------------------------------------------------------------
+# Ölçüm 2 — aday nesneleri, K1 (bayt_eş) ve K2 (öykünme)
+# ---------------------------------------------------------------------------
+KUME_DONUSUMLU = "donusumlu"   # K5'te YENİ geçen dosyalar (dönüşüm yazılmış)
+KUME_TABAN = "taban"           # K4'te zaten geçen dosyalar (dönüşümsüz)
+KUME_ZORLA = "zorla"           # hüküm 7 (Z1): kuralın reddettiği geçişler zorla yazılmış
+KUME_ADRES = "adres_geciren"   # hüküm 7 (Z2): K3 önsözü (veri adı dizi biçimli; adres geçer)
+#: Hüküm 7'de zorla yazılan dallar.
+ZORLA_DALLARI = (DN.DAL_RET_VERI_ADI, DN.DAL_RET_SABIT, DN.DAL_AYRI_GENISLIK)
+
+
+def _k2_betigi():
+    return _betik("k2_aday_olc")
+
+
+class Cikti:
+    """Bir S8 çıktısı (bugünkü taban): özgün ikili, ad haritası, proje; görüntü yalnız K2'de kurulur."""
+
+    def __init__(self, etiket: str, s8_taban: Path, K2) -> None:
+        self.etiket = etiket
+        self.dizin = s8_taban / UO.S8_ANAHTARLARI[etiket]
+        self.proje = self.dizin / "out" / "src"
+        statik = sorted(self.dizin.glob("ws/workspaces/*/*/static"))
+        assert len(statik) == 1, statik
+        ham = [p for p in (statik[0].parent / "raw").iterdir() if p.is_file() and p.suffix != ".json"]
+        assert len(ham) == 1, ham
+        self.ham = ham[0]
+        self.ozgun = K2.kk.Nesne.oku(self.ham)
+        self.macho = self.ozgun.bicim == "macho"
+        self.onek = "_" if self.macho else ""
+        self.basliklar: dict[str, list[tuple[str, int, int]]] = {}
+        self.ad_adresi: dict[str, int] = {}
+        cakisan: set[str] = set()
+        for p in sorted((self.proje / "src").rglob("*.c")):
+            liste = [(m.group(1), int(m.group(2), 16), int(m.group(3)))
+                     for m in K2.K1._ISLEV_BASLIGI.finditer(p.read_text(encoding="utf-8", errors="replace"))]
+            self.basliklar[str(p.relative_to(self.proje))] = liste
+            for ad, adres, _ in liste:
+                if self.ad_adresi.setdefault(ad, adres) != adres:
+                    cakisan.add(ad)
+        for ad in cakisan:
+            del self.ad_adresi[ad]
+
+    def hedef_bayraklari(self, K2) -> list[str]:
+        return ["--target=" + ("arm64-apple-macos" if self.macho else "aarch64-unknown-linux-gnu"),
+                *([] if self.macho else K2.K1.ELF_EK_BAYRAKLARI)]
+
+
+def orantili_adet(havuz: dict[str, int], n: int) -> dict[str, int]:
+    """Havuz büyüklükleriyle orantılı adetler (en büyük kalan; ``k2_aday_olc.orneklem``'in kuralı)."""
+    toplam = sum(havuz.values())
+    if toplam == 0:
+        return {e: 0 for e in havuz}
+    n = min(n, toplam)
+    pay = {e: n * v / toplam for e, v in havuz.items()}
+    adet = {e: int(p) for e, p in pay.items()}
+    for e in sorted(pay, key=lambda e: (-(pay[e] - adet[e]), e))[: n - sum(adet.values())]:
+        adet[e] += 1
+    return adet
+
+
+def _sec(havuz: list[dict], adet: int, tohum: str) -> list[dict]:
+    sirali = sorted(havuz, key=lambda k: (k["dosya"], k["islev"], k["adres"]))
+    return random.Random(tohum).sample(sirali, min(adet, len(sirali)))
+
+
+def _nesne_yolu(kok: Path, kume: str, etiket: str, profil: str, dosya: str) -> Path:
+    return kok / kume / etiket.replace("/", "__") / "obj" / profil.lstrip("-") / (hashlib.sha1(dosya.encode()).hexdigest()[:20] + ".o")
+
+
+def birimi_derle(CK, K2, c: Cikti, kok: Path, kume: str, dosya: str, kaynak: Path, onsoz: Path,
+                 profiller: tuple[str, ...]) -> dict:
+    """Bir birimi korumalı düzende derler: K1 düzeyleri + ``k2`` (K2 profili). Ürün kipi önsözü."""
+    ortak = [*c.hedef_bayraklari(K2), f"-I{c.proje / 'include'}", "-include", str(c.proje / "include" / "types.h"),
+             "-include", str(onsoz), "-std=c11"]
+    sonuc: dict = {"nesne": {}, "hata": {}}
+    for p in profiller:
+        if p == "k2":
+            hedef = _nesne_yolu(kok, kume, c.etiket, "k2", dosya)
+            tamam, hata, _ = CK.derle(kok, c.proje, CK.CLANG, K2.K2_PROFILI[0], [], str(kaynak), hedef,
+                                      (*K2.K2_PROFILI[1:], *ortak))
+        else:
+            hedef = _nesne_yolu(kok, kume, c.etiket, p, dosya)
+            tamam, hata, _ = CK.derle(kok, c.proje, CK.CLANG, p, [], str(kaynak), hedef, tuple(ortak))
+        if tamam:
+            sonuc["nesne"][p] = str(hedef)
+        else:
+            sonuc["hata"][p] = hata[:200]
+    return sonuc
+
+
+def k1_hukmu(K2, c: Cikti, cozucu, ozgun_komut, nesneler: dict[str, str], islev: str, adres: int, boyut: int) -> dict:
+    """``k1_olc.aday_koku``'nun ``bayt_eş`` kuralı: herhangi bir düzeyde geçen ``geçti``."""
+    kk = K2.kk
+    profiller = [p for p in kk.DERLEME_PROFILLERI if p in nesneler]
+    if len(profiller) != len(kk.DERLEME_PROFILLERI):
+        return {"hukum": kk.HUKUMSUZ, "neden": "aday nesnesi yok (derlenmedi)", "gecen_profil": []}
+    og = c.ozgun.bagli_goruntu(adres - cozucu.fark, boyut, ozgun_komut)
+    h = {}
+    for p in profiller:
+        ag = kk.Nesne.oku(nesneler[p]).islev(c.onek + islev)
+        if og is None or ag is None:
+            h[p] = kk.Hukum(kk.HUKUMSUZ, "özgün baytlar okunamadı" if og is None else "aday simgesi yok")
+        else:
+            h[p] = kk.bayt_es_bagli(ag, og, cozucu)
+    gecen = [p for p in profiller if h[p].gecti]
+    if gecen:
+        return {"hukum": kk.GECTI, "neden": "", "gecen_profil": gecen}
+    if any(x.hukum == kk.HUKUMSUZ for x in h.values()):
+        return {"hukum": kk.HUKUMSUZ, "gecen_profil": [],
+                "neden": next(x.neden for x in h.values() if x.hukum == kk.HUKUMSUZ).split(" (+")[0]}
+    return {"hukum": kk.GECMEDI, "gecen_profil": [],
+            "neden": collections.Counter(x.neden.split(" (+")[0] for x in h.values()).most_common(1)[0][0]}
+
+
+def _islev_havuzu(c: Cikti, dosyalar: list[str], kume: str, ek: dict[str, dict] | None = None) -> list[dict]:
+    return [{"kume": kume, "cikti": c.etiket, "dosya": d, "islev": ad, "adres": f"{adres:x}", "boyut": boyut,
+             **((ek or {}).get(d) or {})}
+            for d in dosyalar for ad, adres, boyut in c.basliklar.get(d, [])]
+
+
+def komut_aday(a: argparse.Namespace) -> int:
+    """Ölçüm 2: örneklem (dönüşümlü + taban), derleme (beş K1 düzeyi + K2 profili), K1 hükmü."""
+    K2, CK = _k2_betigi(), _betik("cift_kumesi")
+    olcum, kok = a.olcum.expanduser().resolve(), a.kok.expanduser().resolve()
+    (kok / "tmp").mkdir(parents=True, exist_ok=True)
+    t0, yuk0 = time.time(), _uptime()
+    etiketler = [e for e in UO.S8_ETIKETLERI if not a.yalniz or e in a.yalniz]
+    ciktilar = {e: Cikti(e, a.s8_taban, K2) for e in etiketler}
+    havuz: dict[str, dict[str, list[dict]]] = {KUME_DONUSUMLU: {}, KUME_TABAN: {}}
+    for e, c in ciktilar.items():
+        k4, k5 = _kol(olcum, UO.DONUSUM_TABAN_KOLU, e), _kol(olcum, "K5", e)
+        g4, g5 = _gecen(k4), _gecen(k5)
+        dallar = {d: {"dallar": sorted({x["kural"] for x in k5[d]["donusum"]["kayitlar"]}),
+                      "ifade_turleri": sorted({x["ifade_turu"] for x in k5[d]["donusum"]["kayitlar"]}),
+                      "donusum": k5[d]["donusum"]["uygulanan"]} for d in g5 - g4}
+        havuz[KUME_DONUSUMLU][e] = _islev_havuzu(c, sorted(g5 - g4), KUME_DONUSUMLU, dallar)
+        havuz[KUME_TABAN][e] = _islev_havuzu(c, sorted(g4), KUME_TABAN)
+    adet = orantili_adet({e: len(v) for e, v in havuz[KUME_DONUSUMLU].items()}, a.n)
+    secilen: list[dict] = []
+    for kume in (KUME_DONUSUMLU, KUME_TABAN):
+        for e in etiketler:
+            secilen += _sec(havuz[kume][e], adet[e], f"{DO1_ORNEK_TOHUM}:{kume}:{e}")
+    birimler = sorted({(k["kume"], k["cikti"], k["dosya"]) for k in secilen})
+    profiller = (*K2.kk.DERLEME_PROFILLERI, "k2")
+
+    def derle(b: tuple[str, str, str]) -> tuple[tuple[str, str, str], dict]:
+        kume, e, dosya = b
+        c = ciktilar[e]
+        kaynak = (olcum / "K5" / e.replace("/", "__") / UO.GOLGE_DIZINI / dosya) if kume == KUME_DONUSUMLU else c.proje / dosya
+        onsoz = UO._onsoz_yolu(olcum / UO.DONUSUM_TABAN_KOLU / e.replace("/", "__") / "onsoz", dosya)
+        return b, birimi_derle(CK, K2, c, kok, kume, dosya, kaynak, onsoz, profiller)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=a.is_sayisi) as havuz_is:
+        derleme = dict(havuz_is.map(derle, birimler))
+    cozuculer = {e: (K2.kk.BagliCozucu(c.ozgun, c.ad_adresi, simge_oneki=c.onek), K2.kk.objdump_coz(c.ham, c.ozgun))
+                 for e, c in ciktilar.items()}
+    for k in secilen:
+        d = derleme[(k["kume"], k["cikti"], k["dosya"])]
+        cozucu, komut = cozuculer[k["cikti"]]
+        k["nesne_k2"] = d["nesne"].get("k2")
+        k["derleme_hatasi"] = d["hata"]
+        k["k1"] = k1_hukmu(K2, ciktilar[k["cikti"]], cozucu, komut, d["nesne"], k["islev"], int(k["adres"], 16), k["boyut"])
+    ozet = {
+        "tohum": DO1_ORNEK_TOHUM, "n": a.n, "adet": adet,
+        "havuz": {kume: {e: len(v) for e, v in hv.items()} for kume, hv in havuz.items()},
+        "birim": len(birimler),
+        "birim_derlenen": {p: sum(1 for d in derleme.values() if p in d["nesne"]) for p in profiller},
+        "k1": {kume: dict(collections.Counter(k["k1"]["hukum"] for k in secilen if k["kume"] == kume))
+               for kume in (KUME_DONUSUMLU, KUME_TABAN)},
+        "k1_grup": {f"{kume}:{g}": dict(collections.Counter(
+            k["k1"]["hukum"] for k in secilen if k["kume"] == kume and k["cikti"].startswith(g + "/")))
+            for kume in (KUME_DONUSUMLU, KUME_TABAN) for g in DO1_GRUPLAR},
+        "profil": {"k1": list(K2.kk.DERLEME_PROFILLERI), "k2": list(K2.K2_PROFILI)},
+        "sure_sn": round(time.time() - t0, 1), "uptime_bas": yuk0, "uptime_son": _uptime(),
+        "kayitlar": secilen,
+    }
+    _yaz(a.cikti, ozet)
+    print({k: ozet[k] for k in ("adet", "birim", "birim_derlenen", "k1", "sure_sn")})
+    return 0
+
+
+def komut_zorla(a: argparse.Namespace) -> int:
+    """Hüküm 7. Z1: reddedilen geçişler zorla yazılır (derlenebilen her dosya). Z2: K5'te yeni geçen ve
+    ``veri_simgesi_degeri`` dönüşümü taşıyan dosyalar K3 önsözüyle (dizi bildirimi: adres geçer)."""
+    K2, CK = _k2_betigi(), _betik("cift_kumesi")
+    olcum, kok = a.olcum.expanduser().resolve(), a.kok.expanduser().resolve()
+    (kok / "tmp").mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    secilen: list[dict] = []
+    sayim: dict = {}
+    z2_havuz: list[dict] = []
+    z2_bilgi: dict[tuple[str, str], dict] = {}
+    for g in UO.girdiler(a.ana, a.yalniz, a.s8_taban):
+        c = Cikti(g.etiket, a.s8_taban, K2)
+        birimler = UO.OO.birimleri_oku(g.proje)
+        model = UO.veri_modeli_oku(g)
+        k4, k5 = _kol(olcum, UO.DONUSUM_TABAN_KOLU, g.etiket), _kol(olcum, "K5", g.etiket)
+        g4, g5 = _gecen(k4), _gecen(k5)
+        types_h = g.proje / "include" / "types.h"
+        s = collections.Counter()
+        for kume, onsoz_kolu, adaylar in (
+                (KUME_ZORLA, UO.DONUSUM_TABAN_KOLU,
+                 sorted(d for d, r in k5.items() if d not in g5 and any(
+                     x.split("|")[1] in ZORLA_DALLARI for x in ((r.get("donusum") or {}).get("reddedilen") or {})))),
+                (KUME_ADRES, "K3",
+                 sorted(d for d in g5 - g4 if any(x["ifade_turu"] == DN.IFADE_VERI_DEGERI
+                                                  for x in k5[d]["donusum"]["kayitlar"])))):
+            if not adaylar:
+                continue
+            u = UO.uret(onsoz_kolu, g, birimler)
+            golge = UO.golge_proje(kok / kume / g.etiket.replace("/", "__"), g)
+            onsoz_dizini = kok / kume / g.etiket.replace("/", "__") / "onsoz"
+            onsoz_dizini.mkdir(parents=True, exist_ok=True)
+            for d in adaylar:
+                s[f"{kume}:aday_dosya"] += 1
+                oy = UO._onsoz_yolu(onsoz_dizini, d)
+                oy.write_text(u.onsozler[d].metin, encoding="utf-8")
+                ek = ["-include", str(types_h), "-include", str(oy)]
+                ds, hedef = UO.donusum_dene(d, birimler[d], DN.baglam_kur(u.evren, u.onsozler[d], model), golge, ek,
+                                            a.dosya_zaman_asimi, zorla=lambda x: x.dal in ZORLA_DALLARI)
+                kalan = [t for t in DN.tanilari_coz(UO.aralikli_derle(hedef, golge, ek, a.dosya_zaman_asimi),
+                                                    str(hedef), hepsi=True) if t.tur == "error"]
+                if kalan:
+                    s[f"{kume}:derlenmeyen_dosya"] += 1
+                    continue
+                zorlanan = [x for x in ds.kayitlar if x.kural in ZORLA_DALLARI]
+                if kume == KUME_ZORLA and not zorlanan:
+                    continue
+                dr = birimi_derle(CK, K2, c, kok, kume, d, hedef, oy, ("k2",))
+                if "k2" not in dr["nesne"]:
+                    s[f"{kume}:nesne_derlenmedi"] += 1
+                    continue
+                s[f"{kume}:derlenen_dosya"] += 1
+                bilgi = {"nesne_k2": dr["nesne"]["k2"], "donusum": len(ds.kayitlar),
+                         "zorlanan": dict(collections.Counter(x.kural for x in zorlanan)),
+                         "zorlanan_ifade": dict(collections.Counter(x.ifade_turu for x in zorlanan))}
+                islevler = _islev_havuzu(c, [d], kume, {d: bilgi})
+                if kume == KUME_ZORLA:
+                    secilen += islevler
+                else:
+                    z2_havuz += islevler
+                    z2_bilgi[(g.etiket, d)] = bilgi
+        sayim[g.etiket] = dict(s)
+        print(g.etiket, dict(s), flush=True)
+    # Z2: aynı işlev iki nesneyle — adres geçiren (K3 önsözü) ↔ değeri dönüştüren (K5; ürün kipi K2 profili)
+    for k in _sec(z2_havuz, a.n, f"{DO1_ORNEK_TOHUM}:{KUME_ADRES}"):
+        secilen.append(k)
+        e, d = k["cikti"], k["dosya"]
+        hedef = _nesne_yolu(kok, "deger_donusturen", e, "k2", d)
+        if not hedef.is_file():
+            c = Cikti(e, a.s8_taban, K2)
+            birimi_derle(CK, K2, c, kok, "deger_donusturen", d, olcum / "K5" / e.replace("/", "__") / UO.GOLGE_DIZINI / d,
+                         UO._onsoz_yolu(olcum / UO.DONUSUM_TABAN_KOLU / e.replace("/", "__") / "onsoz", d), ("k2",))
+        secilen.append({**k, "kume": "deger_donusturen", "nesne_k2": str(hedef) if hedef.is_file() else None})
+    ozet = {"tohum": DO1_ORNEK_TOHUM, "n": a.n, "zorla_dallari": list(ZORLA_DALLARI), "sayim": sayim,
+            "z2_havuz_islev": len(z2_havuz),
+            "kume": dict(collections.Counter(k["kume"] for k in secilen)),
+            "sure_sn": round(time.time() - t0, 1), "uptime": _uptime(), "kayitlar": secilen}
+    _yaz(a.cikti, ozet)
+    print({k: ozet[k] for k in ("kume", "z2_havuz_islev", "sure_sn")})
+    return 0
+
+
+def komut_k2(a: argparse.Namespace) -> int:
+    """K2 (P-code öykünmesi): ``aday`` / ``zorla`` kayıtlarındaki aday nesne ↔ özgün ikili. Damga yazmaz."""
+    K2 = _k2_betigi()
+    O, G = K2.O, K2.G
+    girdi = _json(a.girdi)
+    kayitlar = girdi["kayitlar"][: a.ilk] if a.ilk else girdi["kayitlar"]
+    t0, yuk0 = time.time(), os.getloadavg()
+    ciktilar: dict[str, Cikti] = {}
+    goruntuler: dict[str, object] = {}
+    nesneler: dict[str, object] = {}
+    oyk = O.Oykunucu()
+    sonuc = []
+    for k in kayitlar:
+        e = k["cikti"]
+        if e not in ciktilar:
+            ciktilar[e] = Cikti(e, a.s8_taban, K2)
+            goruntuler[e] = G.Goruntu(ciktilar[e].ozgun)
+        c = ciktilar[e]
+        yol = k.get("nesne_k2")
+        if yol and yol not in nesneler:
+            nesneler[yol] = K2.kk.Nesne.oku(yol) if Path(yol).is_file() else None
+        n = nesneler.get(yol) if yol else None
+        if n is None:
+            h = O.CiftHukmu(O.HUKUMSUZ, "aday nesnesi yok (derlenmedi)")
+        else:
+            h, _ = O.urun_cifti(oyk, n, c.onek + k["islev"], goruntuler[e], c.ad_adresi, c.onek,
+                                int(k["adres"], 16), k["boyut"])
+        sonuc.append({**{x: k.get(x) for x in ("kume", "cikti", "dosya", "islev", "adres", "boyut", "dallar",
+                                               "ifade_turleri", "donusum", "zorlanan", "zorlanan_ifade")},
+                      "k1": (k.get("k1") or {}).get("hukum"), **h.sozluk()})
+        print(f"{k['kume']} {e} {k['islev']} {h.hukum} {h.neden[:60]} ({h.sure_sn:.2f} sn)", flush=True)
+    imza = json.dumps([(k["kume"], k["cikti"], k["dosya"], k["islev"], k["hukum"], k["neden"], k["kanal"], k["girdi"],
+                        k["olay"], k["ayrinti"]) for k in sonuc], ensure_ascii=False)
+    kumeler = sorted({k["kume"] for k in sonuc})
+    ozet = {
+        "girdi": str(a.girdi), "ilk": a.ilk, "motor": "taban (GK-E3 öncesi)",
+        "sabitler": {"N_GIRDI": O.N_GIRDI, "K2_TOHUM": O.K2_TOHUM, "ADIM_BUTCESI": O.ADIM_BUTCESI,
+                     "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN,
+                     "KUYRUK_CAGRI_KURALI": O.KUYRUK_CAGRI_KURALI},
+        "kod_sha256": {p: _sha((DEPO / p).read_bytes())[:16] for p in (
+            "karadul/reconstruction/gerikurma/oykun.py", "karadul/reconstruction/gerikurma/yerlestir.py",
+            "karadul/reconstruction/gerikurma/goruntu.py", "karadul/reconstruction/gerikurma/donusum.py")},
+        "kume": {kume: K2._ozet([k for k in sonuc if k["kume"] == kume]) for kume in kumeler},
+        "kume_grup": {f"{kume}:{g}": K2._ozet([k for k in sonuc if k["kume"] == kume and k["cikti"].startswith(g + "/")])
+                      for kume in kumeler for g in DO1_GRUPLAR},
+        "hukum_imzasi_sha256": _sha(imza.encode()),
+        "sure_sn": round(time.time() - t0, 1), "yuk_bas": yuk0, "yuk_son": os.getloadavg(), "kayitlar": sonuc,
+    }
+    _yaz(a.cikti, ozet)
+    for kume, o in ozet["kume"].items():
+        print(kume, {h: o[h] for h in ("cift", *K2.SONUCLAR)}, "hükümsüz:", o["hukumsuz_neden"], "kanal:", o["kanal"])
+    print("imza", ozet["hukum_imzasi_sha256"][:16], "süre", ozet["sure_sn"], "sn")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
+    ky = alt.add_parser("kiyas")
+    ky.add_argument("--olcum", required=True, type=Path)
+    ky.add_argument("--cikti", required=True, type=Path)
+    ky.add_argument("--ad", default="s8")
+    ky.set_defaults(islem=komut_kiyas)
+    for ad, islem, n in (("aday", komut_aday, DO1_N_ISLEV), ("zorla", komut_zorla, DO1_N_ZORLA)):
+        p = alt.add_parser(ad)
+        p.add_argument("--ana", required=True, type=Path)
+        p.add_argument("--s8-taban", required=True, type=Path)
+        p.add_argument("--olcum", required=True, type=Path, help="K4 ve K5 ölçümlerinin --cikti kökü")
+        p.add_argument("--kok", required=True, type=Path, help="aday nesnelerinin yazılacağı kök (kendi koşu kökün)")
+        p.add_argument("--yalniz", action="append")
+        p.add_argument("--n", type=int, default=n)
+        p.add_argument("--cikti", required=True, type=Path)
+        p.add_argument("--is", dest="is_sayisi", type=int, default=DO1_ES_ZAMANLI)
+        p.add_argument("--dosya-zaman-asimi", type=int, default=D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
+        p.set_defaults(islem=islem)
+    k2 = alt.add_parser("k2")
+    k2.add_argument("--girdi", required=True, type=Path, help="`aday` ya da `zorla` çıktısı (JSON)")
+    k2.add_argument("--s8-taban", required=True, type=Path)
+    k2.add_argument("--ilk", type=int, default=0, help="yalnız ilk k kayıt (küçük sınama)")
+    k2.add_argument("--cikti", required=True, type=Path)
+    k2.set_defaults(islem=komut_k2)
     s = alt.add_parser("sinifla")
     s.add_argument("--ana", required=True, type=Path)
     s.add_argument("--s8-taban", required=True, type=Path)

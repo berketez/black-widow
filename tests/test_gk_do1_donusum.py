@@ -619,3 +619,26 @@ def test_siniflama_ozeti_ust_sinirlar():
     assert o["eksen"]["yon"]["tamsayi_isaretci"] == {"gecis": 4, "dosya": 3}
     assert o["akraba"] == {"-Wincompatible-pointer-types|warning": {"tani": 3, "dosya": 1}}
     assert "yalnız bu dal" in M.sinifla_md(o, "x")
+
+
+def test_orantili_adet_en_buyuk_kalan():
+    M = _betik("donusum_olc")
+    assert M.orantili_adet({"a": 472, "b": 184, "c": 11}, 200) == {"a": 142, "b": 55, "c": 3}
+    assert M.orantili_adet({"a": 3, "b": 1}, 200) == {"a": 3, "b": 1}        # havuz küçükse hepsi
+    assert M.orantili_adet({"a": 0, "b": 0}, 10) == {"a": 0, "b": 0}
+    assert sum(M.orantili_adet({"a": 7, "b": 7, "c": 7}, 10).values()) == 10
+
+
+@clang_gerek
+def test_k4_k5_kiyasi(tmp_path):
+    U, M = _betik("urun_onsoz_olc"), _betik("donusum_olc")
+    proje, statik = _yapay_girdi(tmp_path, ELF64)
+    g = U.Girdi("debian/cat", proje, statik)
+    cikti = tmp_path / "cikti"
+    U.koku_olc(g, "K4", cikti, ARGS)
+    U.koku_olc(g, "K5", cikti, ARGS)
+    (x,) = M.do1_kiyas(cikti)["ciktilar"]
+    assert x["gecen"] == [1, 2] and x["yeni_gecen"] == ["src/donusen.c"] and x["dusen"] == []
+    assert x["yeni_gecen_dagilim"] == {1: 1} and x["yeni_gecen_donusumsuz"] == []
+    assert x["yalniz_reddedilen_yuzunden_gecmeyen"] == ["src/reddedilen.c"]
+    assert "| debian/cat | 3 | 1 → **2** | 1 | 0 |" in M.do1_kiyas_md({"ciktilar": [x]})
