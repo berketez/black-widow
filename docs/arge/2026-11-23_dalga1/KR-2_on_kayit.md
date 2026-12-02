@@ -108,3 +108,7 @@ Yeni ailelerde en az ayırt edici sabit sayısı: CRC-32C ve CRC-64 1 (CRC32 gib
 
 1. **xxHash32 için en az 3 farklı asal** (`CONST_MIN_DISTINCT_OVERRIDES["xxHash32"] = 3`). PRIME32_1 + PRIME32_2 çifti tek başına xxHash değildir. Bedeli: yalnız bu iki asalı taşıyan iki gerçek xxHash32 işlevi (sıfırlama ve güncelleme) kaybedilir.
 2. **MT karıştırma maskelerinin derlenmiş biçimi** (`tempering_shifted`, çekirdek): derleyici `(y << s) & M` işlemini `(y & (M >> s)) << s` yazar; redis `genrand64_int64`'ün Ghidra çıktısında `0x38eb3ffff6d3` (= b >> 17) ve `0x7ffbf77` (= c >> 37) görünüyor. Değerler tanımdan kaydırmayla üretilir (test).
+
+## Ek kayıt 3 (11:35; libcrypto "sonra" ürün koşusunun görünürlüğü ölçüldükten SONRA — bağımsız değil)
+
+KR-2 ürününün libcrypto koşusunda doğru tespitlerin 41 / 44'ü çıktıya ulaştı. Kalan üçü iki Ghidra imza biçimi: `uint8_t  [16]` (dizi dönüşü) ve adından sonra `(` alt satırda açılan parametre listesi. `FUNC_RETURN_TYPE_PATTERN` dizi sonekini, yorum üreticisinin çok satırlı imza deseni ad ile `(` arasında satır sonunu kabul eder (`375cd001`). K1 yeniden oynatma sayıları değişmedi.

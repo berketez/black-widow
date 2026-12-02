@@ -10,10 +10,10 @@
 |---|---|---|
 | 1 | KR-1 "önce" sayılarının yeniden üretimi | bitti. S8'e dayanan yedi ikili 7 / 7 birebir (KR-1 `ozet/olc` ile etiket ve işlev tabloları aynı). cksum, redis-cli, redis-check-rdb, kendi derleme ve libcrypto `urun-82595172` ile yeniden koşuldu (`ozet/once_kos.sh`, 10:35–11:06); yeniden oynatma ürün kaydıyla 12 / 12 tutarlı; Debian özeti KR-1'inkiyle aynı (K1 5, 11 yanlış alarm, isabet 0,312, görünürlük 6 / 8), libcrypto aynı (K1 21, 5 yanlış aile, isabet 0,808, görünürlük 17 / 31) |
 | 2 | Ön kayıt | `KR-2_on_kayit.md` — `f7723a35`; ek kayıt 1–2 (ölçümden sonra, bağımsız değil) `b8bb6b92` |
-| 3–6 | Görünürlük, yanlış aile + iddia düzeyi, gövde kesmesi, eksik aileler | `0e414d8d` (aynı işlevlere dokunduğu için tek commit), ek kayıt `b8bb6b92` |
+| 3–6 | Görünürlük, yanlış aile + iddia düzeyi, gövde kesmesi, eksik aileler | `0e414d8d` (aynı işlevlere dokunduğu için tek commit), ek kayıt 1–2 `b8bb6b92`, ek kayıt 3 (başlık deseni) `375cd001` |
 | 7 | Ölçüm önce → sonra | yeniden oynatma bitti (aşağıda); ürün koşuları: sqlite3, redis-check-rdb, kendi derleme bitti; libcrypto "sonra" ürün koşusu sürüyor (11:14'te başladı, TAHMİN 11:40) |
 | 8 | S8 öntanım farkı | bitti (aşağıda) |
-| 9 | Mutasyon | bitti: `mutation_specs_kr2.json` 30 / 30; eski `mutation_specs_kripto.json` 21 / 21 (bir test liste karşılaştırmasına çevrildi), `mutation_specs_p06.json` 19 / 19 — `e2348d2b` |
+| 9 | Mutasyon | bitti: `mutation_specs_kr2.json` 32 / 32 (ilk koşuda 30'un 3'ü yaşadı, testler eklendi); eski `mutation_specs_kripto.json` 21 / 21 (`kripto_ortak_ad_dusmez` baskınlık kuralıyla yaşıyordu: bir test liste karşılaştırmasına çevrildi), `mutation_specs_p06.json` 19 / 19 — `e2348d2b`, `78823a40` (son kodla yeniden koşuldu) |
 | 10 | Tam takım | bitti: `e2348d2b` ağacında 11:14–11:26, **12 693 geçti / 60 atlandı / 0 kaldı** (729 sn, yük 9–13). Çalışma verisi bağları geçici symlink olarak kuruldu (izin verildi), koşudan sonra kaldırıldı. Ağa çıkan `test_source_matcher_core.py::…highlight_js` bu koşuda kırmızıya dönmedi. Bu paketin testleri: `test_kr2_kripto_onarim.py` 78 (yeni), `test_c_algorithm_id_sabit.py` 94 (13 beklenti güncellendi), `test_step_algorithm_id.py` 6 (+1) |
 
 ## Ne değişti (ürün)
@@ -51,14 +51,14 @@ Kendi derleme (redis dokuz kripto dosyası, Mach-O, 35 aile işlevi): K1 **2 →
 
 libcrypto (3 500 aile işlevi; ad sızıntılı, yalnız K1 anlamlı): K1 **21 → 35**; **yanlış aile 5 → 0** (MD4_Init, RIPEMD160_Init, üç BLAKE2s işlevi artık ortak adla ve doğru); `core` 14 (13 doğru; 1 "yanlış alarm" `ossl_hwsm3_block_data_order`: gerçekten SM3 blok işlevi, aile eşlemesindeki `sm3` kalıbı `hwsm3`'ü almıyor — eşleme açığı, eşleme değiştirilmedi), `uses` 22 (22 doğru, 22 doğrulandı). İsabet 0,808 → 0,972. Aile: BLAKE2 6, ChaCha 5 (kesik gövdeler), MD4/RIPEMD 4, SM3 2, SipHash 1.
 
-## Görünürlük (gerçek ürün koşusu, KR-2 dalı: `urun-0e414d8d`)
+## Görünürlük (gerçek ürün koşusu, KR-2 dalı: `urun-0e414d8d`; kendi derleme ayrıca `urun-e2348d2b`, libcrypto ayrıca `urun-375cd001`)
 
 | İkili | Önce (KR-1 / `urun-82595172`) | Sonra |
 |---|---|---|
 | sqlite3 | 1 / 2 doğru K1–K3 tespiti çıktıda | **2 / 2** |
 | redis-check-rdb | 3 / 3 (K1 etiketlerinin 14 / 14'ü yorumda, 11'i yanlış alarm) | 9 / 10 doğru tespit; ürünün kendi K1 etiketlerinin **20 / 20**'si yorumda. Görünmeyen 1: ek kayıt 2'nin MT19937-64 tespiti — ürün ağacı `0e414d8d` ek kayıttan önce |
-| kendi derleme | 2 / 2 | 8 / 9; görünmeyen 1 aynı nedenle (MT). `urun-e2348d2b` ile yeniden koşu sırada |
-| libcrypto | 17 / 31 (14 hiçbir yerde) | koşu sürüyor |
+| kendi derleme | 2 / 2 | `urun-0e414d8d`: 8 / 9 (görünmeyen 1 aynı nedenle, MT); `urun-e2348d2b` (ek kayıt 1–2'li ürün): **9 / 9**, ürün kaydı yeniden oynatmayla tutarlı |
+| libcrypto | 17 / 31 (14 hiçbir yerde) | `urun-0e414d8d` (11:14–11:33): **41 / 44** (K1 etiketlerinin 35 / 36'sı yorumda). Görünmeyen 3: `uint8_t  [16]` dönüşlü ChaCha20 SVE çekirdeği (K1) ve adından sonra `(` alt satırda açılan iki eliptik eğri işlevi (K2) → **ek kayıt 3** (`375cd001`); `urun-375cd001` ile yeniden koşu sırada |
 
 ## S8 öntanım davranışı farkı (Q7) ve süre (Q6)
 
@@ -66,17 +66,17 @@ Yorum üreticisi yeniden oynatması: S8'in 8 çıktısı + redis-check-rdb; ür�
 
 | | S8 (8 çıktı) önce → sonra | redis-check-rdb |
 |---|---|---|
-| Değişen dosya | 2 184 | 1 112 |
-| Belge bloğu (`/** … */`) | 8 121 → 10 294 (**+2 173**, kalkan 0): dönüş tipi deseni genişledi (sqlite3 +135, tmux +615, mac/tmux +880, htop +132, zstd +317, sort +54, tree +24, cat +16) | 4 490 → 5 574 (+1 084) |
+| Değişen dosya | 2 198 | 1 227 |
+| Belge bloğu (`/** … */`) | 8 121 → 10 308 (**+2 187**, kalkan 0): dönüş tipi deseni genişledi (sqlite3 +135, tmux +618, mac/tmux +881, htop +138, zstd +321, sort +54, tree +24, cat +16) | 4 490 → 5 689 (+1 199) |
 | `ALGORITHM:` yorumu / `@algorithm` satırı | 3 → 17 (**+14**, kalkan 0, metni değişen 0): sqlite3 +4 (görünürlük), zstd +10 (xxHash) | 28 → 48 (+34 eklenen, 14 kalkan = metni değişen: SHA-1 → "uses/initializes RIPEMD-160 or SHA-1 …") |
 | Sabit eşleşmesi (`core` / `uses`) | 0 → 8 (8 / 0) | 14 → 21 (5 / 16) |
 | Ad kanalı: algoritma şablonuna eşlenen sabit eşleşmesi (işlev) | 0 → 0 | **3 → 0** (satır içi SHA-256 başlatmalı üç kullanıcı işlevi artık SHA-256 parametre şablonu almıyor) |
-| `identify()` süresi (yük altında, tek tek) | 8,80 → 9,28 sn (+%5) | 10,39 → 9,07 sn |
-| Süreç bellek tepesi | 63–118 MB → 62–98 MB (fark gürültü düzeyinde) | 113,8 → 114,0 MB |
+| `identify()` süresi (yük altında, tek tek; 11:37, yük ≈ 7) | 6,89 → 7,07 sn (**+%2,6**); 11:05'teki ilk koşu (yük 12–19) 8,80 → 9,28 sn (+%5) | 4,90 → 4,97 sn (ilk koşu 10,39 → 9,07) |
+| Süreç bellek tepesi | 61–90 MB → 62–90 MB (fark gürültü düzeyinde) | 112,0 → 111,8 MB |
 
-Ürün davranışı listesi (öntanımda): (1) sabit kökenli her `ALGORITHM:` / `@algorithm` metni iddiayı taşır; (2) yalnız başlangıç sabitli etiketlerin adı ` (initialization)` ekli; (3) SHA-1 başlatması "RIPEMD-160/SHA-1 (initialization)", SHA-256 H "BLAKE2s/SHA-256 (initialization)", SHA-512 H "BLAKE2b/SHA-512 (initialization)", MD5 init "MD4/MD5/RIPEMD-160/SHA-1 (initialization)"; Blowfish P dizisi, ChaCha sigma ve Poly1305 maskeleri artık `uses`; (4) yeni aile etiketleri (SM3, SipHash, xxHash32/64, CRC-32C, CRC-64, MT19937/-64); (5) tip kurtarma sonrası dönüş tipli, ayrı satırda tipli ve bölünmüş imzalı işlevlere belge bloğu ve algoritma yorumu yazılır (S8'de +2 173 belge bloğu); (6) algoritma yorumu bölünmüş imzada imzanın son satırının altına; (7) `algorithms.json` kayıtlarına `address`, `claim`, `candidates`; (8) ad kanalına `uses` eşleşmeleri gitmez (redis-check-rdb'de 3 → 0).
+Ürün davranışı listesi (öntanımda): (1) sabit kökenli her `ALGORITHM:` / `@algorithm` metni iddiayı taşır; (2) yalnız başlangıç sabitli etiketlerin adı ` (initialization)` ekli; (3) SHA-1 başlatması "RIPEMD-160/SHA-1 (initialization)", SHA-256 H "BLAKE2s/SHA-256 (initialization)", SHA-512 H "BLAKE2b/SHA-512 (initialization)", MD5 init "MD4/MD5/RIPEMD-160/SHA-1 (initialization)"; Blowfish P dizisi, ChaCha sigma ve Poly1305 maskeleri artık `uses`; (4) yeni aile etiketleri (SM3, SipHash, xxHash32/64, CRC-32C, CRC-64, MT19937/-64); (5) tip kurtarma sonrası dönüş tipli, ayrı satırda tipli ve bölünmüş imzalı işlevlere belge bloğu ve algoritma yorumu yazılır (S8'de +2 187 belge bloğu); (6) algoritma yorumu bölünmüş imzada imzanın son satırının altına; (7) `algorithms.json` kayıtlarına `address`, `claim`, `candidates`; (8) ad kanalına `uses` eşleşmeleri gitmez (redis-check-rdb'de 3 → 0).
 
 ## Ölçülemeyen / not
 
-- Görünürlük için libcrypto "sonra" ürün koşusu sürüyor; sonucu buraya yazılacak.
-- Ek kayıt 1–2 ölçüm kümesine bakılarak yapıldı: "sonra" sütunu bu kümede bağımsız değil; ön kayıt kuralıyla sayılar yanında.
+- Ek kayıt 1–3 ölçüm kümesine bakılarak yapıldı: "sonra" sütunu bu kümede bağımsız değil; ön kayıt kuralıyla sayılar yanında. Ek kayıt 3 (başlık deseni) K1 yeniden oynatma sayılarını değiştirmedi (Debian, kendi derleme, libcrypto birebir aynı; `ozet/olc_sonra_b8bb6b92` ↔ `ozet/olc_sonra`).
+- S8 öntanım farkı ve süre son kodla (`375cd001`) yeniden koşuldu (`ozet/davranis/`; ilk koşu `ozet/davranis_e2348d2b/`).
