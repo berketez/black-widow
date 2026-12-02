@@ -1,0 +1,18 @@
+--- a/karadul/pipeline/steps/__init__.py
++++ b/karadul/pipeline/steps/__init__.py
+@@ -27,6 +27,7 @@
+     capa_annotation,
+     engineering_annotation,
+     project_build,
++    geri_kurma,
+     engineering_analysis,
+     deep_tracing,
+     finalize,
+@@ -83,6 +84,7 @@
+     "parallel_algo_eng",
+     "pcode_cfg_analysis",
+     "project_build",
++    "geri_kurma",
+     "binaryninja_analysis",
+     "pdb_symbol_recovery",
+     "rtti_recovery",

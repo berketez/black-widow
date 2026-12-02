@@ -1,0 +1,14 @@
+--- a/karadul/config.py
++++ b/karadul/config.py
+@@ -419,6 +419,11 @@
+     # işlevlere otomatik analizden ÖNCE ``IMPORTED`` kaynağıyla uygulanır (tip yöneticisinde
+     # olmayan tipi anan kayıt uygulanmaz). Okuyan: ghidra/headless.py → imza_isleme.tabloyu_uygula.
+     imza_tablosu_ghidra: bool = False
++    # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
++    # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
++    # özet kayıt; ``reconstruction/gerikurma/birim.py``). Derleyici çalıştırılmaz.
++    # Okuyan: stages.py Faz 3 adım listesi → pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
++    geri_kurma: str = "kapali"
+ 
+ 
+ @dataclass
