@@ -351,6 +351,64 @@ def komut_cagri_say(a: argparse.Namespace) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ GK-TK2: T2 ağacı (islev_adresi)
+_ISLEV_BASI = re.compile(r"^// Function:\s*(\S+)\s*$", re.M)
+
+
+def proje_islev_adlari(proje: Path) -> set[str]:
+    """Projede tanımlı işlevler: ``src/**/*.c`` dosyalarının ``// Function:`` başlıkları."""
+    adlar: set[str] = set()
+    for p in (proje / "src").rglob("*.c"):
+        adlar.update(_ISLEV_BASI.findall(p.read_text(encoding="utf-8", errors="replace")))
+    return adlar
+
+
+def komut_donustur(a: argparse.Namespace) -> int:
+    """T2 = T1 klonunun APFS klonu + ``islev_adresi`` her ``.c`` dosyasına (yalnız değişen yazılır)."""
+    from karadul.reconstruction.gerikurma import islev_adresi as IA
+    kaynak_kok = Path(a.kaynak).expanduser().resolve()
+    hedef_kok = Path(a.hedef).expanduser().resolve()
+    sonuc = {"kaynak": str(kaynak_kok), "hedef": str(hedef_kok),
+             "islev_adresi_sha256": _sha((DEPO / "karadul/reconstruction/gerikurma/islev_adresi.py").read_bytes()),
+             "ciktilar": {}}
+    top = collections.Counter()
+    for e, an in S8_ANAHTARLARI.items():
+        kaynak = kaynak_kok / an / "out" / "src"
+        hedef = hedef_kok / an / "out" / "src"
+        if hedef.exists():
+            shutil.rmtree(hedef)
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["/bin/cp", "-c", "-R", str(kaynak), str(hedef)], check=True)
+        adlar = proje_islev_adlari(hedef)
+        c = collections.Counter()
+        dosyalar = {}
+        for p in sorted((hedef / "src").rglob("*.c")):
+            metin = p.read_text(encoding="utf-8", errors="replace")
+            r = IA.islev_adreslerini_donustur(metin, adlar)
+            if not r.donusumler:
+                continue
+            assert r.metin.replace(IA.DONUSUM, "") == metin.replace(IA.DONUSUM, "")
+            p.unlink()                       # APFS klonu: yeni dosya, kaynak etkilenmez
+            p.write_text(r.metin, encoding="utf-8")
+            goreli = p.relative_to(hedef).as_posix()
+            dosyalar[goreli] = [dataclasses_asdict(d) for d in r.donusumler]
+            c["dosya"] += 1
+            c["donusum"] += len(r.donusumler)
+            c.update(f"bicim:{d.bicim}" for d in r.donusumler)
+        sonuc["ciktilar"][e] = {"islev_adi": len(adlar), **dict(c), "dosyalar": dosyalar}
+        top.update(c)
+        print(e, len(adlar), dict(c), flush=True)
+    sonuc["toplam"] = dict(top)
+    print("TOPLAM", dict(top))
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+def dataclasses_asdict(x) -> dict:
+    import dataclasses
+    return dataclasses.asdict(x)
+
+
 # ------------------------------------------------------------------ Ghidra'sız yeniden oynatma (types.h)
 class _SaltOkurAlan:
     """Çalışma alanını yalnız okuyan vekil (GK-B ``gkb_oynat.py``): dizin yaratmaz."""
@@ -927,6 +985,11 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--olcum", action="append", required=True)
     x.add_argument("--cikti", required=True)
     x.set_defaults(islem=komut_kapi)
+    x = alt.add_parser("donustur")
+    x.add_argument("--kaynak", required=True, help="T1 klon kökü (<kok>/<anahtar>/out/src)")
+    x.add_argument("--hedef", required=True, help="T2 klon kökü")
+    x.add_argument("--cikti", required=True)
+    x.set_defaults(islem=komut_donustur)
     x = alt.add_parser("cagri_say")
     x.add_argument("--kok", required=True, help="S8 kökü")
     x.add_argument("--cikti", required=True)
