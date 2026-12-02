@@ -1,5 +1,5 @@
 {
- "surum": 1,
+ "surum": 2,
  "aciklama": "KR-1 ön kaydı: gerçek işlev adı -> algoritma ailesi (ad_kaliplari) ve ürün etiketi -> aile kümesi (etiket_kaliplari). Kalıplar küçük harfe çevrilmiş ada uygulanır (re.search). Yalnız genel algoritma adları; üçüncü taraf ad listesi yok. Ölçümden önce donduruldu; eksik çıkan kalıp ek kayıtla eklenir, ölçülmüş sayılar silinmez.",
  "aileler": [
   {
@@ -240,7 +240,7 @@
     "deflate",
     "inflate",
     "(?<![a-z])zlib(?![a-z])",
-    "(?<![a-z])(un)?compress2?$"
+    "^(un)?compress2?$"
    ]
   },
   {
@@ -553,5 +553,8 @@
   "K7_capa": "CAPAScanner (ARM64'te desteklenmiyor)",
   "K8_findcrypt_bayt": "SignatureDB._match_by_bytes + _FINDCRYPT_CONSTANTS (match_all func_bytes=None)",
   "K9_son_ad": "ürün çıktısındaki son işlev adı (naming_map) -> ad_kaliplari (bütün ad kanalları birlikte)"
- }
+ },
+ "ek_kayit": [
+  "2 (09:55, büyük ölçümden önce): zlib kalıbı (?<![a-z])(un)?compress2?$ -> ^(un)?compress2?$; blake2b_compress ve lzf_compress zlib ailesine de düşüyordu (test yakaladı)."
+ ]
 }

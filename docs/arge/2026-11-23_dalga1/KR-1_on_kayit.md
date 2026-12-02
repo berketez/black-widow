@@ -72,3 +72,7 @@ Ad sızıntısız kol: K1 + K2-adsız (yalnız sabit / yapı kanıtı). Kendi de
 - **E5 (ad sızıntısız kolda düşüş):** K1 + K2-adsız kapsaması, bütün katmanların (K1–K5, K9) birleşik kapsamasının ≤ %50'si.
 - **Kaçanların neden sıralaması (TAHMİN):** 1. katman aileyi bilmiyor (LZ / Huffman / FSE / xxHash / SipHash / SM3 / CRC64), 2. sabit yok (sarmalayıcı, akış işlevleri), 3. sabit veride (tablo `.rodata`'da; tarayıcı yalnız C metnine bakıyor).
 - **A-42 küçük sınama (sqlite3, S8 çıktısı üstünde yeniden oynatma):** yeniden oynatma ürün kaydını birebir verir (7 kayıt); SHA-3 işlevlerinde K1 doğru ≥ 1 belirsiz (tur sabitlerinin satır içi mi dizide mi olduğu bilinmiyor). Tutarlılık tutmazsa büyük ölçüm koşulmaz.
+
+## Ek kayıt 1 (09:55; büyük ölçümden önce, yalnız A-42 sqlite3 ölçülmüştü)
+
+Aile eşlemesi `surum` 2: zlib kalıbı `(?<![a-z])(un)?compress2?$` → `^(un)?compress2?$`. Eski kalıp `blake2b_compress`, `lzf_compress` ve zstd'nin iki `…_compress` işlevini zlib ailesine de düşürüyordu (ölçüm aracının birim testi yakaladı; ürün etiketine bakılmadan). Etkisi: cksum zlib 1 → 0, redis-check-rdb zlib 1 → 0 (iki işlev başka ailede kalıyor, aile işlevi sayısı aynı), zstd aile işlevi 193 → 191 (iki işlev yalnız zlib'e düşüyordu). **Kripto / algoritma kolunun paydası 333 → 331.** sqlite3'ün A-42 sayıları değişmez (`zipfileDeflate` zlib'de kalır). Beklentiler ve eşikler aynen.
