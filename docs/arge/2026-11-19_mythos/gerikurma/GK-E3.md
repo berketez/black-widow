@@ -10,7 +10,7 @@ Görev metni: `docs/arge/2026-11-23_dalga1/gonderim/GKE3.md`; ortak kurallar `OR
 
 ## Sıra 1 — 32 `fark_var`'ın elle incelemesi (08:10 – 08:30)
 
-Araç `GKE3/incele/incele3.py` (koşu kökünde), çıktı `GKE3/incele/incele3.txt` (Ghidra kuyruğu `GKE3 incele3`, rc 0). Düzeltilmiş sayım ve çift listesi ön kayıtta (`GK-E3_on_kayit.md` §1).
+Araç `GKE3/ozet/incele/incele3.py` (koşu kökünde; kapanışta `incele/`den `ozet/incele/`e taşındı), çıktı `GKE3/ozet/incele/incele3.txt` (Ghidra kuyruğu `GKE3 incele3`, rc 0). Düzeltilmiş sayım ve çift listesi ön kayıtta (`GK-E3_on_kayit.md` §1).
 
 - **Düzeltme:** GK-E2'nin kalıpla "tuzak sınıfı" dediği 8 çiftin 3'ü (mac `FUN_100071694`, debian/tmux `FUN_0019b9d0`, `FUN_001abea0`) gerçek fark: önsöz `DAT_X`'i `undefined1[]` bildiriyor, aday işaretçinin kendi baytını, özgün gösterdiği int'i okuyor; yol ayrışıyor, tuzak belirti. Gerçek fark 7 → **10**, tuzak sınıfı 10 → **7**, dönmez 15 (doğrulandı; 12'si son sözcük `bl X` + argümanlar eşit, 1'i `bl abort` + kullanılmayan `x3` farklı, 1'i gövde ortasında belgeli `__assert_fail`, 1'i gövde ortasında yerel `fail`).
 - Bu düzeltme bellek tuzağı kuralına **okuma kümesi koşulunu** ekletti (ön kayıt §2.3): brifteki metin ("tuzağa kadarki gözlenebilir olaylar eşit") bu üç çiftin karşı örnek girdisini de kapatırdı (iki tarafın da tuzaktan önce olayı yok).
@@ -41,7 +41,7 @@ Aynı tohum, aynı 200 çift, aynı nesneler (`GKD/gke2_aday/`; yeniden derleme 
 | Debian (7 ikili) önce → sonra | 25 → **9** | 28 → 31 | 34 → 44 | 0 → 0 | 13 → 16 |
 
 - İki açık koşu birebir (imza `61ea4a3cfe60ad79…`). Süre 66–69 sn / koşu.
-- **R3 tuttu:** 10 gerçek fark çiftinin 10'u `fark_var`. Kalan 12 `fark_var` = 10 gerçek + htop `String_split` (yerel dönmez, gövde ortası; kural yok) + mac `FUN_10003cf50` (tuzak sınıfı; okuma kümesi koşulu girdi 2'de tutmadı: iki taraf tuzaktan önce farklı geçerli sözcük okudu — `ldr x8,[x1,#0x10]` ↔ `ldr x0,[x0,#0x10]` — koşul bu durumda temkinli reddediyor).
+- **R3 tuttu:** 10 gerçek fark çiftinin 10'u `fark_var`. Kalan 12 `fark_var` = 10 gerçek + htop `String_split` (yerel dönmez, gövde ortası; kural yok) + mac `FUN_10003cf50` (tuzak sınıfı; okuma kümesi koşulu girdi 2'de tutmadı: TAHMİN, girdi 2 ayrıca dökülmedi: iki taraf tuzaktan önce farklı geçerli sözcük okudu — `ldr x8,[x1,#0x10]` ↔ `ldr x0,[x0,#0x10]` — koşul bu durumda temkinli reddediyor).
 - **R2:** 32 → 12; ön kayıttaki nokta beklenti 11 (mac 2, Debian 9) **1 farkla tutmadı** (mac 3: `FUN_10003cf50`); TAHMİN aralıkları (mac 2–4, Debian 9–14) tuttu.
 
 Hüküm değişen 20 çift (kural, karar verdiği girdi sayısı):
@@ -56,7 +56,7 @@ Hüküm değişen 20 çift (kural, karar verdiği girdi sayısı):
 | bellek tuzağı | `fark_var_arayuz` (2) | sqlite3 `FUN_0010e7cc` (10; girdi 3'te kanal b `memcmp:x3`), debian/tmux `FUN_00140e28` (1; girdi 19'da kanal d `x0`) |
 | bellek tuzağı | `hükümsüz` (1) | zstd `FUN_00112bc0` (1; girdi 7'de bütçe: adım) |
 
-- **Girdi düzeyinde dikkat (kural zayıflığı, çift düzeyinde etkisiz):** bellek tuzağı kuralı iki gerçek fark çiftinde girdi kapattı: debian/tmux `FUN_0019b9d0` girdi 55 (karşı örnek 55 → 59'a kaydı) ve `FUN_001abea0` girdi 38 ve 39 (38 → 55). `FUN_001abea0`'nın iki girdisi gerçekten değerlendirme sırası (iki taraf da `[x0]`'ı okuyup farklı girdi işaretçisinde tuzağa düşüyor). **`FUN_0019b9d0` girdi 55 değil:** özgün, görüntüde ilk değeri 0 olan `DAT_00227fb0` işaretçisini çözüp `0x0`'da tuzağa düşüyor; aday o işaretçiyi hiç çözmüyor (baytını okuyor), girdi işaretçisinde tuzağa düşüyor. İki tarafın okuma kümeleri aynı (`0x227fb0`, iki girdi sözcüğü), koşul tutuyor. Çift başka girdide (59) `fark_var` kaldı. Okuma kümesi koşulu "tuzak adresi görüntü verisinden türemiş" durumu ayırmıyor; daraltma önerisi aşağıda (yapılmadı: ölçümden sonra kural değişmez). Ayrıntı `GKE3/incele/okuma.txt`.
+- **Girdi düzeyinde dikkat (kural zayıflığı, çift düzeyinde etkisiz):** bellek tuzağı kuralı iki gerçek fark çiftinde girdi kapattı: debian/tmux `FUN_0019b9d0` girdi 55 (karşı örnek 55 → 59'a kaydı) ve `FUN_001abea0` girdi 38 ve 39 (38 → 55). `FUN_001abea0`'nın iki girdisi gerçekten değerlendirme sırası (iki taraf da `[x0]`'ı okuyup farklı girdi işaretçisinde tuzağa düşüyor). **`FUN_0019b9d0` girdi 55 değil:** özgün, görüntüde ilk değeri 0 olan `DAT_00227fb0` işaretçisini çözüp `0x0`'da tuzağa düşüyor; aday o işaretçiyi hiç çözmüyor (baytını okuyor), girdi işaretçisinde tuzağa düşüyor. İki tarafın okuma kümeleri aynı (`0x227fb0`, iki girdi sözcüğü), koşul tutuyor. Çift başka girdide (59) `fark_var` kaldı. Okuma kümesi koşulu "tuzak adresi görüntü verisinden türemiş" durumu ayırmıyor; daraltma önerisi aşağıda (yapılmadı: ölçümden sonra kural değişmez). Ayrıntı `GKE3/ozet/incele/okuma.txt` (araç `okuma.py`).
 
 ## Sıra 6 (devam) — Ölçüm 1: K1 bayt eşit 200 işlev (08:36 – 08:39; `GKE3/ozet/olc1_{kapali,acik,acik_2}.json`, kıyas `olc1_kiyas.json`)
 
@@ -67,7 +67,7 @@ Hüküm değişen 20 çift (kural, karar verdiği girdi sayısı):
 
 - **R1 tuttu** (`fark_var` 0 / 200). Kapalı, açık ve ikinci açık koşu aynı hüküm imzası `dd8077ad7bf0225d…` = GK-E2'nin Ölçüm 1 imzası: **R7 tuttu** (Ölçüm 1 ve 2'de iki koşu birebir). Değişen çift 0. Süre 50–61 sn / koşu (yük 10–12).
 
-## Sıra 7 — mutasyon (08:39 – 08:43; `GKE3/mutasyon_{e3,e3_2,e2,e1}.log`; `KARADUL_OYKUN_TESTI=1`, Ghidra kuyruğu)
+## Sıra 7 — mutasyon (08:39 – 08:43; `GKE3/ozet/mutasyon_{e3,e3_2,e2,e1}.log`; `KARADUL_OYKUN_TESTI=1`, Ghidra kuyruğu)
 
 - **GK-E3: 21 mutant** (`scripts/measurement/mutation_specs_gk_e3.json`; D-son 4, karar verici / kesim 2, D-tablo 4, bellek tuzağı 4, kanıt satırı 1, okuma kümesi / tuzak adresi kaydı 2, nesne bağlamı 1, öykünmedeki iki alan 2, kıyas 1). İlk koşu 20 / 21: `gke3_tuzak_ayni_sinif` yaşadı (aynı sınıflı tuzaklar `_farklar`'da `tuzak_es`'e hiç ulaşmıyor; denetim savunma amaçlı). `tuzak_es`'in sözleşmesini doğrudan sınayan iki satır eklendi (commit `215a5f40`); ikinci koşu **21 / 21 öldü**.
 - **GK-E2: 19 / 19 öldü**, **GK-E1: 17 / 17 öldü**. Bayatlayan tanım yok (`find` metinlerinin hepsi tekil kaldı). `oykun.py` / `k2_*`'e bakan başka tanım dosyası yok. Her koşudan sonra `git diff` temiz.
@@ -76,7 +76,17 @@ Hüküm değişen 20 çift (kural, karar verdiği girdi sayısı):
 
 - **Küçük sınama (A-42; 10 işlev, 08:43 – 08:46; `GKE3/ozet/kucuk10_{kapali,acik}.json`, kıyas `kucuk10_kiyas.json`):** P(c) 50, P(a) 40, P(b) 20, N1 18 hücre; kapalı ve açık hüküm imzası aynı (`d033dc8ceaa2fb37`), değişen hücre 0. Beklentiyle uyumlu; büyüğü koşuldu.
 
-- **Büyük (100 işlev; `GKE3/ozet/kucuk100_{kapali,acik}.json`, kıyas `kucuk100_kiyas.json`):** kapalı koşu 08:46 – 09:04 (1 085 sn; yük 12–18): P(c) 500 hücre 0 / 0 / 430 / 70; P(a) 400 hücre 55 / 13 / 262 / 70; P(b) 200 hücre 67 / 61 / 36 / 36; N1 180 hücre 73 / 23 / 51 / 33 (`fark_var` / arayüz / `fark_yok` / `hükümsüz`). P(a) ve P(b)'nin GK-E1 kaydından (57 / 13 / 260 / 70; 74 / 55 / 35 / 36) farkı GK-E2'nin motor değişikliklerinden (kuyruk kuralı vb.); bu koşu bugünkü kodun "önce"sidir. Açık koşu ve kıyas aşağıda.
+- **Büyük (100 işlev; `GKE3/ozet/kucuk100_{kapali,acik}.json`, kıyas `kucuk100_kiyas.json`):** kapalı koşu 08:46 – 09:04 (1 085 sn; yük 12–18): P(c) 500 hücre 0 / 0 / 430 / 70; P(a) 400 hücre 55 / 13 / 262 / 70; P(b) 200 hücre 67 / 61 / 36 / 36; N1 180 hücre 73 / 23 / 51 / 33 (`fark_var` / arayüz / `fark_yok` / `hükümsüz`). P(a) ve P(b)'nin GK-E1 kaydından (57 / 13 / 260 / 70; 74 / 55 / 35 / 36) farkı GK-E2'nin motor değişikliklerinden (kuyruk kuralı vb.); bu koşu bugünkü kodun "önce"sidir. Açık koşu 09:05 – 09:21 (946 sn; yük 12–15).
+
+| Küme | hücre | değişen | geçiş (önce → sonra) |
+|---|---|---|---|
+| P(c) aynı derleme | 500 | 0 | — |
+| P(a) aynı derleyici, ayrı düzey | 400 | 0 | — |
+| P(b) clang ↔ gcc | 200 | **8** | `fark_var → fark_yok:iki_taraf_tuzak` 6 (`_dirsfirst`, `_filesfirst`, `_ctimesort`, `_mtimesort`, `_fsizesort`, `_strverscmp`; −O2), `fark_var → fark_yok` 2 (`_usage` −O1 / −O2; D-tablo, `exit`) |
+| **N1 (bozuk çiftler)** | **180** | **0** | — |
+
+- **R4 tuttu:** N1'de `fark_var → fark_yok` (ve `→ fark_yok:iki_taraf_tuzak`) geçişi **0** (GK-E1 küçük sınaması 180 hücre + GK-E2 `n1` kolu 180 hücre). İncelenecek geçiş yok.
+- P(b)'nin 8 geçişi aynı kaynağın iki derleyiciyle derlenmesi (gerçekte eşdeğer): yanlış retin azalması, yanlış kabul değil. P(b) `fark_var` 67 → 59. Kapanan girdiler sıralama karşılaştırıcılarında (`_*sort`, `_*first`, `_strverscmp`) iki taraf bellek tuzağı; dökümleri bu pakette incelenmedi (aynı kaynak olduğu için gerçekte eşdeğer; yükleme sırası farkı olduğu TAHMİN).
 
 ## Sıra 8 — tam takım (08:46:47 – 09:01:58; 900 sn; yük 17,9 / 15,9 / 12,1 → 17,9 / 17,2 / 15,4; yük altında, aynı anda K2 küçük sınaması kuyrukta)
 
@@ -86,7 +96,32 @@ Hüküm değişen 20 çift (kural, karar verdiği girdi sayısı):
 
 ## Yerel dönmez sınıfı ve öneriler (ölçümden; öneri, karar değil)
 
-1. **Yerel dönmez, gövde ortası: Ölçüm 2'de 1 çift kaldı** (htop `String_split`; `0x131920` = htop `fail`). Gövdenin SONUNDAKİ yerel dönmez çağrılar (cat / sort `xalloc_die`, zstd `0x106054`; 7 çift) D-son'la kapandı. **Çıkarım yolu (özgün ikiliden):** her program işlevi için "dönmez" kümesini sabit nokta olarak kur: işlevin Ghidra sınırları içinde, girişten erişilebilen hiçbir yol `ret` ailesine ya da gövde dışına dönen bir `b` / `br`'ye varmıyorsa ve her yaprak ya belgeli dönmez içe aktarıma (`kk.belgeli_donmez_ad`) ya da kümede olan bir işleve `bl` ile bitiyorsa (çağrıdan sonra akış gövde dışına düşüyor ya da yine dönmez bir çağrıya gidiyor) işlev dönmezdir; küme değişmeyene kadar yinele. TAHMİN: `xalloc_die` (gnulib'de `error` + `abort`) ve htop `fail` bu yolla çıkar (iki işlevin özgündeki gövdesi bu pakette incelenmedi). Sonra D-tablo'nun yerel eşi: X kümedeyse iki tarafta X çağrısından sonrası karşılaştırılmaz; argümanlar imza bilinmediği için 16 yazmacın hepsi (G-3 gelince çıkarılan parametreler). Kabul yönlü: ayrı ön kayıt + N1 (yapay çift: çağrıdan sonra dönen yerel işlev).
+1. **Yerel dönmez, gövde ortası: Ölçüm 2'de 1 çift kaldı** (htop `String_split`; `0x131920` = htop `fail`). Gövdenin SONUNDAKİ yerel dönmez çağrılar (cat / sort `xalloc_die`, zstd `0x106054`; 7 çift) D-son'la karar buldu (5 `fark_yok`, 2 sonraki girdide `hükümsüz`). **Çıkarım yolu (özgün ikiliden):** her program işlevi için "dönmez" kümesini sabit nokta olarak kur: işlevin Ghidra sınırları içinde, girişten erişilebilen hiçbir yol `ret` ailesine ya da gövde dışına dönen bir `b` / `br`'ye varmıyorsa ve her yaprak ya belgeli dönmez içe aktarıma (`kk.belgeli_donmez_ad`) ya da kümede olan bir işleve `bl` ile bitiyorsa (çağrıdan sonra akış gövde dışına düşüyor ya da yine dönmez bir çağrıya gidiyor) işlev dönmezdir; küme değişmeyene kadar yinele. TAHMİN: `xalloc_die` (gnulib'de `error` + `abort`) ve htop `fail` bu yolla çıkar (iki işlevin özgündeki gövdesi bu pakette incelenmedi). Sonra D-tablo'nun yerel eşi: X kümedeyse iki tarafta X çağrısından sonrası karşılaştırılmaz; argümanlar imza bilinmediği için 16 yazmacın hepsi (G-3 gelince çıkarılan parametreler). Kabul yönlü: ayrı ön kayıt + N1 (yapay çift: çağrıdan sonra dönen yerel işlev).
 2. **Bellek tuzağı kuralının daraltılması (girdi düzeyindeki zayıflık):** tuzak adresinin kökenini izle: adres girdi yazmaçlarından ya da tembel bellekten (üretecin değerleri) türemişse kural uygulanır; görüntü verisinden (ilk değer) türemişse uygulanmaz. Bu `FUN_0019b9d0` girdi 55'i dışarıda bırakır, `FUN_001abea0` 38 / 39'u bırakmaz. Uygulama: yükleme geri çağrısında "değer görüntü verisinden okundu" işaretini yazmaçlara taşımak P-code düzeyinde iz sürme ister; daha ucuz yol: tuzak adresi, okunan görüntü verisi sözcüklerinden birinin İÇERİĞİ (ya da içerik + küçük ofset) ise uygulanmaz.
-3. **Okuma kümesi koşulu temkinli reddediyor** (mac `FUN_10003cf50`: iki taraf tuzaktan önce farklı geçerli sözcük okuyup onları çözerken tuzağa düşüyor). Çözüm 2. maddeyle birlikte düşünülmeli: koşul gevşetilirse 2. maddedeki köken denetimi şart.
+3. **Okuma kümesi koşulu temkinli reddediyor** (mac `FUN_10003cf50`: TAHMİN: iki taraf tuzaktan önce farklı geçerli sözcük okuyup onları çözerken tuzağa düşüyor; girdi 2 dökülmedi). Çözüm 2. maddeyle birlikte düşünülmeli: koşul gevşetilirse 2. maddedeki köken denetimi şart.
 4. **Gerçek fark 10 çiftin 4'ü önsözün veri adı dizi bildirimi** (GK-C / GK-VT2'nin sahası): `extern undefined1 DAT_X[];` işaretçi değişkeninde yanlış; aday işaretçinin baytını okuyor. GK-E2'nin saydığı 1 değil 4.
+
+## Kapanış (09:2x)
+
+**İlk satır (gerçek sayı):** Ölçüm 2 (`fark_var` / arayüz / `fark_yok` (+ `fark_yok:iki_taraf_tuzak`) / `hükümsüz`) önce → sonra: mac/tmux **7 / 12 / 75 (+0) / 6 → 3 / 12 / 76 (+3) / 6**, Debian (7 ikili) **25 / 28 / 34 (+0) / 13 → 9 / 31 / 44 (+0) / 16**; Ölçüm 1 `fark_var` **0 / 200 → 0 / 200**; N1'de `fark_var → fark_yok` geçişi **0 / 360** (GK-E1 küçük sınaması 180 + GK-E2 `n1` kolu 180).
+
+| No | Beklenti (ön kayıt) | Sonuç |
+|---|---|---|
+| R1 | Ölçüm 1 `fark_var` 0 / 200 | **tuttu** (0 / 200; değişen çift 0) |
+| R2 | Ölçüm 2 `fark_var` 32 → 11 (mac 2, Debian 9); TAHMİN mac 2–4, Debian 9–14 | nokta beklenti **1 farkla tutmadı** (32 → 12; mac 3: `FUN_10003cf50`, okuma kümesi koşulu temkinli); aralıklar **tuttu**. `fark_yok:iki_taraf_tuzak` mac 3, Debian 0 (≤ 4 / ≤ 3: tuttu) |
+| R3 | 10 gerçek fark çifti `fark_var` | **tuttu** (10 / 10). Girdi düzeyinde bir zayıflık: tuzak kuralı `FUN_0019b9d0`'ın girdi 55'ini kapattı (çift girdi 59'da `fark_var`) |
+| R4 | N1 (a) `fark_var → fark_yok` 0 | **tuttu** (0 / 360; P(c) ve P(a) değişmedi; P(b)'de 8 gerçekte eşdeğer hücre kabule geçti) |
+| R5 | N1 (b) olumsuz hepsi `fark_var`, olumlu hepsi kabul | **tuttu** (öykünücülü 8 olumsuz × kural açık / kapalı `fark_var`; 3 olumlu kapalıyken `fark_var`, açıkken `fark_yok` / `fark_yok` / `fark_yok:iki_taraf_tuzak`; saf testlerde Y5, Y9, Y10, Y11 ve her dalın olumsuzu) |
+| R6 | S1–S6 ön kayıtlı hükümler | **tuttu** (7 / 7, öykünücüyle) |
+| R7 | iki koşu birebir | **tuttu** (Ölçüm 1 `dd8077ad…` = GK-E2; Ölçüm 2 açık `61ea4a3c…` iki kez; kapalı koşu GK-E2'nin `27616796…`'sını verdi) |
+| R8 | yeni mutant ≥ 10, hepsi ölür; E1 17, E2 19 ölür | **tuttu** (21 / 21 — ilk koşuda 1 yaşayan, test eklendi —; 19 / 19; 17 / 17) |
+
+- **Kuralların son metni:** ön kayıt §2 (değişmedi). Kod: `oykun.py` `donmez_tablo_es`, `donmez_son_es`, `_donmez_noktasi`, `tuzak_es`, `gozlem_karsilastir`.
+- **Test:** `tests/test_gk_e3_kurallar.py` 25 (saf 14 + öykünücülü 11); öykünücüyle E1 + E2 + E3 93 / 93. Tam takım 12 140 geçti / 66 atlandı / 0 kaldı.
+- K2 damga yazmadı (A-47); hiçbir ikili ya da nesne işlemcide çalıştırılmadı (A-46). `yerlestir.py` / `goruntu.py` değişmedi. Ana ağaca yazılmadı; push yapılmadı; `config.py`'ye dokunulmadı.
+
+Commit'ler (bu dal, `dd2dda14`'ten sonra): `2ad2871f` **ön kayıt** · `23595e39` ilerleme (sıra 1) · `7f86aa8b` motor (kurallar) · `1c65e620` testler · `af7d63be` ölçüm betikleri · `c99d4df0` mutasyon tanımları · `4c3703e3` belge (Ölçüm 2) · `215a5f40` test (yaşayan mutant) · `f52aba36` belge (Ölçüm 1, mutasyon, tam takım) · bu kapanış commit'i.
+
+Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/GKE3/` — 3,8 MB, hepsi `ozet/` altında (ölçüm JSON / günlükleri, kıyaslar, mutasyon ve tam takım günlükleri, `incele/` araçları + çıktıları). Silinen ara ürün: `yama/` (tek seferlik düzenleme betiği, 12 KB); ürün ağacı, Ghidra projesi, nesne üretilmedi. `GKD/`'ye yazılmadı (Ölçüm 2 nesneleri GK-E2'nin `GKD/gke2_aday/`'ı, salt okunur).
+
+## PAKET BİTTİ
