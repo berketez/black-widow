@@ -11,10 +11,10 @@
 | Sıra | Kalem | Durum |
 |---|---|---|
 | 1 | Sayım + üretildiği yerler + dönüşüm noktası | bitti (ön kayıt §1, §3) |
-| 2 | Ön kayıt | bu commit |
-| 3 | Kural + testler | sürüyor |
-| 4 | mac/tmux "sonra"; ELF bayt eşitliği (M6) | bekliyor |
-| 5 | Derlenebilirlik, bağlama (M1–M3) | bekliyor |
+| 2 | Ön kayıt | bitti, `48050f44` (10:39) |
+| 3 | Kural + testler | bitti, `ae5db4b2` (30 test) |
+| 4 | mac/tmux "sonra"; ELF bayt eşitliği (M6) | bitti (aşağıda): ELF 7 / 7 bayt eşit |
+| 5 | Derlenebilirlik, bağlama (M1–M3) | bitti (aşağıda); tüketici yaması `yamalar/GKMO1__{imza_tablosu,urun_onsoz_olc}.py.patch` |
 | 6 | K1 / K2 (M4, M5), ad hattı (M7) | bekliyor |
 | 7 | Mutasyon (M8) | bekliyor |
 | 8 | Tam takım | bekliyor |
@@ -24,3 +24,40 @@
 Sayım tablosu, kural ve dönüşüm noktasının gerekçesi `GK-MO1_on_kayit.md`'de. Dönüşüm noktası: `karadul/reconstruction/c_project_builder.py`, `CProjectBuilder.build` (birimler okunduktan hemen sonra) + `function_index.json`'a `c_adi` alanı; dosyanın yalnız bu yerleri değişir.
 
 Sayımda görülen ve ön kayda giren risk: K4 aracının imza tablosu araması (`imza_tablosu.Arayici`) Mach-O'da koddaki adın başındaki `_`'yi atarak arıyor; çıktı C adını yazınca tabloya dayanan 23 içe aktarılan adın bildirimi yazılmaz. Bu, ürünün değil ölçüm aracının (önsöz, `gerikurma/`) varsayımı; o dosyalar bu paketin "Dokunma" listesinde: yama bırakılır.
+
+## Kalem 3 — kural ve testler (`ae5db4b2`)
+
+- `c_project_builder.py`: modül düzeyinde saf kural (`code_identifiers`, `import_symbols`, `plan_import_renames`, `rename_identifiers`, `ImportRenamePlan`) + `build`'de birimler okunur okunmaz tek çağrı (`_plan_import_renames`) + dizine kayıt (`_with_import_renames`: dönüşen taslağa `c_adi`, `sayim.macho_ice_aktarim_adi`). `types.h` içeriği dönüşümden önce bir kez kurulur (çakışma denetimi onun adlarını ister; 3. adım aynı metni yazar). Dosyanın başka yeri değişmedi (`GHIDRA_TYPEDEF_LINES`, çıktı ağacı düzeni dahil).
+- Çakışma kümesi: C anahtar sözcükleri (`bildirim.C_ANAHTAR_SOZCUKLER`), `types.h`'ta kod belirteci olarak geçen her ad (yapı alanları dahil; ihtiyatlı), Ghidra'nın taslak olmayan işlev adları, kodda kendisi dönüşmeyen her ad (sabit nokta).
+- `tests/test_gk_mo1_macho_onek.py`: 30 test (belirteç: yorum / dizgi / önişlemci / üye / etiket; tablo yalnız `U`; plan: Mach-O, ELF / bilinmeyen / `pe` boş, tablo boş, programın kendi adı, kodda geçmeyen tablo adı, üç çakışma dalı, `c_adi` yok, zincir birlikte dönüşür, zincir sabit noktada düşer, `c_adi` tek tanım; metin: yalnız kod belirteci, boş plan aynı nesne, satır sayısı; kurucu uçtan uca: çağrı + taslak + başlık C adıyla, `// Function:` başlığı Ghidra adıyla, çakışan ad dönüşmez, dizin `birim` / `c_adi` / sayım, ELF ve bilinmeyen biçimde bayt eşit, `symbols.json` yokken değişmez, `T` türü dönüşmez, `types.h` bir kez kurulur). Eski kodda yeni adlar yok: dosya içe aktarmada kırmızı.
+- Kurucuya bakan 21 test dosyası: 792 geçti / 2 atlandı.
+
+## Kalem 4 — "sonra" çıktısı ve ELF bayt eşitliği (10:46; yük 7,72 / 7,87 / 8,91)
+
+Yol: kurucunun Ghidra'sız yeniden oynatması (`macho_onek_olc.py oynat`; girdi `ANA/s8_taban_82595172/<program>/ws` + `reconstructed/annotated`), iki kol AYNI çalışma yolunda kurulup taşınır: **önce** = taban `df8fa8f4`'in kodu (`git archive df8fa8f4 karadul` → `GKMO1/taban_kod`), **sonra** = bu dal. Ghidra açılmadı (kuyruğa girilmedi). Betik `ozet/oynat_hepsi.sh`; program başına ≈ 2–3 sn.
+
+- **Yeniden oynatmanın doğruluğu:** önce kolu ↔ S8 tabanının `out/src`'si (mac/tmux): 2 633 dosyanın bütün `.c`'leri ve `types.h` dışındaki başlıkları bayt eşit; farklı: `types.h` (`code` satırı; GK-TK / GK-TK2 tabandan sonra girdi), `README.md` ve `compile_commands.json` (çıktı biçimleyicisinin kopyalama sonrası düzeltmesi), tabanda fazladan 1 dosya.
+- **M6: ELF 7 / 7 bayt eşit** (cat, sort, tree, sqlite3, htop, tmux, zstd: bütün proje ağacı, `function_index.json` dahil).
+- **mac/tmux önce → sonra:** 2 633 dosyanın 1 062'si değişti (1 060 `.c`, `include/import_thunks.h`, `function_index.json`); değişen `.c` satırı 3 923. Plan: **216 ad C adıyla**, **3 çakışma** (2 `types.h` / tip adı, 1 kodda ad). Zincir (`_exit` → `exit`, `__exit` → `_exit`) dönüştü. Dizin: 217 kayda `c_adi` (iki taslağı olan 1 ad), `c_adi` dışında değişen kayıt 0, `sayim`'da yalnız yeni alan.
+
+## Kalem 5 — derlenebilirlik ve bağlama (mac/tmux; 10:47–10:54, yük 8,37 → 15,12; yük altında)
+
+Araç: `baglama_yokla.py olc` (K4 + `-c` + `nm`; değiştirilmedi), iki kol (önce / sonra yeniden oynatma kökleri). Ölçüm iki biçimde:
+(R) **değiştirilmemiş araçlarla**; (Y) **tüketici yaması uygulanmış ölçüm kopyasıyla** (`GKMO1/yamali`: dalın `karadul/` + `scripts/` APFS klonu; iki dosyaya `ozet/yama_uret.py` uygulandı; depodaki yamalar aynı farkın `diff -u`'su, `git apply --check` ikisinde de temiz).
+
+| mac/tmux | S8 tabanı (GK-H0) | önce (yeniden oynatma) | sonra (R) | sonra (Y) |
+|---|---|---|---|---|
+| K4'te geçen dosya | 609 | 616 | **603** (düşen 13, yeni 0) | **616** (düşen 0, yeni 0) |
+| `-c`'de düşen | 0 | 0 | 0 | 0 |
+| çözülmeyen ad / başvuru | 222 / 488 | 221 / 491 | 206 / 424 | 220 / 482 |
+| i içe aktarım | 3 (22) | 3 (22) | 44 (173) | 53 (211) |
+| **i-b Mach-O öneki** | **51 (195)** | **51 (198)** | **0** | **0** |
+| ii eksik birim | 106 (168) | 105 (168) | 106 (163) | 105 (168) |
+| iii veri | 62 (103) | 62 (103) | 56 (88) | 62 (103) |
+| imza tutarsız ad | 4 | 4 | 0 | 4 |
+| **bağlanabilir çekirdek** | **322** | **325** (Mach-O öneki senaryosu 417) | **416** | **417** |
+| `ld -r` (birleşik nesne) | çıkış 0 | çıkış 0; tanımsız 221 = sayım | çıkış 0; tanımsız 206 = sayım | çıkış 0; tanımsız 220 = sayım; simetrik fark 0 |
+
+- Önce kolu S8 tabanından 7 dosya fazla geçiyor: tabandan sonra main'e giren `code` tipi değişikliği (GK-TK / GK-TK2); kıyas önce ↔ sonra aynı kodla yapıldı.
+- **(R)'de düşen 13 dosyanın 13'ü** "call to undeclared function" (`eksik_bildirim_islev`): K4 aracının imza tablosu araması (`imza_tablosu.Arayici`, Mach-O'da koddaki adın başındaki `_`'yi atar) C adıyla yazılmış adı bulamıyor; tabloya dayanan 23 içe aktarılan adın bildirimi yazılmıyor. (R)'de imza tutarsızlığının 4 → 0 inmesi de aynı nedenden (tablodan bildirim yazılmadığı için karşılaştırılacak bildirim yok): iyileşme değil.
+- **(Y) tüketici yaması:** `imza_tablosu.ara_cikti` / `Arayici(bicim, c_adlari)` + `cikti_c_adlari(dizin)`; `urun_onsoz_olc.c_adlari(g)` adları projenin `function_index.json`'ındaki `c_adi` alanından okur, aramaya ve tablo özetine verir. Eski çıktıda (`c_adi` yok) davranış aynı: önce kolu (Y) = önce kolu (R), sayılar birebir. Yama `veri_bildirimi_olc.py`'nin (GK-VT2) `Arayici` çağrısını kapsamıyor: o araç Mach-O çıktısında aynı yamayı ister (bildirildi, yazılmadı).
