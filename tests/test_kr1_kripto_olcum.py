@@ -163,3 +163,46 @@ def test_ozetle_kapsama_isabet_gorunurluk():
     assert oz["kacan"] == {"sabit_yok_sarmalayici_ya_da_yalniz_yapi": 1,
                            "katman_aileyi_bilmiyor_sabit_veride": 1}
     assert oz["gorunurluk"] == {"dogru_k13": 2, "yorumda": 1, "belgede": 1, "son_adda": 0, "hicbiri": 1}
+    assert oz["isabet"]["K2_yapi"]["etiket"] == 2       # görünürlük sayacı etiket sayısına girmez
+
+
+def test_nm_simgeleri_ve_taban():
+    nm = ("0000000000001000 T _SHA256_Init\n0000000000001040 t _sha256_block_data_order\n"
+          "0000000000002000 S _veri\n0000000000001080 T _AES_encrypt\n0000000000001080 T _AES_kopya\n"
+          "                 U _malloc\n")
+    s = kto.nm_islev_simgeleri(nm)
+    assert s == {0x1000: "SHA256_Init", 0x1040: "sha256_block_data_order", 0x1080: "AES_encrypt"}
+    ghidra = {0x101000: "SHA256_Init", 0x101080: "AES_encrypt", 0x105000: "FUN_00105000",
+              0x109999: "sha256_block_data_order_baska"}
+    assert kto.ad_eslesmesinden_taban(s, ghidra) == 0x100000
+    assert kto.ad_eslesmesinden_taban(s, {0x1: "yok"}) is None
+
+
+_YOK = {k: "yok" for k in ("K1_sabit", "K2_yapi", "K2_yapi_adsiz", "K3_api",
+                           "K4_muhendislik", "K5_imza_vt", "K9_son_ad")}
+
+
+def test_yapi_kismi_ve_alt_doku(esleme):
+    # Base64 deseni iki yapı türünü buluyor ama zorunlu alfabe dizgisi yok
+    govde = "{ a = b >> 2; c = (d & 0x3f); e = f << 4; }"
+    yk = kto.yapi_kismi(govde, {"Base64"}, esleme)
+    assert yk["desen"] == "Base64 encoding/decoding" and yk["tur"] == 2 and yk["esik_tur"] == 2
+    assert kto.yapi_kismi("{ return 0; }", {"Base64"}, esleme)["tur"] == 0
+    # Yapısal deseni olmayan aile
+    assert kto.yapi_kismi(govde, {"SipHash"}, esleme) is None
+    esik_alti = {"desen": "x", "tur": 1, "eslesme": 1, "esik_tur": 2, "esik_eslesme": 2}
+    kayit = {"etiketler": [], "islevler": [
+        {"aileler": ["Base64"], **_YOK, "kacan_nedeni": "sabit_yok_sarmalayici_ya_da_yalniz_yapi",
+         "yapi_kismi": yk},
+        {"aileler": ["SipHash"], **_YOK, "kacan_nedeni": "katman_aileyi_bilmiyor_sabit_govdede",
+         "yapi_kismi": None, "govdede_sabit": 2},
+        {"aileler": ["SHA-1"], **dict(_YOK, K1_sabit="dogru"), "tabloya_basvuru": True},
+        {"aileler": ["MD5"], **_YOK, "kacan_nedeni": "sabit_yok_sarmalayici_ya_da_yalniz_yapi",
+         "yapi_kismi": esik_alti},
+        {"aileler": ["MD5"], **_YOK, "kacan_nedeni": "sabit_yok_sarmalayici_ya_da_yalniz_yapi",
+         "yapi_kismi": dict(esik_alti, tur=0, eslesme=0)},
+    ]}
+    oz = kto.ozetle([kayit])
+    assert oz["kacan_yapi_alt"] == {"desen_esikte_baska_kosul": 1, "yapisal_desen_yok": 1,
+                                    "desen_esik_alti": 1, "desen_var_iz_yok": 1}
+    assert oz["sabit_tasiyan_islev"] == {"islev": 2, "K1_dogru": 1, "adsiz_dogru": 1}

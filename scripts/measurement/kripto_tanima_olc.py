@@ -208,9 +208,18 @@ def gt_aileleri(simgeler: dict[int, str], esleme: dict[str, Any]) -> dict[str, i
 # ---------------------------------------------------------------------------
 
 def ghidra_islevleri(ws: Path) -> dict[str, int]:
-    """Ghidra işlev adı → adres (int)."""
+    """Ghidra işlev adı → adres (int). Aynı adı taşıyan birden çok işlevde ilki."""
+    sonuc: dict[str, int] = {}
+    for adr, ad in ghidra_adresleri(ws).items():
+        sonuc.setdefault(ad, adr)
+    return sonuc
+
+
+def ghidra_adresleri(ws: Path) -> dict[int, str]:
+    """Ghidra işlev adresi → ad (aynı adlı işlevlerin hepsi; ad → adres sözlüğü bunları yitirir)."""
     d = json.loads((ws / "static/ghidra_functions.json").read_text(encoding="utf-8"))
-    return {f["name"]: int(f["address"], 16) for f in d.get("functions", [])
+    return {int(f["address"], 16): f["name"] for f in sorted(d.get("functions", []),
+                                                              key=lambda f: f.get("address", ""))
             if f.get("name") and f.get("address")}
 
 
@@ -221,8 +230,11 @@ def ad_adres(ad: str, ghidra: dict[str, int]) -> int | None:
     return int(m.group(1), 16) if m else None
 
 
-def referans_sabitler() -> dict[str, set[int]]:
-    """Aile → ayırt edici sabitler (ürün tablosu + EK_SABITLER), zayıflar ayıklanmış."""
+def referans_sabitler(yalniz_urun: bool = False) -> dict[str, set[int]]:
+    """Aile → ayırt edici sabitler (ürün tablosu + EK_SABITLER), zayıflar ayıklanmış.
+
+    ``yalniz_urun``: yalnız ürünün ``ALGORITHM_SIGNATURES`` tablosundakiler (ürünün bildiği sabit).
+    """
     from karadul.reconstruction.c_algorithm_id import ALGORITHM_SIGNATURES, _is_weak_constant
     sonuc: dict[str, set[int]] = defaultdict(set)
     for ad, gruplar in ALGORITHM_SIGNATURES.items():
@@ -231,8 +243,9 @@ def referans_sabitler() -> dict[str, set[int]]:
             continue
         for degerler in gruplar.values():
             sonuc[aile].update(v for v in degerler if not _is_weak_constant(v))
-    for aile, degerler in EK_SABITLER.items():
-        sonuc[aile].update(v for v in degerler if not _is_weak_constant(v))
+    if not yalniz_urun:
+        for aile, degerler in EK_SABITLER.items():
+            sonuc[aile].update(v for v in degerler if not _is_weak_constant(v))
     return dict(sonuc)
 
 
@@ -261,11 +274,21 @@ def ikilide_sabit_aileleri(ikili: Path, referans: dict[str, set[int]]) -> dict[s
 
 
 def elf_dosya_konumu_adres(ikili: Path) -> list[tuple[int, int, int]]:
-    """PT_LOAD bölütleri: (dosya konumu, dosya boyu, sanal adres)."""
-    from elftools.elf.elffile import ELFFile
+    """Yüklenen bölütler: (dosya konumu, dosya boyu, sanal adres). ELF: PT_LOAD; Mach-O: segment
+    (``lief`` ile, yalnız okuma)."""
     with open(ikili, "rb") as f:
-        return [(int(s["p_offset"]), int(s["p_filesz"]), int(s["p_vaddr"]))
-                for s in ELFFile(f).iter_segments() if s["p_type"] == "PT_LOAD"]
+        sihir = f.read(4)
+    if sihir == b"\x7fELF":
+        from elftools.elf.elffile import ELFFile
+        with open(ikili, "rb") as f:
+            return [(int(s["p_offset"]), int(s["p_filesz"]), int(s["p_vaddr"]))
+                    for s in ELFFile(f).iter_segments() if s["p_type"] == "PT_LOAD"]
+    import lief
+    ikili_l = lief.parse(str(ikili))
+    if ikili_l is None:
+        return []
+    return [(int(s.file_offset), int(s.file_size), int(s.virtual_address))
+            for s in ikili_l.segments if s.file_size]
 
 
 def sabit_tablo_araliklari(ikili: Path, referans: dict[str, set[int]], taban: int,
@@ -307,7 +330,7 @@ def sabit_tablo_araliklari(ikili: Path, referans: dict[str, set[int]], taban: in
     return sonuc
 
 
-_VERI_BASVURU = re.compile(r"\b(?:DAT|PTR_DAT|PTR|s_\w*?|u_\w*?)_([0-9a-fA-F]{6,16})\b")
+_VERI_BASVURU = re.compile(r"\b(?:DAT|UNK|PTR_DAT|PTR|s_\w*?|u_\w*?)_([0-9a-fA-F]{6,16})\b")
 
 
 def govde_veri_basvurulari(govde: str) -> set[int]:
@@ -351,6 +374,36 @@ def katman_tara(decompiled: Path, functions_json: Path, strings_json: Path) -> d
                 etiketler.append(("K3_api", ad, m.name, True))
     return {"etiketler": etiketler, "ayiklanan": ayiklanan, "tam_govde": tam_govde,
             "urun_tekrar": [(a.name, a.function_name, a.detection_method) for a in tum.algorithms]}
+
+
+def yapi_kismi(govde: str, aileler: Iterable[str], esleme: dict[str, Any]) -> dict[str, Any] | None:
+    """Ailenin yapısal desenlerinde (etiket kümesi aileyi kapsayan) gövdenin kısmi kanıtı.
+
+    Ürünün gördüğü gövdeyle (ilk 5 000 karakter) çalışır. En çok kanıt türü bulan desen döner:
+    {desen, tur, eslesme, esik_tur, esik_eslesme}; ilgili desen yoksa None.
+    """
+    from karadul.reconstruction.c_algorithm_id import (
+        STRUCT_MIN_DISTINCT_KINDS, STRUCTURAL_PATTERNS, _code_only, _without_comments)
+    govde = govde[:5000]
+    kod, dizgili = _code_only(govde), _without_comments(govde)
+    aileler = set(aileler)
+    en_iyi = None
+    for spec in STRUCTURAL_PATTERNS.values():
+        if not (etiket_aileleri(spec["description"], esleme)[0] & aileler):
+            continue
+        tur, eslesme = 0, 0
+        for tablo, metin in ((spec.get("data_evidence", {}), dizgili), (spec.get("evidence", {}), kod)):
+            for regex in tablo.values():
+                n = len(regex.findall(metin))
+                if n:
+                    tur += 1
+                    eslesme += n
+        kay = {"desen": spec["description"], "tur": tur, "eslesme": eslesme,
+               "esik_tur": spec.get("min_kinds", STRUCT_MIN_DISTINCT_KINDS),
+               "esik_eslesme": spec.get("min_matches", 1)}
+        if en_iyi is None or (tur, eslesme) > (en_iyi["tur"], en_iyi["eslesme"]):
+            en_iyi = kay
+    return en_iyi
 
 
 def _tam_govde(icerik: str, ad: str) -> str:
@@ -410,19 +463,50 @@ def kacan_nedeni(ghidra_var: bool, ayiklandi: bool, kesik_disarida: bool,
     return "sabit_yok_sarmalayici_ya_da_yalniz_yapi"
 
 
-def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path, anahtar: str,
-        esleme: dict[str, Any]) -> dict[str, Any]:
+def nm_islev_simgeleri(nm_metni: str) -> dict[int, str]:
+    """``/usr/bin/nm --defined-only`` çıktısındaki metin simgeleri (T/t): adres → ad.
+
+    Mach-O'da C adlarının başındaki ``_`` atılır; aynı adreste birden çoksa ilki."""
+    sonuc: dict[int, str] = {}
+    for satir in nm_metni.splitlines():
+        parca = satir.split()
+        if len(parca) != 3 or parca[1] not in ("T", "t"):
+            continue
+        ad = parca[2][1:] if parca[2].startswith("_") else parca[2]
+        sonuc.setdefault(int(parca[0], 16), ad)
+    return sonuc
+
+
+def ad_eslesmesinden_taban(simgeler: dict[int, str], adres_ad: dict[int, str]) -> int | None:
+    """Gerçek ad kaynağı ile Ghidra'nın aynı adı verdiği işlevlerin adres farkının en sığı (mod)."""
+    ad_adres_g: dict[str, int] = {}
+    for a, ad in adres_ad.items():
+        ad_adres_g.setdefault(ad, a)
+    farklar = Counter(ad_adres_g[ad] - a for a, ad in simgeler.items() if ad in ad_adres_g)
+    return farklar.most_common(1)[0][0] if farklar else None
+
+
+def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
+        esleme: dict[str, Any], nm_dosyasi: Path | None = None) -> dict[str, Any]:
     ws = _ws_bul(ws)
     sonuc: dict[str, Any] = {"anahtar": anahtar, "ws": str(ws), "ikili": str(ikili)}
-    debug = debug_dosyasi(ikili, debug_kok)
-    if debug is None:
-        sonuc["durum"] = "gercek_ad_yok"
-        return sonuc
-    simgeler = elf_islev_simgeleri(debug)
     ghidra = ghidra_islevleri(ws)
-    adres_ad = {v: k for k, v in ghidra.items()}
-    dt_init = elf_dt_init(ikili)
-    taban = (ghidra["_DT_INIT"] - dt_init) if ("_DT_INIT" in ghidra and dt_init) else 0x100000
+    adres_ad = ghidra_adresleri(ws)
+    if nm_dosyasi is not None:
+        # Mach-O kitaplık: gerçek adlar dışa aktarım + yerel simgeler (nm); ürüne de görünür.
+        simgeler = nm_islev_simgeleri(Path(nm_dosyasi).read_text(encoding="utf-8"))
+        taban = ad_eslesmesinden_taban(simgeler, adres_ad)
+        if taban is None:
+            sonuc["durum"] = "taban_bulunamadi"
+            return sonuc
+    else:
+        debug = debug_dosyasi(ikili, debug_kok)
+        if debug is None:
+            sonuc["durum"] = "gercek_ad_yok"
+            return sonuc
+        simgeler = elf_islev_simgeleri(debug)
+        dt_init = elf_dt_init(ikili)
+        taban = (ghidra["_DT_INIT"] - dt_init) if ("_DT_INIT" in ghidra and dt_init) else 0x100000
     sonuc["taban"] = hex(taban)
     gt: dict[int, str] = {a + taban: ad for a, ad in simgeler.items()}
     gt_aile = {a: ad_aileleri(ad, esleme) for a, ad in gt.items()}
@@ -430,6 +514,13 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path, anahtar: str,
     sonuc["gt_ghidrada"] = sum(1 for a in gt if a in adres_ad)
     aile_islevleri = {a: f for a, f in gt_aile.items() if f}
     sonuc["aile_islevi"] = len(aile_islevleri)
+    # Ad sızıntısı denetimi: ürünün Ghidra'dan aldığı ad gerçek adla aynı mı (dışa aktarım /
+    # .dynsym ile gelen adlar). K1 ve K2-adsız ad okumaz; K3, K5, K9 ve K2'nin ad kullanan
+    # desenleri için bu sayı bağlamdır.
+    sonuc["gercek_ad_gorunen"] = {
+        "islev": sum(1 for a, ad in gt.items() if adres_ad.get(a) == ad),
+        "aile_islevi": sum(1 for a in aile_islevleri if adres_ad.get(a) == gt[a]),
+    }
     sonuc["aile_sayilari"] = gt_aileleri(simgeler, esleme)
 
     tar = katman_tara(ws / "deobfuscated/decompiled", ws / "static/ghidra_functions.json",
@@ -497,6 +588,8 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path, anahtar: str,
     ikilide = ikilide_sabit_aileleri(ikili, referans)
     sonuc["ikilide_sabit"] = {k: v for k, v in sorted(ikilide.items()) if v}
     araliklar = sabit_tablo_araliklari(ikili, referans, taban)
+    referans_urun = referans_sabitler(yalniz_urun=True)
+    araliklar_urun = sabit_tablo_araliklari(ikili, referans_urun, taban)
 
     # İşlev düzeyi tablo (her aile işlevi)
     urun_bildigi = set(URUN_SABIT_AILESI.values()) | YAPI_AILELERI
@@ -517,14 +610,23 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path, anahtar: str,
         if kay["kesik"]:
             ilk = govde_sabitleri(govde[:5000])
             kesik_disarida = any((referans.get(a, set()) & sabitler) - ilk for a in aileler)
+        g_sabit_urun = sum(len(referans_urun.get(a, set()) & sabitler) for a in aileler)
         kay["govdede_sabit"] = g_sabit
+        kay["govdede_urun_sabiti"] = g_sabit_urun
         basvuru = bool(govde) and any(tabloya_basvuruyor(govde, araliklar.get(a, ())) for a in aileler)
+        basvuru_urun = bool(govde) and any(tabloya_basvuruyor(govde, araliklar_urun.get(a, ()))
+                                           for a in aileler)
         kay["tabloya_basvuru"] = basvuru
+        kay["yapi_kismi"] = yapi_kismi(govde, aileler, esleme) if govde else None
+        # Aile ürünce biliniyor ama gövdedeki / tablodaki sabitler yalnız ek tablodan (ör. CRC64,
+        # CRC16 XMODEM; ürün yalnız CRC32'yi biliyor): bu alt türü katman bilmiyor sayılır.
+        urun_bilir = bool(aileler & urun_bildigi) and not (
+            (g_sabit and not g_sabit_urun) or (basvuru and not basvuru_urun and not g_sabit_urun))
         adsiz_dogru = kay["K1_sabit"] in (KR_DOGRU, KR_DOGRU_GENEL) or kay["K2_yapi_adsiz"] in (KR_DOGRU, KR_DOGRU_GENEL)
         if not adsiz_dogru:
             kay["kacan_nedeni"] = kacan_nedeni(
                 gh_ad is not None, ayik is not None, kesik_disarida,
-                bool(aileler & urun_bildigi), g_sabit, basvuru)
+                urun_bilir, g_sabit, basvuru)
         dogru_k13 = any(kay[k] in (KR_DOGRU, KR_DOGRU_GENEL) for k in ("K1_sabit", "K2_yapi", "K3_api"))
         if dogru_k13:
             kay["yorumda"] = adr in yorumlar["yorum"]
@@ -627,6 +729,8 @@ def ozetle(kayitlar: Iterable[dict[str, Any]]) -> dict[str, Any]:
     etiket_sinif: dict[str, Counter[str]] = defaultdict(Counter)
     kacan: Counter[str] = Counter()
     kacan_aile: dict[str, Counter[str]] = defaultdict(Counter)
+    yapi_alt: Counter[str] = Counter()
+    sabit_tasiyan: Counter[str] = Counter({"islev": 0, "K1_dogru": 0, "adsiz_dogru": 0})
     adsiz_kapsama = 0
     gorunur = {"dogru_k13": 0, "yorumda": 0, "belgede": 0, "son_adda": 0, "hicbiri": 0}
     for k in kayitlar:
@@ -647,12 +751,28 @@ def ozetle(kayitlar: Iterable[dict[str, Any]]) -> dict[str, Any]:
                         aile_katman[a][kt] += 1
                 if f[kt] == KR_DOGRU:
                     kapsama_kesin[kt] += 1
-            if f["K1_sabit"] in (KR_DOGRU, KR_DOGRU_GENEL) or f["K2_yapi_adsiz"] in (KR_DOGRU, KR_DOGRU_GENEL):
+            adsiz = f["K1_sabit"] in (KR_DOGRU, KR_DOGRU_GENEL) or f["K2_yapi_adsiz"] in (KR_DOGRU, KR_DOGRU_GENEL)
+            if adsiz:
                 adsiz_kapsama += 1
+            # Sonradan döküm (ön kayıtta yok): gövdesinde ailenin sabiti ya da tablosuna başvuru
+            # olan işlevler; sabit katmanının görebileceği üst sınır.
+            if f.get("govdede_sabit", 0) or f.get("tabloya_basvuru"):
+                sabit_tasiyan["islev"] += 1
+                sabit_tasiyan["K1_dogru"] += int(f["K1_sabit"] in (KR_DOGRU, KR_DOGRU_GENEL))
+                sabit_tasiyan["adsiz_dogru"] += int(adsiz)
             if "kacan_nedeni" in f:
                 kacan[f["kacan_nedeni"]] += 1
                 for a in f["aileler"]:
                     kacan_aile[a][f["kacan_nedeni"]] += 1
+                yk = f.get("yapi_kismi")
+                if yk is None:
+                    yapi_alt["yapisal_desen_yok"] += 1
+                elif yk["tur"] == 0:
+                    yapi_alt["desen_var_iz_yok"] += 1
+                elif yk["tur"] < yk["esik_tur"] or yk["eslesme"] < yk["esik_eslesme"]:
+                    yapi_alt["desen_esik_alti"] += 1
+                else:
+                    yapi_alt["desen_esikte_baska_kosul"] += 1
             if "yorumda" in f:
                 gorunur["dogru_k13"] += 1
                 gorunur["yorumda"] += int(f["yorumda"])
@@ -664,7 +784,8 @@ def ozetle(kayitlar: Iterable[dict[str, Any]]) -> dict[str, Any]:
         degerlendirilen = sum(v for s, v in c.items()
                               if s in (KR_DOGRU, KR_DOGRU_GENEL, KR_YANLIS_AILE, KR_YANLIS_ALARM))
         dogru = c.get(KR_DOGRU, 0) + c.get(KR_DOGRU_GENEL, 0)
-        isabet[kt] = {"etiket": sum(c.values()), "siniflar": dict(c),
+        isabet[kt] = {"etiket": sum(v for s, v in c.items() if s != "yanlis_ve_ciktida_gorunen"),
+                      "siniflar": dict(c),
                       "isabet": (round(dogru / degerlendirilen, 3) if degerlendirilen else None)}
     return {
         "aile_islevi": toplam,
@@ -673,10 +794,12 @@ def ozetle(kayitlar: Iterable[dict[str, Any]]) -> dict[str, Any]:
                     for kt in katmanlar},
         "ad_sizintisiz_kapsama": {"dogru": adsiz_kapsama,
                                   "oran": round(adsiz_kapsama / toplam, 3) if toplam else None},
+        "sabit_tasiyan_islev": dict(sabit_tasiyan),
         "isabet": isabet,
         "aile_toplam": dict(sorted(aile_toplam.items())),
         "aile_katman": {a: dict(c) for a, c in sorted(aile_katman.items())},
         "kacan": dict(kacan.most_common()),
+        "kacan_yapi_alt": dict(yapi_alt.most_common()),
         "kacan_aile": {a: dict(c) for a, c in sorted(kacan_aile.items())},
         "gorunurluk": gorunur,
     }
@@ -692,7 +815,8 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--ws", type=Path, required=True)
     o.add_argument("--out", type=Path, required=True)
     o.add_argument("--ikili", type=Path, required=True)
-    o.add_argument("--debug-kok", type=Path, required=True)
+    o.add_argument("--debug-kok", type=Path, default=None)
+    o.add_argument("--nm", type=Path, default=None, help="Mach-O: /usr/bin/nm --defined-only çıktısı (gerçek ad)")
     o.add_argument("--anahtar", required=True)
     o.add_argument("--cikti", type=Path, required=True)
     z = alt.add_parser("ozet")
@@ -711,7 +835,7 @@ def main(argv: list[str] | None = None) -> int:
                           "aileler": gt_aileleri(simgeler, esleme)}, ensure_ascii=False))
         return 0
     if a.komut == "olc":
-        s = olc(a.ws, a.out, a.ikili, a.debug_kok, a.anahtar, esleme)
+        s = olc(a.ws, a.out, a.ikili, a.debug_kok, a.anahtar, esleme, nm_dosyasi=a.nm)
         a.cikti.parent.mkdir(parents=True, exist_ok=True)
         a.cikti.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
         print(json.dumps({k: s.get(k) for k in ("anahtar", "durum", "gt_islev", "aile_islevi",
