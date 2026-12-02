@@ -1,0 +1,743 @@
+"""GK-Z1 — K2'nin bağımsız ölçüm zemini (A-49): yoklama, kapsam, tanık üretimi, K2 / K1 hükmü.
+
+Tanık = testin öldürdüğü tek mutasyonlu mutant: program kendi test takımında başka sonuç veriyorsa
+işlevin özgünü ile mutantı gerçekten farklı davranıyordur. Bu tanık öykünücüden ve K2'nin gözlem
+modelinden bağımsızdır; K2 aynı çifte ``fark_yok`` diyorsa bu, bağımsız zeminde görülmüş bir
+yanlış kabuldür.
+
+A-49'un altı koşulu bu betikte:
+  (1) yalnız kaynağından burada derlenen tree 2.2.1, zstd 1.5.7, sqlite3 3.46.1 (``A49_PROGRAMLARI``);
+  (2)(6) süreç başlatan TEK yol ``zemin_korumali.calistir`` (derleyici, ``cp -c``, derleme aracı ve
+      test takımı hep korumalı kabukta); bu modül ``subprocess`` içe aktarmaz (durağan test);
+      öykünme Ghidra'nın yorumlayıcısında, JVM ürünün yoluyla (``oykun``), süreç başlatmaz;
+  (3) yalnız ölçüm: ürün yolunda hiçbir şey çalıştırılmaz, ``karadul/`` altına yazılmaz;
+  (4) ağ / kök / kurulum isteyen test koşulmaz, sayılır;
+  (5) paket kurulmaz, ağa çıkılmaz.
+
+Alt komutlar (worktree kökünden ``python scripts/arge/gerikurma/zemin_olc.py <komut>``):
+  klon      kaynak ağacını koşu köküne APFS klonuyla alır (``cp -c -R``, korumalı kabukta)
+  kur       zstd: test derlemesi (-O2), K2'nin -O1 nesneleri, kapsam derlemesi
+  yoklama   test takımı komutlarını iki kez koşar (kararlılık), süre ve sayılar
+  kapsam    kapsam derlemesiyle işlev kapsamı (llvm-profdata / llvm-cov, korumalı kabukta)
+  tanik     tohumlu işlev örneklemi, işlev başına tek mutasyon (``mutasyon_c``), test, sınıflama
+  k2        tanıklarda K2 (``oykun.nesne_cifti``) ve K1 (``bayt_es``) hükmü; Ghidra kuyruğundan
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import concurrent.futures
+import hashlib
+import json
+import math
+import os
+import queue
+import random
+import re
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+import mutasyon_c  # noqa: E402  (GK-D'nin N1 üreteci; değiştirilmeden içe aktarılır)
+import zemin_korumali as Z  # noqa: E402
+from karadul.reconstruction.gerikurma.karsilastir_komut import TANIMSIZ_DAVRANIS_BAYRAKLARI  # noqa: E402
+
+KOK = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23/GKZ1"
+OZET = KOK / "ozet"
+KAYNAK_KOKU = Path.home() / "karadul_olcum/kimlik_v1"
+A49_PROGRAMLARI = {"tree": "x_tree/tree-2.2.1", "zstd": "x_libzstd/zstd-1.5.7", "sqlite3": "x_sqlite3/sqlite3-3.46.1"}
+CLANG = Z.CLANG
+CP = "/bin/cp"
+LLVM_PROFDATA = "/Library/Developer/CommandLineTools/usr/bin/llvm-profdata"
+LLVM_COV = "/Library/Developer/CommandLineTools/usr/bin/llvm-cov"
+UCLU = "arm64-apple-macos"
+ES_ZAMANLI = 4                       # eşzamanlı derleme / test işi (ORTAK_D1 §11)
+GKZ1_TOHUM = 20261202                     # ön kayıtta
+TEST_PROFILI = "-O2"                 # test takımının koştuğu derleme = K2'nin -O2 nesnesi
+K2_PROFILLERI = ("-O1", "-O2")       # = k2_kucuk_olc.N1_PROFILLERI (GK-E1'in N1 hücreleri)
+DENEME = 4                           # işlev başına denenen aday mutasyon (cift_kumesi'nin öntanımı)
+
+# ------------------------------------------------------------- zstd derleme tanımı (tests/Makefile'dan)
+ZSTD_LIB_KALIP = ("lib/common/*.c", "lib/compress/*.c", "lib/decompress/*.c", "lib/legacy/*.c",
+                  "lib/dictBuilder/*.c")
+ZSTD_PRG = ("programs/util.c", "programs/timefn.c", "programs/datagen.c")
+ZSTD_CPP = ("-Ilib", "-Ilib/common", "-Ilib/compress", "-Ilib/legacy", "-Ilib/dictBuilder", "-Ilib/deprecated",
+            "-Iprograms", "-DZSTD_WINDOW_OVERFLOW_CORRECT_FREQUENTLY=1", "-DXXH_NAMESPACE=ZSTD_",
+            "-DDEBUGLEVEL=2", "-DZSTD_LEGACY_SUPPORT=5", "-DZSTD_MULTITHREAD", "-Wno-deprecated-declarations",
+            "-w")
+ZSTD_TESTLER = {
+    "fuzzer": ("tests/fuzzer.c",),
+    "zstreamtest": ("tests/zstreamtest.c", "tests/seqgen.c", "tests/external_matchfinder.c"),
+    "invalidDictionaries": ("tests/invalidDictionaries.c",),
+    "decodecorpus": ("tests/decodecorpus.c",),
+    "poolTests": ("tests/poolTests.c",),
+}
+# tests/Makefile'daki dışlama: decodecorpus.c zstd_compress.c'yi kendisi içerir
+ZSTD_BAGLAMA_DISI = {"decodecorpus": ("lib/compress/zstd_compress.c",)}
+# test takımının mutant başına koşan komutları (ön kayıtta): belirlenimci tohum ve yineleme sayısı.
+# Takımın kendi hedefleri (tests/Makefile ``test-fuzzer``, ``test-zstream``) süre tabanlıdır (-T200s,
+# -T90s); burada aynı programlar tohum + yineleme ile koşar (sonuç makinenin hızına bağlı değil).
+ZSTD_TANIK_KOMUTLARI = {
+    "fuzzer": ["fuzzer", "-v", "-s20261202", "-i60"],
+    "zstreamtest": ["zstreamtest", "-v", "-s20261202", "-i60"],
+    "zstreamtest_yeni": ["zstreamtest", "-v", "--newapi", "-t1", "-s20261202", "-i60"],
+}
+# yoklamada ek olarak koşulan komutlar (mutant başına koşmaz)
+ZSTD_YOKLAMA_EK = {
+    "invalidDictionaries": ["invalidDictionaries"],
+    "decodecorpus": ["decodecorpus", "-t", "-s20261202", "-n200"],
+    "poolTests": ["poolTests"],
+}
+
+
+def _kayit(yol: Path, veri) -> None:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    gecici = yol.with_suffix(yol.suffix + ".yazilan")
+    gecici.write_text(json.dumps(veri, ensure_ascii=False, indent=1), encoding="utf-8")
+    gecici.replace(yol)
+
+
+def sha256_dosya(yol: Path) -> str:
+    return hashlib.sha256(yol.read_bytes()).hexdigest()
+
+
+def yuk() -> str:
+    a, b, c = os.getloadavg()
+    return f"{a:.2f} {b:.2f} {c:.2f}"
+
+
+def program_koku(program: str) -> Path:
+    return KOK / program
+
+
+# ------------------------------------------------------------- klon
+def klon(a: argparse.Namespace) -> None:
+    if a.program not in A49_PROGRAMLARI:
+        raise SystemExit(f"A-49 koşul 1: yalnız {sorted(A49_PROGRAMLARI)}")
+    hedef = program_koku(a.program) / (a.ad or "kaynak")
+    if hedef.exists():
+        print("var:", hedef)
+        return
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    s = Z.calistir(KOK, [CP, "-c", "-R", str(KAYNAK_KOKU / A49_PROGRAMLARI[a.program]), str(hedef)], KOK, sure_sn=300)
+    if s.kod != 0:
+        raise SystemExit(f"klon olmadı: {s}")
+    print("klon:", hedef, s.sure_sn, "sn")
+
+
+# ------------------------------------------------------------- derleme (korumalı kabukta)
+def derle(kaynak_dizini: Path, dosya: str, cikti: Path, profil: str, ek: tuple[str, ...] = (),
+          sure_sn: float = 600) -> tuple[bool, float, str]:
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    komut = [CLANG, f"--target={UCLU}", "-c", profil, *TANIMSIZ_DAVRANIS_BAYRAKLARI, *ZSTD_CPP, *ek,
+             "-o", str(cikti), dosya]
+    s = Z.calistir(KOK, komut, kaynak_dizini, sure_sn=sure_sn, cikti_oneki=cikti.with_suffix(".derle"))
+    tamam = s.kod == 0 and cikti.is_file()
+    hata = "" if tamam else Path(s.stderr).read_text(errors="replace")[:300]
+    return tamam, s.sure_sn, hata
+
+
+def bagla(kaynak_dizini: Path, nesneler: list[Path], cikti: Path, ek: tuple[str, ...] = ()) -> tuple[bool, str]:
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    s = Z.calistir(KOK, [CLANG, f"--target={UCLU}", *ek, "-pthread", "-o", str(cikti), *map(str, nesneler)],
+                   kaynak_dizini, sure_sn=300, cikti_oneki=cikti.with_suffix(".bagla"))
+    tamam = s.kod == 0 and cikti.is_file()
+    return tamam, "" if tamam else Path(s.stderr).read_text(errors="replace")[:300]
+
+
+def zstd_lib_dosyalari(kaynak: Path) -> list[str]:
+    return sorted(str(p.relative_to(kaynak)) for k in ZSTD_LIB_KALIP for p in kaynak.glob(k))
+
+
+def nesne_adi(dosya: str) -> str:
+    return dosya.replace("/", "__") + ".o"
+
+
+def kur(a: argparse.Namespace) -> None:
+    pk = program_koku("zstd")
+    kaynak = pk / "kaynak"
+    lib = zstd_lib_dosyalari(kaynak)
+    yardimci = list(ZSTD_PRG) + sorted({d for v in ZSTD_TESTLER.values() for d in v})
+    isler = []
+    for d in lib + yardimci:
+        isler.append((d, pk / "nesne" / "O2" / nesne_adi(d), TEST_PROFILI, ()))
+        isler.append((d, pk / "nesne" / "kapsam" / nesne_adi(d), TEST_PROFILI,
+                      ("-fprofile-instr-generate", "-fcoverage-mapping")))
+    for d in lib:
+        isler.append((d, pk / "nesne" / "O1" / nesne_adi(d), "-O1", ()))
+    t0 = time.time()
+    hatalar = {}
+    sureler = {}
+
+    def is_(x):
+        d, c, p, ek = x
+        if c.is_file():
+            return d, c, True, 0.0, ""
+        tamam, sure, hata = derle(kaynak, d, c, p, ek)
+        return d, c, tamam, sure, hata
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+        for d, c, tamam, sure, hata in havuz.map(is_, isler):
+            sureler[str(c.relative_to(pk))] = round(sure, 2)
+            if not tamam:
+                hatalar[str(c.relative_to(pk))] = hata
+    print("derleme", len(isler), "iş,", len(hatalar), "hata,", round(time.time() - t0), "sn", flush=True)
+    for c, h in list(hatalar.items())[:5]:
+        print(" ", c, h[:200])
+    baglama = {}
+    for tur, ek in (("O2", ()), ("kapsam", ("-fprofile-instr-generate",))):
+        nesneler = [pk / "nesne" / tur / nesne_adi(d) for d in lib + list(ZSTD_PRG)]
+        for test, dosyalar in ZSTD_TESTLER.items():
+            tn = [pk / "nesne" / tur / nesne_adi(d) for d in dosyalar]
+            disi = {pk / "nesne" / tur / nesne_adi(d) for d in ZSTD_BAGLAMA_DISI.get(test, ())}
+            tamam, hata = bagla(kaynak, [n for n in nesneler if n not in disi] + tn, pk / ("bin" if tur == "O2" else "bin_kapsam") / test, ek)
+            baglama[f"{tur}/{test}"] = tamam if tamam else hata
+    print(json.dumps(baglama, ensure_ascii=False, indent=1))
+    _kayit(OZET / "zstd_kur.json", {"lib_dosya": len(lib), "is": len(isler), "hata": hatalar,
+                                     "derleme_sure_sn": sureler, "baglama": baglama,
+                                     "bayrak": [TEST_PROFILI, *TANIMSIZ_DAVRANIS_BAYRAKLARI, *ZSTD_CPP],
+                                     "sure_sn": round(time.time() - t0, 1), "yuk": yuk(),
+                                     "zaman": time.strftime("%Y-%m-%dT%H:%M:%S")})
+
+
+# ------------------------------------------------------------- test koşusu ve sınıflama
+OLDU, YASADI, ZAMAN_ASIMI, COKME, DERLENMEDI = "öldü", "yaşadı", "zaman_aşımı", "çökme", "derlenmedi"
+SINIFLAR = (OLDU, YASADI, ZAMAN_ASIMI, COKME, DERLENMEDI)
+
+
+def komut_sonucu(kod: int | None, zaman_asimi: bool, bellek_asimi: bool) -> str:
+    """Tek test komutunun sonucu: ``gecti`` / ``kaldi`` (takımın kendi bildirdiği başarısızlık) /
+    ``sinyal`` (işaretle sonlandı: çökme, assert) / ``zaman_asimi`` / ``bellek_asimi``."""
+    if zaman_asimi:
+        return "zaman_asimi"
+    if bellek_asimi:
+        return "bellek_asimi"
+    if kod is None or kod < 0:
+        return "sinyal"
+    return "gecti" if kod == 0 else "kaldi"
+
+
+def mutant_sinifi(sonuclar: dict[str, str], taban: dict[str, str], kararli: set[str]) -> str:
+    """Dört sonuç (hüküm 4). Yalnız kararlı testler sayılır (taban iki koşuda aynı sonuç).
+
+    öldü: kararlı bir test tabandan farklı sonuç verdi ve bu sonuç takımın kendi bildirdiği başarısızlık
+    (``kaldi``); zaman aşımı / çökme: farklılık yalnız zaman aşımı, bellek aşımı ya da işaretle
+    sonlanmadan ibaret (bu dilimde tanık sayılmaz); yaşadı: kararlı testlerin hepsi tabanla aynı."""
+    farkli = {t: s for t, s in sonuclar.items() if t in kararli and s != taban.get(t)}
+    if not farkli:
+        return YASADI
+    if any(s == "kaldi" for s in farkli.values()):
+        return OLDU
+    if any(s in ("zaman_asimi", "bellek_asimi") for s in farkli.values()):
+        return ZAMAN_ASIMI
+    return COKME
+
+
+def testi_kos(calisma: Path, bin_dizini: Path, ad: str, komut: list[str], sure_sn: float, bellek_mb: int,
+              ortam: dict | None = None) -> dict:
+    calisma.mkdir(parents=True, exist_ok=True)
+    s = Z.calistir(KOK, [str(bin_dizini / komut[0]), *komut[1:]], calisma, sure_sn=sure_sn, bellek_mb=bellek_mb,
+                   ortam=ortam, cikti_oneki=calisma / ad)
+    cikti = Path(s.stdout).read_text(errors="replace") + Path(s.stderr).read_text(errors="replace")
+    return {"komut": komut, "kod": s.kod, "sonuc": komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi),
+            "sure_sn": s.sure_sn, "tepe_bellek_mb": s.tepe_bellek_mb, "kalan_surec": len(s.kalan_surec),
+            "test_satiri": len(re.findall(r"(?m)^test\s*\d+\s*:", cikti)),
+            "son_satir": cikti.strip().splitlines()[-1][:200] if cikti.strip() else ""}
+
+
+# ------------------------------------------------------------- yoklama
+def yoklama(a: argparse.Namespace) -> None:
+    pk = program_koku("zstd")
+    komutlar = {**ZSTD_TANIK_KOMUTLARI, **ZSTD_YOKLAMA_EK}
+    sonuc: dict = {"program": "zstd", "yuk_bas": yuk(), "zaman": time.strftime("%Y-%m-%dT%H:%M:%S"), "kosu": {}}
+    t0 = time.time()
+
+    def is_(x):
+        tekrar, ad = x
+        return tekrar, ad, testi_kos(pk / "yoklama" / f"k{tekrar}" / ad, pk / "bin", ad, komutlar[ad],
+                                     sure_sn=a.sure, bellek_mb=a.bellek)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+        for tekrar, ad, r in havuz.map(is_, [(t, ad) for t in (1, 2) for ad in komutlar]):
+            sonuc["kosu"].setdefault(ad, {})[f"k{tekrar}"] = r
+            print(tekrar, ad, r["sonuc"], r["sure_sn"], "sn", r["test_satiri"], "test satırı", r["son_satir"][:80],
+                  flush=True)
+    sonuc["kararli"] = sorted(ad for ad, k in sonuc["kosu"].items() if k["k1"]["sonuc"] == k["k2"]["sonuc"])
+    sonuc["sure_sn"] = round(time.time() - t0, 1)
+    sonuc["yuk_son"] = yuk()
+    _kayit(OZET / "zstd_yoklama.json", sonuc)
+
+
+# ------------------------------------------------------------- kapsam
+def kapsam(a: argparse.Namespace) -> None:
+    pk = program_koku("zstd")
+    kaynak = pk / "kaynak"
+    prof = pk / "kapsam"
+    prof.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    kosu = {}
+    for ad, komut in ZSTD_TANIK_KOMUTLARI.items():
+        r = testi_kos(prof / ad, pk / "bin_kapsam", ad, komut, sure_sn=a.sure, bellek_mb=a.bellek,
+                      ortam={"LLVM_PROFILE_FILE": str(prof / ad / "%p.profraw")})
+        kosu[ad] = r
+        print(ad, r["sonuc"], r["sure_sn"], flush=True)
+    ham = sorted(str(p) for p in prof.glob("*/*.profraw"))
+    s = Z.calistir(KOK, [LLVM_PROFDATA, "merge", "-sparse", "-o", str(prof / "birlesik.profdata"), *ham], prof,
+                   sure_sn=600, cikti_oneki=prof / "profdata")
+    if s.kod != 0:
+        raise SystemExit("profdata: " + Path(s.stderr).read_text()[:500])
+    disari = prof / "kapsam.json"
+    s = Z.calistir(KOK, ["/bin/sh", "-c", f'"{LLVM_COV}" export -format=text -skip-expansions '
+                         f'-instr-profile="{prof / "birlesik.profdata"}" "{pk / "bin_kapsam" / "zstreamtest"}" '
+                         f'-object "{pk / "bin_kapsam" / "fuzzer"}" > "{disari}"'],
+                   kaynak, sure_sn=600, cikti_oneki=prof / "cov")
+    if s.kod != 0:
+        raise SystemExit("llvm-cov: " + Path(s.stderr).read_text()[:500])
+    veri = json.loads(disari.read_text())
+    lib = set(zstd_lib_dosyalari(kaynak))
+    islevler: dict[str, dict] = {}
+    for f in veri["data"][0]["functions"]:
+        dosya = os.path.relpath(f["filenames"][0], kaynak) if f["filenames"][0].startswith("/") else f["filenames"][0]
+        if dosya not in lib:
+            continue
+        ad = f["name"].rsplit(":", 1)[-1]
+        anahtar = f"{dosya}:{ad}"
+        satirlar = set()
+        kapsanan = set()
+        for r in f["regions"]:
+            if r[5] == 0 and r[7] == 0:
+                satirlar.update(range(r[0], r[2] + 1))
+                if r[4] > 0:
+                    kapsanan.update(range(r[0], r[2] + 1))
+        k = islevler.setdefault(anahtar, {"dosya": dosya, "islev": ad, "sayim": 0, "satirlar": set(),
+                                          "kapsanan": set()})
+        k["sayim"] = max(k["sayim"], f["count"])
+        k["satirlar"] |= satirlar
+        k["kapsanan"] |= kapsanan
+    # birden çok işleve düşen satır belirsizdir: çıkar (cift_kumesi.satir_haritasi'ndaki gibi)
+    sayac = collections.Counter((k["dosya"], s) for k in islevler.values() for s in k["satirlar"])
+    for k in islevler.values():
+        k["satirlar"] = sorted(s for s in k["satirlar"] if sayac[(k["dosya"], s)] == 1)
+        k["kapsanan"] = sorted(s for s in k["kapsanan"] if sayac[(k["dosya"], s)] == 1)
+    # K2'nin görebildiği işlev: -O1 ve -O2 nesnesinde simgesi olan (satır içine alınmış işlev yok)
+    from karadul.reconstruction.gerikurma import karsilastir_komut as kk
+    simgeler: dict[tuple[str, str], set[str]] = {}
+    for p in ("O1", "O2"):
+        for dosya in lib:
+            y = pk / "nesne" / p / nesne_adi(dosya)
+            simgeler[(p, dosya)] = set(kk.Nesne.oku(y).islev_sinirlari()) if y.is_file() else set()
+    for k in islevler.values():
+        k["simge"] = all("_" + k["islev"] in simgeler[(p, k["dosya"])] for p in ("O1", "O2"))
+    kapsanan = [k for k in islevler.values() if k["sayim"] > 0]
+    ozet = {"islev_toplam": len(islevler), "kapsanan": len(kapsanan),
+            "kapsam_payi": round(len(kapsanan) / len(islevler), 4) if islevler else None,
+            "kapsanan_simgeli": sum(1 for k in kapsanan if k["simge"]),
+            "simgeli": sum(1 for k in islevler.values() if k["simge"]),
+            "dosya_basina": {}, "kosu": kosu, "sure_sn": round(time.time() - t0, 1), "yuk": yuk(),
+            "not": "işlev kapsamı: lib/*.c'de tanımlı işlevler; üç tanık komutunun (fuzzer, zstreamtest ×2) "
+                   "kapsam derlemesiyle (-fprofile-instr-generate -fcoverage-mapping, -O2) en az bir kez çalıştırdığı"}
+    for k in islevler.values():
+        d = ozet["dosya_basina"].setdefault(k["dosya"], [0, 0])
+        d[0] += 1
+        d[1] += k["sayim"] > 0
+    _kayit(OZET / "zstd_kapsam_ozet.json", ozet)
+    _kayit(pk / "islevler.json", sorted(({**k} for k in islevler.values()), key=lambda k: (k["dosya"], k["islev"])))
+    disari.unlink()
+    print({k: v for k, v in ozet.items() if k not in ("dosya_basina", "kosu")})
+
+
+# ------------------------------------------------------------- tanık üretimi
+def secim_sirasi(islevler: list[dict], tohum: int) -> list[dict]:
+    """Kapsanan + simgeli işlevlerin tohumlu sırası (ön kayıt): işlev adına göre sıralı, sonra karışık."""
+    uygun = sorted((k for k in islevler if k["sayim"] > 0 and k["simge"] and k["satirlar"]),
+                   key=lambda k: (k["dosya"], k["islev"]))
+    random.Random(f"{tohum}:gkz1:zstd").shuffle(uygun)
+    return uygun
+
+
+def aday_sirasi(metin: list[str], dosya: str, islev: str, satirlar: list[int], tohum: int) -> list:
+    """``cift_kumesi.kur`` içindeki ``mutantlar``'ın seçim sırası (aynı tohum biçimi, aynı karışım)."""
+    hepsi: dict[str, list] = {}
+    for no in satirlar:
+        if 0 < no <= len(metin):
+            for m in mutasyon_c.adaylar(metin[no - 1]):
+                hepsi.setdefault(m.islec, []).append((no, m))
+    rng3 = random.Random(f"{tohum}:n1:{dosya}:{islev}")
+    islecler = sorted(hepsi)
+    rng3.shuffle(islecler)
+    for i in islecler:
+        rng3.shuffle(hepsi[i])
+    sira = []
+    while any(hepsi[i] for i in islecler):
+        for i in islecler:
+            if hepsi[i]:
+                sira.append(hepsi[i].pop())
+    return sira
+
+
+def tanik(a: argparse.Namespace) -> None:
+    pk = program_koku("zstd")
+    kaynak = pk / "kaynak"
+    lib = zstd_lib_dosyalari(kaynak)
+    yok = json.loads((OZET / "zstd_yoklama.json").read_text())
+    kararli = set(yok["kararli"]) & set(ZSTD_TANIK_KOMUTLARI)
+    taban = {ad: yok["kosu"][ad]["k1"]["sonuc"] for ad in ZSTD_TANIK_KOMUTLARI}
+    taban_sure = {ad: max(yok["kosu"][ad]["k1"]["sure_sn"], yok["kosu"][ad]["k2"]["sure_sn"])
+                  for ad in ZSTD_TANIK_KOMUTLARI}
+    sure_siniri = {ad: round(max(5 * s + 20, 60), 1) for ad, s in taban_sure.items()}
+    islevler = json.loads((pk / "islevler.json").read_text())
+    sira = secim_sirasi(islevler, a.tohum)[a.bas:a.bas + a.adet]
+    cikti_yolu = OZET / f"zstd_tanik_{a.etiket}.json"
+    onceki = json.loads(cikti_yolu.read_text()) if cikti_yolu.exists() else {"mutant": []}
+    bitmis = {(m["dosya"], m["islev"]) for m in onceki["mutant"]}
+    isciler: queue.Queue = queue.Queue()
+    for i in range(ES_ZAMANLI):
+        w = pk / f"w{i}"
+        if not w.exists():
+            s = Z.calistir(KOK, [CP, "-c", "-R", str(kaynak), str(w)], KOK, sure_sn=300)
+            if s.kod != 0:
+                raise SystemExit("işçi klonu olmadı")
+        isciler.put(w)
+    taban_nesne = {d: pk / "nesne" / "O2" / nesne_adi(d) for d in lib + list(ZSTD_PRG)}
+    kilit = threading.Lock()
+    kayitlar = list(onceki["mutant"])
+    t_bas = time.time()
+
+    def bir_islev(k: dict) -> dict:
+        dosya, islev = k["dosya"], k["islev"]
+        metin = (kaynak / dosya).read_text(errors="surrogateescape").split("\n")
+        adaylar = aday_sirasi(metin, dosya, islev, k["satirlar"], a.tohum)
+        kayit = {"dosya": dosya, "islev": islev, "aday_sayisi": len(adaylar), "deneme": []}
+        if not adaylar:
+            kayit["sinif"] = "aday_yok"
+            return kayit
+        w = isciler.get()
+        try:
+            for no, m in adaylar[:DENEME]:
+                kimlik = hashlib.sha256(f"{dosya}:{islev}:{no}:{m.sutun}:{m.islec}:{m.yeni}".encode()).hexdigest()[:12]
+                md = pk / "mut" / kimlik
+                t0 = time.time()
+                yol = w / dosya
+                ozgun = yol.read_bytes()
+                yeni = list(metin)
+                yeni[no - 1] = m.satir
+                yol.write_bytes("\n".join(yeni).encode(errors="surrogateescape"))
+                try:
+                    tamam, d_sure, hata = derle(w, dosya, md / "O2.o", TEST_PROFILI)
+                finally:
+                    yol.write_bytes(ozgun)
+                d = {"kimlik": kimlik, "satir": no, "sutun": m.sutun, "islec": m.islec, "eski": m.eski,
+                     "yeni": m.yeni, "derleme_sn": round(d_sure, 2)}
+                if not tamam:
+                    d["sinif"] = DERLENMEDI
+                    kayit["deneme"].append(d)
+                    continue
+                if sha256_dosya(md / "O2.o") == sha256_dosya(taban_nesne[dosya]):
+                    d["sinif"] = "bayt_es_atildi"        # Ç-3: -O2'de özgünüyle aynı nesne → eşdeğer
+                    kayit["deneme"].append(d)
+                    continue
+                nesneler = [md / "O2.o" if x == dosya else taban_nesne[x] for x in lib + list(ZSTD_PRG)]
+                bin_dizini = md / "bin"
+                bag = {}
+                for test in ("fuzzer", "zstreamtest"):
+                    ok, _ = bagla(w, nesneler + [pk / "nesne" / "O2" / nesne_adi(x) for x in ZSTD_TESTLER[test]],
+                                  bin_dizini / test)
+                    bag[test] = ok
+                if not all(bag.values()):
+                    d["sinif"] = DERLENMEDI
+                    d["baglama"] = bag
+                    kayit["deneme"].append(d)
+                    continue
+                sonuclar = {}
+                kosular = {}
+                for ad, komut in ZSTD_TANIK_KOMUTLARI.items():
+                    r = testi_kos(md / "kosu" / ad, bin_dizini, ad, komut, sure_sn=sure_siniri[ad],
+                                  bellek_mb=a.bellek)
+                    sonuclar[ad] = r["sonuc"]
+                    kosular[ad] = {x: r[x] for x in ("kod", "sonuc", "sure_sn", "son_satir")}
+                d["test"] = kosular
+                d["sinif"] = mutant_sinifi(sonuclar, taban, kararli)
+                if d["sinif"] == OLDU:
+                    # K2'nin -O1 hücresi: mutant metin yeniden uygulanır, -O1 nesnesi derlenir, geri alınır
+                    yol.write_bytes("\n".join(yeni).encode(errors="surrogateescape"))
+                    try:
+                        ok, _, _ = derle(w, dosya, md / "O1.o", "-O1")
+                    finally:
+                        yol.write_bytes(ozgun)
+                    d["o1_derlendi"] = ok
+                d["maliyet_sn"] = round(time.time() - t0, 1)
+                kayit["deneme"].append(d)
+                break
+        finally:
+            isciler.put(w)
+        son = kayit["deneme"][-1] if kayit["deneme"] else None
+        kayit["sinif"] = son["sinif"] if son and son["sinif"] in (OLDU, YASADI, ZAMAN_ASIMI, COKME) else (
+            DERLENMEDI if son and son["sinif"] == DERLENMEDI else "bayt_es_atildi" if son else "aday_yok")
+        if kayit["sinif"] == OLDU:
+            kayit["kimlik"] = son["kimlik"]
+        return kayit
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+        isler = [k for k in sira if (k["dosya"], k["islev"]) not in bitmis]
+        for kayit in havuz.map(bir_islev, isler):
+            with kilit:
+                kayitlar.append(kayit)
+                sayim = collections.Counter(x["sinif"] for x in kayitlar)
+                _kayit(cikti_yolu, {"etiket": a.etiket, "tohum": a.tohum, "bas": a.bas, "adet": a.adet,
+                                    "taban": taban, "kararli": sorted(kararli), "sure_siniri": sure_siniri,
+                                    "sayim": dict(sayim), "mutant": kayitlar, "yuk": yuk(),
+                                    "sure_sn": round(time.time() - t_bas, 1)})
+                print(len(kayitlar), kayit["dosya"], kayit["islev"], kayit["sinif"], dict(sayim), flush=True)
+
+
+# ------------------------------------------------------------- ikinci koşu (Z7): testler yeniden
+def tekrar(a: argparse.Namespace) -> None:
+    """Tanıkların (ilk ``--adet``) bağlı ikilileriyle üç test komutu yeniden koşar; sınıf aynı mı?"""
+    pk = program_koku("zstd")
+    veri = json.loads((OZET / f"zstd_tanik_{a.etiket}.json").read_text())
+    yok = json.loads((OZET / "zstd_yoklama.json").read_text())
+    kararli = set(yok["kararli"]) & set(ZSTD_TANIK_KOMUTLARI)
+    taban = veri["taban"]
+    taniklar = [m for m in veri["mutant"] if m["sinif"] == OLDU][:a.adet]
+
+    def is_(m: dict) -> dict:
+        md = pk / "mut" / m["kimlik"]
+        sonuclar = {}
+        for ad, komut in ZSTD_TANIK_KOMUTLARI.items():
+            r = testi_kos(md / "kosu2" / ad, md / "bin", ad, komut, sure_sn=veri["sure_siniri"][ad], bellek_mb=a.bellek)
+            sonuclar[ad] = r["sonuc"]
+        ilk = next(d for d in m["deneme"] if d["kimlik"] == m["kimlik"])
+        return {"kimlik": m["kimlik"], "ilk": {k: v["sonuc"] for k, v in ilk["test"].items()}, "ikinci": sonuclar,
+                "sinif2": mutant_sinifi(sonuclar, taban, kararli)}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+        sonuc = list(havuz.map(is_, taniklar))
+    ayni = sum(1 for r in sonuc if r["sinif2"] == OLDU and r["ilk"] == r["ikinci"])
+    _kayit(OZET / f"zstd_tekrar_{a.etiket}.json", {"tanik": len(sonuc), "yine_oldu_ayni_sonuc": ayni,
+                                                     "kayit": sonuc, "yuk": yuk()})
+    print("tekrar:", len(sonuc), "tanık;", ayni, "yine öldü ve test sonuçları birebir aynı")
+
+
+# ------------------------------------------------------------- K2 / K1 hükmü (Ghidra kuyruğundan)
+def ust_sinir_95(k: int, n: int) -> float | None:
+    """Tek taraflı %95 üst sınır (Clopper–Pearson): P(X ≤ k; n, p) = 0,05 olan p (ikiye bölme)."""
+    if n == 0:
+        return None
+    if k >= n:
+        return 1.0
+
+    def cdf(p: float) -> float:
+        return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k + 1))
+    alt, ust = k / n, 1.0
+    for _ in range(80):
+        orta = (alt + ust) / 2
+        if cdf(orta) > 0.05:
+            alt = orta
+        else:
+            ust = orta
+    return round(ust, 4)
+
+
+def _fark_ofsetleri(a: bytes, b: bytes) -> tuple[set[int], set[int]]:
+    """İki gövdenin 4 baytlık sözcük dizisinde eşleşmeyen konumlar (a'da, b'de; ofset)."""
+    import difflib
+    sa = [a[i:i + 4] for i in range(0, len(a) - 3, 4)]
+    sb = [b[i:i + 4] for i in range(0, len(b) - 3, 4)]
+    fa, fb = set(range(len(sa))), set(range(len(sb)))
+    for blok in difflib.SequenceMatcher(a=sa, b=sb, autojunk=False).get_matching_blocks():
+        fa -= set(range(blok.a, blok.a + blok.size))
+        fb -= set(range(blok.b, blok.b + blok.size))
+    return {4 * i for i in fa}, {4 * i for i in fb}
+
+
+def k2(a: argparse.Namespace) -> None:
+    from karadul.reconstruction.gerikurma import karsilastir_komut as kk
+    from karadul.reconstruction.gerikurma import oykun as O
+    from karadul.reconstruction.gerikurma import yerlestir as Y
+    pk = program_koku("zstd")
+    veri = json.loads((OZET / f"zstd_tanik_{a.etiket}.json").read_text())
+    taniklar = [m for m in veri["mutant"] if m["sinif"] == OLDU]
+    oyk = O.Oykunucu()
+    nesneler: dict[str, kk.Nesne] = {}
+
+    def nesne(yol: Path) -> kk.Nesne:
+        if str(yol) not in nesneler:
+            nesneler[str(yol)] = kk.Nesne.oku(yol)
+        return nesneler[str(yol)]
+
+    sonuclar = ("fark_var", "fark_var_arayuz", "fark_yok", "hükümsüz")
+    t0 = time.time()
+    kayitlar = []
+    for m in taniklar:
+        md = pk / "mut" / m["kimlik"]
+        ad = "_" + m["islev"]
+        hucre = {}
+        for p in K2_PROFILLERI:
+            ya = pk / "nesne" / p.lstrip("-") / nesne_adi(m["dosya"])
+            yb = md / (p.lstrip("-") + ".o")
+            if not yb.is_file():
+                hucre[p] = {"hukum": O.HUKUMSUZ, "neden": "mutant nesnesi yok", "k1": None}
+                continue
+            na, nb = nesne(ya), nesne(yb)
+            h = O.nesne_cifti(oyk, na, ad, nb, ad)
+            ga, gb = na.islev(ad), nb.islev(ad)
+            k1 = kk.bayt_es(ga, gb) if ga is not None and gb is not None else kk.Hukum(kk.HUKUMSUZ, "işlev simgesi yok")
+            kayit = {**h.sozluk(), "k1": k1.hukum, "k1_neden": k1.neden}
+            if h.hukum == O.FARK_YOK:
+                # inceleme: değişen komutlardan herhangi biri öykünmede yürütüldü mü (kapsam kaydı, yeniden)
+                cozucu = Y.NesneCozucu()
+                ya_y = Y.yerlestir(na, ad, Y.KOD_TABANI, cozucu)
+                yb_y = Y.yerlestir(nb, ad, Y.KOD_TABANI, cozucu)
+                fa, fb = _fark_ofsetleri(ya_y.baytlar, yb_y.baytlar)
+                sabitler = tuple(sorted(set(O.sabitleri_topla(ya_y.baytlar)) | set(O.sabitleri_topla(yb_y.baytlar))))
+                bitis = time.monotonic() + O.SURE_BUTCESI_SN
+                ka, kb = set(), set()
+                for girdi in O.girdiler_uret(sabitler, O.N_GIRDI, O.K2_TOHUM):
+                    g1 = oyk.calistir(ya_y, cozucu, girdi, sabitler, bitis)
+                    ka |= g1.kosulan
+                    if g1.son != O.HUKUMSUZ:
+                        kb |= oyk.calistir(yb_y, cozucu, girdi, sabitler, bitis).kosulan
+                kayit["inceleme"] = {
+                    "fark_a": sorted(fa), "fark_b": sorted(fb), "boy_a": len(ya_y.baytlar), "boy_b": len(yb_y.baytlar),
+                    "yurutulen_fark_a": sorted(o for o in fa if ya_y.taban + o in ka),
+                    "yurutulen_fark_b": sorted(o for o in fb if yb_y.taban + o in kb)}
+            hucre[p] = kayit
+        duzey = next((s for s in sonuclar if any(c["hukum"] == s for c in hucre.values())), O.HUKUMSUZ)
+        kayitlar.append({"kimlik": m["kimlik"], "dosya": m["dosya"], "islev": m["islev"],
+                         "islec": next(d["islec"] for d in m["deneme"] if d["kimlik"] == m["kimlik"]),
+                         "hucre": hucre, "mutant_duzeyi": duzey})
+        print(len(kayitlar), m["dosya"], m["islev"], duzey, {p: c["hukum"] for p, c in hucre.items()},
+              {p: c.get("k1") for p, c in hucre.items()}, f"{time.time() - t0:.0f} sn", flush=True)
+    sayim = collections.Counter(k["mutant_duzeyi"] for k in kayitlar)
+    hucre_sayim = collections.Counter(c["hukum"] for k in kayitlar for c in k["hucre"].values())
+    k1_gecti = [(k["kimlik"], p) for k in kayitlar for p, c in k["hucre"].items() if c.get("k1") == kk.GECTI]
+    hukumlu = sum(v for s, v in sayim.items() if s != O.HUKUMSUZ)
+    imza = hashlib.sha256(json.dumps([(k["kimlik"], p, c["hukum"], c.get("kanal"), c.get("girdi"), c.get("ayrinti"))
+                                      for k in kayitlar for p, c in sorted(k["hucre"].items())],
+                                     ensure_ascii=False).encode()).hexdigest()
+    ozet = {"motor": "GK-E3 öncesi motor (taban 8f56f93c'deki oykun.py)", "etiket": a.etiket,
+            "tanik": len(kayitlar), "mutant_duzeyi": {s: sayim.get(s, 0) for s in sonuclar},
+            "hucre": {s: hucre_sayim.get(s, 0) for s in sonuclar},
+            "fark_yok_payi_hukumlu": {"sayi": sayim.get(O.FARK_YOK, 0), "payda": hukumlu,
+                                      "oran": round(sayim.get(O.FARK_YOK, 0) / hukumlu, 4) if hukumlu else None,
+                                      "ust_95_tek": ust_sinir_95(sayim.get(O.FARK_YOK, 0), hukumlu)},
+            "fark_yok_payi_tum": {"sayi": sayim.get(O.FARK_YOK, 0), "payda": len(kayitlar),
+                                  "ust_95_tek": ust_sinir_95(sayim.get(O.FARK_YOK, 0), len(kayitlar))},
+            "k1_gecti": k1_gecti, "hukum_imzasi_sha256": imza,
+            "sabitler": {"N_GIRDI": O.N_GIRDI, "K2_TOHUM": O.K2_TOHUM, "ADIM_BUTCESI": O.ADIM_BUTCESI,
+                         "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN},
+            "oykun_sha256": sha256_dosya(Path(O.__file__)), "sure_sn": round(time.time() - t0, 1), "yuk": yuk(),
+            "kayitlar": kayitlar}
+    _kayit(OZET / f"zstd_k2_{a.etiket}_{a.kosu}.json", ozet)
+    print(json.dumps({k: v for k, v in ozet.items() if k != "kayitlar"}, ensure_ascii=False, indent=1))
+
+
+# ------------------------------------------------------------- sqlite3 yoklaması
+# Tcl: test takımının yorumlayıcısı (araç; hedef ikili değil). Sistemin Tcl 8.5.9'u ``exec`` hata dosyasını
+# TMPDIR'e bakmadan /tmp'ye açıyor ve korumalı kabukta reddediliyor (08:34 denemesi); anaconda'nın Tcl 8.6'sı.
+SQLITE_TCL = "/opt/anaconda3/lib"
+SQLITE_TCLSH = "/opt/anaconda3/bin/tclsh8.6"
+SQLITE_CFLAGS = f"{TEST_PROFILI} " + " ".join(TANIMSIZ_DAVRANIS_BAYRAKLARI)
+# küçük, sabit test dosyası kümesi (ön kayıt): çekirdek SQL; ağ / kök / kurulum istemez
+SQLITE_TESTLER = ("select1", "insert", "update", "delete", "expr", "func", "where", "index", "join", "trigger1",
+                  "rollback", "vacuum", "types", "collate1", "limit")
+
+
+def sqlite_yoklama(a: argparse.Namespace) -> None:
+    pk = program_koku("sqlite3")
+    kaynak = pk / "kaynak"
+    insa = pk / "insa"
+    insa.mkdir(parents=True, exist_ok=True)
+    sonuc: dict = {"program": "sqlite3", "yuk_bas": yuk(), "zaman": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    t0 = time.time()
+    if not (insa / "Makefile").exists():
+        s = Z.calistir(KOK, [str(kaynak / "configure"), f"--with-tcl={SQLITE_TCL}", "--disable-shared",
+                             "--disable-amalgamation"], insa, sure_sn=600,
+                       ortam={"CC": CLANG, "CFLAGS": SQLITE_CFLAGS, "TCLSH_CMD": SQLITE_TCLSH,
+                              "LDFLAGS": f"-Wl,-rpath,{SQLITE_TCL}"},
+                       cikti_oneki=insa / "configure")
+        sonuc["configure"] = {"kod": s.kod, "sure_sn": s.sure_sn,
+                              "son": Path(s.stdout).read_text(errors="replace").strip().splitlines()[-3:]}
+        if s.kod != 0:
+            sonuc["hata"] = Path(s.stderr).read_text(errors="replace")[-800:]
+            _kayit(OZET / "sqlite3_yoklama.json", sonuc)
+            raise SystemExit("configure olmadı")
+    s = Z.calistir(KOK, ["/usr/bin/make", f"-j{ES_ZAMANLI}", "testfixture"], insa, sure_sn=1500,
+                   cikti_oneki=insa / "make")
+    sonuc["make"] = {"kod": s.kod, "sure_sn": s.sure_sn,
+                     "son": Path(s.stderr).read_text(errors="replace").strip().splitlines()[-5:]}
+    if s.kod != 0:
+        _kayit(OZET / "sqlite3_yoklama.json", sonuc)
+        raise SystemExit("testfixture derlenmedi")
+    sonuc["kosu"] = {}
+
+    def is_(x):
+        tekrar, ad = x
+        calisma = pk / "yoklama" / f"k{tekrar}" / ad
+        calisma.mkdir(parents=True, exist_ok=True)
+        s = Z.calistir(KOK, [str(insa / "testfixture"), str(kaynak / "test" / f"{ad}.test")], calisma,
+                       sure_sn=a.sure, bellek_mb=a.bellek, cikti_oneki=calisma / ad)
+        cikti = Path(s.stdout).read_text(errors="replace") + Path(s.stderr).read_text(errors="replace")
+        m = re.search(r"(\d+) errors out of (\d+) tests", cikti)
+        return tekrar, ad, {"kod": s.kod, "sonuc": komut_sonucu(s.kod, s.zaman_asimi, s.bellek_asimi),
+                            "sure_sn": s.sure_sn, "hata": int(m.group(1)) if m else None,
+                            "test": int(m.group(2)) if m else None,
+                            "son_satir": cikti.strip().splitlines()[-1][:200] if cikti.strip() else ""}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+        for tekrar, ad, r in havuz.map(is_, [(t, ad) for t in (1, 2) for ad in SQLITE_TESTLER]):
+            sonuc["kosu"].setdefault(ad, {})[f"k{tekrar}"] = r
+            print(tekrar, ad, r, flush=True)
+    sonuc["kararli"] = sorted(ad for ad, k in sonuc["kosu"].items()
+                              if (k["k1"]["sonuc"], k["k1"]["hata"]) == (k["k2"]["sonuc"], k["k2"]["hata"]))
+    sonuc["sure_sn"] = round(time.time() - t0, 1)
+    sonuc["yuk_son"] = yuk()
+    _kayit(OZET / "sqlite3_yoklama.json", sonuc)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    alt = ap.add_subparsers(dest="komut", required=True)
+    k = alt.add_parser("klon")
+    k.add_argument("--program", required=True)
+    k.add_argument("--ad", default="")
+    k.set_defaults(islem=klon)
+    k = alt.add_parser("kur")
+    k.set_defaults(islem=kur)
+    k = alt.add_parser("yoklama")
+    k.add_argument("--sure", type=float, default=900)
+    k.add_argument("--bellek", type=int, default=8192)
+    k.set_defaults(islem=yoklama)
+    k = alt.add_parser("tekrar")
+    k.add_argument("--etiket", required=True)
+    k.add_argument("--adet", type=int, default=1000)
+    k.add_argument("--bellek", type=int, default=8192)
+    k.set_defaults(islem=tekrar)
+    k = alt.add_parser("k2")
+    k.add_argument("--etiket", required=True)
+    k.add_argument("--kosu", default="k1")
+    k.set_defaults(islem=k2)
+    k = alt.add_parser("sqlite-yoklama")
+    k.add_argument("--sure", type=float, default=600)
+    k.add_argument("--bellek", type=int, default=8192)
+    k.set_defaults(islem=sqlite_yoklama)
+    k = alt.add_parser("kapsam")
+    k.add_argument("--sure", type=float, default=900)
+    k.add_argument("--bellek", type=int, default=8192)
+    k.set_defaults(islem=kapsam)
+    k = alt.add_parser("tanik")
+    k.add_argument("--etiket", required=True)
+    k.add_argument("--tohum", type=int, default=GKZ1_TOHUM)
+    k.add_argument("--bas", type=int, default=0)
+    k.add_argument("--adet", type=int, default=10)
+    k.add_argument("--bellek", type=int, default=8192)
+    k.set_defaults(islem=tanik)
+    a = ap.parse_args()
+    a.islem(a)
+
+
+if __name__ == "__main__":
+    main()

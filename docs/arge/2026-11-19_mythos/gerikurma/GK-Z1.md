@@ -10,7 +10,7 @@ Görev metni: `docs/arge/2026-11-23_dalga1/gonderim/GKZ1.md`; bağlayıcı karar
 - Başlangıç 08:20. Ana ağaca yazılmadı; model CLI'ı ve alt ajan yok. Motor: **GK-E3 öncesi motor** (`oykun.py` taban `8f56f93c` hâliyle içe aktarılır; GK-E3 aynı anda değiştiriyor).
 - Yük: 08:23 `uptime` yük ortalaması 8,91 / 5,30 / 5,34 (beş ajan birlikte çalışıyor; bütün süreler "yük altında").
 
-## Sıra 1 — korumalı kabuk sarmalayıcısı (08:24 – 08:32)
+## Sıra 1 — korumalı kabuk sarmalayıcısı (08:22 – 08:27; commit `7cb25227`)
 
 Betik: `scripts/arge/gerikurma/zemin_korumali.py` (tek giriş noktası `calistir`).
 
@@ -29,3 +29,33 @@ Betik: `scripts/arge/gerikurma/zemin_korumali.py` (tek giriş noktası `calistir
 
 - İlk denemede (4) tutmadı: C denemesindeki `malloc` + `memset` derleyicice silinmişti (sonuç kullanılmıyordu; tepe 1,7 MB). Ayrılan bellek genel bir diziye bağlandı, yeniden koşuldu: dört sınama da tuttu. Sınama koşusu silinmedi, `ozet/kabuk_sinama.json` ikinci koşunun.
 - Durağan sınama ve profil testleri: `tests/test_gk_z1_zemin.py` (gerçek program çalıştırmaz): profilde ağ kapalı, genel yazma yasağı kök izninden önce, kök dışı tek yazma izni aygıtlar, gizli dizin okuma yasağı, profil `cift_kumesi.korumali`'den türüyor; sarmalayıcıda tek süreç başlatma noktası `subprocess.Popen(komut_dizisi(...))`, komutun ilk öğesi `SANDBOX_EXEC` sabiti; `cift_kumesi`'den yalnız `korumali` çağrılıyor; ölçüm betiği (yazılınca) `subprocess` / `os.system` / `os.exec*` / `os.spawn*` / `pty` / `multiprocessing` içe aktarmaz, `cift_kumesi`'ni içe aktarmaz, `zemin_korumali`'den yalnız `calistir` / `sina` / `profil` çağırır. 8 geçti, 1 atlandı (ölçüm betiği henüz yok).
+
+## Sıra 2 — klon, derleme, yoklama (08:31 – 08:37)
+
+Betik: `scripts/arge/gerikurma/zemin_olc.py` (`klon`, `kur`, `yoklama`, `kapsam`, `sqlite-yoklama`). Her dış komut (`cp -c -R`, clang, `make`, `configure`, llvm-profdata / llvm-cov, test takımı) `zemin_korumali.calistir` içinden; betik `subprocess` içe aktarmıyor (durağan test).
+
+- **Klon:** üç kaynak ağacı `GKZ1/<program>/kaynak`'a APFS klonu (`cp -c -R`, kabukta; zstd 0,18 sn, tree 0,07 sn, sqlite3 0,93 sn). `~/karadul_olcum/kimlik_v1/` yalnız okundu.
+- **zstd derlemesi (kendi sürücümüz; `tests/Makefile`'ın bayrakları):** `lib/{common,compress,decompress,legacy,dictBuilder}/*.c` (91 dosya; `huf_decompress_amd64.S` x86'ya özgü, dışarıda) + `programs/{util,timefn,datagen}.c` + test kaynakları; bayraklar `-O2 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks` (K2'nin −O2 profili) + `-DDEBUGLEVEL=2 -DZSTD_LEGACY_SUPPORT=5 -DZSTD_MULTITHREAD -DXXH_NAMESPACE=ZSTD_ -DZSTD_WINDOW_OVERFLOW_CORRECT_FREQUENTLY=1` (takımın kendi değerleri; `DEBUGLEVEL=2` = assert açık). Aynı nesnelerden üç küme: test (−O2), K2'nin −O1 nesneleri (yalnız kitaplık), kapsam derlemesi (`-fprofile-instr-generate -fcoverage-mapping`). 131 derleme işi, 0 hata, 14 sn (yük altında, 4 eşzamanlı). `decodecorpus` bağlanırken `zstd_compress.o` dışarıda (Makefile'daki gibi; ilk denemede çift simge hatası, düzeltildi).
+- **Mutant başına tam ağaç kopyası yok:** işçi başına bir APFS klonu (4 işçi); mutant yalnız tek dosya yeniden derlenir, kitaplık nesneleriyle yeniden bağlanır.
+
+### Yoklama tablosu (hüküm 3)
+
+| Program | Takım var mı | Komut | Korumalı kabukta | Test / denetim | Süre (1. / 2. koşu; yük altında) | Kararlılık |
+|---|---|---|---|---|---|---|
+| tree 2.2.1 | **takım yok** (kaynakta `tests/` yok; `Makefile`'da `test` / `check` hedefi yok) | — | — | — | — | — |
+| zstd 1.5.7 | var (`tests/`; `make test`) | `fuzzer -v -s20261202 -i60` | koşuyor | 212 birim testi satırı + 60 tohumlu bulanık sınama | 5,09 / 5,20 sn (tepe 2,4 GB) | aynı (geçti / geçti) |
+| | | `zstreamtest -v -s20261202 -i60` | koşuyor | 84 birim testi satırı + 61 bulanık sınama | 5,20 / 5,02 sn (tepe 3,2 GB) | aynı |
+| | | `zstreamtest -v --newapi -t1 -s20261202 -i60` | koşuyor | 60 bulanık sınama | 0,67 / 0,35 sn | aynı |
+| | | `invalidDictionaries` | koşuyor | 1 program (sözlük reddi) | 0,40 / 0,08 sn | aynı |
+| | | `decodecorpus -t -s20261202 -n200` | koşuyor | 200 sınama | 1,31 / 1,10 sn | aynı |
+| | | `poolTests` | koşuyor | 1 program (iş parçacığı havuzu) | 0,88 / 0,51 sn | aynı |
+| sqlite3 3.46.1 | var (`test/`, 1 231 dosya; Tcl) | `testfixture test/<ad>.test`, 15 dosya: select1, insert, update, delete, expr, func, where, index, join, trigger1, rollback, vacuum, types, collate1, limit | koşuyor | **16 912 test**, 0 hata | toplam 5,1 / 2,7 sn | 15 / 15 aynı |
+
+- Yük künyesi: zstd yoklaması başında 8,10 / 8,65 / 7,28, sonunda 8,33 / 8,69 / 7,30; sqlite3 11,95 / 10,09 / 8,09 → 11,49 / 10,06 / 8,10.
+- **Kararsız test payı:** zstd 0 / 6 komut, sqlite3 0 / 15 dosya.
+- **İşlev kapsamı (zstd; llvm-profdata + llvm-cov, kabukta; `ozet/zstd_kapsam_ozet.json`):** `lib/*.c`'de tanımlı 1 679 işlevin **853'ü (%50,8)** üç tanık komutunca en az bir kez çalıştırıldı. Kapsanan ve K2'nin görebildiği (−O1 ve −O2 nesnesinde simgesi olan; satır içine alınıp kaybolmayan) işlev: **482**. Kapsanmayanın büyük kısmı eski biçim çözücüleri (`lib/legacy/zstd_v0*.c`) ve sözlük kurucu. sqlite3'te kapsam ölçülmedi (bu dilimde sqlite3 yalnız yoklama).
+- **Koşulmayan testler ve nedenleri** (hiçbiri ağ / kök / kurulum istediği için değil; bu dilimde ağ / kök / kurulum isteyen test görülmedi):
+  - zstd `test-zstd` (`playTests.sh`, CLI gidiş-dönüş) ve `test-cli-tests` (`cli-tests/run.py`): denenmedi (süre bütçesi; CLI ayrıca derlenmeli). `test-fullbench`: hız ölçümü, doğruluk denetimi değil. `test-legacy`: ayrı derleme yapılandırması ister (`ZSTD_LEGACY_SUPPORT=4`; bizim derleme 5). `*32` hedefleri: `-m32` arm64'te yok. `test-fuzzer` / `test-zstream`'in özgün biçimi süre tabanlı (`-T200s`, `-T90s`); burada aynı programlar tohum + yineleme sayısıyla koştu (sonuç makinenin hızına bağlı değil).
+  - sqlite3: 1 231 test dosyasının 15'i dışındakiler denenmedi (süre bütçesi); `testrunner.tcl` / `make devtest` koşulmadı.
+- **sqlite3 derlemesinde iki engel (ikisi de çözüldü, kayıt için):** (1) Sistemin Tcl 8.5.9'u (`/usr/bin/tclsh`) `exec`'in hata dosyasını `TMPDIR`'e bakmadan `/tmp`'de açıyor; korumalı kabuk reddetti (`couldn't create error file for command: not owner`; kabuğun doğru çalıştığının ek kanıtı). Takımın yorumlayıcısı olarak anaconda'nın Tcl 8.6'sı kullanıldı (`TCLSH_CMD=/opt/anaconda3/bin/tclsh8.6`, `--with-tcl=/opt/anaconda3/lib`). **Bu bir yargıdır:** Tcl hedef ikili değil, takımın yorumlayıcısıdır (zstd'nin `/bin/sh`'ı, bizim Python'umuz gibi bir araç); A-49'un "üçüncü taraf hedef ikili" yasağının kapsamında saymadım. Ana oturum aksini derse sqlite3 satırı düşer. (2) `Makefile`'daki `sed -i "/dependency_libs/…" libsqlite3.la` GNU `sed` sözdizimi; BSD `sed` hata verdi. Kitaplık o satırdan önce kurulmuştu; `make` ikinci kez koşunca `testfixture`'a geçti (kaynakta değişiklik yok). `configure --disable-shared --disable-amalgamation`, `CFLAGS=-O2 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks`; `make -j4 testfixture` ikinci geçiş 10,9 sn.
+- **A-42 olasılık hükmü (tanık üretimi):** yüksek — zstd takımı kabukta koşuyor, kararlı, mutant başına TAHMİN 10–25 sn (tek dosya derleme + iki bağlama + üç komut ≈ 11 sn test), kapsanan işlev 482.
