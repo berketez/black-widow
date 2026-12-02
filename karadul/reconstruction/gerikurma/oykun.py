@@ -58,9 +58,14 @@ KUCUK_SABIT_UST = 0xFFFFFF      # doğrusal eşleşmede (kaynak ± c) denenen i�
 KUCUK_SABIT_SAYISI = 32
 TUZAK_ALT, TUZAK_UST = -256, 4096   # tuzak adresi − kaynak değeri bu aralıktaysa kaynak "işaretçi" sayılır
 YONLU_SURE_PAYI = 0.5           # süre bütçesinin bu payı dolunca yeni yönlendirilmiş girdi koşulmaz
-# kapsam kapısının eşikleri (geliştirme kümesinde seçildi; ön kayıt §3): iki tarafın küçüğü
-KAPSAM_KOMUT_ESIGI = 0.5
-KAPSAM_DAL_ESIGI = 0.25
+KAPSAM_AYRINTISI = False        # açıkken kapsam kaydına yürütülen komut ofsetleri de girer (inceleme araçları)
+SON_KARSI_ORNEK = None          # son çiftin kesin karşı örneği (girdi, gözlem a, gözlem b); inceleme araçları okur
+# kapsam kapısının eşikleri: iki tarafın küçüğü. Ön kaydın seçim kuralının GELİŞTİRME kümesindeki çıktısı
+# (ızgarada tanıklarda en az ``fark_yok`` bırakan en gevşek nokta; Ölçüm 1'de geçen pay 192 / 192);
+# DONDURULDU (GK-E4a; sınama tanıkları üretilmeden önce). Seçim tek tanığa dayanıyor (zstd ``ZSTD_isRLE``,
+# koşullu payı 0,71): ``GK-E4a.md`` "eşik seçimi".
+KAPSAM_KOMUT_ESIGI = 0.3
+KAPSAM_DAL_ESIGI = 0.75
 # Çağrıyla yenilenmeyen dış veri: yığın koruyucu bekçisi (ABI gereği süreç başında bir kez kurulur,
 # program yazmaz). Yenilenirse korumalı her işlev ilk çağrıdan sonra ``__stack_chk_fail``'e gider.
 YENILENMEYEN_DIS_ADLAR = ("___stack_chk_guard", "__stack_chk_guard")
@@ -1532,6 +1537,8 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
     yonler: tuple[dict, dict] = ({}, {})
     yonlu = YONLU_KIYAS or TUZAK_ONARIMI
     uretec = Uretec(sabitler) if yonlu else None
+    global SON_KARSI_ORNEK
+    SON_KARSI_ORNEK = None
 
     def kapsam_ekle(gozlemler) -> None:
         for k, gz in enumerate(gozlemler):
@@ -1556,6 +1563,7 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
         kapsam_ekle((ga, gb))
         if b.ekle(girdi.dizin, ga, gb) is not None:
             bitti = True
+            SON_KARSI_ORNEK = (girdi, ga, gb)
             break
     # 2. ek girdiler (GK-E4a): yapılı bellek, sonra üretecin kuyruğu. Ek girdide iki taraf da aynı nedenle
     #    hükümsüzse girdi atlanır (yeni yol küme dışı komuta ya da bütçeye vardı). Tek taraf hükümsüzse
@@ -1563,6 +1571,7 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
     #    ``fark_var`` / arayüz hükmü geçerlidir), çıkmazsa çift ``fark_yok`` değil ``hükümsüz``dür.
     ek = {"yapili": 0, "atlanan": 0, "tek_taraf": 0}
     tek_taraf: CiftHukmu | None = None
+    kokenler: dict[int, tuple[str, str]] = {}       # ek girdinin dizini → (köken, kip): karşı örnek kaydı
     if not bitti and (YAPILI_BELLEK or yonlu):
         sira = collections.deque(yapili_girdiler(sabitler, tohum, n) if YAPILI_BELLEK else ())
         dizin = n + N_YAPILI
@@ -1576,6 +1585,7 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
                 if girdi is None:
                     break
                 dizin += 1
+            kokenler[girdi.dizin] = (girdi.koken, girdi.kip)
             ga, gb = kos(girdi, False)
             if ga.son == HUKUMSUZ or gb.son == HUKUMSUZ:
                 if ga.neden.startswith("bütçe: süre") or gb.neden.startswith("bütçe: süre"):
@@ -1591,6 +1601,7 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
                 continue
             kapsam_ekle((ga, gb))
             if b.ekle(girdi.dizin, ga, gb) is not None:
+                SON_KARSI_ORNEK = (girdi, ga, gb)
                 break
     h = b.sonuc()
     if tek_taraf is not None and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):
@@ -1600,6 +1611,11 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
                 "b": kapsam_ozeti(yb.baytlar, yb.taban, kosulan[1], yonler[1])}
     if uretec is not None or ek["yapili"]:
         h.kapsam["uretec"] = {**ek, **(uretec.ozet() if uretec is not None else {})}
+    if h.girdi in kokenler:                         # karşı örnek bir ek girdi: kökeni kayda girer
+        h.kapsam["karsi_ornek"] = {"koken": kokenler[h.girdi][0], "kip": kokenler[h.girdi][1]}
+    if KAPSAM_AYRINTISI:
+        for k, (t, y) in enumerate((("a", ya), ("b", yb))):
+            h.kapsam[t]["kosulan"] = sorted(a - y.taban for a in kosulan[k])
     if KAPSAM_KAPISI and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):
         eksik = kapsam_karari(h.kapsam)
         if eksik:

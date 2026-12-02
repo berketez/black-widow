@@ -658,8 +658,21 @@ def k2(a: argparse.Namespace) -> None:
             ga, gb = na.islev(ad), nb.islev(ad)
             k1 = kk.bayt_es(ga, gb) if ga is not None and gb is not None else kk.Hukum(kk.HUKUMSUZ, "işlev simgesi yok")
             kayit = {**h.sozluk(), "k1": k1.hukum, "k1_neden": k1.neden}
+            if h.hukum.startswith(O.FARK_YOK) or h.neden.startswith("kapsam"):
+                # inceleme: iki gövdenin farklı komutları bütün girdilerde (ek girdiler dahil) yürütüldü mü
+                O.KAPSAM_AYRINTISI = True
+                try:
+                    h2 = O.nesne_cifti(oyk, na, ad, nb, ad)
+                finally:
+                    O.KAPSAM_AYRINTISI = False
+                cozucu = Y.NesneCozucu()
+                ya_y = Y.yerlestir(na, ad, Y.KOD_TABANI, cozucu)
+                yb_y = Y.yerlestir(nb, ad, Y.KOD_TABANI, cozucu)
+                fa, fb = _fark_ofsetleri(ya_y.baytlar, yb_y.baytlar)
+                ka_, kb_ = set(h2.kapsam["a"].get("kosulan", ())), set(h2.kapsam["b"].get("kosulan", ()))
+                kayit["fark_komutu"] = {"a": len(fa), "b": len(fb), "yurutulen_a": len(fa & ka_),
+                                        "yurutulen_b": len(fb & kb_), "ayni_hukum": h2.hukum == h.hukum}
             if h.hukum == O.FARK_YOK and a.inceleme:
-                # inceleme: değişen komutlardan herhangi biri öykünmede yürütüldü mü (kapsam kaydı, yeniden)
                 cozucu = Y.NesneCozucu()
                 ya_y = Y.yerlestir(na, ad, Y.KOD_TABANI, cozucu)
                 yb_y = Y.yerlestir(nb, ad, Y.KOD_TABANI, cozucu)
@@ -1202,6 +1215,7 @@ def rapor(a: argparse.Namespace) -> None:
             {"program": p, "kimlik": k["kimlik"], "dosya": k["dosya"], "islev": k["islev"], "islec": k["islec"],
              "hucre": {pr: {"hukum": c["hukum"], "neden": c["neden"][:80], "girdi_sayisi": c.get("girdi_sayisi"),
                             "kapsam": {t: c.get("kapsam", {}).get(t) for t in ("a", "b")},
+                            "fark_komutu": c.get("fark_komutu"),
                             "uretec": c.get("kapsam", {}).get("uretec")} for pr, c in k["hucre"].items()}}
             for p, v in parca.items() for k in v["kayitlar"] if k["mutant_duzeyi"].startswith("fark_yok")]
         sonuc["adim"][adim] = satir

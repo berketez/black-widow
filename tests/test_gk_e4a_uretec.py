@@ -322,6 +322,14 @@ def test_uretec_adimlari_tek_tanim():
     assert onceki == (True,) * 4 == (O.YAPILI_BELLEK, O.YONLU_KIYAS, O.TUZAK_ONARIMI, O.KAPSAM_KAPISI)
 
 
+def test_dondurulmus_esikler():
+    """Kapının eşikleri ön kaydın seçim kuralının geliştirme kümesindeki çıktısıdır; sınama tanıklarından önce
+    donduruldu. Değişirse sınama kümesi geliştirme kümesi olur (yenisi üretilir)."""
+    assert (O.KAPSAM_KOMUT_ESIGI, O.KAPSAM_DAL_ESIGI) == (0.3, 0.75)
+    assert (O.N_GIRDI, O.N_YAPILI, O.N_YONLU, O.HEDEF_DENEME, O.TUZAK_DENEME) == (64, 16, 128, 2, 2)
+    assert (O.ARALIK_SINIRI, O.ARALIK_UST, O.KAYNAK_ARAMA, O.IZ_NOKTA_SINIRI, O.YONLU_SURE_PAYI) == (16, 64, 96, 3, 0.5)
+
+
 def test_sabitler_tek_yerde_ve_butceli():
     """Bütçeler ``oykun.py``'de; ölçüm betikleri kendi kopyasını tanımlamaz (içe aktarır)."""
     assert O.N_YONLU > 0 and O.N_YAPILI == 2 * len(O.YAPILI_KIPLER) and 0 < O.YONLU_SURE_PAYI <= 1
@@ -410,6 +418,7 @@ def test_cift_yapili_girdide_gorulen_fark():
         olaylar=[O.Olay("çağrı", "_h" if (t == "b" and g.kip == "sifir") else "_g"), O.Olay("dönüş")], son="dönüş",
         donus=O.donus_kayitlari(0, 0, 0), kosulan=_TAM))
     assert h.hukum == O.FARK_VAR and h.girdi == O.N_GIRDI and h.kanal == "a"
+    assert h.kapsam["karsi_ornek"] == {"koken": "yapılı", "kip": "sifir"}       # karşı örneğin kökeni kayıtta
 
 
 def _huk(neden="küme dışı komut: SIMD (vektör)"):
@@ -467,6 +476,17 @@ def test_cift_yonlendirilmis_girdi_kuyruktan_kosar():
                         donus=O.donus_kayitlari(0, 0, 0), kosulan=_TAM)
     h, oyk = _sahte_cift(kural)
     assert h.hukum == O.FARK_VAR and h.girdi == O.N_GIRDI + O.N_YAPILI and oyk.cagri[-1][2] == "kıyas"
+    girdi, ga, gb = O.SON_KARSI_ORNEK                                          # inceleme araçları için kayıt
+    assert girdi.dizin == h.girdi and dict(girdi.yazmaclar)["x1"] & 0xFFFFFFFF == 77001
+    assert (ga.olaylar[0].hedef, gb.olaylar[0].hedef) == ("_g", "_h")
+    assert h.kapsam["karsi_ornek"] == {"koken": "kıyas", "kip": ""} and "kosulan" not in h.kapsam["a"]
+
+
+def test_cift_kapsam_ayrintisi_istege_bagli(monkeypatch):
+    monkeypatch.setattr(O, "KAPSAM_AYRINTISI", True)
+    h, _ = _sahte_cift(lambda t, g, iz: _donus(kosulan={Y.KOD_TABANI, Y.KOD_TABANI + 12} if t == "a" else _TAM))
+    assert h.kapsam["a"]["kosulan"] == [0, 12] and h.kapsam["b"]["kosulan"] == [0, 4, 8, 12]
+    assert "karsi_ornek" not in h.kapsam                                       # fark yok: karşı örnek yok
 
 
 # ---------------------------------------------------------------- bellek modeli: kip ve yönlendirme (saf)
@@ -604,8 +624,8 @@ def test_kapsam_kapisi_ulasilmayan_farki_hukumsuz_yapar(oyk, tmp_path):
         kapili = O.nesne_cifti(oyk, a, "_f", b, "_f")
     finally:
         O.uretec_ayarla("kapi")
-    assert kapisiz.hukum == O.FARK_YOK and kapisiz.kapsam["a"]["komut"] < O.KAPSAM_KOMUT_ESIGI
-    assert kapili.hukum == O.HUKUMSUZ and kapili.neden.startswith("kapsam: komut")
+    assert kapisiz.hukum == O.FARK_YOK and O.kapsam_karari(kapisiz.kapsam) != ""
+    assert kapili.hukum == O.HUKUMSUZ and kapili.neden.startswith("kapsam: ")
     assert kapili.girdi_sayisi == kapisiz.girdi_sayisi and kapili.kapsam == kapisiz.kapsam
 
 

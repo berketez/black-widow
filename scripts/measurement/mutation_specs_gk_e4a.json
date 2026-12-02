@@ -362,6 +362,51 @@
    "expect": "killed"
   },
   {
+   "id": "gke4a_esik_dal",
+   "desc": "kapının koşullu eşiği gevşer (dondurulmuş değer değişir)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_dondurulmus_esikler",
+   "find": "KAPSAM_DAL_ESIGI = 0.75",
+   "replace": "KAPSAM_DAL_ESIGI = 0.5",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_esik_komut",
+   "desc": "kapının komut eşiği gevşer (dondurulmuş değer değişir)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_dondurulmus_esikler",
+   "find": "KAPSAM_KOMUT_ESIGI = 0.3",
+   "replace": "KAPSAM_KOMUT_ESIGI = 0.25",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kayit_karsi_ornek",
+   "desc": "ek girdideki kesin karşı örnek inceleme kaydına yazılmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_yonlendirilmis_girdi_kuyruktan_kosar",
+   "find": "                SON_KARSI_ORNEK = (girdi, ga, gb)",
+   "replace": "                pass",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kayit_koken",
+   "desc": "karşı örnek girdinin kökeni kapsam kaydına girmez",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_yapili_girdide_gorulen_fark",
+   "find": "    if h.girdi in kokenler:                         # karşı örnek bir ek girdi: kökeni kayda girer",
+   "replace": "    if False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kayit_ayrinti_anahtari",
+   "desc": "yürütülen komut ofsetleri istenmeden de kayda girer",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_yonlendirilmis_girdi_kuyruktan_kosar",
+   "find": "    if KAPSAM_AYRINTISI:",
+   "replace": "    if not KAPSAM_AYRINTISI:",
+   "expect": "killed"
+  },
+  {
    "id": "gke4a_kota_kok",
    "desc": "kök kotası aşımı karar vermez",
    "module": "scripts/arge/gerikurma/zemin_korumali.py",
