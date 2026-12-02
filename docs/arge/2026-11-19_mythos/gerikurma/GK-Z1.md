@@ -35,7 +35,7 @@ Betik: `scripts/arge/gerikurma/zemin_korumali.py` (tek giriş noktası `calistir
 Betik: `scripts/arge/gerikurma/zemin_olc.py` (`klon`, `kur`, `yoklama`, `kapsam`, `sqlite-yoklama`). Her dış komut (`cp -c -R`, clang, `make`, `configure`, llvm-profdata / llvm-cov, test takımı) `zemin_korumali.calistir` içinden; betik `subprocess` içe aktarmıyor (durağan test).
 
 - **Klon:** üç kaynak ağacı `GKZ1/<program>/kaynak`'a APFS klonu (`cp -c -R`, kabukta; zstd 0,18 sn, tree 0,07 sn, sqlite3 0,93 sn). `~/karadul_olcum/kimlik_v1/` yalnız okundu.
-- **zstd derlemesi (kendi sürücümüz; `tests/Makefile`'ın bayrakları):** `lib/{common,compress,decompress,legacy,dictBuilder}/*.c` (91 dosya; `huf_decompress_amd64.S` x86'ya özgü, dışarıda) + `programs/{util,timefn,datagen}.c` + test kaynakları; bayraklar `-O2 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks` (K2'nin −O2 profili) + `-DDEBUGLEVEL=2 -DZSTD_LEGACY_SUPPORT=5 -DZSTD_MULTITHREAD -DXXH_NAMESPACE=ZSTD_ -DZSTD_WINDOW_OVERFLOW_CORRECT_FREQUENTLY=1` (takımın kendi değerleri; `DEBUGLEVEL=2` = assert açık). Aynı nesnelerden üç küme: test (−O2), K2'nin −O1 nesneleri (yalnız kitaplık), kapsam derlemesi (`-fprofile-instr-generate -fcoverage-mapping`). 131 derleme işi, 0 hata, 14 sn (yük altında, 4 eşzamanlı). `decodecorpus` bağlanırken `zstd_compress.o` dışarıda (Makefile'daki gibi; ilk denemede çift simge hatası, düzeltildi).
+- **zstd derlemesi (kendi sürücümüz; `tests/Makefile`'ın bayrakları):** `lib/{common,compress,decompress,legacy,dictBuilder}/*.c` (37 dosya; `huf_decompress_amd64.S` x86'ya özgü, dışarıda) + `programs/{util,timefn,datagen}.c` + test kaynakları; bayraklar `-O2 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks` (K2'nin −O2 profili) + `-DDEBUGLEVEL=2 -DZSTD_LEGACY_SUPPORT=5 -DZSTD_MULTITHREAD -DXXH_NAMESPACE=ZSTD_ -DZSTD_WINDOW_OVERFLOW_CORRECT_FREQUENTLY=1` (takımın kendi değerleri; `DEBUGLEVEL=2` = assert açık). Aynı nesnelerden üç küme: test (−O2), K2'nin −O1 nesneleri (yalnız kitaplık), kapsam derlemesi (`-fprofile-instr-generate -fcoverage-mapping`). 131 derleme işi, 0 hata, 14 sn (yük altında, 4 eşzamanlı). `decodecorpus` bağlanırken `zstd_compress.o` dışarıda (Makefile'daki gibi; ilk denemede çift simge hatası, düzeltildi).
 - **Mutant başına tam ağaç kopyası yok:** işçi başına bir APFS klonu (4 işçi); mutant yalnız tek dosya yeniden derlenir, kitaplık nesneleriyle yeniden bağlanır.
 
 ### Yoklama tablosu (hüküm 3)
@@ -91,7 +91,7 @@ Betik: `scripts/arge/gerikurma/zemin_olc.py` (`klon`, `kur`, `yoklama`, `kapsam`
 | ilk 160 (asıl ön kayıt) | 43 | 6 | 5 | 5 | 27 | 5 / 16 = %31,3 | %54,8 | 5 / 43 = %11,6 (%22,9) |
 | 320 (ek örneklemle) | 80 | 10 | 17 | 6 | 47 | 6 / 33 = **%18,2** | **%32,8** | 6 / 80 = %7,5 (%14,3) |
 
-- Hücre düzeyi (160 hücre): `fark_var` 18, arayüz 33, `fark_yok` 11, hükümsüz 98. Hükümsüz nedenleri: yerleştirme 86 (işlevden ayrılmış parça: clang'ın `.cold.N` parçaları; zstd'de assert / hata yolları soğuk parçaya ayrılıyor), güvenilir küme dışı komut 11 (SIMD), adım bütçesi 1. Kesin kanallar: a (olay dizisi / çağrı argümanı) 12, c (çerçeve dışı yazma) 6; arayüz: b (argüman yazmacı) 29, d (dönüş yazmacı) 4.
+- Hücre düzeyi (160 hücre): `fark_var` 18, arayüz 33, `fark_yok` 11, hükümsüz 98. Hükümsüz nedenleri: yerleştirme 86 (84'ü işlevden ayrılmış parça: clang'ın `.cold.N` parçaları, zstd'de assert / hata yolları soğuk parçaya ayrılıyor; 2'si işlev simgesi yok), güvenilir küme dışı komut 11 (SIMD), adım bütçesi 1. Kesin kanallar: a (olay dizisi / çağrı argümanı) 12, c (çerçeve dışı yazma) 6; arayüz: b (argüman yazmacı) 29, d (dönüş yazmacı) 4.
 - **K1 (`bayt_eş`) tanıklarda `geçti`: 0 / 160 hücre** (Z6 tuttu).
 
 ### `fark_yok` tanıklarının elle incelemesi (zstd, 6 / 6)
@@ -186,3 +186,22 @@ Ek araç: `ozet/incele/hizala.py` (iki dökümü hizalar; yalnız yazmaç adı f
 4. **Çalışan şey takımın kendisi:** zstd'nin `tests/{fuzzer,zstreamtest,invalidDictionaries,decodecorpus,poolTests}.c`'si ve kitaplık (mutantı dahil); sqlite3'ün `testfixture`'ı ve 15 `.test` dosyası. Ağ / kök / kurulum isteyen test görülmedi; koşulmayan testler nedenleriyle Sıra 2'de.
 5. **Paket kurulmadı, ağa çıkılmadı.** Eksik araç çıkmadı (Tcl sistemde ve anaconda'da kuruluydu).
 6. **Durağan sınama:** `zemin_olc.py` `subprocess` / `os.system` / `os.exec*` / `os.spawn*` / `pty` / `multiprocessing` içe aktarmıyor, `cift_kumesi`'ni içe aktarmıyor; `zemin_korumali.py`'de tek süreç başlatma noktası `subprocess.Popen(komut_dizisi(...))`, ilk öğe `/usr/bin/sandbox-exec`. JVM ürünün yoluyla (`oykun._baslat` → `_ensure_pyghidra_started`, süreç içi). Testler: `tests/test_gk_z1_zemin.py::test_olcum_betigi_surec_baslatmaz`, `::test_sarmalayicida_tek_surec_baslatma_noktasi`, `::test_komut_dizisi_ilk_ogesi_sabit`.
+
+## Temizlik ve ayak izi (09:30 – 09:39)
+
+- `ozet/` dışındaki her şey silindi: klonlar (`zstd/kaynak`, `sqlite3/kaynak`, `tree/kaynak`, dört işçi kopyası × 2), nesneler, mutantlar (zstd 320, sqlite3 160 işlevin denemeleri), bağlı test ikilileri, `insa/` (sqlite3 derleme ağacı), kapsam ham verisi, test çalışma dizinleri, `.kabuk/`, `kabuk_sinama/`. Görünür boyut (`du`) ≈ 1,8 GB; `diskutil` "Volume Used" 680,9 → 678,8 GB (başka ajanlar da yazıyordu). Bundan önce 09:26'da 12 GB'lık mutant test veritabanları silinmişti (692,7 → 680,0 GB; yukarıdaki olay). Bir sqlite3 testi (`delete.test`) mutantın `test.db`'sine kullanıcı değişmezlik bayrağı (`uchg`) koymuştu; `chflags -R nouchg` ile kaldırılıp silindi (yalnız kendi kökümde).
+- Kalan `GKZ1/ozet/` **4,9 MB**: tanık / K2 / rapor / yoklama / kapsam JSON'ları, işlev evrenleri (`*_islevler.json`), `sqlite3_bag.json` (bağlama komutu), `zstd_kur.json` (bayraklar), `kunye.json` (betik ve kaynak sha256'ları), `incele/` dökümleri + `hizala.py`, `kabuk_deneme.c`, `gunluk/` (bütün koşu günlükleri, tam takım dahil). Mutantlar tanık kayıtlarındaki (dosya, satır, sütun, işleç, eski, yeni) ve bayraklarla yeniden üretilir.
+- Arka planda süreç yok (`ps` / `pgrep -P` denetlendi). Worktree'deki geçici çalışma verisi bağları kaldırıldı; `git status` temiz. Ana ağaca, `GKD/`, `GKE1/`, `GKE2/`, `ANA/`'ya ve `kimlik_v1/`'e yazılmadı.
+
+## Kalan / sonraki dilime notlar
+
+- sqlite3'te Z7 (a) (tanık testlerini yeniden koşmak) yapılmadı: bağlı `testfixture`'lar (her biri ≈ 10 MB) disk için test sonrası siliniyordu; yeniden bağlama ≈ 12 sn / tanık. K2 tarafı (Z7 b) iki programda da koşuldu.
+- Sarmalayıcıya kök başına toplam bayt kotası eklenmeli (5 GB olayı); sqlite3 için dosya boyu sınırı 256 MB.
+- zstd'de hükümsüz hücrelerin 84 / 98'i "işlevden ayrılmış parça" (`.cold.N`; kalanlar SIMD 11, işlev simgesi yok 2, adım bütçesi 1; sqlite3'te SIMD 10, simge yok 2): yerleştiricinin parçaları birlikte yerleştirmesi K2'nin zstd kapsamını en çok artıracak iş (assert'li derlemede belirgin).
+- GK-E3'e girdi: 14 `fark_yok` tanığı (kimlik listesi `ozet/*_rapor_ana.json`, dökümler `ozet/incele/`).
+
+## Commit'ler
+
+`7cb25227` sarmalayıcı + kendi sınaması · `b86ff0db` yoklama · `6fdc544a` ön kayıt · `9d7210ce` ön kayıt eki (160 → 320) · `6a7d5f5b` ilerleme · `6d38cdb9` ön kayıt eki 2 (sqlite3) + sürücü · `9afe1a79` özet alt komutu · `51db6d75` ilerleme · `6da475d3` zstd üretimi · `c300a4e2` zstd K2 / K1 + inceleme · `851d7c26` Z7 (b), A-49 · `2fd4ef19` Z7 (a) · `857dab35` sqlite3 + birleşik · `99631b1f` Z1–Z8, GK-E4, tam takım · (bu commit) temizlik, kapanış.
+
+## PAKET BİTTİ
