@@ -26,3 +26,12 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKAS2.md`. Taban main `dd2dda14
 - GK-E2'nin iki örneği (mac/tmux `FUN_100026c48`, debian/sort `FUN_0010d38c`): EV'de tanım değer döndürüyor (decompile metni). **Beklentim:** ikisi de, YALNIZ geçiş 1'de `void` engeline takıldılarsa (E'nin `void_engeli_islevler` listesinde). Listede değillerse V1 onlara dokunmaz ve sınıfları ayrı yazılır.
 - Çağıranların okuduğu boy farklı olan `void` engeli işlevi (en geniş okuma kuralı uygulanan): **TAHMİN** %0 – %10.
 - İşlev adı değişen E ↔ EV: **TAHMİN** 0 – 5.
+
+## Ek ön kayıt (2026-12-02 09:2x; EV ölçüldükten SONRA, EV2 ölçülmeden ÖNCE)
+
+EV (V1'in ilk biçimi, `9d2f7095`) S8'de geçen dosyayı 1 978 → 1 938'e düşürdü (Y4 / Y5 tutmadı; ayrıntı ilerleme dosyasında). İki neden ölçüldü: (1) işleme 2 (tip kilidi) V1 işlevlerinde dönüşü yine `undefined<boy>` işliyor, decompile ise dönüşü kullanımdan tipliyor (`void *`, `int` …): veritabanı ↔ tanım farkı önsözde yine "çelişki" (`FUN_00113a44`: veritabanı `undefined8`, tanım `void *`); (2) 8 bayttan geniş okuma (`16` 27, `12` 1) dönüşü `undefined1[n]` dizisi yapıyor, C'de dizi dönülemez (zstd'de 23 dosya). Bu yüzden **V1'in son biçimi** (yeni kol **EV2**, ön kayıtsız değil: bu ek ön kayıtla):
+
+- işleme 2'de V1 işlevinin dönüşü, geçiş 2'nin dönüş tipi `void` değilse ve boyu V1 boyuna eşitse **geçiş 2'nin tipiyle** işlenir (parametrelerdeki tip kilidinin aynısı); değilse `undefined<boy>` kalır;
+- V1 yalnız okunan en geniş boy 1 … 8 bayt ise uygulanır; daha genişse `void` engeli kalır ve sayılır.
+
+Beklentiler (EV2, S8; TAHMİN): **Y4'** K'da geçip EV2'de düşen 20 – 70; **Y5'** geçen 2 050 – 2 200, argüman hatalı ≤ 1 330; **Y6'** çağrı noktası ve tanım doğruluğu E'ye eşit (± 20), dönüş doğrusu EV'den az değil (≥ 3 592 − 20); **Y7'** `cat` EV2 iki koşu bayt eşit. EV'nin sonuçları silinmez; ikisi yan yana yazılır.
