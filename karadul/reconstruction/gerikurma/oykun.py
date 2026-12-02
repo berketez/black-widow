@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from karadul.reconstruction.gerikurma import goruntu as G
+from karadul.reconstruction.gerikurma import imza_tablosu as IT
+from karadul.reconstruction.gerikurma import karsilastir_komut as kk
 from karadul.reconstruction.gerikurma import yerlestir as Y
 
 # ---------------------------------------------------------------- sabitler (ön kayıtta)
@@ -42,12 +44,18 @@ YENILENMEYEN_DIS_ADLAR = ("___stack_chk_guard", "__stack_chk_guard")
 # GK-E2 (kalem 5): bir tarafta ``b çağrılan``, öbüründe ``bl çağrılan`` + hemen dönüş (araya
 # gözlenebilir bir şey girmeden, dönüş değeri çağrınınki) aynı olay sayılır.
 KUYRUK_CAGRI_KURALI = True
+# GK-E3 (ön kayıt ``GK-E3_on_kayit.md`` §2): iki kabul yönlü kural (A-48). Yalnız karar verici
+# oldukları girdide sayılır (``CiftHukmu.kural``); kapalıyken motor GK-E2'nin davranışını verir.
+DONMEZ_CAGRI_KURALI = True      # D-tablo (belgeli dönmez içe aktarım) + D-son (özgünün son sözcüğü ``bl X``)
+BELLEK_TUZAGI_KURALI = True     # iki taraf da bellek tuzağı: sınıf farkı fark sayılmaz (ayrı kanıt satırı)
+KURAL_D_TABLO, KURAL_D_SON, KURAL_TUZAK = "dönmez_tablo", "dönmez_son", "iki_taraf_tuzak"
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
 
 FARK_VAR = "fark_var"
 FARK_VAR_ARAYUZ = "fark_var_arayuz"
 FARK_YOK = "fark_yok"
+FARK_YOK_TUZAK = "fark_yok:iki_taraf_tuzak"     # GK-E3: bellek tuzağı kuralıyla kapanan girdi var (zayıf kanıt)
 HUKUMSUZ = "hükümsüz"
 
 MASKE64 = (1 << 64) - 1
@@ -359,6 +367,11 @@ class Gozlem:
     son_cagri: tuple[int, int, int] | None = None   # son çağrının yapay dönüşü (x0, x1, q0)
     kosulan: set = field(default_factory=set)   # gövdede yürütülen komut adresleri (kapsam kaydı)
     yonler: dict = field(default_factory=dict)  # koşullu dal / seçim adresi → görülen yönler
+    # GK-E3: kuralların okuduğu alanlar (hükmü kendi başına değiştirmez)
+    ozgun: bool = False                         # ürün yolunun özgün tarafı (D-son yalnız ona güvenir)
+    donmez_dolayli: bool = False                # ``dönmez`` olayı ``blr``'den (D-son kapsamı dışı)
+    okunan: set = field(default_factory=set)    # okunan tembel / görüntü verisi sözcükleri (8 bayt hizalı)
+    tuzak_sozcugu: int | None = None            # bellek tuzağının adresi (8 bayt hizalı)
 
 
 def donus_kayitlari(x0: int, x1: int, q0: int) -> tuple[tuple[str, int], ...]:
@@ -374,11 +387,41 @@ class Fark:
     ayrinti: str = ""
 
 
-def gozlem_karsilastir(a: Gozlem, b: Gozlem) -> list[Fark]:
-    """Aynı girdideki iki gözlemin kanal kanal farkları (ilk kesin fark ve bütün arayüz farkları)."""
+@dataclass(frozen=True)
+class KuralBaglami:
+    """GK-E3 kurallarının çiftten aldığı bilgi: nesne biçimi (``macho`` / ``elf``) ve nesne ↔ nesne
+    kipinde iki nesnede TANIMLI simge adları (D-tablo yalnız içe aktarıma uygulanır)."""
+    bicim: str | None = None
+    tanimli: frozenset = frozenset()
+
+
+def gozlem_karsilastir(a: Gozlem, b: Gozlem, baglam: KuralBaglami | None = None,
+                       kurallar: list | None = None) -> list[Fark]:
+    """Aynı girdideki iki gözlemin kanal kanal farkları (ilk kesin fark ve bütün arayüz farkları).
+
+    GK-E3: dönmez çağrı kuralı (D-tablo, D-son) yalnız karar vericiyse uygulanır: kuralsız
+    karşılaştırma kuralın noktasında ya da sonrasında bir fark verirdi; o zaman noktadan önceki
+    farklar kalır. Bellek tuzağı kuralı son olaydaki tuzak sınıfı farkını kapatır. Uygulanan kural
+    ``kurallar``'a eklenir."""
+    if DONMEZ_CAGRI_KURALI:
+        k, kural = _donmez_noktasi(a, b, baglam)
+        if k is not None:
+            ham = _farklar(a, b, False, None)
+            if any(f.olay >= k for f in ham):
+                if kurallar is not None:
+                    kurallar.append(kural)
+                return [f for f in ham if f.olay < k]
+    return _farklar(a, b, BELLEK_TUZAGI_KURALI, kurallar)
+
+
+def _farklar(a: Gozlem, b: Gozlem, tuzak: bool, kurallar: list | None) -> list[Fark]:
     farklar: list[Fark] = []
     for i, (oa, ob) in enumerate(zip(a.olaylar, b.olaylar)):
         if (oa.tur, oa.hedef) != (ob.tur, ob.hedef) and not kuyruk_cagri_es(a, b, i):
+            if tuzak and tuzak_es(a, b, i):
+                if kurallar is not None:
+                    kurallar.append(KURAL_TUZAK)
+                return farklar
             return farklar + [Fark("a", i, f"{oa.tur}:{oa.hedef} ↔ {ob.tur}:{ob.hedef}")]
         if oa.yazmalar != ob.yazmalar:
             return farklar + [Fark("c", i, f"{len(oa.yazmalar)} ↔ {len(ob.yazmalar)} bayt")]
@@ -433,6 +476,89 @@ def kuyruk_cagri_es(a: Gozlem, b: Gozlem, i: int) -> bool:
     return not cagri.olaylar[i + 1].yazmalar and _cagri_donusu_mu(cagri)
 
 
+# ---------------------------------------------------------------- GK-E3 kuralları (saf; ön kayıt §2)
+_CAGRI_TURLERI = ("çağrı", "kuyruk")
+_KAYAN_TIPLER = ("float", "double")
+
+
+def _belgeli_yazmaclar(ad: str, bicim: str) -> tuple[str, ...] | None:
+    """Belgeli dönmez kaydın parametre yazmaçları (``x0``…``x(n−1)``); değişken argümanlı, kayan
+    parametreli ya da takma ad kayıtta ``None`` (16 argüman yazmacının hepsi karşılaştırılır)."""
+    kayit = IT.ara(ad, kk._NESNE_IMZA_BICIMI.get(bicim))
+    if kayit is None or kayit.degisken or kayit.temel is not None or kayit.parametre_sayisi > len(ARGUMAN_X):
+        return None
+    if any(t in p for p in kayit.parametreler for t in _KAYAN_TIPLER):
+        return None
+    return ARGUMAN_X[:kayit.parametre_sayisi]
+
+
+def donmez_tablo_es(oa: Olay, ob: Olay, baglam: KuralBaglami | None) -> bool:
+    """D-tablo: iki tarafta aynı belgeli dönmez içe aktarıma çağrı / kuyruk; yazmalar ve belgeli
+    parametreler eşit (GK-D4'ün listesi: ``karsilastir_komut.belgeli_donmez_ad``; tek tanım)."""
+    if baglam is None or not baglam.bicim:
+        return False
+    if oa.tur not in _CAGRI_TURLERI or ob.tur not in _CAGRI_TURLERI or oa.hedef != ob.hedef:
+        return False
+    if oa.yazmalar != ob.yazmalar or oa.hedef in baglam.tanimli:
+        return False
+    if not kk.belgeli_donmez_ad(oa.hedef, baglam.bicim):
+        return False
+    yazmaclar = _belgeli_yazmaclar(oa.hedef, baglam.bicim)
+    if yazmaclar is None:
+        return oa.argumanlar == ob.argumanlar
+    da, db = dict(oa.argumanlar), dict(ob.argumanlar)
+    return all(r in da and da[r] == db.get(r) for r in yazmaclar)
+
+
+def donmez_son_es(a: Gozlem, b: Gozlem, i: int) -> bool:
+    """D-son: bir tarafın (ürün yolunda yalnız özgün) izi ``i``. olayda ``çağrı X`` + ``dönmez`` (doğrudan
+    ``bl``, gövdenin son sözcüğü) ile biter; öbürü ``i``. olayda ``çağrı X`` / ``kuyruk X``; 16 argüman
+    yazmacı ve çerçeve dışı yazmalar birebir eşit; X ``öz+`` değil."""
+    for s, t in ((a, b), (b, a)):
+        if not (s.ozgun or not t.ozgun):
+            continue
+        if s.son != "dönmez" or s.donmez_dolayli or len(s.olaylar) != i + 2 or i >= len(t.olaylar):
+            continue
+        os_, ot = s.olaylar[i], t.olaylar[i]
+        if os_.tur != "çağrı" or s.olaylar[i + 1].tur != "dönmez":
+            continue
+        if ot.tur not in _CAGRI_TURLERI or ot.hedef != os_.hedef or os_.hedef.startswith("öz+"):
+            continue
+        if ot.argumanlar == os_.argumanlar and ot.yazmalar == os_.yazmalar:
+            return True
+    return False
+
+
+def _donmez_noktasi(a: Gozlem, b: Gozlem, baglam: KuralBaglami | None) -> tuple[int | None, str]:
+    """Olaylar eşitken ilk D-tablo / D-son noktası (D-tablo önce)."""
+    for i, (oa, ob) in enumerate(zip(a.olaylar, b.olaylar)):
+        if donmez_tablo_es(oa, ob, baglam):
+            return i, KURAL_D_TABLO
+        if donmez_son_es(a, b, i):
+            return i, KURAL_D_SON
+        if (oa.tur, oa.hedef) != (ob.tur, ob.hedef) or oa.yazmalar != ob.yazmalar:
+            return None, ""
+    return None, ""
+
+
+def tuzak_es(a: Gozlem, b: Gozlem, i: int) -> bool:
+    """Bellek tuzağı kuralı: iki iz de ``i``. (son) olayda farklı sınıflı bellek tuzağıyla biter, tuzak
+    olayının yazmaları eşit ve okuma kümesi koşulu tutar (her tarafın okuduğu sözcükler öbürünün
+    okuduklarıyla tuzak sözcüğünün birleşiminde)."""
+    if not BELLEK_TUZAGI_KURALI:
+        return False
+    if not (a.son == b.son == "tuzak" and len(a.olaylar) == len(b.olaylar) == i + 1):
+        return False
+    oa, ob = a.olaylar[i], b.olaylar[i]
+    if oa.tur != "tuzak" or ob.tur != "tuzak" or oa.hedef == ob.hedef:
+        return False
+    if oa.hedef not in BELLEK_TUZAKLARI or ob.hedef not in BELLEK_TUZAKLARI:
+        return False
+    if oa.yazmalar != ob.yazmalar or a.tuzak_sozcugu is None or b.tuzak_sozcugu is None:
+        return False
+    return a.okunan <= (b.okunan | {b.tuzak_sozcugu}) and b.okunan <= (a.okunan | {a.tuzak_sozcugu})
+
+
 @dataclass
 class CiftHukmu:
     hukum: str
@@ -447,22 +573,26 @@ class CiftHukmu:
     sure_sn: float = 0.0
     disarida: tuple[str, ...] = ()
     kapsam: dict = field(default_factory=dict)  # GK-E2 kalem 6: kayıt (kapı değil)
+    kural: dict = field(default_factory=dict)   # GK-E3: kural adı → karar verdiği girdi sayısı
 
     def sozluk(self) -> dict:
         return {"hukum": self.hukum, "neden": self.neden, "kanal": self.kanal, "girdi": self.girdi,
                 "olay": self.olay, "ayrinti": self.ayrinti, "arayuz": self.arayuz[:8],
                 "arayuz_sayisi": len(self.arayuz), "girdi_sayisi": self.girdi_sayisi, "adim": self.adim,
-                "sure_sn": round(self.sure_sn, 3), "disarida": list(self.disarida), "kapsam": self.kapsam}
+                "sure_sn": round(self.sure_sn, 3), "disarida": list(self.disarida), "kapsam": self.kapsam,
+                "kural": dict(self.kural)}
 
 
 class HukumBirikimi:
     """Girdiler sırayla eklenir; ilk hükümsüz ya da ilk kesin fark hükmü verir (belirlenimci)."""
 
-    def __init__(self) -> None:
+    def __init__(self, baglam: KuralBaglami | None = None) -> None:
         self.arayuz: list = []
         self.girdi = 0
         self.adim = 0
         self.bitti: CiftHukmu | None = None
+        self.baglam = baglam
+        self.kural: dict[str, int] = {}
 
     def ekle(self, dizin: int, a: Gozlem, b: Gozlem | None) -> CiftHukmu | None:
         self.adim += a.adim + (b.adim if b else 0)
@@ -471,9 +601,14 @@ class HukumBirikimi:
                 self.bitti = CiftHukmu(HUKUMSUZ, g.neden, girdi=dizin, disarida=g.disarida)
                 return self.bitti
         self.girdi += 1
-        for f in gozlem_karsilastir(a, b):
+        kurallar: list[str] = []
+        farklar = gozlem_karsilastir(a, b, self.baglam, kurallar)
+        for k in kurallar:
+            self.kural[k] = self.kural.get(k, 0) + 1
+        for f in farklar:
             if f.kanal in KESIN_KANALLAR:
                 self.bitti = CiftHukmu(FARK_VAR, f"kanal {f.kanal}", f.kanal, dizin, f.olay, f.ayrinti)
+                self.bitti.kural = dict(self.kural)
                 return self.bitti
             self.arayuz.append((dizin, f.kanal, f.ayrinti))
         return None
@@ -484,8 +619,12 @@ class HukumBirikimi:
             if self.arayuz:
                 d, k, ayr = self.arayuz[0]
                 h = CiftHukmu(FARK_VAR_ARAYUZ, f"kanal {k}", k, d, None, ayr)
+            elif self.kural.get(KURAL_TUZAK):
+                h = CiftHukmu(FARK_YOK_TUZAK, f"{self.girdi} girdi, fark bulunamadı; "
+                                              f"{self.kural[KURAL_TUZAK]} girdi iki taraf bellek tuzağıyla kapandı")
             else:
                 h = CiftHukmu(FARK_YOK, f"{self.girdi} girdi, fark bulunamadı")
+        h.kural = dict(self.kural)
         h.arayuz = self.arayuz
         h.girdi_sayisi = self.girdi
         h.adim = self.adim
@@ -494,6 +633,7 @@ class HukumBirikimi:
 
 # ---------------------------------------------------------------- bellek sınıfları
 KOD, SABIT, CERCEVE, TEMBEL, BOS, ESLENMEMIS = "kod", "sabit", "çerçeve", "tembel", "boş_sayfa", "eşlenmemiş"
+BELLEK_TUZAKLARI = frozenset((BOS, ESLENMEMIS))     # GK-E3: bellek erişim tuzakları (salt okunur yazma ayrı)
 
 
 def bellek_sinifi(adres: int, yer: Y.Yerlesim, sabitler: list[tuple[int, int]], goruntu=None) -> str:
@@ -649,6 +789,8 @@ class _Kosu:
         self.kesit: dict[int, int] = {}         # önceki olaydan beri çerçeve dışı yazmalar
         self.sayfalar: set[int] = set()
         self.tuzak = ""
+        self.tuzak_adresi: int | None = None    # GK-E3: bellek tuzağının adresi
+        self.okunan: set[int] = set()           # GK-E3: okunan tembel / görüntü verisi sözcükleri
         self.asim = ""
         # GK-E2: özgün görüntü (ürün yolu); yoksa nesne ↔ nesne kipi
         self.goruntu = getattr(cozucu, "goruntu", None)
@@ -692,6 +834,7 @@ class _Kosu:
         s = self._sinif(adres, boyut)
         if s in (BOS, ESLENMEMIS):
             self.tuzak = f"{s}:okuma"
+            self.tuzak_adresi = adres
             raise _Durdur(self.tuzak)
         if s in (KOD, SABIT):
             return
@@ -700,6 +843,8 @@ class _Kosu:
             self.gor_sayfa(adres)
             self.gor_sayfa(adres + boyut - 1)
             return
+        if s != CERCEVE:
+            self.okunan.update((adres & ~7, (adres + boyut - 1) & ~7))
         if s == G.VERI:
             self._gor_hukumsuz(adres, boyut)
         self._sayfa(adres)
@@ -722,6 +867,7 @@ class _Kosu:
         s = self._sinif(adres, boyut)
         if s in (BOS, ESLENMEMIS):
             self.tuzak = f"{s}:yazma"
+            self.tuzak_adresi = adres
             raise _Durdur(self.tuzak)
         if s in (KOD, SABIT, G.KOD, G.SABIT):
             self.tuzak = "salt_okunur:yazma"
@@ -791,6 +937,8 @@ class Oykunucu:
         """Bir tarafı bir girdiyle çalıştırır. Çağrı ve sistem çağrısı hiçbir zaman yürütülmez."""
         g = Gozlem()
         kosu = _Kosu(self, yer, cozucu, girdi, sabitler)
+        g.ozgun = yer.ozgun
+        g.okunan = kosu.okunan
         self.geri.kosu = kosu
         self.emu = self._Emu(self.dil, self.geri)
         self._bellek_yaz(yer.taban, yer.baytlar)
@@ -883,6 +1031,7 @@ class Oykunucu:
                         # dönüş adresi birimin dışında: derleyici çağrılanı dönmez saydı (abort,
                         # __stack_chk_fail …); iz çağrıda biter
                         g.olaylar.append(Olay("dönmez", "", (), kosu.kesit_al()))
+                        g.donmez_dolayli = s == OLAY_BLR
                         return bitir("dönmez")
                     self.yaz("x30", pc + 4)
                     self.th.overrideCounter(self._uzay.getAddress(pc + 4))
@@ -915,6 +1064,8 @@ class Oykunucu:
                     if kosu.asim:
                         return bitir(HUKUMSUZ, kosu.asim)
                     if kosu.tuzak:
+                        if kosu.tuzak_adresi is not None:
+                            g.tuzak_sozcugu = kosu.tuzak_adresi & ~7
                         g.olaylar.append(Olay("tuzak", kosu.tuzak.split(":")[0], (), kosu.kesit_al()))
                         return bitir("tuzak", kosu.tuzak)
                     return bitir(HUKUMSUZ, "öykünücü hatası: " + type(e).__name__)
@@ -924,8 +1075,14 @@ class Oykunucu:
             self.emu = None
 
 
+def _cozucu_baglami(cozucu) -> KuralBaglami:
+    """Ürün yolu: biçim özgün ikiliden (içe aktarılan adlar özgünün saplama adlarıdır)."""
+    nesne = getattr(getattr(cozucu, "goruntu", None), "nesne", None)
+    return KuralBaglami(getattr(nesne, "bicim", None) or None)
+
+
 def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N_GIRDI,
-               tohum: int = K2_TOHUM) -> CiftHukmu:
+               tohum: int = K2_TOHUM, baglam: KuralBaglami | None = None) -> CiftHukmu:
     """İki tarafı aynı N girdiyle sırayla yürütür; ilk kesin fark ya da ilk hükümsüz hükmü verir."""
     t0 = time.monotonic()
     for y in (ya, yb):
@@ -933,7 +1090,7 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
             return CiftHukmu(HUKUMSUZ, "yerleştirme: " + y.hukumsuz)
     sabitler = tuple(sorted(set(sabitleri_topla(ya.baytlar)) | set(sabitleri_topla(yb.baytlar))))
     bitis = t0 + SURE_BUTCESI_SN
-    b = HukumBirikimi()
+    b = HukumBirikimi(baglam if baglam is not None else _cozucu_baglami(cozucu))
     kosulan: tuple[set, set] = (set(), set())
     yonler: tuple[dict, dict] = ({}, {})
     for girdi in girdiler_uret(sabitler, n, tohum):
@@ -959,7 +1116,14 @@ def nesne_cifti(oyk: Oykunucu, nesne_a, ad_a: str, nesne_b, ad_b: str, n: int = 
     cozucu = Y.NesneCozucu()
     ya = Y.yerlestir(nesne_a, ad_a, Y.KOD_TABANI, cozucu)
     yb = Y.yerlestir(nesne_b, ad_b, Y.KOD_TABANI, cozucu)
-    return cift_hukmu(oyk, ya, yb, cozucu, n, tohum)
+    return cift_hukmu(oyk, ya, yb, cozucu, n, tohum, nesne_baglami(nesne_a, nesne_b))
+
+
+def nesne_baglami(nesne_a, nesne_b) -> KuralBaglami:
+    """Nesne ↔ nesne kipi: ortak biçim ve iki nesnede tanımlı simge adları (D-tablo içe aktarım ister)."""
+    bicim = nesne_a.bicim if nesne_a.bicim == nesne_b.bicim else None
+    return KuralBaglami(bicim or None, frozenset(s.ad for n in (nesne_a, nesne_b) for s in n.simgeler
+                                                 if not s.tanimsiz))
 
 
 def urun_cifti(oyk: Oykunucu, aday_nesne, aday_ad: str, goruntu, ad_adresi: dict[str, int], onek: str,
