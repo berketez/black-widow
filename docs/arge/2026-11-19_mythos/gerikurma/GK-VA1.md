@@ -13,7 +13,10 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKVA1.md`. Taban main `d4fe5470
 | Çağrı yeri seçeneği a + c, küçük sınama | bitti (§6, §7) |
 | İşleme: yeni politika `kanit_v2` (bayrak arkasında) | yazıldı (`606be976`); mac/tmux ürün koşusu §8 |
 | GK-DÖ1'in 8 çiftinde K2 önce → sonra | §9 |
-| Tohumlu örneklem (≥ 100) K2, derlenebilirlik S8, ad hattı, VA6 / VA7 | **ölçülmedi** (kalan iş, §11) |
+| Tohumlu örneklem (100 işlev) K1 / K2, mac/tmux | bitti (§9) |
+| Derlenebilirlik mac/tmux (taban / `EV` / `EV3`), ad hattı sayımı | bitti (§8) |
+| VA6 (`cat`, bayrak kapalı), VA7 | §10 |
+| debian/tmux ve S8'in kalanında ürün ölçümü; AAPCS64 çağrı yeri kanıtı | **ölçülmedi** (kalan iş, §11) |
 | Mutasyon | §10 |
 | Tam takım | §10 |
 
@@ -26,7 +29,7 @@ Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/GKVA1.md`. Taban main `d4fe5470
 ## 3. Ghidra'nın var olan desteği (kurulum 12.1.2; ağ yok)
 
 - **Çağrı düzeni:** Mach-O arm64 `AppleSilicon.ldefs` → `AARCH64_apple.cspec`; `__cdecl` girdi kurallarında `<rule><datatype name="any"/><varargs first="0"/><goto_stack/></rule>` var: değişken argümanlı prototipte adlandırılmışlardan sonraki parametreler yığına yerleşir. ELF `AARCH64.cspec`'te böyle bir kural yok (değişken argümanlar yazmaçlarda sürer).
-- **Biçim dizgisi çözümleyicisi:** `Ghidra/Features/DecompilerDependent/lib/DecompilerDependent.jar` içinde `ghidra/app/plugin/core/string/variadic/{FormatStringAnalyzer, FormatStringParser, PcodeFunctionParser, FunctionCallData, FormatArgument}`. Ürün koşusunda çalıştığına dair iz yok (çağrı yerlerinde biçim dizgisinden argüman gelmiyor; §6 "önce"). Öntanımda açık olup olmadığı ve hangi ad listesini tanıdığı **bu pakette ölçülmedi** (sınıf adından ve belleğimden: yalnız ad listesindeki `printf` / `scanf` ailesi; TAHMİN). Programın kendi sarmalayıcılarını tanımadığı için bu sınıfı tek başına çözmez.
+- **Biçim dizgisi çözümleyicisi:** `Ghidra/Features/DecompilerDependent/lib/DecompilerDependent.jar` içinde `ghidra/app/plugin/core/string/variadic/{FormatStringAnalyzer, FormatStringParser, PcodeFunctionParser, FunctionCallData, FormatArgument}`. Çözümleyicinin adı "Variadic Function Signature Override"; sınıftaki kendi açıklaması: yalnız `printf`, `scanf` ve türevlerini destekler, biçim dizgisinden imzayı çıkarıp çağrı yerinde geçersiz kılar. **Ürünün çözümlemesinde çalışmıyor:** mac/tmux koşusunda çalışan 30 çözümleyicinin (`analyzer_times`) arasında yok (öntanımda kapalı). Ad listesine dayandığı için programın kendi sarmalayıcılarını tanımaz: bu sınıfı tek başına çözmez; açılıp ölçülmedi.
 - **Çağrı yerine özel imza:** `HighFunctionDBUtil.writeOverride(işlev, çağrı adresi, FunctionSignature)`. Ölçülen davranış (§6): çağrılan veritabanında `...` ile işliyken, `...`'sız ve adlandırılmış + n parametreli özel imzanın ek n parametresi Apple'da yığına yerleşiyor (decompile çıktısı özgünün yığına yazdığı ifadeleri argüman olarak gösteriyor). Aynı imza `...` bayrağıyla yazılınca hiçbir etkisi yok.
 
 ## 4. Tanıma ölçütünün son tanımı (`karadul/ghidra/degisken_arguman.py`; saf, Capstone ile çözer)
@@ -136,7 +139,25 @@ Aday: `degisken_arguman_olc.py aday_secili` (K4'te geçen birim ürünün kendi 
 - **`fark_var` 7 → 2; `fark_yok` 0 → 3; hükümsüz 0 → 3; `fark_yok:iki_taraf_tuzak` 1 → 0.** `fark_var` kalkan 5 çiftin 3'ü `fark_yok`, 1'i kapsam kapısından hükümsüz (fark bulunmadı), 1'i derlenmediği için hükümsüz. Yeni `fark_var` 0 (bu 8 çiftte). Bugünkü motorda `10009d348` önce de `fark_var` değildi (GK-DÖ1'in ölçümü eski motorlaydı).
 - Kalan iki `fark_var` tam olarak çağrı yeri kanıtı belirsiz olduğu için **işlenmeyen** çağrıları taşıyan işlevler: "uydurma argüman yazılmaz" kuralının bedeli (seçenek b ile kurtarılabilir: §11 adım 4).
 - **İki çift derlenmez oldu ve nedeni argümanlar değil ad hattı:** çıktıda çağrı `input_csi_dispatch_2("%s: @%u","window_update_focus",…)` diye yazılmış; bu ad `FUN_10004cb14`'e `c_namer`'ın `string_context/oz_ad` kanalının verdiği **yeni** aday (`naming_map.json` → `candidates`; taban ve `GKAS2/s8_EV2`'de yok), bildirimi yok ("call to undeclared function"). Ad 165 dosyada geçiyor; **165'in 0'ı derleniyor** (K4 ve K5). Çağrı yerine gelen `__func__` dizgileri kanalı yanıltıyor (§11 adım 1). Bu, `kanit_v2`'nin bugünkü hâliyle açılamayacağı anlamına gelir.
-- Tohumlu örneklem (≥ 100 işlev): **ölçülmedi**.
+
+**Tohumlu örneklem (mac/tmux; tanınan bir işleve çağrısı olan 726 işlevden 100; tohum `VA_ORNEK_TOHUMU` = 20261202; `degisken_arguman_olc.py orneklem` → `aday_secili` → `donusum_olc.py k2`; önce = `EV`, sonra = `EV3`; yük 8 … 11; `ozet/{orneklem_mac,aday100_*,k2_100_*}.json`):**
+
+| | `EV` (`kanit_v1`) | `EV3` (`kanit_v2`) |
+|---|---|---|
+| aday nesnesi olan (derlenen birim) | 47 | 36 |
+| K1 `bayt_eş` geçti | **0** | **12** |
+| K2 `fark_var` | 4 | 2 |
+| K2 `fark_var` (arayüz) | 2 | 2 |
+| K2 `fark_yok` | 13 | 8 |
+| K2 hükümsüz (aday var) | 28 | 24 |
+| aday yok (derlenmiyor) | 53 | 64 |
+
+Çift çift geçişler (`EV` → `EV3`): aday yok → aday yok 53; hükümsüz → hükümsüz 24; `fark_yok` → `fark_yok` 8; `fark_yok` → aday yok 5; hükümsüz → aday yok 4; arayüz → arayüz 2; `fark_var` → `fark_var` 2; `fark_var` → aday yok 2.
+
+- **Yeni `fark_var`: 0** (VA4 örneklemde tuttu).
+- **K1 `bayt_eş` 0 → 12:** argümanlar gelince 12 işlevin aday nesnesi özgünle bayt bayt aynı. Bunların K2 hükmü iki kolda da aynıydı (10 hükümsüz: "değişmez veri kopyası gözlenebilire ulaştı", 2 `fark_yok`): K2 bu sınıfı çoğunlukla göremiyor, kazancı K1 gösteriyor.
+- **Aday kaybeden 11 işlevin 11'i de yanlış adı (`input_csi_dispatch_2`) taşıyan dosya** (5'i `fark_yok`, 4'ü hükümsüz, 2'si `fark_var` idi): §11 adım 1 kapanmadan bu kazanç ürüne taşınamaz.
+- Kalan iki `fark_var`: `10002323c` (kuyruk çağrısı, belirsiz) ve `1000823ac` (ayrılma `___stack_chk_fail`'de: başka sınıf).
 
 ## 10. VA1–VA8, test, mutasyon, tam takım
 
@@ -147,7 +168,7 @@ Aday: `degisken_arguman_olc.py aday_secili` (K4'te geçen birim ürünün kendi 
 | VA2-Apple | kendiliğinden gelmez: eşit pay ≤ %20 | 283 / 1 408 = %20,1 (önce %19,5) | eşik 0,1 puanla **tutmadı**; yön tuttu |
 | VA2-Linux | ≥ %70 eşit | sayı 1 528 / 1 614 çağrı yerinde değişmedi, 86'sında azaldı; özgüne karşı eşitlik ölçülmedi | **hükümsüz** |
 | VA3 | yalnız imza işlemeyle 0 … 2; çağrı yeri seçeneğiyle ≥ 5 / 8 | yalnız imza: çağrı yeri sayımında değişiklik yok (K2 ile ayrı ölçülmedi); çağrı yeri imzasıyla `fark_var` 7 → 2 (kalkan 5: 3 `fark_yok`, 2 hükümsüz) | ≥ 5 **tuttu** (hükümsüzler "kalktı" sayılırsa; `fark_yok`'a dönen 3) |
-| VA4 | yeni `fark_var` 0 | 8 çiftte 0; örneklem ölçülmedi | kısmen (8 çift) |
+| VA4 | yeni `fark_var` 0 | 8 çiftte 0; 100'lük örneklemde 0 (mac/tmux) | **tuttu** (yalnız mac/tmux) |
 | VA5 | K4 / K5'te düşen 0; yeni geçen ≥ 0 | mac/tmux, §8 tablosu: düşen var (ad hattı etkileşimi: 165 dosya) | **tutmadı** |
 | VA6 | bayrak kapalı ve `kanit` / `kanit_v1` çıktısı bayt eşit | bayrak kapalı kol, `debian/coreutils/cat`: bu dalın ağacı ↔ `ANA/s8_taban_9f346e41` ortak 322 dosya, farklı 0, ad haritası eşit (`ozet/esitlik_va6.json`). mac/tmux bayrak kapalı ve `kanit` / `kanit_v1` kollarının bayt eşitliği ölçülmedi (`EV` kolunun raporunda `degisken_arguman` bölümü yok, yanlış ad 0 dosyada) | `cat` + bayrak kapalı **tuttu**; kalanı ölçülmedi |
 | VA7 | belirlenimcilik (aynı ikili iki koşu) | ölçülmedi | — |
@@ -155,7 +176,7 @@ Aday: `degisken_arguman_olc.py aday_secili` (K4'te geçen birim ürünün kendi 
 
 - **Testler:** yeni `tests/test_gk_va1_degisken_arguman.py` (51 test; makine kodu örnekleri kendi yazdığımız kaynaktan: aynı C dosyasının Apple arm64 ve `aarch64-linux-gnu` `clang -O2` çıktısı + elle yazılmış komut dizileri). Bayatlayan test: `tests/test_gk_as1_imza_karari.py::test_politikalar_ve_olagan` (politika listesine `kanit_v2`).
 - **Mutasyon:** yeni `scripts/measurement/mutation_specs_gk_va1.json` 25 / 25 öldü. Bayatlayan eski tanımlar (`mutation_specs_gk_as2.json`; `find` metni değişti, anlamı aynı): `gkas2_v1_kanita_sizar`, `gkas2_v1_yedek_engelsiz`, `gkas2_v1_boy_gecirilmez`. Yeniden koşuda `gk_as1` 20 / 20, `gk_as2` 26 / 26. Günlükler `ozet/mutasyon_*.log`.
-- **Tam takım:** TAM_TAKIM
+- **Tam takım** (worktree kökünden, commit `453de011` + belge; 13:08–13:19, 681,9 sn, yük 11 … 13; `ozet/tam_takim.log`): **12 820 geçti / 113 atlandı / 5 kaldı.** Kalan 5'in hiçbiri bu paketten değil ve beşi de sonradan tek başına geçti: dördü çalışma verisi bağı yokluğundan (`scripts/node_modules` bağı kurulmamıştı: `Cannot find package '@babel/parser'`) — `tests/test_deobfuscator.py::TestExtractModules::{test_extract_webpack_modules, test_extract_from_sample_minified}`, `tests/test_pipeline.py::TestPipelineExecution::test_identify_and_static`, `tests/test_project_reconstructor.py::TestReconstructIntegration::test_reconstruct_with_explicit_modules_dir`; biri ağa çıkıyor — `tests/test_source_matcher_core.py::TestSourceResolver::test_clear_cache` (`HTTP 503: https://unpkg.com/is-odd/package.json` → `assert 0 >= 1`). Bağ kurulduktan sonra beşi birlikte yeniden koşuldu: 5 geçti. (Gönderimde adı geçen `TestIntegration::test_resolve_and_fingerprint_highlight_js` bu koşuda geçti.)
 
 ## 11. Kalan iş — adım adım plan (Opus için)
 
