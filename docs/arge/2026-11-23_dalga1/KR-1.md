@@ -244,4 +244,3 @@ Doğru etiket alan aile işlevi / aile işlevi. "Adsız" = K1 + K2-adsız. libcr
 `5d8a609c` ilerleme dosyası · `cc48e157` envanter · `6c8ab543` ön kayıt · `5a55da0e` ön kayıt ek kaydı 1 · `e917da9f` ölçüm aracı + 39 test · `ddc979c1` ilerleme · `9def156b` araç ayrıntıları · `fd745897` Debian sonuçları · `0a50a217` Mach-O kolu · `f209449c` kendi derleme + libcrypto + öneri · (bu commit) kapanış.
 
 ## PAKET BİTTİ
-
