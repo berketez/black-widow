@@ -392,11 +392,13 @@ def oyk():
 
 
 _ON = "struct S { int a; int b; struct S *p; long c; unsigned char *d; };\nint g(int); int h(void);\n"
-# ad → (özgün gövde, mutant gövde, GK-E3 motorunun (adım "once") hükmü)
+# taban üretecinin "sabit" sınıfını seyrelten ilgisiz sabitler (gerçek işlevlerdeki gibi kalabalık sabit kümesi)
+_SEYRELT = "if (" + " || ".join(f"a == {c}" for c in range(1111, 9999, 1111)) + ") return g(0); "
+# ad → (özgün gövde, mutant gövde)
 YAPAY = {
-    # eşitlik sınırı: yalnız n == 3'te ayrışır (zstd ZSTD_getcBlockSize)
-    "esitlik": ("int f(void *p, unsigned long n) { if (n < 3) return -72; return g(1); }",
-                "int f(void *p, unsigned long n) { if (n <= 3) return -72; return g(1); }"),
+    # eşitlik sınırı: yalnız n == 50021'de ayrışır (zstd ZSTD_getcBlockSize'da sınır 3'tü)
+    "esitlik": ("int f(int a, unsigned long n) { " + _SEYRELT + "if (n < 50021) return -72; return g(1); }",
+                "int f(int a, unsigned long n) { " + _SEYRELT + "if (n <= 50021) return -72; return g(1); }"),
     # switch kolu: yalnız p == 1010'da ayrışır (zstd ZSTD_CCtxParams_setParameter)
     "switch_kolu": ("int f(int a, int p) { switch (p) { case 100: return g(a); case 1010: return g(a + 1); "
                     "case 1011: return g(3); } return -40; }",
@@ -409,8 +411,8 @@ YAPAY = {
     "ic_isaretci": ("int f(struct S *s) { return s->p->p->a == 1 ? g(7) : g(9); }",
                     "int f(struct S *s) { return s->p->p->a == 2 ? g(7) : g(9); }"),
     # çağrı dönüşü (sqlite3 sqlite3PagerSharedLock: ``if (rc != SQLITE_OK)``)
-    "cagri_donusu": ("int f(void) { int rc = h(); if (rc != 0) return g(1); return g(2); }",
-                     "int f(void) { int rc = h(); if (rc == 0) return g(1); return g(2); }"),
+    "cagri_donusu": ("int f(void) { int rc = h(); if (rc != 77001) return g(1); return g(2); }",
+                     "int f(void) { int rc = h(); if (rc != 77001) return g(1); return g(3); }"),
     # tek tip bayt dizisi (zstd ZSTD_isRLE)
     "tek_tip": ("int f(const unsigned char *s, unsigned long n) { unsigned long i; if (n < 24) return 0; "
                 "for (i = 1; i < 24; i++) if (s[i] != s[0]) return 0; return g(24); }",
@@ -437,8 +439,9 @@ def test_yapay_gk_z1_sinifi_uretecle_yakalanir(oyk, tmp_path, ad):
     once = _cift(oyk, tmp_path, ad, "once")
     assert once.hukum in (O.FARK_YOK, O.FARK_YOK_TUZAK), (ad, once.hukum, once.neden)
     sonra = _cift(oyk, tmp_path, ad, "tuzak")
-    assert sonra.hukum == O.FARK_VAR and sonra.girdi >= O.N_GIRDI, (ad, sonra.hukum, sonra.neden, sonra.kapsam)
-    assert _cift(oyk, tmp_path, ad, "kapi").hukum == O.FARK_VAR
+    yakalandi = (O.FARK_VAR, O.FARK_VAR_ARAYUZ)         # çağrı argümanındaki fark arayüz kanalıdır (karşı örnekli)
+    assert sonra.hukum in yakalandi and sonra.girdi >= O.N_GIRDI, (ad, sonra.hukum, sonra.neden, sonra.kapsam)
+    assert _cift(oyk, tmp_path, ad, "kapi").hukum in yakalandi
 
 
 @oykunucu_gerek
@@ -460,7 +463,7 @@ def test_kapsam_kapisi_ulasilmayan_farki_hukumsuz_yapar(oyk, tmp_path):
     """Fark, üretecin kaynağını bulamadığı (karma değerine bağlı) derin bir yolun içinde: kapı kapalıyken
     ``fark_yok`` (yanlış kabul), kapı açıkken ``hükümsüz`` ve nedeni ``kapsam``."""
     govde = ("int f(unsigned long x, struct S *s) { unsigned long k = (x * 0x9E3779B97F4A7C15UL) >> 17; "
-             "if ((k ^ (k >> 7)) * 31 == 0x1234567) { s->a = %d; s->b = g(1); s->c = g(2); s->a += g(3); "
+             "if ((k ^ (k >> 7)) == 0x1234567) { s->a = %d; s->b = g(1); s->c = g(2); s->a += g(3); "
              "s->b += g(4); s->c += g(5); s->a ^= g(6); s->b ^= g(7); s->c ^= g(8); return g(9); } return 0; }")
     a = _derle(tmp_path, _ON + govde % 1, "derin_a")
     b = _derle(tmp_path, _ON + govde % 2, "derin_b")
