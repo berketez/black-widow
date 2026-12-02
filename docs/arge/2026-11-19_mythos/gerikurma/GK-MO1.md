@@ -115,3 +115,9 @@ Araç: `baglama_yokla.py olc` (K4 + `-c` + `nm`; değiştirilmedi), iki kol (ön
 `macho_onek_olc.py k2` = `k2_aday_olc`'un `Cikti` / `orneklem` / K2 profiliyle derleme / `oykun.urun_cifti` yolu, değiştirilmeden; yalnız kökler bu koşuya yönlendirildi (S8 → önce / sonra yeniden oynatma kökü, A kümesi → `k1_<kol>`, aday nesneleri → `GKMO1/k2/aday_<kol>`; `GKD/`'ye yazılmadı). Örneklem önce kolunun K1 `geçmedi` havuzundan (tohum 20261130); sonra kolu AYNI (dosya, işlev, adres) çiftleriyle. GK-E3 kuralları açık (öntanım). Özgün ikili ve aday nesneler yalnız okundu; işlevler P-code yorumlayıcısında yürüdü (A-46); K2 damga yazmadı (A-47). Kuyruk: `ghidra_kuyruk.sh GKMO1 k2…`.
 
 - **A-42 küçük sınama (5 çift; önce 11:06, sonra 11:14; kuyrukta 8 dk bekleme):** önce `fark_yok` 4 / `hükümsüz` 1 ("yerleştirme: içe aktarılan ad eşlenemedi") → sonra `fark_yok` 5; geçiş `hükümsüz → fark_yok` 1; **yeni `fark_var` 0**. Çözüm yolları: önce ad haritası 2, sonra **içe aktarılan ad 4** (ham eşitlik; aday artık özgünün simgesine başvuruyor). Beklenti tuttu → 100 çifte geçildi (11:15'te kuyruğa girdi).
+
+## Kalem 8 — tam takım (11:11:30–11:23:38; yük altında: `uptime` 10,63 / 14,36 / 13,58 → 10,71 / 13,33 / 13,42)
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -rs` (worktree kökünden, HEAD `83f09243`; çalışma verisi bağları geçici symlink, sonra kaldırıldı, commit'lenmedi): **12 529 geçti / 60 atlandı / 0 kaldı** (152 seçilmedi), 726,5 sn. Beklenen: ana oturumun `dfce9f57` koşusu 12 457 / 60 / 0 (`dogrulama/tam_takim_dfce9f57.txt`) + KR-1'in 41 testi (`dfce9f57`'den sonra girdi) + bu paketin 31 testi = 12 529: **aynı.** Ağa çıkan `test_source_matcher_core…highlight_js` bu koşuda geçti. Günlük `ozet/tam_takim.log`.
+
+**K2 100 çift:** 11:15:04'ten beri kuyrukta bekliyor (iki yuva KR2 `libcrypto` ve GKE4A `paketA` uzun koşularında; 11:25'te 10 dakikayı geçti). Bekleniyor; bekletme dosyası konmadı.
