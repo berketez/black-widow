@@ -15,7 +15,7 @@
 | 7 | V1 + testler | bitti (aşağıda) |
 | 8 | `cat` EV, S8 EV (Y4–Y6) | `cat` EV bitti 08:41–08:43 (Y7b TUTTU); S8 EV 08:44'te başladı; 08:52'de 5 / 8 bitti, yük yüksek (`uptime` 08:51 19,18 / 17,83 / 14,03), TAHMİN bitiş 09:05 |
 | 9 | Mutasyon | bitti: yeni 23 / 23, GK-AS1'in 20'si 20 / 20 |
-| 10 | Tam takım | 08:47'de başladı (geçici veri bağlarıyla) |
+| 10 | Tam takım | bitti 08:44–09:00 (`9d2f7095`'in kodu): 12 202 geçti / 55 atlandı / 0 kaldı; V1'in son biçiminden sonra yeniden koşulacak |
 
 ## Kalem 1 — ürün ayarı nereden okuyor, başlatıcı neden etkisiz
 
@@ -109,3 +109,27 @@
 
 - E → EV: çağrı noktası ve tanım değişmedi (geçiş 0 / 0); dönüşte yanlış → doğru 7, doğru → yanlış 1 (`FUN_00103480`, kaynakta `void`).
 - **Bulgu:** K'da bile `cat`'in 99 işlevinin 52'si kaynakta değer döndürüyor ama decompile'da `void` ("eksik"). V1 yalnız dönüşü bir çağıranca okunanlara dokunur (`cat`'te 8); öbür "eksik"lerin çağıranı dönüşü okumuyor ya da doğrudan çağıranı yok. Y6'nın "eksik en az %50 azalır" beklentisi `cat`'te tutmuyor (51 → 44, −%14); S8 hükmü aşağıda.
+
+## Ana oturumun ek hükmü (09:0x)
+
+S8'in **E ve EV kollarının ürün çıktıları silinmez** (8 ikili; `out/src` ve `ws/workspaces/*/*/static/`, `ghidra_data.json` dahil): ana oturum bu iki kökte önsözün K4 kolunu ölçecek. Yalnız bunların dışı (Ghidra proje dizinleri, önbellek, K2 ara ürünü) silinebilir. (Bilgi: GK-VT2 ve GK-TK main'e girdi, main `24382d82`; bu paketin tabanı ve dosya kümesi değişmiyor.)
+
+## Kalem 8c — S8 EV (V1'in ilk biçimi, `9d2f7095`; koşu 08:44–09:06, yük altında: `uptime` 08:51 19,18 / 17,83 / 14,03)
+
+- Kendi denetimi 8 / 8 `tamam`, politika `kanit_v1`. V1 ile boyla işlenen **511** (8 bayt 365, 4 bayt 117, 16 bayt 27, 12 bayt 1, 1 bayt 1); farklı boy okunan 21; `void` engelinde işlenmeyen 0; işleme hatası debian/tmux 1 (`InvalidInputException`), zstd 3 (genişletme; E ile aynı); V1 deposu bulunamayan 0 (`ozet/sayim_EV.json`).
+- **Derlenebilirlik (`ozet/derle_EV.json`): geçen 1 978 → 1 938 (−40), argüman hatalı dosya 1 317 → 1 317, `-Wint-conversion` 2 390 → 2 417.** K'da geçip EV'de düşen **194** (E 155), yeni geçen 427 (`ozet/dosya_fark_K_EV.json`). E ↔ EV: düşen 40, yeni geçen **0** (`ozet/dosya_fark_E_EV.json`).
+  - E'de geçip EV'de düşen 40'ın sınıfı: `undefined1[16]` / `[12]` dönüşü ("brackets are not allowed here", "function cannot return array type") 23 (hepsi zstd); "incompatible pointer to integer conversion returning" (tanım `undefined8`, gövde işaretçi döndürüyor) 14; `eksik_bildirim_islev` 2; üye erişimi 1. İkili başına: debian/tmux 7, zstd 24, mac/tmux 9.
+  - **K'da geçip düşenlerin `eksik_bildirim_islev` sınıfı kalkmadı:** "yalnız `eksik_bildirim_islev`" E 123 → EV 119. Nedeni (örnek sort `FUN_00113a44`): veritabanı dönüşü artık `undefined8`, ama ikinci işlemeden sonraki decompile dönüşü kullanımdan `void *` yazıyor; `bildirim.py` veritabanı imzası ↔ tanım metnini birebir karşılaştırdığı için ("esas") yine "çelişki". V1'in ilk biçimi ikinci işlemede (tip kilidi) dönüşü yine `undefined<boy>` işliyordu: parametrelerdeki tip kilidinin dönüşte karşılığı yoktu.
+- **Doğruluk (Debian 7 ikili, dbgsym; `ozet/dogruluk_elf_KEEV_toplam.json`):**
+
+  | | tanım doğru / fazla / eksik | çağrı noktası doğru / fazla / eksik | dönüş doğru / fazla / eksik |
+  |---|---|---|---|
+  | K | 3 733 / 43 / 351 (4 127) | 12 153 / 423 / 1 476 (14 052) | 3 292 / 45 / 779 (4 116) |
+  | E | 3 802 / 90 / 235 | 13 039 / 574 / 439 | 3 316 / 45 / 757 (4 118) |
+  | EV | 3 802 / 90 / 235 | 13 039 / 574 / 439 | **3 592** / 57 / **444** (4 093) |
+
+  E → EV: tanım ve çağrı noktası geçişi 0 / 0 (birebir aynı); **dönüş yanlış → doğru 288, doğru → yanlış 12.** K'nın ve E'nin tanım / çağrı noktası sayıları GK-AS1'inkiyle birebir. Dönüş ölçülen işlev sayısı EV'de 25 az (tanım satırı ayrıştırılamayan dizi dönüşleri).
+- Ad hattı E ↔ EV (`ozet/ad_E_EV.json`): işlev adı değişen **0**, yerel ad kaydı değişen işlev 3, gövde değişen 591 / 10 316, tanımlayıcı kümesi değişen 501.
+- GK-E2'nin iki örneği EV'de de `void` (`FUN_100026c48`, `FUN_0010d38c`): doğrudan çağıranları yok, V1'in sinyali yok (kalem 8a).
+- **Hüküm (ön kayıt):** Y4 TUTMADI (194; beklenti 20 – 70), Y5 TUTMADI (1 938; beklenti 2 050 – 2 200; argüman hatalı 1 317 ≤ 1 330 tuttu), Y6: çağrı noktası / tanım E'ye eşit (tuttu), dönüş doğrusu arttı (3 316 → 3 592, tuttu), "eksik" 757 → 444 (−%41; "en az %50" TUTMADI), `fazla` +12 = Y3'teki kaynakta `void` 12 (tuttu, sınırda).
+- **Sonraki adım (ek ön kayıt `03276715`):** V1'in son biçimi (`f77d5104`): ikinci işlemede dönüş geçiş 2'nin tipiyle (boy aynıysa), 8 bayttan geniş okumada engel. Kol **EV2**.
