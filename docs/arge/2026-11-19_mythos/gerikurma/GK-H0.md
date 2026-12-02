@@ -18,7 +18,7 @@
 | 6 | `ld -r` mac/tmux (H5) | bitti (aşağıda) |
 | 7 | Çekirdek, üst sınır (H6) | bitti (aşağıda) |
 | 8 | İkinci koşu (H7), mutasyon | bitti: 8 / 8 program sha256 eşit; mutasyon 15 / 15 öldü |
-| 9 | Tam takım | sürüyor (10:00'da başladı) |
+| 9 | Tam takım | bitti: 12 206 geçti / 60 atlandı / 0 kaldı (beklenenle aynı) |
 
 ## Kalem 1–3 — araçlar, ön kayıt, betik
 
@@ -134,3 +134,17 @@ Ayrıca: sayım (nm) Mach-O'da bağlayıcının gördüğünü birebir öngörd�
 
 - ELF çapraz bağlayıcısı (`ld.lld`, `aarch64-linux-gnu-ld`): yok, kurulmadı → ELF'te `ld -r` ölçülmedi.
 - `llvm-nm`, `llvm-readelf`, `readelf` (PATH): yok; gerekmedi (`/usr/bin/nm` ELF'i okuyor).
+
+## Kalem 9 — tam takım (09:59:52–10:12:54; yük altında: `uptime` 11,43 / 10,15 / 9,58 → 11,30 / 12,47 / 11,78)
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -rs` (worktree kökünden; çalışma verisi bağları geçici symlink, sonra kaldırıldı, commit'lenmedi): **12 206 geçti / 60 atlandı / 0 kaldı** (152 seçilmedi), 779,8 sn. Beklenen: ORTAK_D1 §11 09:3x'in birleşik sayısı 12 185 / 60 / 0 + bu paketin 21 testi = 12 206 / 60 / 0: **aynı.** Günlük `ozet/tam_takim.log`.
+
+## Kapanış
+
+- Commit'ler (dal `worktree-agent-a989e0b00b3702491`): `986501da` ön kayıt; `ce370c44` betik + 21 test + 15 mutant tanımı; `27c6d437` ilerleme (küçük sınama); `91b6b185` ölçüm, H1–H8 hükmü, sıra önerisi; `78b08a38` nm ↔ `Nesne` çapraz denetimi; bu commit kapanış.
+- Var olan hiçbir dosya değişmedi (`karadul/`, var olan betikler ve testler dahil); yama yok.
+- Bilinen kusur: betikte kullanılmayan bir yardımcı (`_ozetler`) kaldı; ölçülen betiğin sha256'sı künyede yazılı olduğu için ölçümden sonra değiştirilmedi.
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKH0/`: ara ürünler silindi (koşu 1 ve 2'nin nesne / K4 önsözü / ayrıntı / `ld -r` dizinleri 54,4 + 54,1 MB, araç denemesi 12 KB; daha önce silinen ön koşu `on/` ve küçük sınama `kucuk/`'un boyutu ölçülmedi, TAHMİN ≈ 55 MB ve ≈ 5 MB). Kalan yalnız `ozet/` (192 KB): sayım tablosu ve JSON'ları, künyeler, günlükler, mutasyon ve tam takım günlükleri, yeniden üretme yardımcıları (`mutasyon_uret.py`, `ek_dokum.py`, `nm_capraz.py`). Ad düzeyindeki ayrıntı silindi; yeniden üretmek ≈ 3 dk (`baglama_yokla.py olc`).
+- Arka planda süreç yok (`pgrep -P` boş).
+
+## PAKET BİTTİ
