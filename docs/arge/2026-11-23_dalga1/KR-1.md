@@ -12,7 +12,7 @@
 | 2 | Küme + aile eşlemesi + ön kayıt | `KR-1_on_kayit.md` |
 | 3 | Ölçüm betiği + testler | sürüyor |
 | 4 | A-42 tek ikili | bekliyor |
-| 5 | Kümenin kalanı | ürün koşuları kuyrukta (cksum, redis-cli, redis-check-rdb; 09:47 başladı) |
+| 5 | Kümenin kalanı | üç ürün koşusu bitti (cksum 09:46, redis-cli 09:47, redis-check-rdb 09:55, 479 sn, yük ≈ 10); libcrypto koşusu 09:59 başladı: TAHMİN 20–35 dk (13 504 tanımlı işlev simgesi; redis-server 4 758 işlevde 8 dk), sert sınır 30 dk, aşarsa ölçülmedi |
 | 6 | Yanlış alarm kolu | bekliyor |
 | 7 | Sonuç tablosu + öneri | bekliyor |
 | 8 | Tam takım | bekliyor |
