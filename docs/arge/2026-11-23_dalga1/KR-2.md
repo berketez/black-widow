@@ -51,14 +51,14 @@ Kendi derleme (redis dokuz kripto dosyası, Mach-O, 35 aile işlevi): K1 **2 →
 
 libcrypto (3 500 aile işlevi; ad sızıntılı, yalnız K1 anlamlı): K1 **21 → 35**; **yanlış aile 5 → 0** (MD4_Init, RIPEMD160_Init, üç BLAKE2s işlevi artık ortak adla ve doğru); `core` 14 (13 doğru; 1 "yanlış alarm" `ossl_hwsm3_block_data_order`: gerçekten SM3 blok işlevi, aile eşlemesindeki `sm3` kalıbı `hwsm3`'ü almıyor — eşleme açığı, eşleme değiştirilmedi), `uses` 22 (22 doğru, 22 doğrulandı). İsabet 0,808 → 0,972. Aile: BLAKE2 6, ChaCha 5 (kesik gövdeler), MD4/RIPEMD 4, SM3 2, SipHash 1.
 
-## Görünürlük (gerçek ürün koşusu, KR-2 dalı: `urun-0e414d8d`; kendi derleme ayrıca `urun-e2348d2b`, libcrypto ayrıca `urun-375cd001`)
+## Görünürlük (gerçek ürün koşusu, KR-2 dalı: `urun-0e414d8d`; kendi derleme ayrıca `urun-e2348d2b`, libcrypto ayrıca `urun-375cd001` ve `urun-9e2e43ce`)
 
 | İkili | Önce (KR-1 / `urun-82595172`) | Sonra |
 |---|---|---|
 | sqlite3 | 1 / 2 doğru K1–K3 tespiti çıktıda | **2 / 2** |
 | redis-check-rdb | 3 / 3 (K1 etiketlerinin 14 / 14'ü yorumda, 11'i yanlış alarm) | 9 / 10 doğru tespit; ürünün kendi K1 etiketlerinin **20 / 20**'si yorumda. Görünmeyen 1: ek kayıt 2'nin MT19937-64 tespiti — ürün ağacı `0e414d8d` ek kayıttan önce |
 | kendi derleme | 2 / 2 | `urun-0e414d8d`: 8 / 9 (görünmeyen 1 aynı nedenle, MT); `urun-e2348d2b` (ek kayıt 1–2'li ürün): **9 / 9**, ürün kaydı yeniden oynatmayla tutarlı |
-| libcrypto | 17 / 31 (14 hiçbir yerde) | `urun-0e414d8d` (11:14–11:33): **41 / 44** (K1 etiketlerinin 35 / 36'sı yorumda). Görünmeyen 3: `uint8_t  [16]` dönüşlü ChaCha20 SVE çekirdeği (K1) ve adından sonra `(` alt satırda açılan iki eliptik eğri işlevi (K2) → **ek kayıt 3** (`375cd001`); `urun-375cd001` ile yeniden koşu sırada |
+| libcrypto | 17 / 31 (14 hiçbir yerde) | `urun-0e414d8d` (11:14–11:33): 41 / 44; görünmeyen 3 iki Ghidra imza biçimi → ek kayıt 3 (`375cd001`): 43 / 44 (11:35–11:52); kalan 1 iç içe ayraçlı parametre → ek kayıt 3b (`9e2e43ce`): **44 / 44** (11:55–12:12; K1 etiketlerinin 36 / 36'sı yorumda, ürün kaydı yeniden oynatmayla tutarlı) |
 
 ## S8 öntanım davranışı farkı (Q7) ve süre (Q6)
 
@@ -80,7 +80,7 @@ Yorum üreticisi yeniden oynatması: S8'in 8 çıktısı + redis-check-rdb; ür�
 
 | Beklenti | Ön kayıt | Ölçülen | Hüküm |
 |---|---|---|---|
-| Q1 görünürlük | doğru K1–K3 tespitlerinin %100'ü çıktıda | sqlite3 2 / 2; redis-check-rdb 9 / 10 (ürünün kendi tespitlerinin 20 / 20'si); kendi derleme 9 / 9 (`urun-e2348d2b`); libcrypto 41 / 44 (`urun-0e414d8d`), ek kayıt 3'lü ürünle: (aşağıda) | ürünün yaptığı tespitlerde tuttu; libcrypto ilk koşuda **tutmadı** (3 imza biçimi), ek kayıt 3 sonrası aşağıda |
+| Q1 görünürlük | doğru K1–K3 tespitlerinin %100'ü çıktıda | sqlite3 2 / 2; redis-check-rdb ürünün kendi tespitlerinin 9 / 9'u (K1 etiketlerinin 20 / 20'si; ek kayıt 2'nin MT tespiti o ürün ağacında yok); kendi derleme 9 / 9; libcrypto 41 / 44 → ek kayıt 3–3b ile **44 / 44** | ilk ürün koşusunda libcrypto'da **tutmadı** (3 imza biçimi); ek kayıt 3–3b (bağımsız değil) sonrası dört ikilinin hepsinde %100 |
 | Q2 yanlış aile (libcrypto K1) | 5 → 0 | 5 → 0 | tuttu |
 | Q3 `core` yanlış alarm (Debian K1) | 11 → 0 | ön kayıt kuralıyla 11 → **4** (zstd PRNG çifti); ek kayıt 1 ile 0 | ön kayıt kuralıyla **tutmadı**; ek kayıtla (bağımsız değil) 0 |
 | Q3 `uses` doğruluğu | ≥ %80 doğrulanır; redis-check-rdb'de 9–13 `uses` | 22 / 22 doğrulandı (Debian); redis-check-rdb'de 16 `uses` (11'i aile dışı işlevde, hepsi doğrulandı) | doğruluk tuttu; redis-check-rdb sayısı aralığın üstünde |
@@ -102,7 +102,18 @@ Yorum üreticisi yeniden oynatması: S8'in 8 çıktısı + redis-check-rdb; ür�
 - **Dokunulmayan bulgu:** `identify()`'daki BLAS ad süzgeci `ghidra_functions.json`'ın üst anahtarlarını (`total`, `functions`) geziyor (KR-1); ad dizini artık kuruluyor ama süzgece bağlanmadı (davranış değişirdi).
 - Kendi derleme dylib'inin sha256'sı KR-1'inkinden farklı (`-g` hata ayıklama bilgisi derleme dizininin yolunu taşıyor: `KR1/derleme` ↔ `KR2/derleme`); işlev kümesi aynı (39 gerçek ad, 35 aile işlevi), simgesiz kopyada 0 simge.
 
+## Koşu kökü ve disk
+
+`~/karadul_olcum/runs/dalga1-2026-11-23/KR2/`. **Temizlik (12:13):** `ozet/` dışındaki ara ürünler silindi: `once/` 2,1 GB (cksum / redis ürün koşuları, kendi derlemenin ve libcrypto'nun "önce" koşuları, libcrypto girdi kopyası ve nm dökümü), `sonra/` 0,77 GB + önceden `sonra/libcrypto` 1,3 GB, `sonra3/` 1,3 GB, `sonra4/` 1,3 GB, `sonra2/` 11 MB, `derleme/` 9 MB (kaynak klonu, dylib'ler, nm dökümleri), `davranis/` üç kez ≈ 0,2 GB (yorumlanmış çıktılar). `du` toplamı ≈ 7,5 GB (libcrypto girdisi APFS klonu); son silmede `diskutil` "Volume Used" 687,9 → 683,1 GB. Kalan `ozet/` 17 MB (içerik `ozet/OKU.md`). Sabit ürün ağaçları (silinmedi, ana oturum siler; her biri ≈ 68 MB): `~/karadul_olcum/urun-0e414d8d`, `urun-e2348d2b`, `urun-375cd001`, `urun-9e2e43ce`. Arka planda süreç kalmadı.
+
+## Commit'ler (kendi dalında; push / merge yok)
+
+`f7723a35` ön kayıt + ilerleme · `0e414d8d` ürün onarımı (görünürlük, ortak sahipler, iddia düzeyi, tam gövde, yeni aileler) · `b8bb6b92` ek kayıt 1–2 · `8492c0cc` ölçüm aracı · `e2348d2b` mutasyon + test delikleri · `1ddde08a`, `b5b4a708` ilerleme · `375cd001` ek kayıt 3 · `78823a40` mutasyon · `d325f053` ilerleme · `9e2e43ce` ek kayıt 3b · `2c8609fb` mutasyon · `d835674b` ilerleme · (bu commit) kapanış.
+
 ## Ölçülemeyen / not
 
 - Ek kayıt 1–3 ölçüm kümesine bakılarak yapıldı: "sonra" sütunu bu kümede bağımsız değil; ön kayıt kuralıyla sayılar yanında. Ek kayıt 3 (başlık deseni) K1 yeniden oynatma sayılarını değiştirmedi (Debian, kendi derleme, libcrypto birebir aynı; `ozet/olc_sonra_b8bb6b92` ↔ `ozet/olc_sonra`).
 - S8 öntanım farkı ve süre son ürün koduyla (`9e2e43ce`) yeniden koşuldu (`ozet/davranis/`; önceki koşular `ozet/davranis_e2348d2b/`, `ozet/davranis_375cd001/`). Kod satırı değişikliği her koşuda 0.
+- Ek kayıt 3b'den sonra K1 yeniden oynatması yinelenmedi (değişiklik yalnız işlev başlığı ayrıştırmasında; ek kayıt 3'te sayılar birebir kalmıştı). sqlite3 ve redis-check-rdb'nin görünürlüğü `urun-0e414d8d` ile ölçüldü (son ürünle yeniden koşulmadı).
+
+## PAKET BİTTİ
