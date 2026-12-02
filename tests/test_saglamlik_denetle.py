@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._dis_ornek import ornek, yok_iletisi
+
 _KOK = Path(__file__).resolve().parents[1]
 _PATH = _KOK / "scripts" / "measurement" / "saglamlik_denetle.py"
 _spec = importlib.util.spec_from_file_location("saglamlik_denetle_under_test", _PATH)
@@ -186,10 +188,12 @@ def test_readme_kusuru_kosu_denetiminde(tmp_path):
 # --------------------------------------------------------------------------------------------
 # Tek gerçek örnek
 # --------------------------------------------------------------------------------------------
-GERCEK = Path.home() / "karadul_olcum/runs/genel-tarama-2026-11-18"
+# TS-1: kalıcı örnek kökü (tests/_dis_ornek.py); urun_kos düzeninde debian/tree/tree koşusu
+GERCEK = ornek("saglamlik")
 
 
-@pytest.mark.skipif(not (GERCEK / "debian/tree/tree/out").is_dir(), reason="HEAD koşusu yok")
+@pytest.mark.skipif(not (GERCEK / "debian/tree/tree/out").is_dir(),
+                    reason=yok_iletisi("gerçek ürün koşusu (debian/tree/tree)", GERCEK / "debian/tree/tree/out"))
 def test_gercek_kosu_tree():
     kosu = next(k for k in sd.kosulari_bul(str(GERCEK), ["debian/tree/tree"]))
     s, _ = sd.kosu_denetle_guvenli(kosu)
