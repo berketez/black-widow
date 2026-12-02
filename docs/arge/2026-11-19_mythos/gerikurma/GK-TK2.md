@@ -94,9 +94,11 @@
 - **Toplam 201 / 201 öldü**, 0 hayatta, 0 hata; bitişte `git diff`'te yalnız bu ilerleme dosyasının o an commit'lenmemiş satırları (mutasyon artığı yok).
 - **P7 tuttu** (yeni mutant 16 ≥ 8, hepsi öldü; gk_b'nin 22'si yine öldü, bayatlayan 6 düzeltildi).
 
-### Sıra 10 — tam takım (09:52'de başladı)
+### Sıra 10 — tam takım (09:52:19–10:05:30, HEAD `4b99c061`)
 
-(sonuç aşağıda)
+- Geçici bağlar (`vendor`, `sigs`, `signatures.lmdb`, üç `signatures_homebrew*.json`, `sigs_macos_system.json`, `scripts/node_modules` → ana ağaç) koşudan önce kuruldu, commit'lenmedi, sonra kaldırıldı (`git status` temiz).
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider -rfs`: **12 195 geçti / 55 atlandı / 0 kaldı** (152 seçilmedi), 788,6 sn, yük altında (başta 8,79 / 8,17 / 8,66; sonda 11,70 / 12,85 / 11,27; GK-A kapısı ölçümüyle eşzamanlı). Günlük `ozet/tam_takim.log`, künye `ozet/tam_takim_kunye.txt`.
+- Beklenen: birleşik main (ORTAK_D1 §11 09:0x) 12 126 + 35 (GK-VT2) + 4 (GK-TK) = 12 165; bu paketin +30 testi (`test_gk_b_types_h` +2, `test_gk_tk2_islev_adresi` 28) → 12 195. **Birebir tuttu**; atlanan aynı (55). GK-TK'nin tek kırmızısı (`test_onsoz_kipi_tipleri`) main'deki yamayla geçiyor.
 
 ## Öneriler (bu pakette yazılmadı)
 
@@ -106,3 +108,32 @@
 4. **`c_project_builder._declared_names()`** işlev tipi typedef'inden adı çıkaramıyor (`code(void)` için `void` döndürüyordu); `code()` ile yine `code` döndürüyor, ama kural `onsoz_olc`'deki gibi işlev tipi typedef'ini tanımalı (yama değil öneri; dosyanın o kısmı bu paketin değil).
 5. **K2 kolu veri bildirimi** (`FUN_1000a0114` DUR incelemesi): işaretçi değerli genel değişkenin `extern undefined1 X[];` bildirilmesi davranışı bozuyor (döngü değer yerine adresle başlıyor); GK-VT2'nin K4 kolu bu sınıfı kapatıyor. Davranış ölçümlerinin K4 zinciriyle tekrarı önerilir.
 6. **Deyim sırası / ilk tuzak** (htop `FUN_00119880`, `FUN_00119680`, ortak `FUN_00119560`): decompile çıktısının okuma sırası özgünden farklı; rastgele girdide ilk tuzak farklı adreste. Bu K2'de kesin fark sayılıyor; kanal a'nın "iki taraf da tuzağa düştü, adres farklı" alt sınıfı GK-E3'ün kural alanı.
+
+## Kapanış
+
+**İlk satır (gerçek sayı):** S8'de ürün kipi K2 zincirinde geçen dosya **T0 1 698 → T1 1 747 → T2 1 751** (düşen 0 / 0); T2'de yeni geçen 53 işlevde **K1 `geçti` 6 / 53**, **K2 `fark_var` 4 / `fark_var_arayuz` 35 / `fark_yok` 12 / `hükümsüz` 2** (4 `fark_var`'ın hiçbiri prototip ya da dönüşüm nedenli değil: DUR incelemesi); dört çift **`fark_var_arayuz` (kanal b) kalır** — prototipsiz tip argüman aktarmıyor, çünkü Ghidra çağrıyı argümansız yazmış.
+
+| | Hüküm |
+|---|---|
+| P1 (T0 1 698, T1 1 747, T2 TAHMİN 1 751–1 765) | **tuttu** (1 698 → 1 747 → 1 751; T2'nin +4'ü öngörülen dört dosya) |
+| P2 (düşen T0→T1 0, T1→T2 0) | **tuttu** (0, 0; T0 → T2 de 0) |
+| P3 (prototip / dönüşüm nedenli `fark_var` 0; başka nedenli TAHMİN 0–5; ortak nesneler bayt eşit; K1 %0–15) | **tuttu** — `fark_var` 4, dördü de prototip / dönüşüm dışı (prototipli derleme `.text` bayt eşit; dosyalarda dönüşüm yok; biri önsöz veri bildirimi, üçü decompile çıktısı); ortak 30 / 30 bayt eşit, hüküm değişimi 0; K1 6 / 53 = %11,3 |
+| P4 (dört çift `fark_var_arayuz` 4 / 4, nesne `code(void)` ile eşit) | **tuttu** (4 / 4 kanal b; 5 / 5 derlenen nesne bayt eşit) |
+| P5 (float TAHMİN 0–10, dar 10–120) | **tuttu** (float 0, dar 71; 573 argümanlı çağrıda) |
+| P6 (kapı çıkış 2, geriye 0) | **tuttu** (çıkış 2; 27 / 27 anahtarda geriye 0; ilerleme 40 birim) |
+| P7 (yeni mutant ≥ 8 hepsi ölür; gk_b 22 ölür) | **tuttu** (16 / 16; gk_b 22 / 22, bayatlayan 6 düzeltildi; eski tanımlarla 201 / 201) |
+
+Doğrulanmayan / dikkat:
+
+- Davranış örneklemi 83 işlev (100'ün altında; nüfusun hepsi). Ortak 30 işlevin hükmü T0'la aynı çünkü nesneler bayt eşit: K2 bunlarda prototipin etkisini ölçmüyor, etkinin olmadığını nesneden gösteriyor.
+- Sort `FUN_00115300`'ün `fark_var`'ının kesin kaynağı ayrılmadı (prototip ve dönüşüm dışlandı; Ghidra'nın düşürdüğü argüman geri yazılınca hüküm değişmedi).
+- Davranış ölçümü K2 kolu önsözüyle (bugünkü main'in K4'ü değil): veri bildirimi sınıfı (`FUN_1000a0114`) K4'te kapanır; K4 zinciriyle tekrar edilmedi.
+- (a) seçeneği yalnız ölçüldü; ürüne yazılmadı. `islev_adresi` ürüne bağlı değil (GK-M).
+- Dar tamsayı yükseltmesinin (71 argüman, çoğu htop) K2'deki etkisi ayrıca ölçülmedi (bu çağrıların taşıyan dosyalarının çoğu başka hatalarla düşüyor).
+- Standart dört yerde; tek yere toplanması bu paketin dosya listesinde değil (öneri 3).
+
+Commit'ler (dal `worktree-agent-a0b19ddd3e3a96bb9`, `b0a5d66c`'den sonra): `279c52ba` sayım aracı + ilerleme · `f127aad6` **ön kayıt** · `4d6b7769` ürün satırı + 2 test · `f4a8ef56` GK-0 önsözü · `c5acbd59` `islev_adresi` + 26 test · `a6f82046` davranış / yükseltme alt komutları · `95c967bd` mutantlar + 2 olumsuz test · `cd44df6c` T0 / T1 · `8513cca2` T2 / (a) · `0e412cae` deney alt komutu · `4b99c061` davranış + DUR incelemesi · `f1353c07` mutasyon + öneriler · `a3f62c71` GK-A kapısı · bu kapanış commit'i.
+
+Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKTK2/`: ara ürün silindi (T0 / T1 / T2 APFS klonları 3 × 66 MB, `derlen/` 185 MB, kapı ölçümleri 405 MB, nesneler ve varyantlar ≈ 2,4 MB; toplam ≈ 791 MB `du` — klonlar iki kez sayılır; `diskutil` kullanılan 682,6 → 681,9 GB); kalan yalnız `ozet/` **1,1 MB** (özet JSON'ları, günlükler, `k2_kos.sh` / `deney_kos.sh` / kapı ve mutasyon betikleri, dondurulmuş kapı aracı, `prototip_sinamasi.py`, `deney_tanim_uret.py`, tam takım günlüğü). Sabit ürün ağacı açılmadı (Ghidra'sız yeniden oynatma). `GKD/` ve `ANA/` altına yazılmadı. Arka planda süreç yok. Ana ağaca yazılmadı; push yapılmadı.
+
+## PAKET BİTTİ
