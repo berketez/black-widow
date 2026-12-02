@@ -1,0 +1,149 @@
+{
+  "_comment": "GK-M1 (derleme birimi: gerikurma/birim.py + pipeline/steps/geri_kurma.py) mutasyon koruması. Her mutant bir dalı bozar (yol kuralı, bayrak kapısı, döküm yokluğu, komut bayrakları, kayıt sayaçları, tek tanım); tests/test_gk_m1_birim.py KIRMIZI olmalı. Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_m1.json",
+  "mutants": [
+    {
+      "id": "gkm1_yol_uzanti_yok",
+      "desc": "Önsöz yolu birimin yolunu yansıtmaz: `.h` eki düşer (önsöz `.c` adını alır)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    return f\"{DIZIN}/{ONSOZ_DIZINI}/{birim}{ONSOZ_UZANTISI}\"\n",
+      "replace": "    return f\"{DIZIN}/{ONSOZ_DIZINI}/{birim}\"\n"
+    },
+    {
+      "id": "gkm1_yol_dizin_duz",
+      "desc": "Önsöz yolu birimin dizinini düzleştirir (yalnız dosya adı; çakışma)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    return f\"{DIZIN}/{ONSOZ_DIZINI}/{birim}{ONSOZ_UZANTISI}\"\n",
+      "replace": "    return f\"{DIZIN}/{ONSOZ_DIZINI}/{Path(birim).name}{ONSOZ_UZANTISI}\"\n"
+    },
+    {
+      "id": "gkm1_yol_goreli_denetimi_yok",
+      "desc": "Göreli olmayan birim yolu (`..`, mutlak) reddedilmez",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    if not birim or birim.startswith(\"/\") or \"..\" in Path(birim).parts:\n",
+      "replace": "    if not birim:\n"
+    },
+    {
+      "id": "gkm1_bayrak_kapisi_ters",
+      "desc": "Adımın bayrak kapısı kalkar: kapalıyken de yazar",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "        if not acik_mi(pc.config):\n",
+      "replace": "        if False and not acik_mi(pc.config):\n"
+    },
+    {
+      "id": "gkm1_bayrak_bilinmeyen_kabul",
+      "desc": "Bilinmeyen bayrak değeri hata vermez (sessizce açık sayılır)",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    if deger not in BAYRAK_DEGERLERI:\n",
+      "replace": "    if deger is None:\n"
+    },
+    {
+      "id": "gkm1_bayrak_ontanim_acik",
+      "desc": "Alan yoksa (yamasız config) öntanım açık olur",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    deger = getattr(analysis, \"geri_kurma\", BAYRAK_KAPALI)\n",
+      "replace": "    deger = getattr(analysis, \"geri_kurma\", BAYRAK_ONSOZ)\n"
+    },
+    {
+      "id": "gkm1_dokum_yokken_uydurma",
+      "desc": "Döküm yokken boş döküm verilir (K3 yerine boş K4: veri kararları uydurulur / önsöz değişir)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "        imza_tablosu=I.Arayici(bicim(girdi), c_adlari), veri_dokumu=girdi.veri_dokumu)\n",
+      "replace": "        imza_tablosu=I.Arayici(bicim(girdi), c_adlari), veri_dokumu=girdi.veri_dokumu or {\"durum\": \"tamam\", \"kayitlar\": []})\n"
+    },
+    {
+      "id": "gkm1_dokum_okunmaz",
+      "desc": "Veri dökümü hiç okunmaz (her zaman K3)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "        veri_dokumu=_json(veri_yolu) if veri_yolu.is_file() else None,\n",
+      "replace": "        veri_dokumu=None,\n"
+    },
+    {
+      "id": "gkm1_imza_tablosu_yok",
+      "desc": "İmza tablosu verilmez (K2 düzeyi; ölçüm kolunun önsözünden ayrılır)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "        imza_tablosu=I.Arayici(bicim(girdi), c_adlari), veri_dokumu=girdi.veri_dokumu)\n",
+      "replace": "        imza_tablosu=None, veri_dokumu=girdi.veri_dokumu)\n"
+    },
+    {
+      "id": "gkm1_c_adlari_yok",
+      "desc": "GK-MÖ1'in C adları imza tablosuna taşınmaz",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    c_adlari = I.cikti_c_adlari(girdi.function_index) if girdi.function_index is not None else frozenset()\n",
+      "replace": "    c_adlari = frozenset()\n"
+    },
+    {
+      "id": "gkm1_komut_include_sirasi",
+      "desc": "Komutta önsöz types.h'den önce verilir (önsöz types.h tiplerini anar)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "            \"-include\", TYPES_H, \"-include\", onsoz_yolu(birim), DERLE_BAYRAGI, birim]\n",
+      "replace": "            \"-include\", onsoz_yolu(birim), \"-include\", TYPES_H, DERLE_BAYRAGI, birim]\n"
+    },
+    {
+      "id": "gkm1_komut_uclu_yok",
+      "desc": "Hedef üçlüsü komuta yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    hedef = [f\"--target={uclu}\"] if uclu else []\n",
+      "replace": "    hedef = []\n"
+    },
+    {
+      "id": "gkm1_komut_dil_yok",
+      "desc": "Dil bayrağı (-std=c11) komuttan düşer",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    return [DERLEYICI, *hedef, DIL_BAYRAGI, f\"-I{BASLIK_DIZINI}\",\n",
+      "replace": "    return [DERLEYICI, *hedef, f\"-I{BASLIK_DIZINI}\",\n"
+    },
+    {
+      "id": "gkm1_sayac_yazilmadi_yok",
+      "desc": "Kayıt sayacı yazılmayan bildirimleri saymaz",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "        \"yazilmadi\": dict(sorted(collections.Counter(n for _, n in o.yazilmayan).items())),\n",
+      "replace": "        \"yazilmadi\": {},\n"
+    },
+    {
+      "id": "gkm1_sayac_kaynak_yok",
+      "desc": "Bildirim sayacı kaynağı değil yalnız türü sayar",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "        \"bildirim\": dict(sorted(collections.Counter(f\"{b.tur}|{b.kaynak}\" for b in o.bildirimler).items())),\n",
+      "replace": "        \"bildirim\": dict(sorted(collections.Counter(b.tur for b in o.bildirimler).items())),\n"
+    },
+    {
+      "id": "gkm1_kip_hep_k4",
+      "desc": "Kayıt döküm yokken de K4 der",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    return KIP_VERILI if girdi.veri_dokumu is not None else KIP_VERISIZ\n",
+      "replace": "    return KIP_VERILI\n"
+    },
+    {
+      "id": "gkm1_eski_agac_kalir",
+      "desc": "Önceki geri_kurma/ ağacı silinmez (eski birimin önsözü kalır)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "    if kok.exists():\n        import shutil\n        shutil.rmtree(kok)\n",
+      "replace": "    if False:\n        pass\n"
+    },
+    {
+      "id": "gkm1_proje_yok_atlanmaz",
+      "desc": "Proje yokken adım atlama yerine hata yoluna düşer",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_m1_birim.py",
+      "find": "        if project_dir is None:\n",
+      "replace": "        if project_dir is None and False:\n"
+    }
+  ]
+}
