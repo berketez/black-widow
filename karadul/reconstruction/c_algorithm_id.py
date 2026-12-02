@@ -85,6 +85,9 @@ CONST_MIN_DISTINCT_OVERRIDES: dict[str, int] = {
     # Keccak tur sabitleri seyrek bitli desenlerdir; tek tek bayrak değerlerine
     # benzedikleri için üç farklı sabit istenir.
     "Keccak/SHA-3": 3,
+    # CRC32 gibi: bit bit gerçeklemenin tek tanımlayıcı sabiti polinomdur (KR-2).
+    "CRC-32C": 1,
+    "CRC-64": 1,
 }
 #: Küçük değerli bir tablonun (bütün değerleri <= CONST_WEAK_MAX) kanıt sayılması için
 #: listedeki dizinin en az bu kadar öğesi olmalı ve dizinin tamamı sırayla görünmeli.
@@ -94,6 +97,24 @@ CONST_SEQUENCE_MIN_LEN: int = 8
 #: fonksiyonları ~130 karakterdir. Kanıt artık ayırt edici sabit kümesine dayandığı
 #: için sınır kaldırıldı (0).
 CONST_SCAN_MIN_BODY_CHARS: int = 0
+#: Yapı (K2) ve API (K3) taramalarının baktığı gövde başı (karakter). ``_extract_body`` eskiden
+#: gövdeyi burada kesiyordu; sabit taraması kesik gövdede ailenin sabitlerini kaçırıyordu (KR-1:
+#: açılmış SHA-1 dönüşümü, SM3 blok işlevi, ChaCha). Sabit taraması artık gövdenin tamamına
+#: bakar (KR-2); yapı ve API taramalarının davranışı değişmesin diye onlar bu sınırda kalır.
+STRUCT_API_BODY_MAX_CHARS: int = 5000
+
+# İddia düzeyi (KR-2). Sabit kanıtı iki ayrı iddia verir:
+#   core: "X'in çekirdeği": eşleşen sabitlerden biri bir çekirdek grubundan (tur sabiti,
+#         sıkıştırma / tur tablosu, S-kutusu, CRC polinomu, MT üreteç matrisi).
+#   uses: "X kullanır / başlatır": eşleşen sabitlerin hepsi başlangıç grubundan (başlangıç
+#         değerleri / IV, anahtar kurulum ya da kenetleme sabiti, tohumlama çarpanı). SHA
+#         başlatmasını satır içine almış kullanıcı işlevi "SHA-1" değil "SHA-1 kullanır" olur.
+# Hangi grubun hangi iddiayı verdiği tek tabloda: CONST_GROUP_CLAIM.
+CLAIM_CORE: str = "core"
+CLAIM_USES: str = "uses"
+#: "uses" iddiasının etiket adına eklenen ek. Ad kanalı (algoritma şablonlu parametre adları)
+#: yalnız tam aile adını tanır: ad önerisi yalnız "core" iddiasından çıkar.
+CLAIM_USES_NAME_SUFFIX: str = " (initialization)"
 #: 32 ve 64 bitlik değer maskeleri.
 _MASK32: int = (1 << 32) - 1
 _MASK64: int = (1 << 64) - 1
@@ -115,6 +136,10 @@ class AlgorithmMatch:
         evidence: Tespit kaniti olan string/deger listesi.
         function_name: Hangi fonksiyonda bulundu.
         address: Fonksiyon adresi (0x...).
+        claim: İddia düzeyi (KR-2; yalnız sabit katmanı yazar): CLAIM_CORE ("X'in
+            çekirdeği") ya da CLAIM_USES ("X kullanır / başlatır"); öbür katmanlarda "".
+        candidates: Sabit kanıtının açıkladığı aileler (yalnız sabit katmanı). Birden çok
+            ise etiket belirsizdir ("BLAKE2s ya da SHA-256", ortak sabitler).
     """
 
     name: str
@@ -124,6 +149,8 @@ class AlgorithmMatch:
     evidence: list[str]
     function_name: str
     address: str
+    claim: str = ""
+    candidates: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -134,7 +161,29 @@ class AlgorithmMatch:
             "evidence": self.evidence,
             "function_name": self.function_name,
             "address": self.address,
+            "claim": self.claim,
+            "candidates": list(self.candidates),
         }
+
+
+def describe_algorithm(match: AlgorithmMatch) -> str:
+    """Yorum metni: etiket ve iddia düzeyi (KR-2).
+
+    Sabit katmanının eşleşmesi iddiayı taşır: ``SHA-256 core``, ``uses/initializes SHA-1
+    (initial values only)``; birden çok aday ``BLAKE2s or SHA-256 (shared constants)`` olarak
+    yazılır. İddiası olmayan (yapı, API) eşleşmelerde metin adın kendisidir (değişmez).
+    """
+    if match.claim not in (CLAIM_CORE, CLAIM_USES):
+        return match.name
+    families = list(match.candidates) or [match.name]
+    family = " or ".join(families)
+    notes = ["shared constants"] if len(families) > 1 else []
+    if match.claim == CLAIM_CORE:
+        text = f"{family} core"
+    else:
+        text = f"uses/initializes {family}"
+        notes.insert(0, "initial values only")
+    return f"{text} ({'; '.join(notes)})" if notes else text
 
 
 @dataclass
@@ -236,9 +285,27 @@ ALGORITHM_SIGNATURES: dict[str, dict[str, list[int]]] = {
         ],
     },
     "SHA-1": {
-        # H0-H3 MD5 init ile ortak; H4 (0xC3D2E1F0) SHA-1'e özgü.
+        # H0-H3 MD5 / MD4 init ile, H0-H4 (0xC3D2E1F0 dahil) RIPEMD-160 init ile ortak.
         "h_init": [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0],
+        # K = ⌊2^30·√{2,3,5,10}⌋; ilk üçü RIPEMD-160 sol K'leriyle, ilk ikisi MD4'le ortak.
+        # 0xCA62C1D6 (√10) SHA-1'e özgü.
         "k_constants": [0x5A827999, 0x6ED9EBA1, 0x8F1BBCDC, 0xCA62C1D6],
+    },
+    # KR-2: ortak sabit sahipleri. RIPEMD-160'ın başlangıcı SHA-1 H0-H4'ün aynısıdır
+    # (KR-1: libcrypto'da RIPEMD-160 başlatması "SHA-1" etiketi alıyordu).
+    # Kaynak: Dobbertin, Bosselaers, Preneel, "RIPEMD-160" (FSE 1996), §2.
+    "RIPEMD-160": {
+        "h_init": [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0],
+        # sol hat K = ⌊2^30·√{2,3,5,7}⌋ (ilk sözcük 0 zayıf, listede yok)
+        "k_left": [0x5A827999, 0x6ED9EBA1, 0x8F1BBCDC, 0xA953FD4E],
+        # sağ hat K' = ⌊2^30·∛{2,3,5,7}⌋
+        "k_right": [0x50A28BE6, 0x5C4DD124, 0x6D703EF3, 0x7A6D76E9],
+    },
+    # MD4: başlangıç MD5'inkiyle, tur sabitleri SHA-1 K0-K1 ile aynı; kendine özgü sabiti yok
+    # (yalnız ortak adla etiketlenir). Kaynak: RFC 1320 §3.3, §3.4.
+    "MD4": {
+        "init": [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476],
+        "k_constants": [0x5A827999, 0x6ED9EBA1],
     },
     "MD5": {
         "t_values": [
@@ -260,6 +327,20 @@ ALGORITHM_SIGNATURES: dict[str, dict[str, list[int]]] = {
     "CRC16-CCITT": {
         # 0x1021 zayıf (<= CONST_WEAK_MAX): sabitle etiket veremez, kayıt uyumluluk için duruyor.
         "polynomial": [0x1021],
+    },
+    # KR-2: CRC-32C (Castagnoli). Kaynak: RFC 3720 §B.4. Polinom normal ve yansıtılmış
+    # biçimde; tablo başı T[1..3] yansıtılmış polinomdan (testte yeniden hesaplanır).
+    "CRC-32C": {
+        "polynomial": [0x1EDC6F41, 0x82F63B78],
+        "table_start": [0x00000000, 0xF26B8303, 0xE13B70F7, 0x1350F3F4],
+    },
+    # KR-2: CRC-64. Jones (redis crc64.c: POLY 0xad93d23594c935a9; yansıtılmışı
+    # 0x95ac9329ac4bc9b5) ve ECMA-182 (ECMA-182 Ek B; CRC-64/XZ yansıtılmış biçimi kullanır).
+    "CRC-64": {
+        "polynomial": [
+            0xAD93D23594C935A9, 0x95AC9329AC4BC9B5,
+            0x42F0E1EBA9EA3693, 0xC96C5795D7870F42,
+        ],
     },
     "DES": {
         # ip_table: 16+ eleman -- kisa diziler her yerde bulunur, uzun tablo benzersiz.
@@ -316,13 +397,65 @@ ALGORITHM_SIGNATURES: dict[str, dict[str, list[int]]] = {
             0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008,
         ],
     },
-    "BLAKE2": {
-        # BLAKE2b IV = SHA-512 H; yalnız bunlarla eşleşen fonksiyon "BLAKE2/SHA-512" olur.
+    "BLAKE2b": {
+        # BLAKE2b IV = SHA-512 H; yalnız bunlarla eşleşen fonksiyon "BLAKE2b/SHA-512" olur.
+        # (KR-2'ye kadar adı "BLAKE2" idi; BLAKE2s ayrı kayıt oldu.)
         "iv": [
             0x6A09E667F3BCC908, 0xBB67AE8584CAA73B, 0x3C6EF372FE94F82B, 0xA54FF53A5F1D36F1,
             0x510E527FADE682D1, 0x9B05688C2B3E6C1F, 0x1F83D9ABFB41BD6B, 0x5BE0CD19137E2179,
         ],
         # sigma_first_row SILINDI: [0,1,2,...,7] her yerde FP uretiyor
+    },
+    # KR-2: BLAKE2s IV = SHA-256 H (RFC 7693 §2.6). KR-1: libcrypto'da BLAKE2s başlatma /
+    # sıkıştırma işlevleri "SHA-256" etiketi alıyordu; artık ortak ad ("BLAKE2s/SHA-256"),
+    # SHA-256 K sabitleri varsa SHA-256.
+    "BLAKE2s": {
+        "iv": [
+            0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19,
+        ],
+    },
+    # KR-2: SM3 (GB/T 32905-2016 §4.1 IV, §4.2 T_j). Gerçeklemeler T_j ⋘ (j mod 32)
+    # değerlerini hazır sabit olarak taşır; tablo T_0 = 0x79CC4519 (j < 16) ve
+    # T_1 = 0x7A879D8A (j >= 16) değerlerinden formülle üretilmiştir (testte yeniden hesaplanır).
+    "SM3": {
+        "iv": [
+            0x7380166F, 0x4914B2B9, 0x172442D7, 0xDA8A0600, 0xA96F30BC, 0x163138AA, 0xE38DEE4D, 0xB0FB0E4E,
+        ],
+        "t_rotated": [
+            0x79CC4519, 0xF3988A32, 0xE7311465, 0xCE6228CB, 0x9CC45197, 0x3988A32F, 0x7311465E, 0xE6228CBC,
+            0xCC451979, 0x988A32F3, 0x311465E7, 0x6228CBCE, 0xC451979C, 0x88A32F39, 0x11465E73, 0x228CBCE6,
+            0x9D8A7A87, 0x3B14F50F, 0x7629EA1E, 0xEC53D43C, 0xD8A7A879, 0xB14F50F3, 0x629EA1E7, 0xC53D43CE,
+            0x8A7A879D, 0x14F50F3B, 0x29EA1E76, 0x53D43CEC, 0xA7A879D8, 0x4F50F3B1, 0x9EA1E762, 0x3D43CEC5,
+            0x7A879D8A, 0xF50F3B14, 0xEA1E7629, 0xD43CEC53, 0xA879D8A7, 0x50F3B14F, 0xA1E7629E, 0x43CEC53D,
+            0x879D8A7A, 0x0F3B14F5, 0x1E7629EA, 0x3CEC53D4, 0x79D8A7A8, 0xF3B14F50, 0xE7629EA1, 0xCEC53D43,
+        ],
+    },
+    # KR-2: SipHash v0..v3 başlatma sabitleri = "somepseudorandomlygeneratedbytes" (8'er bayt,
+    # büyük sonlu). Kaynak: Aumasson, Bernstein, "SipHash" (2012) §2; redis siphash.c.
+    "SipHash": {
+        "init": [0x736F6D6570736575, 0x646F72616E646F6D, 0x6C7967656E657261, 0x7465646279746573],
+    },
+    # KR-2: xxHash asalları. Kaynak: xxHash belirtimi (xxhash_spec.md, "Prime constants");
+    # formülle üretilemez: test asallığı denetler, değerler zstd 1.5.7 xxhash.h ile birebir.
+    "xxHash32": {
+        "primes": [0x9E3779B1, 0x85EBCA77, 0xC2B2AE3D, 0x27D4EB2F, 0x165667B1],
+    },
+    "xxHash64": {
+        "primes": [
+            0x9E3779B185EBCA87, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9,
+            0x85EBCA77C2B2AE63, 0x27D4EB2F165667C5,
+        ],
+    },
+    # KR-2: Mersenne Twister. Kaynak: Matsumoto, Nishimura 1998 (MT19937: A, B, C, f);
+    # Nishimura 2000 (MT19937-64; redis mt19937-64.c). Test: üreteç C++ [rand.predef]'in
+    # 10 000'inci çıktısını verir. 0x5555555555555555 (d) zayıf, listede yok.
+    "MT19937": {
+        "matrix_tempering": [0x9908B0DF, 0x9D2C5680, 0xEFC60000],
+        "seed_multiplier": [0x6C078965],
+    },
+    "MT19937-64": {
+        "matrix_tempering": [0xB5026F5AA96619E9, 0x71D67FFFEDA60000, 0xFFF7EEE000000000],
+        "seed_multiplier": [0x5851F42D4C957F2D],
     },
     "Whirlpool": {
         "sbox": [0x18, 0x23, 0xC6, 0xE8, 0x87, 0xB8, 0x01, 0x4F],
@@ -368,11 +501,63 @@ _ALGO_CATEGORIES: dict[str, str] = {
     "SHA-1": "hash",
     "MD5": "hash",
     "Keccak/SHA-3": "hash",
-    "BLAKE2": "hash",
+    "BLAKE2b": "hash",
+    "BLAKE2s": "hash",
+    "RIPEMD-160": "hash",
+    "MD4": "hash",
+    "SM3": "hash",
     "Whirlpool": "hash",
     "CRC32": "checksum",
     "CRC16-CCITT": "checksum",
+    "CRC-32C": "checksum",
+    "CRC-64": "checksum",
     "Poly1305": "mac",
+    "SipHash": "mac",
+    "xxHash32": "hash",
+    "xxHash64": "hash",
+    "MT19937": "prng",
+    "MT19937-64": "prng",
+}
+
+# KR-2: hangi sabit grubunun hangi iddiayı verdiği (tek tablo). Her ALGORITHM_SIGNATURES
+# grubunun burada bir satırı vardır (test denetler). CLAIM_CORE: tur sabiti / tablo /
+# polinom / üreteç matrisi; CLAIM_USES: başlangıç değeri, anahtar kurulum, kenetleme, tohum.
+CONST_GROUP_CLAIM: dict[str, dict[str, str]] = {
+    "AES": {"sbox": CLAIM_CORE, "rcon": CLAIM_CORE, "inv_sbox": CLAIM_CORE},
+    "SHA-256": {"k_constants": CLAIM_CORE, "h_init": CLAIM_USES},
+    "SHA-512": {"k_constants": CLAIM_CORE, "h_init": CLAIM_USES},
+    "SHA-1": {"h_init": CLAIM_USES, "k_constants": CLAIM_CORE},
+    "RIPEMD-160": {"h_init": CLAIM_USES, "k_left": CLAIM_CORE, "k_right": CLAIM_CORE},
+    "MD4": {"init": CLAIM_USES, "k_constants": CLAIM_CORE},
+    "MD5": {"t_values": CLAIM_CORE, "init": CLAIM_USES},
+    "CRC32": {"polynomial": CLAIM_CORE, "table_start": CLAIM_CORE},
+    "CRC16-CCITT": {"polynomial": CLAIM_CORE},
+    "CRC-32C": {"polynomial": CLAIM_CORE, "table_start": CLAIM_CORE},
+    "CRC-64": {"polynomial": CLAIM_CORE},
+    "DES": {"ip_table": CLAIM_CORE},
+    # durum başlatma sabiti ("expand 32-byte k"): tur işlevini kanıtlamaz
+    "ChaCha20/Salsa20": {"sigma": CLAIM_USES, "tau": CLAIM_USES},
+    # P dizisinin ilk değerleri anahtar kurulumunda yüklenir
+    "Blowfish": {"p_array_start": CLAIM_USES},
+    "Twofish": {"mds_poly": CLAIM_CORE, "rs_poly": CLAIM_CORE},
+    # kenetleme maskeleri poly1305_init'te (anahtar kurulumu) uygulanır
+    "Poly1305": {"clamp": CLAIM_USES, "donna_masks": CLAIM_USES},
+    "GOST": {"sbox1": CLAIM_CORE},
+    "Keccak/SHA-3": {"round_constants": CLAIM_CORE},
+    # IV hem başlatmada hem sıkıştırmada geçer; tek başına sıkıştırmayı kanıtlamaz
+    "BLAKE2b": {"iv": CLAIM_USES},
+    "BLAKE2s": {"iv": CLAIM_USES},
+    "SM3": {"iv": CLAIM_USES, "t_rotated": CLAIM_CORE},
+    "SipHash": {"init": CLAIM_USES},
+    "xxHash32": {"primes": CLAIM_CORE},
+    "xxHash64": {"primes": CLAIM_CORE},
+    "MT19937": {"matrix_tempering": CLAIM_CORE, "seed_multiplier": CLAIM_USES},
+    "MT19937-64": {"matrix_tempering": CLAIM_CORE, "seed_multiplier": CLAIM_USES},
+    "Whirlpool": {"sbox": CLAIM_CORE},
+    "CAST5": {"sbox1_start": CLAIM_CORE},
+    "IDEA": {"mul_mod": CLAIM_CORE},
+    "Serpent/TEA/XTEA": {"golden_ratio": CLAIM_CORE, "decrypt_sum": CLAIM_CORE},
+    "Camellia": {"sigma1": CLAIM_CORE, "sigma64": CLAIM_CORE},
 }
 
 
@@ -448,11 +633,13 @@ class _ConstGroup:
         label: Grup adı (ALGORITHM_SIGNATURES anahtarı).
         values: Ayırt edici skaler değerler; zayıflar süzülmüş, liste sırası korunmuş.
         sequence: Küçük değerli tablo kanıtı olarak aranacak sıralı dizi ya da None.
+        claim: Grubun verdiği iddia (CONST_GROUP_CLAIM; tabloda yoksa CLAIM_CORE).
     """
 
     label: str
     values: tuple[int, ...]
     sequence: tuple[int, ...] | None
+    claim: str = CLAIM_CORE
 
 
 def _build_const_index(
@@ -463,17 +650,19 @@ def _build_const_index(
     owners: dict[int, set[str]] = {}
     for algo, groups in signatures.items():
         specs: list[_ConstGroup] = []
+        claims = CONST_GROUP_CLAIM.get(algo, {})
         for label, constants in groups.items():
+            claim = claims.get(label, CLAIM_CORE)
             unique = tuple(dict.fromkeys(constants))
             if all(c <= CONST_WEAK_MAX for c in unique):
                 is_table = (
                     len(constants) >= CONST_SEQUENCE_MIN_LEN
                     and not _is_weak_sequence(list(constants))
                 )
-                specs.append(_ConstGroup(label, (), tuple(constants) if is_table else None))
+                specs.append(_ConstGroup(label, (), tuple(constants) if is_table else None, claim))
                 continue
             values = tuple(c for c in unique if not _is_weak_constant(c))
-            specs.append(_ConstGroup(label, values, None))
+            specs.append(_ConstGroup(label, values, None, claim))
             for v in values:
                 owners.setdefault(v, set()).add(algo)
         groups_by_algo[algo] = specs
@@ -976,6 +1165,78 @@ def _strip_ghidra_warnings(content: str) -> str:
     )
 
 
+# ---------------------------------------------------------------------------
+# İşlev başlığı (KR-2) — c_comment_generator aynı tanımı içe aktarır
+# ---------------------------------------------------------------------------
+# Dönüş tipi: niteleyiciler + herhangi bir tanımlayıcı + isteğe bağlı '*'. Eski desen sabit bir
+# tip listesiydi (void, int, ulong, undefined8 …); tip kurtarma Ghidra tiplerini uint64_t /
+# int32_t / uint8_t'ye çevirince yorum üreticisi işlevi bulamıyor, algoritma yorumu çıktıya
+# ulaşmıyordu (KR-1: libcrypto'da 31 doğru tespitin 14'ü). C anahtar sözcükleri tip ya da ad
+# olamaz (sütun 0'daki "else if (...) {" vb. işlev sayılmaz). Tip ile ad arasındaki boşluk
+# satır sonu olabilir (Ghidra uzun imzada dönüş tipini ayrı satıra yazar).
+_C_STATEMENT_KEYWORDS = (
+    r"(?:return|if|else|while|for|do|switch|case|default|goto|sizeof|typedef|break|continue)"
+)
+FUNC_RETURN_TYPE_PATTERN: str = (
+    r"(?:(?:const|unsigned|signed|struct|enum|union|static|inline|extern|volatile|long|short)\s+)*"
+    rf"(?!{_C_STATEMENT_KEYWORDS}\b)[A-Za-z_]\w*(?:\s*\*+\s*|\s+)"
+)
+#: İşlev adı (yakalama grubu 1); anahtar sözcük olamaz.
+FUNC_NAME_PATTERN: str = rf"(?!{_C_STATEMENT_KEYWORDS}\b)(\w+)"
+
+# Ayraç eşlemesinde atlanan yorum / dizgi / karakter sabitleri ve sayılan ayraçlar.
+_BRACE_OR_NONCODE = re.compile(
+    r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/|[{}]',
+    re.DOTALL,
+)
+# Dosya başlığı (ghidra/headless.py): "// Address:  00103ce0"
+_HEADER_ADDRESS_LINE_RE = re.compile(r"^// Address:\s+([0-9A-Fa-fx]+)\s*$", re.MULTILINE)
+_PREPROCESSOR_LINE_RE = re.compile(r"^[ \t]*#[^\n]*$", re.MULTILINE)
+
+
+def _header_address_before(content: str, start: int) -> str:
+    """İmzanın (``start``) hemen üstündeki ``// Address:`` başlığının adresi ("0x…") ya da "".
+
+    Başlık ile imza arasında yalnız boş satır, yorum ve önişlemci satırı olabilir; araya kod
+    girerse başlık başka bir işlevindir (c_comment_generator._own_header_address ile aynı kural).
+    """
+    pos = content.rfind("// Address:", 0, start)
+    if pos < 0 or (pos > 0 and content[pos - 1] != "\n"):
+        return ""
+    m = _HEADER_ADDRESS_LINE_RE.match(content, pos)
+    if not m:
+        return ""
+    between = _BRACE_OR_NONCODE.sub(
+        lambda t: " " if t.group(0)[:1] == "/" else "x", content[m.end():start],
+    )
+    if _PREPROCESSOR_LINE_RE.sub("", between).strip():
+        return ""
+    value = m.group(1).lower()
+    return value if value.startswith("0x") else "0x" + value
+
+
+def _name_address_index(func_meta: dict[str, Any]) -> dict[str, Any]:
+    """``ghidra_functions.json`` ({"functions": [{name, address}]}) → tekil ad -> adres.
+
+    Aynı adı taşıyan birden çok işlev varsa o ad dizine girmez (adla adres uydurulmaz).
+    Eski biçim (ad -> kayıt) aynen döner.
+    """
+    functions = func_meta.get("functions") if isinstance(func_meta, dict) else None
+    if not isinstance(functions, list):
+        return func_meta
+    seen: dict[str, int] = {}
+    index: dict[str, Any] = {}
+    for record in functions:
+        if not isinstance(record, dict):
+            continue
+        name, address = record.get("name"), record.get("address")
+        if not name or not address:
+            continue
+        seen[name] = seen.get(name, 0) + 1
+        index[name] = str(address)
+    return {n: a for n, a in index.items() if seen[n] == 1}
+
+
 class CAlgorithmIdentifier:
     """Decompile edilmis C kodunda algoritma tespiti.
 
@@ -1087,6 +1348,9 @@ class CAlgorithmIdentifier:
                 errors=errors or ["No C files found in decompiled directory"],
             )
 
+        # KR-2: Ghidra biçimindeki üst veriden tekil ad -> adres (dosya başlığı yoksa yedek).
+        name_addresses = _name_address_index(func_meta)
+
         # Her C dosyasini paralel analiz et
         matches_lock = threading.Lock()
         errors_lock = threading.Lock()
@@ -1108,17 +1372,20 @@ class CAlgorithmIdentifier:
             # bağlam anahtarını tek başına sağlıyordu.
             content = _strip_ghidra_warnings(content)
 
-            functions = self._extract_functions(content, func_meta, c_file.stem)
+            functions = self._extract_functions(content, name_addresses, c_file.stem)
 
             for func_name, func_body, func_addr in functions:
                 try:
+                    # Sabit taraması tam gövdede; yapı ve API taramaları gövde başında
+                    # (STRUCT_API_BODY_MAX_CHARS; davranışları KR-2'de değişmedi).
                     const_matches = self._scan_constants(func_body, func_name, func_addr)
                     file_matches.extend(const_matches)
 
-                    struct_matches = self._scan_structural(func_body, func_name, func_addr)
+                    head = func_body[:STRUCT_API_BODY_MAX_CHARS]
+                    struct_matches = self._scan_structural(head, func_name, func_addr)
                     file_matches.extend(struct_matches)
 
-                    api_matches = self._scan_apis(func_body, func_name, func_addr)
+                    api_matches = self._scan_apis(head, func_name, func_addr)
                     file_matches.extend(api_matches)
                 except Exception as exc:
                     logger.debug("Algorithm scan hatasi (%s in %s): %s", func_name, c_file.name, exc)
@@ -1241,12 +1508,11 @@ class CAlgorithmIdentifier:
     # Fonksiyon cikarma
     # ------------------------------------------------------------------
 
-    # Ghidra decompile ciktisi fonksiyon baslangic pattern'i
+    # Ghidra decompile ciktisi fonksiyon baslangic pattern'i. Dönüş tipi herhangi bir
+    # tanımlayıcı (KR-2; tek tanım FUNC_RETURN_TYPE_PATTERN): eski sabit liste tip kurtarma
+    # sonrası uint64_t / int32_t / ulonglong / __pid_t dönen işlevleri ayıklamıyordu.
     _FUNC_RE = re.compile(
-        r"^(?:(?:void|int|uint|long|ulong|char|uchar|short|ushort|byte|bool|float|double|"
-        r"size_t|ssize_t|undefined\d?|code\s*\*|undefined\s*\*|"
-        r"\w+\s*\*+)\s+)"
-        r"(\w+)\s*\(([^)]*)\)\s*\{",
+        r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*\(([^)]*)\)\s*\{",
         re.MULTILINE,
     )
 
@@ -1257,6 +1523,11 @@ class CAlgorithmIdentifier:
         file_stem: str,
     ) -> list[tuple[str, str, str]]:
         """C iceriginden fonksiyon adi, body ve adres cikart.
+
+        Adres sırası (KR-2): imzanın hemen üstündeki dosya başlığı (``// Address:``), sonra
+        ``func_meta`` (ad -> kayıt ya da ad -> adres; ``identify`` Ghidra biçimini tekil
+        adlarla ad -> adrese çevirir), sonra ``FUN_`` adı. Yorum üreticisi algoritmayı işleve
+        bu adresle bağlar: tespit ile yorum arasında işlev yeniden adlandırılsa da etiket düşmez.
 
         Returns:
             list of (func_name, func_body, address) tuples.
@@ -1270,15 +1541,18 @@ class CAlgorithmIdentifier:
             # Body'yi bul: { ... } eslestirmesi
             body = self._extract_body(content, match.end() - 1)
 
-            # Adres: func_meta'dan veya fonksiyon adindan cikar
-            address = "unknown"
-            if func_name in func_meta:
-                address = func_meta[func_name].get("address", "unknown")
-            elif func_name.startswith("FUN_"):
+            address = _header_address_before(content, start)
+            if not address and func_name in func_meta:
+                record = func_meta[func_name]
+                if isinstance(record, dict):
+                    address = str(record.get("address") or "")
+                elif isinstance(record, str):
+                    address = record
+            if not address and func_name.startswith("FUN_"):
                 # Ghidra FUN_XXXXXXXX formatinda adres verir
                 address = "0x" + func_name[4:]
 
-            results.append((func_name, body, address))
+            results.append((func_name, body, address or "unknown"))
 
         # Eger hicbir fonksiyon bulunamadiysa tum icerigi tek fonksiyon olarak al
         if not results and content.strip():
@@ -1290,30 +1564,32 @@ class CAlgorithmIdentifier:
     def _extract_body(content: str, brace_pos: int) -> str:
         """Suslu parantez eslestirme ile fonksiyon body'sini cikart.
 
+        KR-2: gövdenin TAMAMI döner (eski 5 000 karakter sınırı sabit taramasını kesik
+        gövdede bırakıyordu); yorum, dizgi ve karakter sabitlerindeki ayraçlar sayılmaz.
+        Yapı ve API taramaları gövdenin ilk STRUCT_API_BODY_MAX_CHARS karakterine bakar.
+
         Args:
             content: Tam dosya icerigi.
             brace_pos: Acilis { pozisyonu.
 
         Returns:
-            Fonksiyon body string'i (maksimum 5000 karakter).
+            Fonksiyon body string'i (kapanmamışsa dosyanın sonuna kadar).
         """
         if brace_pos >= len(content) or content[brace_pos] != "{":
             return ""
 
         depth = 0
-        limit = min(brace_pos + 5000, len(content))  # max 5000 char body
-
-        for i in range(brace_pos, limit):
-            ch = content[i]
-            if ch == "{":
+        for m in _BRACE_OR_NONCODE.finditer(content, brace_pos):
+            token = m.group(0)
+            if token == "{":
                 depth += 1
-            elif ch == "}":
+            elif token == "}":
                 depth -= 1
                 if depth == 0:
-                    return content[brace_pos:i + 1]
+                    return content[brace_pos:m.end()]
 
         # Kapanmamis parantez -- mevcut kismi dondur
-        return content[brace_pos:limit]
+        return content[brace_pos:]
 
     # ------------------------------------------------------------------
     # Katman 1: Sabit tarama
@@ -1347,6 +1623,10 @@ class CAlgorithmIdentifier:
         # algo -> (eşleşen değerler, güven, kanıt)
         definite: dict[str, tuple[set[int], float, list[str]]] = {}
         shared_only: dict[str, tuple[set[int], float, list[str]]] = {}
+        # Eşik altında kalanlar dahil her algoritmanın eşleşen değerleri ve çekirdek grubu
+        # eşleşip eşleşmediği (ortak etikette baskınlık ve iddia için).
+        matched_all: dict[str, set[int]] = {}
+        core_hit: dict[str, bool] = {}
 
         for algo_name, groups in self._const_groups.items():
             present = values | halves.get(algo_name, set())
@@ -1354,18 +1634,23 @@ class CAlgorithmIdentifier:
             evidence: list[str] = []
             matched_groups = 0
             sequence_hit = False
+            core = False
             for group in groups:
                 group_hits = [v for v in group.values if v in present]
                 sequence = group.sequence
                 group_seq = sequence is not None and _contains_sequence(runs, sequence)
                 if group_hits or group_seq:
                     matched_groups += 1
+                    core = core or group.claim == CLAIM_CORE
                 matched.update(group_hits)
                 evidence.extend(f"{group.label}: {hex(v)}" for v in group_hits)
                 if sequence is not None and group_seq:
                     sequence_hit = True
                     evidence.append(f"{group.label}: ordered table ({len(sequence)} items)")
 
+            if matched or sequence_hit:
+                matched_all[algo_name] = matched
+                core_hit[algo_name] = core
             need = CONST_MIN_DISTINCT_OVERRIDES.get(algo_name, CONST_MIN_DISTINCT)
             if not sequence_hit and len(matched) < need:
                 continue
@@ -1383,13 +1668,19 @@ class CAlgorithmIdentifier:
 
         # Yalnız ortak sabitlerle eşleşen aday: ortak sahiplerden biri kendine özgü bir
         # sabitle kesin eşleştiyse sabitleri o açıklar ve aday düşer; yoksa sahiplerin
-        # hepsinin adıyla tek bir ortak etiket verilir ("BLAKE2/SHA-512", "MD5/SHA-1").
+        # adıyla tek bir ortak etiket verilir ("BLAKE2b/SHA-512", "BLAKE2s/SHA-256").
+        # Baskınlık (KR-2): eşleşen sabit kümesi başka bir sahibinkinin öz alt kümesi olan
+        # sahip etikete girmez (SHA-1 başlangıcının beş sabitinden dördünü açıklayan MD5 / MD4
+        # düşer: "RIPEMD-160/SHA-1"). Tek aile uydurulmaz.
         combined: dict[str, tuple[list[str], float, list[str]]] = {}
         for algo_name, (matched, confidence, evidence) in shared_only.items():
             co_owners: set[str] = set().union(*(owners[v] for v in matched))
             if co_owners & definite.keys():
                 continue
-            members = sorted(co_owners)
+            members = sorted(
+                a for a in co_owners
+                if not any(matched_all.get(a, set()) < matched_all.get(b, set()) for b in co_owners)
+            )
             label = "/".join(members)
             previous = combined.get(label)
             if previous is None:
@@ -1398,28 +1689,38 @@ class CAlgorithmIdentifier:
                 merged_evidence = previous[2] + [e for e in evidence if e not in previous[2]]
                 combined[label] = (members, min(previous[1], confidence), merged_evidence)
 
-        def _make(name: str, category: str, confidence: float, evidence: list[str]) -> AlgorithmMatch:
+        def _make(
+            name: str, category: str, confidence: float, evidence: list[str],
+            members: list[str], core: bool,
+        ) -> AlgorithmMatch:
             # v1.4.2: Numeric library ise constant-based confidence dusur
             if self._is_numeric_library:
                 confidence *= 0.2
+            claim = CLAIM_CORE if core else CLAIM_USES
             return AlgorithmMatch(
-                name=name,
+                name=name if core else name + CLAIM_USES_NAME_SUFFIX,
                 category=category,
                 confidence=round(confidence, 2),
                 detection_method="constant",
                 evidence=evidence[:10],  # max 10 evidence
                 function_name=func_name,
                 address=address,
+                claim=claim,
+                candidates=list(members),
             )
 
         matches: list[AlgorithmMatch] = []
         for algo_name, (_matched, confidence, evidence) in definite.items():
             category = _ALGO_CATEGORIES.get(algo_name, "unknown")
-            matches.append(_make(algo_name, category, confidence, evidence))
+            matches.append(_make(
+                algo_name, category, confidence, evidence, [algo_name], core_hit[algo_name],
+            ))
         for label, (members, confidence, evidence) in combined.items():
             categories = {_ALGO_CATEGORIES.get(m, "unknown") for m in members}
             category = categories.pop() if len(categories) == 1 else "unknown"
-            matches.append(_make(label, category, confidence, evidence))
+            # Ortak etikette çekirdek iddiası ancak her adayın eşleşmesinde çekirdek grubu varsa.
+            core = all(core_hit.get(m, False) for m in members)
+            matches.append(_make(label, category, confidence, evidence, members, core))
         return matches
 
     # ------------------------------------------------------------------
@@ -1588,6 +1889,8 @@ class CAlgorithmIdentifier:
                     evidence=list(m.evidence),
                     function_name=m.function_name,
                     address=m.address,
+                    claim=m.claim,
+                    candidates=list(m.candidates),
                 )
 
         # Confidence'a gore sirala (yuksekten dusuge)

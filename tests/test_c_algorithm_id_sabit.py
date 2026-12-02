@@ -121,7 +121,8 @@ class TestTamBelirtec:
         assert _names(text) == set()
 
     def test_onaltilik_tam_belirtec_eslesir(self) -> None:
-        text = _fn([f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(SHA256_H)])
+        # KR-2: SHA-256 H tek başına BLAKE2s IV ile ortak; belirteç kuralı K ile sınanır.
+        text = _fn([f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(SHA256_K[:8])])
         assert _names(text) == {"SHA-256"}
 
     def test_isaretli_onaltilik_ikiye_tumleyen_ile_eslesir(self) -> None:
@@ -145,13 +146,13 @@ class TestTamBelirtec:
     @pytest.mark.parametrize("suffix", ["U", "u", "L", "UL", "ul", "LL", "ULL", "LU", "LLU"])
     def test_c_tamsayi_ekleri_kabul(self, suffix: str) -> None:
         text = _fn([
-            f"param_1[0] = 0x{SHA256_H[0]:x}{suffix};",
-            f"param_1[1] = 0x{SHA256_H[1]:X}{suffix};",
+            f"param_1[0] = 0x{SHA256_K[0]:x}{suffix};",
+            f"param_1[1] = 0x{SHA256_K[1]:X}{suffix};",
         ])
         assert _names(text) == {"SHA-256"}
 
     def test_ondalik_yazim_eslesir(self) -> None:
-        text = _fn([f"param_1[0] = {SHA256_H[0]};", f"param_1[1] = {SHA256_H[1]}U;"])
+        text = _fn([f"param_1[0] = {SHA256_K[0]};", f"param_1[1] = {SHA256_K[1]}U;"])
         assert _names(text) == {"SHA-256"}
 
     def test_yorum_ve_dizge_icindeki_sabit_sayilmaz(self) -> None:
@@ -170,21 +171,23 @@ class TestTamBelirtec:
 
 class TestBirlesik64:
     def test_sha1init_ghidra_bicimi(self) -> None:
-        """SHA1Init: H0|H1 ve H2|H3 tek 64 bit sabit; H4 ayrı. Sonuç SHA-1 (MD5 değil)."""
+        """SHA1Init: H0|H1 ve H2|H3 tek 64 bit sabit; H4 ayrı. MD5 / MD4 değil (baskınlık);
+        KR-2: RIPEMD-160 başlangıcı aynı beş sabit, iddia "kullanır / başlatır"."""
         text = _fn([
             "*(undefined4 *)(param_1 + 3) = 0;",
             "param_1[2] = 0xc3d2e1f0;",
             "*param_1 = 0xefcdab8967452301;",
             "param_1[1] = 0x1032547698badcfe;",
         ], name="SHA1Init")
-        assert _names(text) == {"SHA-1"}
+        assert _names(text) == {"RIPEMD-160/SHA-1 (initialization)"}
 
     def test_sha256_init_birlesik(self) -> None:
         text = _fn([
             f"*(undefined8 *)(param_1 + 0x50) = 0x{SHA256_H[1]:08x}{SHA256_H[0]:08x};",
             f"*(undefined8 *)(param_1 + 0x58) = 0x{SHA256_H[3]:08x}{SHA256_H[2]:08x};",
         ])
-        assert _names(text) == {"SHA-256"}
+        # KR-2: SHA-256 H = BLAKE2s IV (ortak ad), yalnız başlangıç değerleri (kullanır)
+        assert _names(text) == {"BLAKE2s/SHA-256 (initialization)"}
 
     def test_yari_tek_basina_kanit_degil(self) -> None:
         """SHA-512 H'nin üst yarıları SHA-256 H'dir; SHA-256 etiketi çıkmamalı."""
@@ -192,7 +195,7 @@ class TestBirlesik64:
         text = _fn([f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(SHA512_H)])
         names = _names(text)
         assert "SHA-256" not in names
-        assert names == {"BLAKE2/SHA-512"}
+        assert names == {"BLAKE2b/SHA-512 (initialization)"}
 
     def test_farkli_algoritmalarin_yarilari_birlesmez(self) -> None:
         """Bir yarı SHA-256 K, öbür yarı MD5 T: ikisi de sayılmaz."""
@@ -225,7 +228,9 @@ class TestZayifVeSayi:
 
     def test_esik_degerleri(self) -> None:
         assert CONST_MIN_DISTINCT == 2
-        assert CONST_MIN_DISTINCT_OVERRIDES == {"CRC32": 1, "Keccak/SHA-3": 3}
+        assert CONST_MIN_DISTINCT_OVERRIDES == {
+            "CRC32": 1, "Keccak/SHA-3": 3, "CRC-32C": 1, "CRC-64": 1,  # KR-2: CRC-32C, CRC-64
+        }
 
     def test_tek_ayirt_edici_sabit_yetmez(self) -> None:
         assert _names(_fn([f"uVar1 = uVar1 + 0x{SHA256_K[5]:x};"])) == set()
@@ -269,7 +274,8 @@ class TestZayifVeSayi:
     def test_poly1305_donna_maskeleri(self) -> None:
         text = _fn(["uVar1 = uVar1 >> 2 & 0x3ffff03;", "uVar2 = uVar2 >> 4 & 0x3ffc0ff;",
                     "uVar3 = uVar3 >> 6 & 0x3f03fff;"])
-        assert _names(text) == {"Poly1305"}
+        # KR-2: donna maskeleri anahtar kenetlemesidir (poly1305_init): "kullanır / başlatır"
+        assert _names(text) == {"Poly1305 (initialization)"}
 
 
 # ---------------------------------------------------------------------------
@@ -331,9 +337,9 @@ class TestSiraliTablo:
 
 class TestOrtakSabit:
     def test_md5_init_yalniz_ortak_ad(self) -> None:
-        """MD5 init = SHA-1 H0-H3: hangisi olduğu belirsiz, ortak ad."""
+        """MD5 init = SHA-1 H0-H3 = MD4 init = RIPEMD-160 H0-H3: belirsiz, ortak ad (KR-2)."""
         text = _fn([f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(MD5_INIT)])
-        assert _names(text) == {"MD5/SHA-1"}
+        assert _names(text) == {"MD4/MD5/RIPEMD-160/SHA-1 (initialization)"}
 
     def test_md5_t_degerleri_ortak_adi_bastirir(self) -> None:
         lines = [f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(MD5_INIT)]
@@ -349,7 +355,8 @@ class TestOrtakSabit:
         ident = CAlgorithmIdentifier()
         text = _fn([f"param_1[{i}] = 0x{v:x};" for i, v in enumerate(SHA512_H)])
         (match,) = ident._scan_constants(text, "f", "0x1")
-        assert match.name == "BLAKE2/SHA-512"
+        assert match.name == "BLAKE2b/SHA-512 (initialization)"
+        assert match.claim == "uses" and match.candidates == ["BLAKE2b", "SHA-512"]
         assert match.category == "hash"
         assert match.detection_method == "constant"
         assert match.evidence[0] == f"h_init: 0x{SHA512_H[0]:x}"
@@ -375,7 +382,8 @@ class TestIdentify:
         result = CAlgorithmIdentifier().identify(d)
         consts = [(m.name, m.function_name) for m in result.algorithms
                   if "constant" in m.detection_method]
-        assert consts == [("SHA-1", "FUN_001a9dc0")]
+        # KR-2: SHA-1 H0-H4 = RIPEMD-160 başlangıcı (ortak ad, "kullanır / başlatır")
+        assert consts == [("RIPEMD-160/SHA-1 (initialization)", "FUN_001a9dc0")]
 
     def test_kripto_icermeyen_program_sabit_etiketi_yok(self, tmp_path: Path) -> None:
         d = tmp_path / "decompiled"
@@ -443,7 +451,7 @@ class TestImzaTablolari:
     def test_sha512(self) -> None:
         assert SHA512_K == [_icbrt(p << 192) & M64 for p in self.P[:80]]
         assert SHA512_H == [math.isqrt(p << 128) & M64 for p in self.P[:8]]
-        assert ALGORITHM_SIGNATURES["BLAKE2"]["iv"] == SHA512_H
+        assert ALGORITHM_SIGNATURES["BLAKE2b"]["iv"] == SHA512_H
 
     def test_md5(self) -> None:
         assert MD5_T == [int(abs(math.sin(i + 1)) * 2 ** 32) & M32 for i in range(64)]
@@ -468,10 +476,17 @@ class TestImzaTablolari:
         assert ALGORITHM_SIGNATURES["ChaCha20/Salsa20"]["sigma"] == sigma
 
     def test_ortak_sabitler_yalniz_bilinen_ciftler(self) -> None:
-        """Birden çok algoritmaya ait ayırt edici değerler yalnız iki bilinen çiftte."""
+        """Birden çok algoritmaya ait ayırt edici değerler yalnız bilinen ortak kümelerde
+        (KR-2: BLAKE2s = SHA-256 H, RIPEMD-160 / MD4 = SHA-1 / MD5 sabitleri)."""
         ident = CAlgorithmIdentifier()
         shared = {tuple(sorted(o)) for o in ident._const_owners.values() if len(o) > 1}
-        assert shared == {("BLAKE2", "SHA-512"), ("MD5", "SHA-1")}
+        assert shared == {
+            ("BLAKE2b", "SHA-512"),
+            ("BLAKE2s", "SHA-256"),
+            ("MD4", "MD5", "RIPEMD-160", "SHA-1"),  # H0-H3
+            ("RIPEMD-160", "SHA-1"),                # H4 = 0xC3D2E1F0, K2 = ⌊2^30·√5⌋
+            ("MD4", "RIPEMD-160", "SHA-1"),         # K0, K1 = ⌊2^30·√2⌋, ⌊2^30·√3⌋
+        }
 
     def test_dizindeki_her_deger_ayirt_edici(self) -> None:
         ident = CAlgorithmIdentifier()

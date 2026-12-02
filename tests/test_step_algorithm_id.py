@@ -100,6 +100,41 @@ class TestHappyPath:
         assert "algorithms" not in base_ctx.stage_artifacts
 
 
+class TestKR2Alanlari:
+    """KR-2: algorithms.json'a adres, iddia düzeyi ve aday aileler eklenir (geriye uyumlu)."""
+
+    def test_yeni_alanlar_yaziliyor(self, base_ctx, fake_pc) -> None:
+        from karadul.reconstruction.c_algorithm_id import AlgorithmMatch
+
+        algo = AlgorithmMatch(
+            name="BLAKE2s/SHA-256 (initialization)", category="hash", confidence=0.7,
+            detection_method="constant", evidence=["h_init: 0x6a09e667"],
+            function_name="FUN_00101000", address="0x00101000",
+            claim="uses", candidates=["BLAKE2s", "SHA-256"],
+        )
+        fake_res = MagicMock()
+        fake_res.success = True
+        fake_res.total_detected = 1
+        fake_res.by_category = {"hash": 1}
+        fake_res.algorithms = [algo]
+        fake_ident = MagicMock()
+        fake_ident.return_value.identify.return_value = fake_res
+        with patch(
+            "karadul.reconstruction.c_algorithm_id.CAlgorithmIdentifier", fake_ident,
+        ):
+            AlgorithmIdStep().run(base_ctx)
+        payload = fake_pc.workspace.save_json.call_args[0][2]
+        (kayit,) = payload["algorithms"]
+        # eski alanlar aynen
+        assert kayit["name"] == "BLAKE2s/SHA-256 (initialization)"
+        assert kayit["function"] == "FUN_00101000"
+        assert kayit["evidence"] == ["h_init: 0x6a09e667"]
+        # yeni alanlar
+        assert kayit["address"] == "0x00101000"
+        assert kayit["claim"] == "uses"
+        assert kayit["candidates"] == ["BLAKE2s", "SHA-256"]
+
+
 class TestErrors:
     def test_exception_recorded(self, base_ctx, fake_pc) -> None:
         fake_ident = MagicMock()

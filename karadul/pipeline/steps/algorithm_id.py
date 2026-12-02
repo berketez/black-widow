@@ -73,6 +73,12 @@ class AlgorithmIdStep(Step):
                                 "confidence": a.confidence,
                                 "function": a.function_name,
                                 "evidence": a.evidence,
+                                # KR-2 (yeni alanlar; eski okuyucular yok sayar):
+                                # işlevin adresi, iddia düzeyi (core / uses / ""),
+                                # sabit kanıtının açıkladığı aday aileler.
+                                "address": a.address,
+                                "claim": a.claim,
+                                "candidates": list(a.candidates),
                             }
                             for a in algo_result.algorithms
                         ],

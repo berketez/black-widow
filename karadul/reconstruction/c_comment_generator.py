@@ -23,7 +23,13 @@ from pathlib import Path
 from typing import Any
 
 from karadul.config import CPU_PERF_CORES, Config
-from karadul.reconstruction.c_algorithm_id import CRYPTO_APIS, AlgorithmMatch
+from karadul.reconstruction.c_algorithm_id import (
+    CRYPTO_APIS,
+    FUNC_NAME_PATTERN,
+    FUNC_RETURN_TYPE_PATTERN,
+    AlgorithmMatch,
+    describe_algorithm,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -881,16 +887,48 @@ def _logic_bounds_check(m: re.Match, ctx: str) -> str:
 #   {
 # Bu yuzden regex'te "{" zorunlu degil. Fonksiyon imzasini yakalar,
 # ardindan _is_function_def() ile sonraki satirlarda "{" kontrol edilir.
+#
+# KR-2: dönüş tipi herhangi bir tanımlayıcı (tek tanım c_algorithm_id.FUNC_RETURN_TYPE_PATTERN).
+# Eski sabit tip listesi tip kurtarma sonrası uint64_t / int32_t / uint8_t dönen işlevleri
+# bulamıyordu (sqlite3'te 1 144 işlevin 135'i); algoritma yorumu ve belge bloğu yazılmıyordu.
 _FUNC_SIG_RE = re.compile(
-    r"^(?:(?:void|int|uint|long|ulong|char|uchar|short|ushort|byte|bool|float|double|"
-    r"size_t|ssize_t|undefined\d?|code\s*\*|undefined\s*\*|"
-    r"\w+\s*\*+)\s+)"
-    r"(\w+)\s*\(([^)]*)\)\s*\{?",
+    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*\(([^)]*)\)\s*\{?",
     re.MULTILINE,
 )
 
 # Eski alias -- eskiden { ayni satirda zorunluydu, artik opsiyonel.
 _FUNC_RE = _FUNC_SIG_RE
+
+# KR-2: Ghidra uzun imzayı böler: dönüş tipi ayrı satırda ("int32_t\nFUN_…(…)") ya da parametre
+# listesi sonraki satırlara taşar. İmza en çok bu kadar satıra yayılabilir.
+_SIG_MAX_LINES: int = 32
+_SIG_MULTI_RE = re.compile(
+    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"[ \t]*\(([^)]*)\)",
+)
+
+
+def _match_signature(lines: list[str], i: int) -> tuple[str, str, int] | None:
+    """``lines[i]``'de başlayan işlev imzası: (ad, parametreler, imzanın son satırı) ya da None.
+
+    Tek satırlık imza ``_FUNC_SIG_RE`` ile; ayrı satırdaki dönüş tipi ve satırlara bölünmüş
+    parametre listesi en çok ``_SIG_MAX_LINES`` satırlık pencerede aranır. Gövdenin ``{``
+    ile açıldığı ayrıca denetlenir (çağıran).
+    """
+    line = lines[i]
+    match = _FUNC_SIG_RE.match(line)
+    if match:
+        return match.group(1), match.group(2), i
+    # Pencere yalnız sütun 0'da tanımlayıcıyla başlayan ve satırda bitmeyen deyim değilken
+    # kurulur (etiket "LAB_…:", prototip "…;" satırları elenir).
+    if not line or not (line[0].isalpha() or line[0] == "_") or line.rstrip().endswith((";", ":")):
+        return None
+    window = "\n".join(lines[i:i + _SIG_MAX_LINES])
+    match = _SIG_MULTI_RE.match(window)
+    if not match:
+        return None
+    end = i + window.count("\n", 0, match.end())
+    params = " ".join(part.strip() for part in match.group(2).split("\n"))
+    return match.group(1), params, end
 
 
 # ---------------------------------------------------------------------------
@@ -1030,6 +1068,46 @@ class _CallGraphIndex(dict):
         if isinstance(call_graph, cls):
             return call_graph
         return cls(call_graph if isinstance(call_graph, dict) else {})
+
+
+class _AlgorithmIndex(dict):
+    """Algoritma eşleşmeleri: ad -> liste (geriye uyum), ayrıca ``by_address`` (KR-2)."""
+
+    def __init__(self, by_name: dict[str, Any] | None = None) -> None:
+        super().__init__(by_name or {})
+        self.by_address: dict[str, list[Any]] = {}
+
+
+_HEX_ADDRESS_RE = re.compile(r"[0-9a-f]+")
+
+
+def _algo_address(algo: Any) -> str:
+    """Eşleşmenin adres anahtarı ("unknown" ve onaltılık olmayanlar boş)."""
+    addr = _norm_address(getattr(algo, "address", ""))
+    return addr if _HEX_ADDRESS_RE.fullmatch(addr) else ""
+
+
+def _algorithms_for(
+    algo_index: dict[str, list[Any]],
+    address: str,
+    func_name: str,
+    name_is_own: Any,
+) -> list[Any]:
+    """Bir işlevin algoritma eşleşmeleri (KR-2): önce KENDİ adresiyle.
+
+    Adres dizinde yoksa ad yalnız bu işleve aitse (``name_is_own()``) adla; adla gelen
+    eşleşmelerden adresi bilinen ve başka bir adreste olanlar alınmaz.
+    """
+    own = _norm_address(address)
+    by_address = getattr(algo_index, "by_address", None) or {}
+    if own and own in by_address:
+        return list(by_address[own])
+    if func_name not in algo_index or not name_is_own():
+        return []
+    return [
+        a for a in algo_index[func_name]
+        if not own or not _algo_address(a) or _algo_address(a) == own
+    ]
 
 
 def _name_is_own(
@@ -1335,16 +1413,20 @@ class CCommentGenerator:
         # veya:
         #   void func(int x) {           <- tek satirda (nadiren)
         func_starts: list[tuple[int, str, str]] = []  # (line_no, name, params)
+        # KR-2: imzanın son satırı (satırlara bölünmüş imzada algoritma yorumu bunun altına).
+        sig_end: dict[int, int] = {}
         for i, line in enumerate(lines):
-            match = _FUNC_SIG_RE.match(line)
-            if match:
-                # Regex "{" opsiyonel yakaliyor. Ayni satirda varsa kesin fonksiyon.
-                # Yoksa sonraki 3 satirda "{" var mi kontrol et (Ghidra formati).
-                has_brace = "{" in line[match.end() - 1:] if match.end() > 0 else False
+            sig = _match_signature(lines, i)
+            if sig:
+                name, params, end = sig
+                # Ayni satirda "{" varsa kesin fonksiyon. Yoksa imzanin son satirindan
+                # sonraki 3 satirda "{" var mi kontrol et (Ghidra formati).
+                end_line = lines[end]
+                has_brace = "{" in end_line[end_line.rfind(")") + 1:]
                 if not has_brace:
                     # Sonraki 3 satira bak -- bos satirlardan sonra "{" gelebilir
                     found_brace = False
-                    for j in range(i + 1, min(i + 4, len(lines))):
+                    for j in range(end + 1, min(end + 4, len(lines))):
                         stripped_next = lines[j].strip()
                         if stripped_next == "{":
                             found_brace = True
@@ -1355,7 +1437,8 @@ class CCommentGenerator:
                             break  # Bos olmayan, "{" olmayan satirda dur
                     if not found_brace:
                         continue  # Bu bir fonksiyon tanimi degil
-                func_starts.append((i, match.group(1), match.group(2)))
+                func_starts.append((i, name, params))
+                sig_end[i] = end
 
         # Üst veri fonksiyonun KENDİ adresiyle aranır; ada göre arama yalnız
         # ad bu fonksiyona aitse yapılır (bkz. _name_is_own).
@@ -1448,18 +1531,25 @@ class CCommentGenerator:
                 insertions.append((i, _inline_comment(indent, cf_comment)))
                 counters["control"] += 1
 
-        # Algoritma label'lari: fonksiyon body basindaki ilk satira
+        # Algoritma label'lari: imzanin hemen altina. KR-2: önce işlevin KENDİ adresiyle
+        # (dosya başlığı); yoksa ad yalnız bu işleve aitse adla (tespit ile yorum arasında
+        # yeniden adlandırılan işlevin etiketi adla bulunamıyordu).
         for line_no, func_name, _ in func_starts:
-            if func_name in algo_index and name_is_own(line_no, func_name):
-                algos = algo_index[func_name]
-                for algo in algos:
-                    label = f"ALGORITHM: {algo.name} (confidence: {algo.confidence:.0%}, via {algo.detection_method})"
-                    # Fonksiyon acilis { 'den sonraki satira ekle
-                    insert_at = line_no + 1
-                    if insert_at < len(lines):
-                        indent = "    "
-                        insertions.append((insert_at, _inline_comment(indent, label)))
-                        counters["algos"] += 1
+            algos = _algorithms_for(
+                algo_index, own_address[line_no], func_name,
+                lambda ln=line_no, fn=func_name: name_is_own(ln, fn),
+            )
+            for algo in algos:
+                label = (
+                    f"ALGORITHM: {describe_algorithm(algo)} "
+                    f"(confidence: {algo.confidence:.0%}, via {algo.detection_method})"
+                )
+                # İmzanın son satırından sonraki satıra ekle (tek satırlık imzada eskisiyle aynı)
+                insert_at = sig_end.get(line_no, line_no) + 1
+                if insert_at < len(lines):
+                    indent = "    "
+                    insertions.append((insert_at, _inline_comment(indent, label)))
+                    counters["algos"] += 1
 
         # Computation Recovery yorumlari: CFG fingerprint + formula
         # Fonksiyon header blogundan hemen sonra (imza satirinin ustune) eklenir.
@@ -1654,13 +1744,14 @@ class CCommentGenerator:
             str_list = [f'"{s}"' for s in flat_strings[:5]]
             fields.append(f"@strings {', '.join(str_list)}")
 
-        # @algorithm -- tespit edilen algoritmalar
-        if func_name in algo_index and func_name in own_names:
-            for algo in algo_index[func_name]:
-                fields.append(
-                    f"@algorithm {algo.name} ({algo.category}, "
-                    f"confidence: {algo.confidence:.0%})"
-                )
+        # @algorithm -- tespit edilen algoritmalar (KR-2: önce kendi adresiyle)
+        for algo in _algorithms_for(
+            algo_index, address, func_name, lambda: func_name in own_names,
+        ):
+            fields.append(
+                f"@algorithm {describe_algorithm(algo)} ({algo.category}, "
+                f"confidence: {algo.confidence:.0%})"
+            )
 
         # @security -- hassas islev tespiti (kanıt kuralları: _detect_security_relevance).
         # Ad, ancak Ghidra'nın bu adresteki adıyla aynıysa ikilinin kendi simgesidir.
@@ -1877,12 +1968,15 @@ class CCommentGenerator:
     def _index_algorithms(
         algorithms: list[AlgorithmMatch],
     ) -> dict[str, list[AlgorithmMatch]]:
-        """Algoritma sonuclarini fonksiyon adi bazli indexle."""
-        index: dict[str, list[AlgorithmMatch]] = {}
+        """Algoritma sonuclarini fonksiyon adi bazli indexle; KR-2: adrese göre de (``by_address``)."""
+        index = _AlgorithmIndex()
         for algo in algorithms:
             if algo.function_name not in index:
                 index[algo.function_name] = []
             index[algo.function_name].append(algo)
+            addr = _algo_address(algo)
+            if addr:
+                index.by_address.setdefault(addr, []).append(algo)
         return index
 
     @staticmethod
