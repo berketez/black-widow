@@ -1,0 +1,133 @@
+{
+  "_comment": "GK-TK2 (prototipsiz code, islev_adresi, standart) mutasyon koruması. Her mutant bir onarımı ya da kuralın bir dalını bozar; ilgili test KIRMIZI olmalı. find tekil, replace farklı uzunlukta. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_tk2.json",
+  "mutants": [
+    {
+      "id": "gktk2_urun_code_void_derleyici",
+      "desc": "Ürün code satırı GK-TK'nin (void) prototipine döner; argümanlı dolaylı çağrı 'too many arguments'",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_uretilen_types_h_code_islev_tipi_derleyiciyle",
+      "find": "    \"typedef void    code();\",\n",
+      "replace": "    \"typedef void    code(void);\",\n"
+    },
+    {
+      "id": "gktk2_urun_code_void_bicim",
+      "desc": "Ürün code satırı (void)'e döner; satır biçimi testi (derleyicisiz) yakalamalı",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_code_satiri_islev_tipi",
+      "find": "    \"typedef void    code();\",\n",
+      "replace": "    \"typedef void    code(void);\",\n"
+    },
+    {
+      "id": "gktk2_onsoz_arge_void",
+      "desc": "GK-0 önsözü (derlenebilirlik.py) (void)'e döner; derleyici sınaması yakalamalı",
+      "module": "scripts/arge/gerikurma/derlenebilirlik.py",
+      "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_derleyiciyle",
+      "find": "typedef void code();\n",
+      "replace": "typedef void code(void);\n"
+    },
+    {
+      "id": "gktk2_onsoz_olcum_void",
+      "desc": "GK-0 önsözü (gk_derlenebilirlik.py) (void)'e döner; satır ve iki aracın eşitliği testi",
+      "module": "scripts/measurement/gk_derlenebilirlik.py",
+      "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_islev_tipi_ve_iki_arac_ayni",
+      "find": "typedef void code();\n",
+      "replace": "typedef void code(void);\n"
+    },
+    {
+      "id": "gktk2_standart_c23_bayrak",
+      "desc": "Makefile / compile_commands standardı C23'e kayar (() = (void) olur)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_derleme_standardi_dort_noktada_c11",
+      "find": "return [*flags, \"-ffreestanding\", \"-std=c11\", \"-w\", \"-Iinclude\"]",
+      "replace": "return [*flags, \"-ffreestanding\", \"-std=gnu23\", \"-w\", \"-Iinclude\"]"
+    },
+    {
+      "id": "gktk2_standart_cmake_23",
+      "desc": "CMake standardı 23'e kayar",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_b_types_h.py::test_derleme_standardi_dort_noktada_c11",
+      "find": "\"set(CMAKE_C_STANDARD 11)\",",
+      "replace": "\"set(CMAKE_C_STANDARD 23)\",  "
+    },
+    {
+      "id": "gktk2_ia_dolayli_yuva_kapali",
+      "desc": "islev_adresi: dolaylı yuva dalı hiç dönüştürmez",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_dolayli_yuva",
+      "find": "        if d and _tek_islenen(d.group(1)):\n",
+      "replace": "        if False:\n"
+    },
+    {
+      "id": "gktk2_ia_tek_islenen_gevsek",
+      "desc": "islev_adresi: dolaylı yuvanın işleneni tek grup olmasa da dönüştürür",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_dokunulmaz",
+      "find": "        if d and _tek_islenen(d.group(1)):\n",
+      "replace": "        if d:\n"
+    },
+    {
+      "id": "gktk2_ia_degisken_tip_bakmaz",
+      "desc": "islev_adresi: değişken dalı değişkenin code * olduğuna bakmaz",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_dokunulmaz",
+      "find": "        if re.fullmatch(_AD, sol) and sol in code_tek:\n",
+      "replace": "        if re.fullmatch(_AD, sol):\n"
+    },
+    {
+      "id": "gktk2_ia_dolayli_degisken_yanlis_kume",
+      "desc": "islev_adresi: *v dalı code ** yerine code * kümesine bakar",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_dolayli_degisken",
+      "find": "        if dv and dv.group(1) in code_cift:\n",
+      "replace": "        if dv and dv.group(1) in code_tek:\n"
+    },
+    {
+      "id": "gktk2_ia_ilk_deger_kapali",
+      "desc": "islev_adresi: ilk değer dalı dönüştürmez",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_ilk_deger",
+      "find": "            ekle(bas, ad, BICIM_ILK_DEGER, once)\n",
+      "replace": "            pass\n"
+    },
+    {
+      "id": "gktk2_ia_parametre_ters_konum",
+      "desc": "islev_adresi: parametre dalı code * OLMAYAN konumları dönüştürür",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_parametre_birimdeki_prototipten",
+      "find": "                if i not in konumlar:\n",
+      "replace": "                if i in konumlar:\n"
+    },
+    {
+      "id": "gktk2_ia_yorum_dizgi_temizlenmez",
+      "desc": "islev_adresi: yorum ve dizgi temizlenmez (içlerindeki deyim dönüşür)",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_dokunulmaz",
+      "find": "    temiz = _temizle(metin)\n    tipler, code_tek, code_cift",
+      "replace": "    temiz = metin\n    tipler, code_tek, code_cift"
+    },
+    {
+      "id": "gktk2_ia_golge_yok",
+      "desc": "islev_adresi: yerel değişkenle gölgelenen işlev adı yine dönüşür",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_golgelenen_islev_adi_donusturulmez",
+      "find": "    golgeli = {ad for ad in adlar if ad in tipler}\n",
+      "replace": "    golgeli = set()\n"
+    },
+    {
+      "id": "gktk2_ia_sizeof_prototip_sanilir",
+      "desc": "islev_adresi: sizeof(code *) prototip sanılır (sizeof(ad) dönüşür)",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_prototip_disi_konum_ve_sizeof",
+      "find": "        if ad in _TIP_DEGIL or ad in _ISLEC_ADLARI or ad.startswith(\"__builtin\"):\n            continue",
+      "replace": "        if ad.startswith(\"__builtin\"):\n            continue"
+    },
+    {
+      "id": "gktk2_ia_belirsiz_prototip_kullanilir",
+      "desc": "islev_adresi: çelişen iki prototipten sonuncusu kullanılır",
+      "module": "karadul/reconstruction/gerikurma/islev_adresi.py",
+      "test": "tests/test_gk_tk2_islev_adresi.py::test_belirsiz_prototip_birakilir",
+      "find": "            belirsiz.add(ad)\n",
+      "replace": "            pass\n"
+    }
+  ]
+}

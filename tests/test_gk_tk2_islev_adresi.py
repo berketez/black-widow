@@ -87,6 +87,8 @@ def test_parametre_birimdeki_prototipten():
     "uVar1 |= FUN_00113420;",                                # bileşik atama
     "// *(code **)(ctx + 0x60) = FUN_00113420;",             # yorum
     'puts("*(code **)(ctx) = FUN_00113420;");',              # dizgi
+    "/* önce; *(code **)(ctx) = FUN_00113420; */",            # yorum içinde tam deyim
+    'puts("x; *(code **)(ctx) = FUN_00113420;");',           # dizgi içinde tam deyim
 ])
 def test_dokunulmaz(satir):
     m = "void f(long ctx, struct s *t) {\n  long uVar1;\n  " + satir + "\n}\n"
@@ -108,7 +110,7 @@ def test_golgelenen_islev_adi_donusturulmez():
 
 def test_prototip_disi_konum_ve_sizeof():
     m = ("void kur(int a, code *f);\nvoid g(void) {\n  kur(FUN_00113420, FUN_00113250);\n"
-         "  long n = sizeof(code *);\n}\n")
+         "  long n = sizeof(code *);\n  long k = sizeof(FUN_00113420);\n}\n")
     r = _donustur(m)
     assert [(d.ad, d.bicim) for d in r.donusumler] == [("FUN_00113250", IA.BICIM_PARAMETRE)]
 

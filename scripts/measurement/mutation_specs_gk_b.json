@@ -134,7 +134,7 @@
       "desc": "GK-TK: ürünün types.h satırı eski hâline döner (code işlev işaretçisi: bir kat fazla çözme)",
       "module": "karadul/reconstruction/c_project_builder.py",
       "test": "tests/test_gk_b_types_h.py::test_uretilen_types_h_code_islev_tipi_derleyiciyle",
-      "find": "    \"typedef void    code(void);\",\n",
+      "find": "    \"typedef void    code();\",\n",
       "replace": "    \"typedef void    (*code)(void);\",\n"
     },
     {
@@ -142,7 +142,7 @@
       "desc": "GK-TK: ürün satırı eski hâline döner; satır biçimi testi yakalamalı (derleyicisiz)",
       "module": "karadul/reconstruction/c_project_builder.py",
       "test": "tests/test_gk_b_types_h.py::test_code_satiri_islev_tipi",
-      "find": "    \"typedef void    code(void);\",\n",
+      "find": "    \"typedef void    code();\",\n",
       "replace": "    \"typedef void    (*code)(void);\",\n"
     },
     {
@@ -150,7 +150,7 @@
       "desc": "GK-TK: code işlev tipi ama prototipi farklı (code * artık void (*)(void) değil)",
       "module": "karadul/reconstruction/c_project_builder.py",
       "test": "tests/test_gk_b_types_h.py::test_uretilen_types_h_code_islev_tipi_derleyiciyle",
-      "find": "    \"typedef void    code(void);\",\n",
+      "find": "    \"typedef void    code();\",\n",
       "replace": "    \"typedef void    code(int);\",\n"
     },
     {
@@ -158,7 +158,7 @@
       "desc": "GK-TK: GK-0 önsözü (derlenebilirlik.py) eski satıra döner",
       "module": "scripts/arge/gerikurma/derlenebilirlik.py",
       "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_islev_tipi_ve_iki_arac_ayni",
-      "find": "typedef void code(void);\n",
+      "find": "typedef void code();\n",
       "replace": "typedef void (*code)(void);\n"
     },
     {
@@ -166,7 +166,7 @@
       "desc": "GK-TK: GK-0 önsözü (gk_derlenebilirlik.py) eski satıra döner",
       "module": "scripts/measurement/gk_derlenebilirlik.py",
       "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_islev_tipi_ve_iki_arac_ayni",
-      "find": "typedef void code(void);\n",
+      "find": "typedef void code();\n",
       "replace": "typedef void (*code)(void);\n"
     },
     {
@@ -174,7 +174,7 @@
       "desc": "GK-TK: GK-0 önsözü (gk_derlenebilirlik.py) eski satıra döner; derleyici sınaması yakalamalı",
       "module": "scripts/measurement/gk_derlenebilirlik.py",
       "test": "tests/test_gk_b_types_h.py::test_gk0_onsozu_code_derleyiciyle",
-      "find": "typedef void code(void);\n",
+      "find": "typedef void code();\n",
       "replace": "typedef void (*code)(void);\n"
     }
   ]
