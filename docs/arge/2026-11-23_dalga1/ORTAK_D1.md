@@ -277,3 +277,5 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | GK-AD1 | `karadul/reconstruction/c_namer.py` (yalnız yerel / parametre kanalları ve çakışma eki), `engineering/semantic_namer.py` (yalnız dar düzeltme çıkarsa), `tests/test_c_namer_*.py`, yeni `scripts/arge/gerikurma/ad_kanal_olc.py`. Ghidra kuyruğuna girebilir |
 
 Üç paketin dosya kümeleri kesişmiyor. GK-M1 `bildirim.py` ve `imza_tablosu.py`'yi yalnız içe aktarır; GK-VT3 tablo aramasını `Arayici` üstünden genişlettiği için GK-M1'in adımı değişiklik istemeden yeni davranışı görür (main'e alınırken ana oturum birlikte ölçer).
+
+**12:2x güncellemesi:** Berke ilan edilen toplam ajan üst sınırını 20'ye çıkardı; GK-M1, GK-VT3, GK-AD1 ve GK-VA1 gönderildi (bugünün son paketleri; sert son 14:00). KR-2 main'de (`c_algorithm_id.py`, `c_comment_generator.py`'nin işlev başlığı deseni: S8'de +2 200 belge bloğu, kod aynı). Bugünkü main'in ürünüyle yeni S8 tabanı üretiliyor: `ANA/s8_taban_9f346e41` (kökte `BITTI` dosyası varsa hazırdır; içinde veri dökümü var; Ollama yok). Eski taban `ANA/s8_taban_82595172` duruyor (GK-TK / OP-1 / GK-MÖ1 / KR-2 öncesi ürün).
