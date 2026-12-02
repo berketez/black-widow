@@ -19,7 +19,7 @@
 | 6 | Doğruluk (V4) | bitti (aşağıda) |
 | 7 | K2 denetimi (V5) | bitti (aşağıda) |
 | 8 | Mutasyon | bitti, `fd74a1de` (19 / 19; eski tanımlar 18 / 18, 17 / 17, 16 / 16) |
-| 9 | Tam takım | sürüyor (08:36'da başladı; TAHMİN 15–20 dk) |
+| 9 | Tam takım | bitti: 12 161 geçti / 55 atlandı / 0 kaldı (aşağıda) |
 
 ## Kalem 1 — envanter (08:15; ön kayıttan önce, clang yok)
 
@@ -127,3 +127,36 @@ Birim × ad düzeyinde: biçim doğru 313 / 321, `undefinedN` 271 doğru / 279 (
 5. **`_veri_kullanimi`'nın bilinen sınırı:** `(T *)&AD` değer sayılıyor (S8'de birkaç düzine; ön kayıt §2). Etkisi: ad ya tekil yazılıyor (anlam doğru) ya yazılmıyor (kayıp); yanlış davranış doğurmuyor. Düzeltme ayrı küçük paket.
 6. **`FUN_0018d270`'in kalan farkı** kanal b: `void FUN_0018cb40(void)` çağrısına x0'ın aktarılmaması (çağrılanın imzası `void`); G-3 (arayüz) ya da imza kurtarma. Çıktıdaki "OPAQUE_PRED: always-false — DEAD CODE" yorumu bu birimde yanlış (GK-E2'nin notu; düzeltilmedi).
 7. **Doğruluk zemini dar:** V4 yalnız tree'de (Mach-O, kendi derlememiz; 103 yargılanan ad; erişim kuralı 4 burada hiç çıkmadı). Debian ELF'te DWARF karşılaştırması yapılmadı; kural 4'ün (`_stderr` ve `_DAT_…`) doğruluğu ayrıca ölçülmedi.
+
+## Tam takım (08:36:21 – 08:50:58, bir kez)
+
+- Önce ORTAK_D1 §6'daki geçici bağlar (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` (3), `sigs_macos_system.json`, `scripts/node_modules` → ana ağaç); commit'lenmedi, bitince kaldırıldı (`git status` temiz).
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider -rs`: **12 161 geçti / 55 atlandı / 0 kaldı** (152 seçilmedi), 874,3 sn, yük altında (`uptime` 08:36 10,99 / 10,04 / 8,13; 08:50 20,43 / 17,94 / 13,95; başka ajanların koşuları da sürüyordu). Taban (ORTAK_D1 §11) 12 126 / 55 / 0 + bu paketin 35 testi = 12 161: **beklenenle aynı.** Günlük `GKVT2/ozet/tam_takim.log`.
+
+## Koşu kökü ve disk
+
+- `~/karadul_olcum/runs/dalga1-2026-11-23/GKVT2/`: ölçüm sonunda 94,1 MB (`du -sk` 96 328 KB). Paket bitişinde `ozet/` dışı silindi (≈ 92 MB: `olcum/` K3 / K4 `dosyalar.jsonl` + önsöz dosyaları, `k2_aday/` 10 aday nesnesi + önsöz, kopyası `ozet/`'e alınmış betik / günlük / belirlenimcilik dosyaları). **Kalan `ozet/` 1,9 MB**: kıyaslar (`vt2_kiyas_{s0_cat,s8}.{md,json}`), `v4_dogruluk_tree.json`, `v5_k2_{derle,olc}.json`, `v6_esitlik.json`, `envanter_1.json`, `olcum_ozetleri/` (çıktı başına K3 / K4 `ozet.json` ve K4 ad düzeyi `veri_kararlari.json`; üçüncü taraf adı içerir, depoya girmez), `belirlenimcilik/`, `mutasyon/`, `kesif/` (envanter ve duman betikleri, taban `bildirim.py` kopyası), koşu betiği ve günlükleri, tam takım günlüğü ve yük künyeleri.
+- `GKD/` altına yazılmadı (aday derlemesi kendi kökümde: `cift_kumesi.derle` kökü reddetmedi). Boş alan 08:51'de 269 GiB (`df`).
+- Arka planda süreç kalmadı (`pgrep -P`).
+
+## Doğrulanmayan / sınırlar
+
+- V4 yalnız tree'de (Mach-O, kendi derlememiz); kural 4 (erişim genişliği) tree'de hiç çıkmadı, doğruluğu ölçülmedi; Debian ELF'te DWARF karşılaştırması yapılmadı.
+- V5 yalnız GK-E2'nin 200 çiftinden önsözü değişen 15 çiftte; özgün ikilinin aynı olduğu tmux için sha256 ile denendi (öbür çıktılar için döküm aynı ikiliden varsayıldı; GK-E2'nin kökündeki ikililer bugünkü tabanınkilerle karşılaştırılmadı).
+- Yeni geçen 132 dosyanın anlamı K2 ile sınanmadı (yalnız derlenme; K3'teki hatalarının sınıfı ve K4'teki bildirim kuralı yazıldı).
+- "Veri imza tablosu adayı" sayımı elle yazılmış 26 adlık libc / POSIX listesine göredir (`VERI_IMZA_ADAYLARI`); kapsamı ayrıca denetlenmedi.
+
+## Commit'ler (dal `worktree-agent-aae2e49be43ff96c8`, taban `dd2dda14`)
+
+- `64957722` Belge: GK-VT2 ilerleme dosyası (künye, girdi)
+- `24cb0bae` Belge: GK-VT2 ön kayıt (karar tablosu, V1–V8; ölçümden önce)
+- `9c948df5` Özellik: önsözde veri bildirimi veri dökümünden ve kullanım biçiminden (GK-VT2)
+- `7b44c7aa` Ölçüm: urun_onsoz_olc.py K4 kolu (K3 + veri dökümü), --s8-taban, veri sayımları, vt2 kıyası
+- `31a2cc04` Ölçüm: veri_bildirimi_olc.py — V6 bayt eşitliği, V4 DWARF doğruluğu, V5 K2 denetimi (GK-VT2)
+- `8d19070e` Belge: GK-VT2 ilerleme — S8 K3 → K4, V4 doğruluk, V5 K2 denetimi, V6 / V7
+- `fd74a1de` Test: GK-VT2 mutasyon tanımı (19 / 19) ve V1 dizi tipli kayıt sınaması
+- `49d8da2c` Belge: GK-VT2 — mutasyon, ön kaydın hükmü, notlar
+- `25d9205d` Belge: GK-VT2 — ad düzeyi kural dağılımı, GK-KT sınıfının dosya düzeyi sayımı
+- (bu commit) Belge: GK-VT2 tam takım, koşu kökü, kapanış
+
+## PAKET BİTTİ
