@@ -2,19 +2,81 @@
 
 - Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/KR2.md`. Taban main `8134566a` (ff tamam, 10:33). `import karadul` → worktree.
 - Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/KR2/`. Sert son 13:00.
-- 10:34 `uptime`: yük 10,75 / 9,13 / 9,75 (14 çekirdek).
+- 10:34 `uptime`: yük 10,75 / 9,13 / 9,75 (14 çekirdek). Ölçümler boyunca yük 6–20 ("yük altında").
 
 ## Kalemler
 
 | # | Kalem | Durum |
 |---|---|---|
-| 1 | KR-1 "önce" sayılarının yeniden üretimi | S8'e dayanan yedi ikili (sqlite3, zstd, cat, sort, tree, htop, tmux): KR-1 aracı + `urun-82595172` kodu, `ozet/olc_once/` — etiketler ve işlev tabloları KR-1'in `ozet/olc/` kayıtlarıyla 7 / 7 birebir (18 sn). cksum, redis-cli, redis-check-rdb, kendi derleme ve libcrypto ürün koşuları Ghidra kuyruğunda (`ozet/once_kos.sh`, 10:35'te başladı) |
-| 2 | Ön kayıt | `KR-2_on_kayit.md` |
-| 3 | Görünürlük | — |
-| 4 | Yanlış aile + iddia düzeyi | — |
-| 5 | Gövde kesmesi + süre | — |
-| 6 | Eksik aileler | — |
-| 7 | Ölçüm önce → sonra | — |
-| 8 | S8 öntanım farkı | — |
-| 9 | Mutasyon | — |
-| 10 | Tam takım | — |
+| 1 | KR-1 "önce" sayılarının yeniden üretimi | bitti. S8'e dayanan yedi ikili 7 / 7 birebir (KR-1 `ozet/olc` ile etiket ve işlev tabloları aynı). cksum, redis-cli, redis-check-rdb, kendi derleme ve libcrypto `urun-82595172` ile yeniden koşuldu (`ozet/once_kos.sh`, 10:35–11:06); yeniden oynatma ürün kaydıyla 12 / 12 tutarlı; Debian özeti KR-1'inkiyle aynı (K1 5, 11 yanlış alarm, isabet 0,312, görünürlük 6 / 8), libcrypto aynı (K1 21, 5 yanlış aile, isabet 0,808, görünürlük 17 / 31) |
+| 2 | Ön kayıt | `KR-2_on_kayit.md` — `f7723a35`; ek kayıt 1–2 (ölçümden sonra, bağımsız değil) `b8bb6b92` |
+| 3–6 | Görünürlük, yanlış aile + iddia düzeyi, gövde kesmesi, eksik aileler | `0e414d8d` (aynı işlevlere dokunduğu için tek commit), ek kayıt `b8bb6b92` |
+| 7 | Ölçüm önce → sonra | yeniden oynatma bitti (aşağıda); ürün koşuları: sqlite3, redis-check-rdb, kendi derleme bitti; libcrypto "sonra" ürün koşusu sürüyor (11:14'te başladı, TAHMİN 11:40) |
+| 8 | S8 öntanım farkı | bitti (aşağıda) |
+| 9 | Mutasyon | bitti: `mutation_specs_kr2.json` 30 / 30; eski `mutation_specs_kripto.json` 21 / 21 (bir test liste karşılaştırmasına çevrildi), `mutation_specs_p06.json` 19 / 19 — `e2348d2b` |
+| 10 | Tam takım | sürüyor (11:15'te başladı) |
+
+## Ne değişti (ürün)
+
+- **İddia düzeyi** (`CONST_GROUP_CLAIM`, tek tablo; ön kayıt §1): sabit eşleşmesi `claim = core` ("X'in çekirdeği": tur sabiti / tablo / polinom / MT matrisi) ya da `uses` ("X kullanır / başlatır": yalnız başlangıç değerleri, anahtar kurulum, kenetleme, tohum). `uses` adı ` (initialization)` ekiyle yazılır: ad kanalı (`SemanticParameterNamer` algoritma şablonu) yalnız tam aile adını tanır. Yorum metni iddiayı taşır (`describe_algorithm`): `ALGORITHM: SHA-256 core (…)`, `ALGORITHM: uses/initializes RIPEMD-160 or SHA-1 (initial values only; shared constants) (…)`.
+- **Ortak sabit sahipleri + baskınlık:** BLAKE2s (= SHA-256 H), RIPEMD-160 (= SHA-1 H0–H4; sol / sağ K), MD4 (= MD5 init; K = SHA-1 K0–K1). "BLAKE2" kaydının adı "BLAKE2b". Ayırt edici sabit yoksa ortak ad; eşleşen kümesi başkasınınkinin öz alt kümesi olan aday düşer.
+- **Yeni aileler:** SM3 (IV + 48 döndürülmüş T), SipHash, xxHash32 / xxHash64, CRC-32C, CRC-64 (Jones + ECMA-182), MT19937 / MT19937-64 (+ ek kayıt 2: derlenmiş kaydırılmış karıştırma maskeleri). Her tablo testte tanımından yeniden hesaplanıyor: SM3 standart örneği ("abc"), MT C++ [rand.predef] 10 000'inci çıktısı (32 ve 64 bit), CRC-32C / CRC-64/XZ / redis CRC-64 denetim değerleri, RIPEMD-160 / MD4 tam sayı kökler, SipHash ASCII, xxHash asallık.
+- **Gövde:** `_extract_body` tam gövde (yorum / dizgi / karakter sabitindeki ayraç sayılmaz); sabit taraması tam gövdede, yapı / API taramaları ilk `STRUCT_API_BODY_MAX_CHARS` (5 000) karakterde (davranışları aynı).
+- **Görünürlük:** `c_algorithm_id` adresi dosya başlığından (`// Address:`), sonra `ghidra_functions.json` tekil adlarından, sonra `FUN_` adından alır; `c_comment_generator` algoritmayı önce işlevin kendi başlık adresiyle bağlar (adla eşleme yalnız ad bu işleve aitse ve adres çelişmiyorsa). Dönüş tipi deseni tek tanım (`FUNC_RETURN_TYPE_PATTERN`; herhangi bir tanımlayıcı, anahtar sözcük hariç); yorum üreticisi ayrı satırdaki dönüş tipini ve satırlara bölünmüş parametre listesini tanır; algoritma yorumu imzanın son satırının altına (tek satırlık imzada eski yer).
+- `algorithms.json`: kayıtlara `address`, `claim`, `candidates` eklendi (eski alanlar aynen; geriye uyumlu).
+
+## Sonuçlar (yeniden oynatma: aynı kayıtlı ayrıştırılmış C, önce `urun-82595172` kodu + KR-1 aracı, sonra KR-2 dalı)
+
+Debian kümesi (5 kripto ikilisi, 331 aile işlevi) — "ön kayıt kuralı" = ek kayıtlar öncesi kural (`0e414d8d`), "sonra" = ek kayıt 1–2 (`b8bb6b92`).
+
+| | Önce | Sonra (ön kayıt kuralı) | Sonra |
+|---|---:|---:|---:|
+| K1 doğru (kapsama) | 5 (%1,5) | 29 | **29 (%8,8)** |
+| K1 etiket | 16 | 44 | 40 |
+| K1 `core` etiket / yanlış alarm | — | 22 / **4** (zstd PRNG) | **18 / 0** |
+| K1 `uses` etiket / aile işlevinde / aile dışında | — | 22 / 11 / 11 | 22 / 11 / 11 |
+| `uses` doğrulanan (kendi ya da doğrudan çağırdığının gerçek ailesi) | — | 22 / 22 | **22 / 22** |
+| K1 yanlış alarm (iddia ayrımı olmadan, KR-1 tanımı) | 11 | 15 | 11 (hepsi `uses`) |
+| K1 isabet (KR-1 tanımı; yalnız `core`) | 0,312 | 0,659; 0,82 | 0,725; **1,00** |
+| Ad sızıntısız (K1 + K2-adsız) | 7 (%2,1) | 31 | **31 (%9,4)** |
+| Birleşik (K1–K5, K9) | 27 (%8,2) | 51 | **51 (%15,4)** |
+
+Aile × K1 (sonra): SipHash 4, xxHash 8, CRC 6 (CRC-64), SM3 3, BLAKE2 2, SHA-1 3, SHA-256 1, MT 2. İkili başına K1 doğru önce → sonra: cksum 2 → 5, sqlite3 0 → 0, zstd 0 → 8, redis-cli 0 → 6, redis-check-rdb 3 → 10.
+
+Ad sızıntısız kolda kaçan 300'ün nedeni (sonra): sabit yok / sarmalayıcı 292, sabit gövdede eşik altı 5 (üç xxHash32 işlevi — sıfırlama ve güncelleme ek kayıt 1'in bedeli, özet tek asallı — ve iki MT tohumlama işlevi: yalnız LCG çarpanı), tablo veride 2 (SHA-256 dönüşümü, cksum CRC tablosu: KR-3), katman bilmiyor 1.
+
+Kriptosuz beş ikili (cat, sort, tree, htop, tmux): **K1 0 → 0**, K2 0, K3 0 (iki kuralda da).
+
+Kendi derleme (redis dokuz kripto dosyası, Mach-O, 35 aile işlevi): K1 **2 → 9** (isabet 1,00; `core` 5, `uses` 4, `uses` doğrulanan 4 / 4); ön kayıt kuralıyla 8.
+
+libcrypto (3 500 aile işlevi; ad sızıntılı, yalnız K1 anlamlı): K1 **21 → 35**; **yanlış aile 5 → 0** (MD4_Init, RIPEMD160_Init, üç BLAKE2s işlevi artık ortak adla ve doğru); `core` 14 (13 doğru; 1 "yanlış alarm" `ossl_hwsm3_block_data_order`: gerçekten SM3 blok işlevi, aile eşlemesindeki `sm3` kalıbı `hwsm3`'ü almıyor — eşleme açığı, eşleme değiştirilmedi), `uses` 22 (22 doğru, 22 doğrulandı). İsabet 0,808 → 0,972. Aile: BLAKE2 6, ChaCha 5 (kesik gövdeler), MD4/RIPEMD 4, SM3 2, SipHash 1.
+
+## Görünürlük (gerçek ürün koşusu, KR-2 dalı: `urun-0e414d8d`)
+
+| İkili | Önce (KR-1 / `urun-82595172`) | Sonra |
+|---|---|---|
+| sqlite3 | 1 / 2 doğru K1–K3 tespiti çıktıda | **2 / 2** |
+| redis-check-rdb | 3 / 3 (K1 etiketlerinin 14 / 14'ü yorumda, 11'i yanlış alarm) | 9 / 10 doğru tespit; ürünün kendi K1 etiketlerinin **20 / 20**'si yorumda. Görünmeyen 1: ek kayıt 2'nin MT19937-64 tespiti — ürün ağacı `0e414d8d` ek kayıttan önce |
+| kendi derleme | 2 / 2 | 8 / 9; görünmeyen 1 aynı nedenle (MT). `urun-e2348d2b` ile yeniden koşu sırada |
+| libcrypto | 17 / 31 (14 hiçbir yerde) | koşu sürüyor |
+
+## S8 öntanım davranışı farkı (Q7) ve süre (Q6)
+
+Yorum üreticisi yeniden oynatması: S8'in 8 çıktısı + redis-check-rdb; ürünün yorum adımı girdisi (`reconstructed/semantic_named`), her kolun kendi `identify()` sonucu. Kod satırı değişikliği 0 (yalnız yorumlar).
+
+| | S8 (8 çıktı) önce → sonra | redis-check-rdb |
+|---|---|---|
+| Değişen dosya | 2 184 | 1 112 |
+| Belge bloğu (`/** … */`) | 8 121 → 10 294 (**+2 173**, kalkan 0): dönüş tipi deseni genişledi (sqlite3 +135, tmux +615, mac/tmux +880, htop +132, zstd +317, sort +54, tree +24, cat +16) | 4 490 → 5 574 (+1 084) |
+| `ALGORITHM:` yorumu / `@algorithm` satırı | 3 → 17 (**+14**, kalkan 0, metni değişen 0): sqlite3 +4 (görünürlük), zstd +10 (xxHash) | 28 → 48 (+34 eklenen, 14 kalkan = metni değişen: SHA-1 → "uses/initializes RIPEMD-160 or SHA-1 …") |
+| Sabit eşleşmesi (`core` / `uses`) | 0 → 8 (8 / 0) | 14 → 21 (5 / 16) |
+| Ad kanalı: algoritma şablonuna eşlenen sabit eşleşmesi (işlev) | 0 → 0 | **3 → 0** (satır içi SHA-256 başlatmalı üç kullanıcı işlevi artık SHA-256 parametre şablonu almıyor) |
+| `identify()` süresi (yük altında, tek tek) | 8,80 → 9,28 sn (+%5) | 10,39 → 9,07 sn |
+| Süreç bellek tepesi | 63–118 MB → 62–98 MB (fark gürültü düzeyinde) | 113,8 → 114,0 MB |
+
+Ürün davranışı listesi (öntanımda): (1) sabit kökenli her `ALGORITHM:` / `@algorithm` metni iddiayı taşır; (2) yalnız başlangıç sabitli etiketlerin adı ` (initialization)` ekli; (3) SHA-1 başlatması "RIPEMD-160/SHA-1 (initialization)", SHA-256 H "BLAKE2s/SHA-256 (initialization)", SHA-512 H "BLAKE2b/SHA-512 (initialization)", MD5 init "MD4/MD5/RIPEMD-160/SHA-1 (initialization)"; Blowfish P dizisi, ChaCha sigma ve Poly1305 maskeleri artık `uses`; (4) yeni aile etiketleri (SM3, SipHash, xxHash32/64, CRC-32C, CRC-64, MT19937/-64); (5) tip kurtarma sonrası dönüş tipli, ayrı satırda tipli ve bölünmüş imzalı işlevlere belge bloğu ve algoritma yorumu yazılır (S8'de +2 173 belge bloğu); (6) algoritma yorumu bölünmüş imzada imzanın son satırının altına; (7) `algorithms.json` kayıtlarına `address`, `claim`, `candidates`; (8) ad kanalına `uses` eşleşmeleri gitmez (redis-check-rdb'de 3 → 0).
+
+## Ölçülemeyen / not
+
+- Görünürlük için libcrypto "sonra" ürün koşusu sürüyor; sonucu buraya yazılacak.
+- Ek kayıt 1–2 ölçüm kümesine bakılarak yapıldı: "sonra" sütunu bu kümede bağımsız değil; ön kayıt kuralıyla sayılar yanında.
