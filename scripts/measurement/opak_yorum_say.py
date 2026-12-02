@@ -16,6 +16,9 @@ Alt komutlar:
              verilirse dedektör o dosyadaki sınıfla değiştirilir (A/A: S8 çıktısını
              bayt bayt yeniden üretmeli).
 
+``son_cikti`` İki tam ürün koşusunun ``out/src`` ağaçlarını yorumlar soyularak
+             karşılaştırır.
+
 Hiçbir hedef ikili çalıştırılmaz; girdi kökü salt okunur.
 """
 
@@ -306,6 +309,43 @@ def komut_yeniden(arg) -> int:
     return 0
 
 
+def komut_son_cikti(arg) -> int:
+    """İki ürün çıktısının ``out/src`` ağacı: yorumlar soyulunca bayt eşit mi."""
+    once = Path(arg.once).expanduser()
+    sonra = Path(arg.sonra).expanduser()
+    a = {p.relative_to(once).as_posix() for p in once.rglob("*") if p.is_file()}
+    b = {p.relative_to(sonra).as_posix() for p in sonra.rglob("*") if p.is_file()}
+    ham = soyulmus = 0
+    farkli: list[str] = []
+    s_once: collections.Counter = collections.Counter()
+    s_sonra: collections.Counter = collections.Counter()
+    for ad in sorted(a & b):
+        x = (once / ad).read_bytes()
+        y = (sonra / ad).read_bytes()
+        xs = x.decode("utf-8", errors="surrogateescape")
+        ys = y.decode("utf-8", errors="surrogateescape")
+        _say_metin(xs, s_once)
+        _say_metin(ys, s_sonra)
+        ham += x == y
+        if YORUM.sub("", xs) == YORUM.sub("", ys):
+            soyulmus += 1
+        else:
+            farkli.append(ad)
+    sonuc = {
+        "once": str(once), "sonra": str(sonra),
+        "dosya_once": len(a), "dosya_sonra": len(b),
+        "yalniz_once": sorted(a - b)[:20], "yalniz_sonra": sorted(b - a)[:20],
+        "ortak": len(a & b), "ham_esit": ham, "soyulmus_esit": soyulmus,
+        "soyulmus_farkli": farkli[:50], "soyulmus_farkli_sayisi": len(farkli),
+        "yorum_once": _sayac_json(s_once), "yorum_sonra": _sayac_json(s_sonra),
+    }
+    Path(arg.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps({k: sonuc[k] for k in ("dosya_once", "dosya_sonra", "ortak", "ham_esit",
+                                             "soyulmus_esit", "soyulmus_farkli_sayisi",
+                                             "yorum_once", "yorum_sonra")}, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -321,9 +361,15 @@ def main(argv: list[str] | None = None) -> int:
     y.add_argument("--hedef", required=True)
     y.add_argument("--cikti", required=True)
     y.add_argument("--eski-kaynak", default=None)
+    c = alt.add_parser("son_cikti")
+    c.add_argument("--once", required=True, help="taban ürün çıktısının out/src dizini")
+    c.add_argument("--sonra", required=True, help="onarımlı ürün çıktısının out/src dizini")
+    c.add_argument("--cikti", required=True)
     arg = ap.parse_args(argv)
     if arg.komut == "say":
         return komut_say(arg)
+    if arg.komut == "son_cikti":
+        return komut_son_cikti(arg)
     return komut_yeniden(arg)
 
 

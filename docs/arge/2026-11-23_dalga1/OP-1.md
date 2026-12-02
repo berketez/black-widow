@@ -67,7 +67,7 @@ Alt ifadedeki 12 `self_*` eşleşmesinin hepsi elle okundu: hiçbiri `x == x` / 
 
 Not: `_SOL` / `_SAG` iddia yolunda (`fullmatch`) ek koruma; `search` ile kullanılan kalıbı da belirteç bütün tutar (ayrı testle sınanır).
 
-**Testler** (`tests/test_op1_opak_yuklem.py`, 124): olumlu 20 (11 kalıbın her biri; `constant_self_compare` tek başına) + dış ayraç 3 + `while` 1 + yorum metni 1; olumsuz 57 (S8 sınıfları: tanımlayıcı ortası 11, alt ifade 7, dizin / deref / alan 7, koşulun parçası 5, kalıp başına sınır / öncelik 24, kesik koşul 2, eklenmeyen kalıp 2 …); aday 6; kalıp parçası (`search`) 21; yardımcılar 15. Eski kodla (`f435c234`): 52 olumsuzun 51'i ve 6 adayın 6'sı yorum alıyordu; 20 olumlunun 20'si iki kodda da bulunuyor.
+**Testler** (`tests/test_op1_opak_yuklem.py`, 124): olumlu 26 (kalıplı 20 — `constant_self_compare` dışındaki 10 kalıbın her biri en az bir kez —, `constant_self_compare` tek başına 1, dış ayraç 3, `while` 1, yorum metni 1); olumsuz 57 (S8 sınıfları: tanımlayıcı ortası 11, alt ifade 7, dizin / deref / alan / çağrı 7, koşulun parçası 5; kalıp başına sınır / öncelik 22, eklenmeyen kalıp 2, kesik koşul 2, virgül 1); aday 6; kalıp parçası (`search`) 21; yardımcılar 14. Eski kodla (`f435c234`): 52 olumsuzun 51'i ve 6 adayın 6'sı yorum alıyordu; 20 olumlunun 20'si iki kodda da bulunuyor.
 
 ## Sıra 4 — S8 önce → sonra (adımın yeniden koşusu; Ghidra yok)
 
