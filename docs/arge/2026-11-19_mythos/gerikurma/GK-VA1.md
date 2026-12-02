@@ -82,6 +82,7 @@ Küçük sınama (`degisken_arguman_olc.py cagri_yeri`; tek Ghidra oturumu, ür�
 
 - **Cevap: gelmiyor.** İmza işlenince eşit pay 283 / 1 408 = %20,1 (önce %19,5; eşit olanların çoğu değişken argümansız çağrı). Ön kayıt "≤ %20" 0,1 puanla **tutmadı**; özü (kendiliğinden gelmez) tuttu.
 - `...`'sız özel imza 1 125 çağrı yerine yazıldı (sayısı tutmayanlar), hata 0. GK-DÖ1'in sekiz işlevinin decompile metni (`ozet/cagri_yeri_mac_c/`): `10007b740` → `FUN_10004cb14("%s: start timer fired",*(undefined8 *)*param_3)` (özgün: `ldr x8,[x2]; ldr x8,[x8]; str x8,[sp]`); `1000791c8` → `(…,*puVar5,lVar9 + 6U,param_2)`; `100082e48` → `(…,param_1,(ulong)*puVar3)`; `10009da68` → `(…,"window_update_focus",(ulong)*param_1)`; `10002d594` → sekiz argüman. Argümanlar özgünün yığına yazdığı ifadeler.
+- **Dikkat:** son satırdaki 1 408 / 1 408 bağımsız bir doğrulama değildir (özel imzanın parametre sayısı ile "özgünde kurulan sayı" aynı kanıttan, giden yuvalardan geliyor); yalnız Ghidra'nın yazılan imzayı kabul ettiğini gösterir. Argümanların doğru değerler olduğunun bağımsız kanıtı K1 / K2'dir (§9: K1 `bayt_eş` 0 → 12, 8 çiftte `fark_var` 7 → 2).
 - Belirsiz 143 çağrı yeri (ör. `10000b350`'nin dört çağrısı: biçim dizgisi dallanmayla seçiliyor, yuvalar öncül öbekte yazılıyor) olduğu gibi kaldı. `10002323c`'nin kuyruk çağrısı (`10002286c`) belirsiz.
 - Çağrı argümanının depolama sınıfını yüksek P-code'dan okuyan sayaç (`ek_hepsi_yiginda`) kullanışsız çıktı (yayılım sonrası girdi geçici varnode): yerine geçen doğrulama K2'dir (§9).
 
