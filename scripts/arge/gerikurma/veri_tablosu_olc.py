@@ -425,7 +425,7 @@ def komut_k2_kiyas(args: argparse.Namespace) -> int:
         for kume, x in ((KUME_ONCE, o), (KUME_SONRA, s)):
             hukum[kume][x["hukum"]] += 1
             k1[kume][x.get("k1")] += 1
-            if x["hukum"] == "hukumsuz":
+            if x["hukum"] in ("hukumsuz", "hükümsüz"):
                 neden[kume][(x.get("neden") or "").split(" (")[0][:60]] += 1
         if s["hukum"].startswith("fark_var") and not o["hukum"].startswith("fark_var"):
             yeni_fark.append({"cikti": anahtar[0], "islev": anahtar[2], "once": o["hukum"], "sonra": s["hukum"],
