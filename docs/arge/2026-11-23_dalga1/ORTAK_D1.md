@@ -249,3 +249,9 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | Paket (09:5x'ten sonra) | Yazabileceği dosyalar |
 |---|---|
 | GK-E4a (**Mythos**) | `karadul/reconstruction/gerikurma/{oykun,yerlestir,goruntu}.py`, `scripts/arge/gerikurma/{k2_aday_olc,k2_kucuk_olc,zemin_olc,zemin_korumali}.py`, `tests/test_gk_e{1_oykun,2_urun_yolu,3_kurallar}.py`, `tests/test_gk_z1_zemin.py`, yeni `tests/test_gk_e4a_uretec.py`, `scripts/measurement/mutation_specs_gk_e{1,2,3,4a}.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-E4a*.md`. Ghidra kuyruğuna girer; A-49 istisnasını kullanır (yalnız zstd ve sqlite3 test takımları, korumalı kabukta) |
+
+**10:0x güncellemesi (taban):** GK-AS2 main'e girdi (`68a8de17`; `imza_isleme_olc.py` başlatıcısı onarıldı ve `--cikti` zorunlu; yeni politika `kanit_v1`, bayrak arkasında). İmza işleme açık S8 ürün çıktıları salt okunur girdi olarak duruyor: `GKAS2/s8_E` (politika `kanit`), `GKAS2/s8_EV2` (politika `kanit_v1`, son biçim). Beklenen birleşik tam takım: 12 325 + 72 = 12 397 geçti / 60 atlandı / 0 kaldı (henüz koşulmadı). **Dikkat:** `tests/test_source_matcher_core.py::TestIntegration::test_resolve_and_fingerprint_highlight_js` ağa çıkıyor (unpkg.com); zaman aşımıyla kırmızıya dönebilir: bu testin kırmızısı senin paketinle ilgili değildir, adını ve iletisini yaz.
+
+| Paket (10:0x'ten sonra) | Yazabileceği dosyalar |
+|---|---|
+| GK-C3 (Berke'nin ajan sayısı onayından sonra) | `karadul/reconstruction/gerikurma/bildirim.py` (yalnız işlev bildiriminin çelişki kuralı), `tests/test_gk_c_bildirim.py`, yeni `tests/test_gk_c3_celiski.py`, `scripts/measurement/mutation_specs_gk_{c,kt,vt2,c3}.json`, yeni `scripts/arge/gerikurma/celiski_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-C3*.md`. Ghidra kuyruğuna girer (öykünme) |
