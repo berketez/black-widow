@@ -112,6 +112,7 @@ Araç: `zemin_olc.py incele` (iki tarafın `objdump` dökümü kabukta, her komu
 ## Sıra 7 — ikinci koşu (Z7)
 
 - (b) zstd K2 ikinci koşusu (09:05, `ozet/zstd_k2_ana_k2.json`): hüküm imzası `140515db9e5b889b…` — birinci koşuyla **birebir aynı**; sayılar aynı (10 / 17 / 6 / 47).
+- (a) zstd tanıklarının testleri yeniden (09:11 – 09:14, 3 işçi, bağlı ikililer aynen; `ozet/zstd_tekrar_ana.json`): **80 tanığın 79'u yine öldü**, 78'inin üç komut sonucu birebir aynı. İki sapma: `HIST_countFast_wksp` (`c4752b2f4b42`; `fuzzer` ilk koşuda `sinyal`, ikincide `kaldi`; yine öldü; K2'de hükümsüz) ve `ZSTD_decompressBlock_deprecated` (`fe3bf59c8f1d`; `fuzzer` ilk koşuda `kaldi`, ikincide `sinyal` → sınıf **öldü → çökme**; K2'de `fark_var`). Mutantlar kararsız davranıyor (büyük olasılıkla ilklenmemiş bellek okuması); taban takım iki koşuda kararlıydı. Ön kaydın "sınıfı değişen tanık 0" beklentisi **tutmadı (1 / 80)**. Bu tanık çıkarılırsa zstd: 79 tanık, `fark_var` 9 / arayüz 17 / `fark_yok` 6 / hükümsüz 47; `fark_yok` / hükümlü 6 / 32 = %18,75 (ana sayı değişmiyor sayılır: sapan tanık `fark_yok` değil).
 
 ## A-49'un altı koşulu — nasıl sağlandı
 
