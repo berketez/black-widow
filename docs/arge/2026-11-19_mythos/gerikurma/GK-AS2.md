@@ -10,12 +10,12 @@
 | 2 | Başlatıcı onarımı + `--cikti` + testler | bitti (aşağıda), commit "Ölçüm: GK-AS2 başlatıcı …" |
 | 3 | Ön kayıt | bitti, `e53efe20` |
 | 4 | `cat` K / E (Y1, Y7a) | bitti 08:22–08:24: Y1 ve Y7a TUTTU (aşağıda) |
-| 5 | S8 E kolu, `derle_E.json` (Y2) | S8 E koşusu 08:24'te başladı (TAHMİN bitiş 08:45); K'nın derlenebilirliği bitti (aşağıda) |
+| 5 | S8 E kolu, `derle_E.json` (Y2) | bitti 08:24–08:41 (koşu), 08:41–08:44 (derleme): Y2 TUTTU, birebir |
 | 6 | `void` engeli işlevlerinin gerçek dönüş dağılımı (Y3) | bitti 08:37: 375 işlevin 349'u (%93,1) kaynakta değer döndürüyor; klon olmayan 327'nin 315'i (%96,3) → V1 yazıldı |
 | 7 | V1 + testler | bitti (aşağıda) |
-| 8 | `cat` EV, S8 EV (Y4–Y6) | — |
-| 9 | Mutasyon | — |
-| 10 | Tam takım | — |
+| 8 | `cat` EV, S8 EV (Y4–Y6) | `cat` EV bitti 08:41–08:43 (Y7b TUTTU); S8 EV 08:44'te başladı (TAHMİN bitiş 09:02) |
+| 9 | Mutasyon | bitti: yeni 23 / 23, GK-AS1'in 20'si 20 / 20 |
+| 10 | Tam takım | 08:47'de başladı (geçici veri bağlarıyla) |
 
 ## Kalem 1 — ürün ayarı nereden okuyor, başlatıcı neden etkisiz
 
@@ -70,3 +70,31 @@
 - **`config.py`:** alanın yorumu politika listesini sayıyor (`"kanit" | "hepsi"`); `kanit_v1`'i ekleyen yorum yaması `docs/arge/2026-11-23_dalga1/yamalar/GKAS2__config.py.patch` (`git apply --check` geçiyor; uygulanmadı). Davranış için gerekmiyor (alan `str`, doğrulama `imza_karari.POLITIKALAR`'dan).
 - **Test:** yeni `tests/test_gk_as2_v1.py` 14 (en geniş okuma + işaret, boy bilinmezken engel, `kanit` aynı girdide engeli koruyor, engel yokken V1 = `kanit`, genişletmede de, tutarsızda işlenmez, sayım ve `kanit` raporunun değişmemesi, bayraktan okunması; sahte Ghidra ile `v1_donusu`'nun deposu, depo yokken hata, yedekli işlemenin boyu geçirmesi ve engeli geri koyması, başka hatayı yutmaması). `tests/test_gk_as1_imza_karari.py`: `POLITIKALAR` beklentisi üç öğe (bayatlayan). Dört dosya 147 geçti.
 - **Mutasyon:** `mutation_specs_gk_as2.json` **23 / 23 öldü** (başlatıcı ve kendi denetimi 11, ölçüm kaydı 2, dönüş ölçümü 2, V1 8; `ozet/mutasyon_gk_as2.txt`). GK-AS1'in 20 tanımı bu dalda **20 / 20 öldü** (`ozet/mutasyon_gk_as1_tekrar.txt`; bayat `find` 0).
+
+## Kalem 5 — S8 E kolu: Y2 (koşu 08:24–08:41, derleme 08:41–08:44; yük altında: `uptime` 08:29 8,31 / 7,58 / 6,47)
+
+- **Kendi denetimi 8 / 8 `tamam`, politika `kanit`** (`s8_E/*/bayrak_kaniti.json`).
+- **Y2: TUTTU, birebir.** `ozet/derle_E.json` (ikili başına döküm yeniden çıkarıldı): dosya 7 127, geçen **1 978**, argüman hatalı dosya **1 317** (hata 3 376), `-Wint-conversion` 2 390, yalnız argüman sayısına takılan 238. K'da (ANA tabanı) geçip E'de düşen **155**, yeni geçen 428 (`ozet/dosya_fark_K_E.json`); düşen dosya listesi GK-AS1'in `dosya_fark_K0_E.json`'ıyla ikili ikili **aynı** (cat 6, sort 8, tree 0, sqlite3 0, htop 7, debian/tmux 42, zstd 25, mac/tmux 67; yeni geçen de ikili ikili aynı).
+
+  | ikili | dosya | geçen K → E | argüman hatalı dosya K → E |
+  |---|---|---|---|
+  | debian/cat | 109 | 41 → 41 | 26 → 13 |
+  | debian/sort | 247 | 93 → 94 | 72 → 44 |
+  | debian/tree | 120 | 19 → 22 | 15 → 4 |
+  | debian/sqlite3 | 434 | 80 → 84 | 133 → 43 |
+  | debian/htop | 613 | 142 → 207 | 257 → 133 |
+  | debian/tmux | 1 925 | 418 → 451 | 967 → 792 |
+  | debian/zstd | 1 089 | 350 → 369 | 313 → 96 |
+  | mac/tmux | 2 590 | 562 → 710 | 963 → 192 |
+  | **toplam** | **7 127** | **1 705 → 1 978** | **2 746 → 1 317** |
+
+- Geçiş sayımları (`ozet/sayim_E.json`): işle 6 668, genişlet (karar) 206, tutarsız 221, `void` engeli 511 — GK-AS1'inkiyle aynı. Ad hattı K ↔ E (`ozet/ad_K_E.json`): işlev adı değişen 3, yerel ad kaydı değişen işlev 952, gövde değişen 4 169 / 10 316, tanımlayıcı kümesi değişen 3 650 — GK-AS1'inkiyle aynı.
+- **Sonuç:** GK-AS1'in S8 E sayıları bağımsız olarak (onarılmış başlatıcı, kendini denetleyen koşu, bu dalın ürün ağacı) yeniden üretildi; 30 Kasım'da kaybolan ikili başına döküm yeniden yazıldı.
+
+## Kalem 8a — `cat` EV (08:41–08:43)
+
+- Kendi denetimi `tamam`, politika `kanit_v1`. Geçiş: işle 99 + genişlet 5, tutarsız 2; **`void` engelinde işlenmeyen 0; V1 ile boyla işlenen 8 (8 bayt 7, 4 bayt 1); farklı boy okunan 0; işleme hatası 0.**
+- Tanım örnekleri (E → EV): `FUN_001062d0` `void` → `undefined8`, `FUN_00107980` `void` → `int` (geçiş 2'nin decompile'ı `undefined4`'ü kullanımdan `int` yazıyor), `FUN_00103480` `void` → `undefined *` (Y3'te kaynakta `void` çıkan tek işlev: V1'in yanlış "değer döndürüyor" dediği sınıf).
+- **Y7b: TUTTU.** EV iki koşu: 324 dosya fark 0, ad haritası eşit (`ozet/esitlik_Y7b_cat_EV_EV2.json`).
+- Derlenebilirlik `cat`: EV = E (41 / 13; E ↔ EV düşen 0, yeni 0): `cat`'te düşen 6 dosyanın 6'sı `cagri_tip`, `void` sınıfı yok.
+- **GK-E2'nin iki örneği E'nin `void` engeli listesinde YOK:** mac/tmux `FUN_100026c48` ve debian/sort `FUN_0010d38c`'nin doğrudan çağıranı yok (decompile başlığında `Callers: 0`; dolaylı çağrılıyorlar). Geçiş 1 `void` buluyor, dönüşü okuyan CALL yok → `void` işleniyor. V1 bu sınıfa dokunamaz (sinyal yok); EV'deki tanımları S8 EV'den.
