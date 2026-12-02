@@ -78,3 +78,34 @@ Araç: `baglama_yokla.py olc` (K4 + `-c` + `nm`; değiştirilmedi), iki kol (ön
 - Yeni `geçti` 2: ikisi de önce `geçmedi` (biri "hedef farklı": İ-3'ün `_bzero` çağıranı, öbürü "boyut farklı"); sonra aday, özgünün çağırdığı simgeyi çağırıyor. Yeni bir kabul kuralı yok; kabul yolu var olan ham eşitlik.
 
 **M7 — ad hattı:** dönüşüm kurucuda; `naming_map.json` (ad hattı, çıktının kökünde) kurucudan önce yazılıyor ve değişmiyor: **değişen kayıt 0** (yapım gereği; yeniden oynatma onu üretmiyor, ürün koşusuyla ayrıca ölçülmedi). Çıktıdaki işlev tanım adları (mac/tmux, `ozet/m7_mac__tmux.json`): giden 216 adın 216'sı içe aktarım tablosunda, gelen 216 adın 216'sı onların C adı; **içe aktarılan dışında değişen tanım adı 0**. `function_index.json`: `c_adi` dışında değişen kayıt 0.
+
+## Hüküm 4 — `import_thunks/` birimleri (sayım ve öneri)
+
+- mac/tmux: 233 taslak birimi (Ghidra `is_thunk`); 219 içe aktarım adının 219'u yalnız taslakta tanımlı (taslak dışında tanım 0); 3'ü `$DARWIN_EXTSN` ekli içe aktarım; kalanlar program içi atlama (`thunk_FUN_…`). Dönüşümden sonra 216 adın taslak tanımı C adıyla (`void free(void *p) { (*(code *)PTR__free_…)(p); }`); 3 çakışmalı ad ve `$` ekli 3 ad Ghidra adıyla kaldı.
+- **Taslak adları neden düzeltildi:** K4 / bağlama önsözü bildirimi tanımın adıyla anahtarlıyor (`bildirim.evren_kur`: Ghidra imzası bilinen taslaktan bildirim). Taslak `_free` kalsaydı, çağrı `free(` bildirimsiz kalır, birim K4'te düşerdi; başlık (`import_thunks.h`) da çağrıyla tutarsız olurdu.
+- **Gölgeleme:** bugün iki kolda da `ithali_golgeleyen_tanim` 0 (taslak birimleri çok işlevli; K4'te geçmiyor, bağlama kümesinde yok). Ama artık taslak derlenirse `_free` simgesini TANIMLAR ve kitaplığın `free`'sini gölgeler (önce `__free` tanımlıyordu: kitaplıkla çakışmıyor ama programın `_free(` çağrılarını kendine bağlıyordu; iki durumda da taslak gövdesi `PTR__free_…` üstünden boş bir yuvaya atlar). Proje dosyaları (`Makefile`, `CMakeLists.txt`, `compile_commands.json`) `src/import_thunks/`'u bugün derleme listesine alıyor.
+- **Öneri (karar ayrı; bu pakette yapılmadı):** (1) `src/import_thunks/` derleme ve bağlama kümesinden çıkarılsın (üç derleme dosyası üreticisinde dizin dışlanır; birimler belge / bildirim kaynağı olarak kalır); (2) önsöz, içe aktarılan işlevin bildirimini taslağın gövdeli tanımından değil imza tablosundan ya da Ghidra imzasından yazsın, taslak "bağlama dışı" işaretlensin (GK-H0 öneri 3); (3) H4'teki imza farkı (taslak `void f(void)` ↔ tablo) o zaman tanım çelişkisi sayılmaz.
+
+## Hüküm 6 — ELF'teki `_` + içe aktarılan ad (sayım ve öneri; yazılmadı)
+
+- Sayım (bütün birimler; ayrı ad / geçiş): cat 6 / 105, sort 8 / 264, tree 4 / 100, sqlite3 6 / 388, htop 10 / 809, tmux 7 / 1 592, zstd 4 / 5 346. GK-H0'ın derlenen birimlerdeki 7 adı (vi diğer) bunların içinde. ELF'te içe aktarım tablosunda `_` önekli ad 0: önek Ghidra'nın örtüşme öneki, simgenin parçası değil.
+- Bugün önsöz (GK-VT2 `_veri_adi_mi` örtüşme dalı) bu adı `_X` adıyla VERİ olarak bildiriyor: derlenir, ama nesne `_X` simgesine başvurur; kitaplıkta `X` var: bağlanmaz.
+- **Öneri:** aynı kurucu noktasında ikinci, ayrı bir dal: biçim ELF, `X` içe aktarım tablosunda (`U`), `_X` tabloda YOK ve projede tanımlı değil, `_X` yalnız veri başvurusu (çağrı değil) → `_X` → `X`; çakışma kuralları ve sabit nokta aynı; dizine `c_adi`. Bu, ELF'te bayt eşitliği bilerek bozar: ayrı ön kayıt (ELF 7 program önce → sonra, vi diğer 7 → 0) ister. Alternatif (önsöz tarafı): `_veri_adi_mi`'nin örtüşme dalı bildirimi `extern T X;` + kodda `#define _X X` biçiminde yazsın; ürün metni değişmez ama önsöz ad eşlemesi taşır (GK-VT2'nin alanı).
+
+## Öntanımda değişen ürün davranışı (tam liste)
+
+1. **Mach-O çıktısı:** içe aktarım tablosundaki (`static/symbols.json`, `U`) `_X` adları bütün `.c` birimlerinde (çağrı, başvuru, taslak tanımı) `X` (`imza_tablosu.c_adi`) diye yazılır; çakışan ad (anahtar sözcük, `types.h`'ta geçen ad, Ghidra'nın taslak olmayan işlev adı, kodda dönüşmeyen ad; sabit nokta) Ghidra adıyla kalır. Yorum, dizgi, önişlemci satırı, `// Function:` başlığı, üye adı ve etiket değişmez; satır sayısı değişmez.
+2. Alt sistem başlıkları (bildirimler tanımdan kopya): taslakların bildirimi C adıyla (`include/import_thunks.h`).
+3. `function_index.json`: dönüşen taslak kaydına `c_adi` alanı (`birim` Ghidra adıyla kalır); `sayim.macho_ice_aktarim_adi` = {`c_adiyla_yazilan`, `cakisan`, `cakisma_nedeni`}. Yalnız plan boş değilken (Mach-O + tablo + kodda geçen ad) yazılır.
+4. Kurucu günlüğüne bir INFO satırı (dönüşen / çakışan sayısı).
+5. ELF, PE, bilinmeyen biçim ya da `symbols.json` yokken: değişiklik yok (S8'in 7 ELF programında bütün proje ağacı bayt eşit).
+6. `types.h` aynı metin; yalnız kurulma sırası öne alındı (bir kez kuruluyor).
+7. Değişmeyen: `naming_map.json`, köken kayıtları, `README.md`, derleme dosyaları, dosya adları ve yerleşim (birim anahtarı Ghidra adı).
+
+**Bu değişikliğe uyum isteyen tüketiciler** (ölçüm araçları; "Dokunma" listesinde): `urun_onsoz_olc.py` K3 / K4 kolları ve `imza_tablosu.Arayici` (yama bırakıldı; yamasız K4 mac/tmux'ta 13 dosya düşürür); `veri_bildirimi_olc.py` (`Arayici` çağrısı; aynı yama gerekir, bırakılmadı: bildirilir). `k1_olc.py` / `k2_aday_olc.py` / `baglama_yokla.py` değişmeden çalışıyor (içe aktarılan ad artık İ-3 ham yuvadan çözülüyor).
+
+## Kalem 7 — mutasyon (M8; 11:03–11:11, yük altında)
+
+- `scripts/measurement/mutation_specs_gk_mo1.json`: **14 / 14 öldü** (tablo koşulu, `U` türü, biçim koşulu, ayrılmış ad, Ghidra işlev adı, kodda ad, sabit nokta, `c_adi` tek tanım, yorum / dizgi koruması, üye koruması, etiket koruması, dizindeki `c_adi`, kurucunun planı uygulaması, `types.h` adlarının ayrılmışlığı). `git diff` temiz.
+- `c_project_builder.py`'ye bakan **eski** tanımlar (yalnız o dosyanın mutantları, `--id` ile): `ca_b` 10, `ca_c` 15, `gk_b` 8, `gk_tk2` 4, `p18` 9, `project_builder` 39, `yerlesim` 49 → **134 / 134 öldü** (`ozet/eski_mutasyon.log`). Bayatlayan `find` metni 0 (taramayla da denetlendi: hepsi dosyada tekil).
+- Not: K2 küçük sınamasının önce kolu (11:06:25) eski mutasyon koşusu sürerken başladı. K2 yolu kurucuyu yalnız içe aktarıyor (`bildirim` → `definition_signatures`), çağırmıyor (hazır proje ağacını ve K1'in önsöz dosyalarını okuyor); sonuca etkisi yok. 100 çiftlik ölçüm mutasyon bittikten sonra.
