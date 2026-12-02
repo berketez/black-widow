@@ -749,6 +749,43 @@ def komut_yokla(a: argparse.Namespace) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ GK-A kapısı (T5)
+def komut_kapi(a: argparse.Namespace) -> int:
+    """Önsöz kipi ölçümleri ↔ kapının tabanı, birim düzeyinde.
+
+    Kapının kendi ``karsilastir``'ı önsöz metninin sha256'sı farklı olduğu için "karşılaştırılamaz"
+    (2) döner. Burada koşulun ÖBÜR alanlarının eşitliği denetlenir; yalnız ``onsoz_sha256`` farklıysa
+    aynı işlevle (``karsilastir_birimler``) geriye giden / kayıp / ilerleyen birimler sayılır."""
+    spec = importlib.util.spec_from_file_location("gktk_gk_derlenebilirlik", Path(a.arac).expanduser())
+    G = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(G)
+    tb = json.loads(Path(a.taban).expanduser().read_text(encoding="utf-8"))["olcumler"]
+    yeni: dict[str, dict] = {}
+    for yol in a.olcum:
+        yeni.update(G.olcum_birimleri(Path(yol).expanduser().resolve()))
+    sonuc = {"taban": a.taban, "olcumler": a.olcum, "anahtarlar": {}}
+    for an in sorted(k for k in tb if "|onsoz|" in k):
+        if an not in yeni:
+            sonuc["anahtarlar"][an] = {"durum": "ölçülmedi"}
+            continue
+        kt, ky = dict(tb[an]["kosul"]), dict(yeni[an]["kosul"])
+        farkli_alan = sorted(x for x in set(kt) | set(ky) if kt.get(x) != ky.get(x))
+        r = G.karsilastir_birimler(tb[an]["birimler"], yeni[an]["birimler"])
+        tsay = collections.Counter(tb[an]["birimler"].values())
+        ysay = collections.Counter(yeni[an]["birimler"].values())
+        sonuc["anahtarlar"][an] = {
+            "kosulun_farkli_alanlari": farkli_alan, "geriye": r["geriye"], "kayip": r["kayip"],
+            "ilerleme": r["ilerleme"], "yeni_birim": r["yeni_birim"],
+            "basamak_taban": dict(tsay), "basamak_yeni": dict(ysay),
+            "dosya_gecen_K": [tb[an]["dosya_gecen_K"], yeni[an]["dosya_gecen_K"]]}
+        print(f"{an}: koşul farkı {farkli_alan} · geriye {len(r['geriye'])} · kayıp {len(r['kayip'])} · "
+              f"ilerleme {r['ilerleme']} · geçen K {tb[an]['dosya_gecen_K']} → {yeni[an]['dosya_gecen_K']}",
+              flush=True)
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 # ------------------------------------------------------------------ main
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -784,6 +821,12 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--kok", required=True, help="derleme kökü (yazma yalnız buraya)")
         x.add_argument("--cikti", required=True)
         x.set_defaults(islem=islem)
+    x = alt.add_parser("kapi")
+    x.add_argument("--arac", required=True, help="gk_derlenebilirlik.py (dondurulmuş kopya)")
+    x.add_argument("--taban", required=True)
+    x.add_argument("--olcum", action="append", required=True)
+    x.add_argument("--cikti", required=True)
+    x.set_defaults(islem=komut_kapi)
     x = alt.add_parser("yokla")
     x.add_argument("--kok", required=True, help="S8 kökü")
     x.add_argument("--cikti", required=True)
