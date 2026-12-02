@@ -227,6 +227,7 @@ def _ozet(kayitlar: list[dict]) -> dict:
 
 def olc(a: argparse.Namespace, olcum: int) -> None:
     kurallari_ayarla(a.kurallar)
+    O.uretec_ayarla(a.uretec)
     t0 = time.time()
     yuk0 = os.getloadavg()
     ciktilar = {e: Cikti(e) for e in S8_YOLLARI}
@@ -286,6 +287,8 @@ def olc(a: argparse.Namespace, olcum: int) -> None:
 def _kural_ayarla(kural: str, deger: bool) -> None:
     if kural == "kuyruk":
         O.KUYRUK_CAGRI_KURALI = deger
+    elif kural == "e4a":                        # GK-E4a: üreteç + kapsam kapısı (GK-E3 kuralları açık kalır)
+        O.uretec_ayarla("kapi" if deger else "once")
     else:
         O.DONMEZ_CAGRI_KURALI = O.BELLEK_TUZAGI_KURALI = deger
 
@@ -381,12 +384,14 @@ def main() -> None:
         o.add_argument("--ilk", type=int, default=0, help="grup başına ilk k (küçük sınama)")
         o.add_argument("--cikti", required=True)
         o.add_argument("--kurallar", choices=("acik", "kapali"), default="acik", help="GK-E3 kuralları")
+        o.add_argument("--uretec", choices=tuple(O.URETEC_ADIMLARI), default="kapi",
+                       help="GK-E4a üreteci ve kapsam kapısı (once = GK-E3 motoru; tuzak = üreteç, kapı kapalı)")
         o.set_defaults(islem=lambda a, no=no: olc(a, no))
     m = alt.add_parser("n1")
     m.add_argument("--kume", required=True)
     m.add_argument("--islev", type=int, default=100)
     m.add_argument("--cikti", required=True)
-    m.add_argument("--kural", choices=("kuyruk", "e3"), default="kuyruk")
+    m.add_argument("--kural", choices=("kuyruk", "e3", "e4a"), default="kuyruk")
     m.set_defaults(islem=n1)
     k = alt.add_parser("kiyas")
     k.add_argument("--once", required=True)

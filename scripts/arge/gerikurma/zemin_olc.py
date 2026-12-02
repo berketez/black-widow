@@ -61,10 +61,12 @@ CP = "/bin/cp"
 LLVM_PROFDATA = "/Library/Developer/CommandLineTools/usr/bin/llvm-profdata"
 LLVM_COV = "/Library/Developer/CommandLineTools/usr/bin/llvm-cov"
 UCLU = "arm64-apple-macos"
-ES_ZAMANLI = 3                       # eşzamanlı derleme / test işi (GK-E4a gönderimi: en çok 3; GK-Z1'de 4)
+ZEMIN_ES_ZAMANLI = 3                       # eşzamanlı derleme / test işi (GK-E4a gönderimi: en çok 3; GK-Z1'de 4)
 GKZ1_TOHUM = 20261202                     # ön kayıtta (GK-Z1; GK-E4a'nın GELİŞTİRME kümesi)
 GKE4A_SINAMA_TOHUMU = 20261207            # GK-E4a ön kaydında: SINAMA kümesi (dondurmadan sonra, bir kez)
 SQLITE_DOSYA_MB = 256                # sqlite3 testlerinde dosya boyu sınırı (GK-Z1'in önerisi; 5 GB olayı)
+SQLITE_ERKEN_KES = 3                 # ilk bu kadar test dosyasının hepsi zaman aşımıysa mutantın kalanı koşulmaz
+                                     # (GK-Z1'de tek mutant 15 dosyada 933 sn tuttu; sınıfı değişmez)
 TEST_PROFILI = "-O2"                 # test takımının koştuğu derleme = K2'nin -O2 nesnesi
 K2_PROFILLERI = ("-O1", "-O2")       # = k2_kucuk_olc.N1_PROFILLERI (GK-E1'in N1 hücreleri)
 DENEME = 4                           # işlev başına denenen aday mutasyon (cift_kumesi'nin öntanımı)
@@ -188,7 +190,7 @@ def kur(a: argparse.Namespace) -> None:
         tamam, sure, hata = derle(kaynak, d, c, p, ek)
         return d, c, tamam, sure, hata
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ZEMIN_ES_ZAMANLI) as havuz:
         for d, c, tamam, sure, hata in havuz.map(is_, isler):
             sureler[str(c.relative_to(pk))] = round(sure, 2)
             if not tamam:
@@ -302,7 +304,7 @@ def yoklama(a: argparse.Namespace) -> None:
         return tekrar, ad, testi_kos(pk / "yoklama" / f"k{tekrar}" / ad, pk / "bin", ad, komutlar[ad],
                                      sure_sn=a.sure, bellek_mb=a.bellek)
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ZEMIN_ES_ZAMANLI) as havuz:
         for tekrar, ad, r in havuz.map(is_, [(t, ad) for t in (1, 2) for ad in komutlar]):
             sonuc["kosu"].setdefault(ad, {})[f"k{tekrar}"] = r
             print(tekrar, ad, r["sonuc"], r["sure_sn"], "sn", r["test_satiri"], "test satırı", r["son_satir"][:80],
@@ -447,7 +449,7 @@ def tanik(a: argparse.Namespace) -> None:
     onceki = json.loads(cikti_yolu.read_text()) if cikti_yolu.exists() else {"mutant": []}
     bitmis = {(m["dosya"], m["islev"]) for m in onceki["mutant"]}
     isciler: queue.Queue = queue.Queue()
-    for i in range(ES_ZAMANLI):
+    for i in range(ZEMIN_ES_ZAMANLI):
         w = pk / f"w{i}"
         if not w.exists():
             s = Z.calistir(KOK, [CP, "-c", "-R", str(kaynak), str(w)], KOK, sure_sn=300)
@@ -544,7 +546,7 @@ def tanik(a: argparse.Namespace) -> None:
             kayit["iki_kosu"] = son["iki_kosu"]
         return kayit
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ZEMIN_ES_ZAMANLI) as havuz:
         isler = [k for k in sira if (k["dosya"], k["islev"]) not in bitmis]
         for kayit in havuz.map(bir_islev, isler):
             with kilit:
@@ -577,7 +579,7 @@ def tekrar(a: argparse.Namespace) -> None:
         return {"kimlik": m["kimlik"], "ilk": {k: v["sonuc"] for k, v in ilk["test"].items()}, "ikinci": sonuclar,
                 "sinif2": mutant_sinifi(sonuclar, taban, kararli)}
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(a.isci, ES_ZAMANLI)) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(a.isci, ZEMIN_ES_ZAMANLI)) as havuz:
         sonuc = list(havuz.map(is_, taniklar))
     ayni = sum(1 for r in sonuc if r["sinif2"] == OLDU and r["ilk"] == r["ikinci"])
     _kayit(OZET / f"zstd_tekrar_{a.etiket}.json", {"tanik": len(sonuc), "yine_oldu_ayni_sonuc": ayni,
@@ -623,7 +625,9 @@ def k2(a: argparse.Namespace) -> None:
     from karadul.reconstruction.gerikurma import yerlestir as Y
     pk = program_koku(a.program)
     veri = json.loads((OZET / f"{a.program}_tanik_{a.etiket}.json").read_text())
-    taniklar = [m for m in veri["mutant"] if m["sinif"] == OLDU]
+    # sıkı tanık tanımı (GK-E4a): iki koşunun ikisinde de aynı kararlı testle ölen mutant
+    taniklar = [m for m in veri["mutant"] if m["sinif"] == OLDU and m.get("iki_kosu", True)]
+    O.uretec_ayarla(a.adim)
     oyk = O.Oykunucu()
 
     def ozgun_yolu(p: str, dosya: str) -> Path:
@@ -654,7 +658,7 @@ def k2(a: argparse.Namespace) -> None:
             ga, gb = na.islev(ad), nb.islev(ad)
             k1 = kk.bayt_es(ga, gb) if ga is not None and gb is not None else kk.Hukum(kk.HUKUMSUZ, "işlev simgesi yok")
             kayit = {**h.sozluk(), "k1": k1.hukum, "k1_neden": k1.neden}
-            if h.hukum == O.FARK_YOK:
+            if h.hukum == O.FARK_YOK and a.inceleme:
                 # inceleme: değişen komutlardan herhangi biri öykünmede yürütüldü mü (kapsam kaydı, yeniden)
                 cozucu = Y.NesneCozucu()
                 ya_y = Y.yerlestir(na, ad, Y.KOD_TABANI, cozucu)
@@ -686,7 +690,10 @@ def k2(a: argparse.Namespace) -> None:
     imza = hashlib.sha256(json.dumps([(k["kimlik"], p, c["hukum"], c.get("kanal"), c.get("girdi"), c.get("ayrinti"))
                                       for k in kayitlar for p, c in sorted(k["hucre"].items())],
                                      ensure_ascii=False).encode()).hexdigest()
-    ozet = {"motor": "GK-E3 öncesi motor (taban 8f56f93c'deki oykun.py)", "etiket": a.etiket,
+    ozet = {"motor": f"oykun.py sha256 {sha256_dosya(Path(O.__file__))[:16]}; adım {a.adim} "
+                     f"{dict(zip(('yapili', 'kiyas', 'tuzak', 'kapi'), O.URETEC_ADIMLARI[a.adim]))}; "
+                     f"GK-E3 kuralları {'açık' if O.DONMEZ_CAGRI_KURALI and O.BELLEK_TUZAGI_KURALI else 'kapalı'}",
+            "adim": a.adim, "etiket": a.etiket,
             "tanik": len(kayitlar), "mutant_duzeyi": {s: sayim.get(s, 0) for s in sonuclar},
             "hucre": {s: hucre_sayim.get(s, 0) for s in sonuclar},
             "fark_yok_payi_hukumlu": {"sayi": sayim.get(O.FARK_YOK, 0), "payda": hukumlu,
@@ -696,8 +703,12 @@ def k2(a: argparse.Namespace) -> None:
                                   "ust_95_tek": ust_sinir_95(sayim.get(O.FARK_YOK, 0), len(kayitlar))},
             "k1_gecti": k1_gecti, "hukum_imzasi_sha256": imza,
             "sabitler": {"N_GIRDI": O.N_GIRDI, "K2_TOHUM": O.K2_TOHUM, "ADIM_BUTCESI": O.ADIM_BUTCESI,
-                         "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN},
+                         "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN,
+                         "N_YAPILI": O.N_YAPILI, "N_YONLU": O.N_YONLU, "HEDEF_DENEME": O.HEDEF_DENEME,
+                         "TUZAK_DENEME": O.TUZAK_DENEME, "KAPSAM_KOMUT_ESIGI": O.KAPSAM_KOMUT_ESIGI,
+                         "KAPSAM_DAL_ESIGI": O.KAPSAM_DAL_ESIGI},
             "oykun_sha256": sha256_dosya(Path(O.__file__)), "sure_sn": round(time.time() - t0, 1), "yuk": yuk(),
+            "hucre_sure_sn": sorted(round(c.get("sure_sn", 0.0), 3) for k in kayitlar for c in k["hucre"].values()),
             "kayitlar": kayitlar}
     ozet["program"] = a.program
     _kayit(OZET / f"{a.program}_k2_{a.etiket}_{a.kosu}.json", ozet)
@@ -734,7 +745,7 @@ def sqlite_yoklama(a: argparse.Namespace) -> None:
             sonuc["hata"] = Path(s.stderr).read_text(errors="replace")[-800:]
             _kayit(OZET / "sqlite3_yoklama.json", sonuc)
             raise SystemExit("configure olmadı")
-    s = Z.calistir(KOK, ["/usr/bin/make", f"-j{ES_ZAMANLI}", "testfixture"], insa, sure_sn=1500,
+    s = Z.calistir(KOK, ["/usr/bin/make", f"-j{ZEMIN_ES_ZAMANLI}", "testfixture"], insa, sure_sn=1500,
                    cikti_oneki=insa / "make")
     sonuc["make"] = {"kod": s.kod, "sure_sn": s.sure_sn,
                      "son": Path(s.stderr).read_text(errors="replace").strip().splitlines()[-5:]}
@@ -757,7 +768,7 @@ def sqlite_yoklama(a: argparse.Namespace) -> None:
                             "test": int(m.group(2)) if m else None,
                             "son_satir": cikti.strip().splitlines()[-1][:200] if cikti.strip() else ""}
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ZEMIN_ES_ZAMANLI) as havuz:
         for tekrar, ad, r in havuz.map(is_, [(t, ad) for t in (1, 2) for ad in SQLITE_TESTLER]):
             sonuc["kosu"].setdefault(ad, {})[f"k{tekrar}"] = r
             print(tekrar, ad, r, flush=True)
@@ -824,6 +835,9 @@ def sqlite_testleri(bin_yolu: Path, calisma: Path, sure_siniri: dict | None, bel
         sonuc[ad] = {"sonuc": r, "kod": s.kod, "sure_sn": s.sure_sn, "yazilan_mb": s.yazilan_mb,
                      "hata": int(m.group(1)) if m else None, "test": int(m.group(2)) if m else None}
         agaci_sil(c)                                   # test veritabanları ara üründür (GK-Z1: 12 GB olayı)
+        if testler is None and len(sonuc) == SQLITE_ERKEN_KES and all(
+                v["sonuc"] == "zaman_asimi" for v in sonuc.values()):
+            break                                      # ilk üç dosyanın üçü de zaman aşımı: kalanı koşulmaz
     return sonuc
 
 
@@ -879,7 +893,7 @@ def sqlite_kapsam(a: argparse.Namespace) -> None:
         ok = y.is_file() or sqlite_derle(bag, dosya, y, p)
         return dosya, p, set(kk.Nesne.oku(y).islev_sinirlari()) if ok else set()
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ZEMIN_ES_ZAMANLI) as havuz:
         for dosya, p, sm in havuz.map(nesne_is, [(d, p) for d in dosyalar for p in K2_PROFILLERI]):
             simge[(p, dosya)] = sm
     for k in islevler.values():
@@ -913,7 +927,7 @@ def sqlite_tanik(a: argparse.Namespace) -> None:
     onceki = json.loads(cikti_yolu.read_text()) if cikti_yolu.exists() else {"mutant": []}
     bitmis = {(m["dosya"], m["islev"]) for m in onceki["mutant"]}
     isciler: queue.Queue = queue.Queue()
-    for i in range(ES_ZAMANLI):
+    for i in range(ZEMIN_ES_ZAMANLI):
         w = pk / f"w{i}"
         if not w.exists():
             s = Z.calistir(KOK, [CP, "-c", "-R", str(kaynak), str(w)], KOK, sure_sn=300)
@@ -996,7 +1010,7 @@ def sqlite_tanik(a: argparse.Namespace) -> None:
             kayit["iki_kosu"] = son["iki_kosu"]
         return kayit
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI) as havuz:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ZEMIN_ES_ZAMANLI) as havuz:
         for kayit in havuz.map(bir_islev, [k for k in sira if (k["dosya"], k["islev"]) not in bitmis]):
             with kilit:
                 kayitlar.append(kayit)
@@ -1148,12 +1162,15 @@ def main() -> None:
     k.add_argument("--etiket", required=True)
     k.add_argument("--adet", type=int, default=1000)
     k.add_argument("--bellek", type=int, default=8192)
-    k.add_argument("--isci", type=int, default=ES_ZAMANLI, help="eşzamanlı iş (başka iş sürerken toplam ≤ 4)")
+    k.add_argument("--isci", type=int, default=ZEMIN_ES_ZAMANLI, help="eşzamanlı iş (başka iş sürerken toplam ≤ 4)")
     k.set_defaults(islem=tekrar)
     k = alt.add_parser("k2")
     k.add_argument("--etiket", required=True)
     k.add_argument("--kosu", default="k1")
     k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
+    k.add_argument("--adim", default="kapi", choices=("once", "yapili", "kiyas", "tuzak", "kapi"),
+                   help="üretecin adım adım katkısı: once = GK-E3 motoru … kapi = hepsi (oykun.URETEC_ADIMLARI)")
+    k.add_argument("--inceleme", action="store_true", help="fark_yok hücrelerinde değişen komutların yürütülmesi")
     k.set_defaults(islem=k2)
     k = alt.add_parser("incele")
     k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))

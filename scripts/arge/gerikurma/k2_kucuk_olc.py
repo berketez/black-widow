@@ -155,8 +155,11 @@ def main() -> None:
     ap.add_argument("--islev", type=int, default=100, help="küme sırasıyla ilk k seçilen işlev")
     ap.add_argument("--cikti", required=True)
     ap.add_argument("--kurallar", choices=("acik", "kapali"), default="acik", help="GK-E3 kuralları")
+    ap.add_argument("--uretec", choices=tuple(O.URETEC_ADIMLARI), default="kapi",
+                    help="GK-E4a üreteci ve kapsam kapısı (once = GK-E3 motoru)")
     a = ap.parse_args()
     O.DONMEZ_CAGRI_KURALI = O.BELLEK_TUZAGI_KURALI = a.kurallar == "acik"
+    O.uretec_ayarla(a.uretec)
     t0 = time.time()
     kume_yolu = Path(a.kume)
     kume = json.loads(kume_yolu.read_text(encoding="utf-8"))
