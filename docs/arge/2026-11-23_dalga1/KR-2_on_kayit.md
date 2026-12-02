@@ -112,3 +112,7 @@ Yeni ailelerde en az ayırt edici sabit sayısı: CRC-32C ve CRC-64 1 (CRC32 gib
 ## Ek kayıt 3 (11:35; libcrypto "sonra" ürün koşusunun görünürlüğü ölçüldükten SONRA — bağımsız değil)
 
 KR-2 ürününün libcrypto koşusunda doğru tespitlerin 41 / 44'ü çıktıya ulaştı. Kalan üçü iki Ghidra imza biçimi: `uint8_t  [16]` (dizi dönüşü) ve adından sonra `(` alt satırda açılan parametre listesi. `FUNC_RETURN_TYPE_PATTERN` dizi sonekini, yorum üreticisinin çok satırlı imza deseni ad ile `(` arasında satır sonunu kabul eder (`375cd001`). K1 yeniden oynatma sayıları değişmedi.
+
+## Ek kayıt 3b (11:55; ek kayıt 3'lü ürünün libcrypto koşusu ölçüldükten SONRA — bağımsız değil)
+
+Ek kayıt 3'lü ürünle libcrypto'da görünürlük 43 / 44. Kalan ChaCha20 SVE çekirdeğinin parametre listesinde iç içe ayraç var (`uint8_t (*ctx) [16]`): eski `[^)]*` ilk `)`de durup imzanın sonunu yanlış satırda buluyordu. Parametre deseni tek tanım `FUNC_PARAMS_PATTERN` (bir düzey iç içe ayraç) (`9e2e43ce`).
