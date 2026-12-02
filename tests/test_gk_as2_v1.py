@@ -163,3 +163,56 @@ def test_yedekli_isleme_baska_hatayi_yutmaz(sahte, monkeypatch):
     monkeypatch.setattr(I, "imzayi_isle", isle)
     with pytest.raises(ValueError, match="genişletme"):
         I._isle_v1_yedekli(None, "f", None, K.Karar(K.EYLEM_ISLE, 1, True, "x", donus_boy=8), {})
+
+
+# --- V1'in son biçimi (EV2): geniş okuma engeli, ikinci işlemede tip kilidi ----------------
+@pytest.mark.parametrize("boy", [12, 16])
+def test_v1_sekiz_bayttan_genis_okumada_engel_kalir(boy):
+    k = K.karar_ver(_oz("a", 1, void=True), [_c("a", 1, True, boy)], V1)
+    assert (k.donus_isle, k.donus_boy) == (False, None)
+    k = K.karar_ver(_oz("a", 1, void=True), [_c("a", 1, True, 8)], V1)
+    assert (k.donus_isle, k.donus_boy) == (True, 8)
+    assert K.V1_EN_BUYUK_BOY == 8
+
+
+def test_v1_genis_ve_dar_okumada_en_genis_engeller():
+    k = K.karar_ver(_oz("a", 1, void=True), [_c("a", 1, True, 8), _c("a", 1, True, 16)], V1)
+    assert (k.donus_isle, k.donus_boy) == (False, None)
+
+
+class _Tip:
+    def __init__(self, n):
+        self.n = n
+
+    def getLength(self):  # noqa: N802
+        return self.n
+
+
+def _kayit(tip, void=False):
+    k = I.IslevKaydi(adres="1", sira=0, atlama=None)
+    k.donus_tipi, k.donus_void = tip, void
+    return k
+
+
+def test_v1_tip_kilidi_mi():
+    assert I.v1_tip_kilidi_mi(_kayit(_Tip(8)), 8) is True
+    assert I.v1_tip_kilidi_mi(_kayit(_Tip(4)), 8) is False      # boy farklı
+    assert I.v1_tip_kilidi_mi(_kayit(_Tip(8), void=True), 8) is False
+    assert I.v1_tip_kilidi_mi(_kayit(None), 8) is False
+    assert I.v1_tip_kilidi_mi(_kayit(_Tip(8)), None) is False   # V1 işlevi değil
+
+
+def test_ikinci_islemede_v1_donusu_gecis2_tipiyle(sahte, monkeypatch):
+    cagri = []
+
+    def isle(program, func, kayit, param_n, donus_isle, kaynak, donus_boy=None):
+        cagri.append((func, donus_isle, donus_boy))
+
+    monkeypatch.setattr(I, "imzayi_isle", isle)
+    kr = K.Karar(K.EYLEM_ISLE, 1, True, "tanim_yeter", donus_boy=8)
+    sayac: dict = {}
+    I._isle_v1_yedekli(None, "f1", _kayit(_Tip(8)), kr, {}, ikinci=True, sayac=sayac)
+    I._isle_v1_yedekli(None, "f2", _kayit(_Tip(4)), kr, {}, ikinci=True, sayac=sayac)
+    I._isle_v1_yedekli(None, "f3", _kayit(_Tip(8)), kr, {}, ikinci=False, sayac=sayac)
+    assert cagri == [("f1", True, None), ("f2", True, 8), ("f3", True, 8)]
+    assert sayac == {"v1_tip_kilidi": 1}

@@ -343,11 +343,36 @@ def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_
         func.setVarArgs(kayit.varargs)
 
 
+def v1_tip_kilidi_mi(kayit: IslevKaydi, donus_boy: int | None) -> bool:
+    """İkinci işlemede V1 işlevinin dönüşü geçiş 2'nin tipiyle mi işlenir (tip kilidi)?
+
+    Evet: geçiş 2'nin dönüşü ``void`` değil ve boyu V1 boyuna eşit (decompile'ın kullanımdan
+    verdiği tip; parametrelerdeki tip kilidinin aynısı). Böylece veritabanı imzası tanımın
+    yazdığı imzayla aynı olur (EV'de ``undefined8`` ↔ ``void *`` farkı önsözde "çelişki"ydi).
+    """
+    if not donus_boy or kayit.donus_tipi is None or kayit.donus_void:
+        return False
+    try:
+        return int(kayit.donus_tipi.getLength()) == int(donus_boy)
+    except Exception:  # noqa: BLE001 — boyu okunamayan tip: kilit yok
+        return False
+
+
 def _isle_v1_yedekli(program: Any, func: Any, kayit: IslevKaydi, kr: K.Karar,
-                     hatalar: dict[str, int]) -> None:
-    """Kararı işler. V1 dönüşünün deposu bulunamazsa engel geri konur (dönüş korunur), sayılır."""
+                     hatalar: dict[str, int], ikinci: bool = False,
+                     sayac: dict[str, int] | None = None) -> None:
+    """Kararı işler. V1 dönüşünün deposu bulunamazsa engel geri konur (dönüş korunur), sayılır.
+
+    ``ikinci`` (işleme 2): V1 işlevinde ``v1_tip_kilidi_mi`` ise dönüş geçiş 2'nin tipiyle
+    işlenir (``sayac['v1_tip_kilidi']``).
+    """
     from ghidra.program.model.symbol import SourceType
 
+    if kr.donus_boy and ikinci and v1_tip_kilidi_mi(kayit, kr.donus_boy):
+        imzayi_isle(program, func, kayit, int(kr.param_n), True, SourceType.ANALYSIS)
+        if sayac is not None:
+            sayac["v1_tip_kilidi"] = sayac.get("v1_tip_kilidi", 0) + 1
+        return
     if kr.donus_boy:
         try:
             imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS,
@@ -433,6 +458,7 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
     isl2 = 0
     sayi_degisti = 0
     hatalar2: dict[str, int] = {}
+    v1_sayac: dict[str, int] = {}
     tx = program.startTransaction("GK-AS1: imza isleme 2")
     try:
         for k2 in ikinci:
@@ -443,7 +469,8 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
                 sayi_degisti += 1
                 continue
             try:
-                _isle_v1_yedekli(program, funcs[k2.adres], k2, kr, hatalar2)
+                _isle_v1_yedekli(program, funcs[k2.adres], k2, kr, hatalar2, ikinci=True,
+                                 sayac=v1_sayac)
                 isl2 += 1
             except Exception as exc:  # noqa: BLE001
                 hatalar2[type(exc).__name__] = hatalar2.get(type(exc).__name__, 0) + 1
@@ -451,6 +478,8 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
         program.endTransaction(tx, True)
     rapor["isleme_2"] = {"sure_sn": round(time.monotonic() - t0, 3), "islenen": isl2,
                          "sayi_degisti": sayi_degisti, "hata": dict(sorted(hatalar2.items()))}
+    if v1_sayac:   # yalnız V1 tip kilidi uygulandıysa (kanit / hepsi raporu değişmez)
+        rapor["isleme_2"].update(v1_sayac)
     rapor["bellek_mb"] = {"gecis_sonlari": bellek, "en_buyuk": max(bellek) if bellek else None}
     rapor["sure_sn"] = round(time.monotonic() - t_bas, 3)
     return rapor

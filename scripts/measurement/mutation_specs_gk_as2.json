@@ -1,5 +1,5 @@
 {
-  "_comment": "GK-AS2: imza işleme ölçüm başlatıcısı (scripts/arge/gerikurma/imza_isleme_olc.py: ayar dosyası, örnek denetimi, koşunun kendi denetimi, --cikti) + ölçüm kaydı (imza_karari.void_engeli_islevleri, imza_isleme._cagrilar boyu) + dönüş ölçümü + V1 (imza_karari kanit_v1, imza_isleme v1 dönüşü ve yedek yolu). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_as2.json",
+  "_comment": "GK-AS2: imza işleme ölçüm başlatıcısı (scripts/arge/gerikurma/imza_isleme_olc.py: ayar dosyası, örnek denetimi, koşunun kendi denetimi, --cikti) + ölçüm kaydı (imza_karari.void_engeli_islevleri, imza_isleme._cagrilar boyu) + dönüş ölçümü + V1 (imza_karari kanit_v1, imza_isleme v1 dönüşü ve yedek yolu; son biçim: 8 bayt sınırı, ikinci işlemede tip kilidi). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_as2.json",
   "mutants": [
     {
       "id": "gkas2_denetim_sapmayi_gormez",
@@ -159,8 +159,8 @@
       "desc": "okunan boy bilinmezken (0) de dönüş işlenir",
       "module": "karadul/ghidra/imza_karari.py",
       "test": "tests/test_gk_as2_v1.py::test_v1_boy_bilinmiyorsa_engel_kalir",
-      "find": "    if politika == POLITIKA_KANIT_V1 and not donus_isle and max(okuyan_boylar) > 0:",
-      "replace": "    if politika == POLITIKA_KANIT_V1 and not donus_isle:",
+      "find": "            and 0 < max(okuyan_boylar) <= V1_EN_BUYUK_BOY):",
+      "replace": "            and max(okuyan_boylar) <= V1_EN_BUYUK_BOY):",
       "expect": "killed"
     },
     {
@@ -168,8 +168,8 @@
       "desc": "V1 kanit politikasında da uygulanır (öntanım davranışı değişir)",
       "module": "karadul/ghidra/imza_karari.py",
       "test": "tests/test_gk_as2_v1.py::test_kanit_ayni_girdide_engeli_korur",
-      "find": "    if politika == POLITIKA_KANIT_V1 and not donus_isle and max(okuyan_boylar) > 0:",
-      "replace": "    if politika != POLITIKA_HEPSI and not donus_isle and max(okuyan_boylar) > 0:",
+      "find": "    if (politika == POLITIKA_KANIT_V1 and not donus_isle\n",
+      "replace": "    if (politika != POLITIKA_HEPSI and not donus_isle\n",
       "expect": "killed"
     },
     {
@@ -206,6 +206,33 @@
       "test": "tests/test_gk_as2_v1.py::test_yedekli_isleme_v1_boyunu_gecirir_ve_depo_yoksa_engeli_geri_koyar",
       "find": "                        donus_boy=kr.donus_boy)",
       "replace": "                        donus_boy=None)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas2_v1_genis_okumada_isler",
+      "desc": "V1 8 bayttan geniş okumada da uygulanır (dizi dönüşü)",
+      "module": "karadul/ghidra/imza_karari.py",
+      "test": "tests/test_gk_as2_v1.py::test_v1_sekiz_bayttan_genis_okumada_engel_kalir",
+      "find": "            and 0 < max(okuyan_boylar) <= V1_EN_BUYUK_BOY):",
+      "replace": "            and 0 < max(okuyan_boylar)):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas2_v1_tip_kilidi_ilk_islemede",
+      "desc": "tip kilidi ilk işlemede de uygulanır",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as2_v1.py::test_ikinci_islemede_v1_donusu_gecis2_tipiyle",
+      "find": "    if kr.donus_boy and ikinci and v1_tip_kilidi_mi(kayit, kr.donus_boy):",
+      "replace": "    if kr.donus_boy and v1_tip_kilidi_mi(kayit, kr.donus_boy):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkas2_v1_tip_kilidi_boy_bakmaz",
+      "desc": "tip kilidi boy eşitliğine bakmaz",
+      "module": "karadul/ghidra/imza_isleme.py",
+      "test": "tests/test_gk_as2_v1.py::test_v1_tip_kilidi_mi",
+      "find": "        return int(kayit.donus_tipi.getLength()) == int(donus_boy)",
+      "replace": "        return True",
       "expect": "killed"
     }
   ]

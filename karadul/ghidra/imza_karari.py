@@ -22,8 +22,10 @@ işlevin var olan dönüşü korunur. Değişken argümanlı işlev genişletilm
 * ``kanit_v1`` (GK-AS2; V1): ``kanit``'in aynısı, tek fark ``void`` engelinde: geçiş 1 ``void``
   bulduysa ve en az bir çağıran dönüş yazmacını okuyorsa dönüş, okuyan çağıranların okuduğu **en
   geniş** boyda ``undefined<boy>`` olarak işlenir (``Karar.donus_boy``; tip iddiası değil, boy).
-  Okunan boy bilinmiyorsa (0) engel ``kanit``'teki gibi kalır. Çağıranlar farklı boy okuyorsa
-  ``Karar.okuma_farkli`` işaretlenir ve sayılır. Öntanım (``OLAGAN_POLITIKA``) değişmez.
+  Okunan boy bilinmiyorsa (0) ya da ``V1_EN_BUYUK_BOY``'dan genişse engel ``kanit``'teki gibi
+  kalır. Çağıranlar farklı boy okuyorsa ``Karar.okuma_farkli`` işaretlenir ve sayılır. İkinci
+  işlemede (tip kilidi) dönüş, geçiş 2'nin tipi ``void`` değil ve boyu aynıysa o tiple işlenir
+  (``imza_isleme``). Öntanım (``OLAGAN_POLITIKA``) değişmez.
 """
 from __future__ import annotations
 
@@ -34,6 +36,9 @@ POLITIKA_HEPSI = "hepsi"
 POLITIKA_KANIT = "kanit"
 #: GK-AS2 V1: ``kanit`` + ``void`` engelinde dönüş, çağıranların okuduğu en geniş boyda.
 POLITIKA_KANIT_V1 = "kanit_v1"
+#: V1'in uygulandığı en geniş okuma (bayt). Ghidra'nın skaler ``undefined`` tipleri 1 … 8 bayt;
+#: daha genişi ``undefined1[n]`` dizisi olur ve C'de dizi dönülemez (EV: zstd'de 23 dosya düştü).
+V1_EN_BUYUK_BOY = 8
 POLITIKALAR: tuple[str, ...] = (POLITIKA_HEPSI, POLITIKA_KANIT, POLITIKA_KANIT_V1)
 #: Bayrak açıkken öntanımlı politika (tasarım §3.1).
 OLAGAN_POLITIKA = POLITIKA_KANIT
@@ -104,7 +109,8 @@ def karar_ver(oz: IslevOzeti, gelen: list[Cagri], politika: str) -> Karar:
     okuyan_boylar = [int(c.donus_boy) for c in gelen if c.donus_okundu]
     donus_isle = not (oz.donus_void and okuyan_boylar)
     v1 = {}
-    if politika == POLITIKA_KANIT_V1 and not donus_isle and max(okuyan_boylar) > 0:
+    if (politika == POLITIKA_KANIT_V1 and not donus_isle
+            and 0 < max(okuyan_boylar) <= V1_EN_BUYUK_BOY):
         # V1: dönüş, okuyan çağıranların en geniş okumasında undefined<boy> olarak işlenir.
         donus_isle = True
         v1 = {"donus_boy": max(okuyan_boylar), "okuma_farkli": len(set(okuyan_boylar)) > 1}
