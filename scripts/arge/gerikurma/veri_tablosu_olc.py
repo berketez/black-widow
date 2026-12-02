@@ -242,6 +242,7 @@ def kiyas(once: Path, sonra: Path, s8_taban: Path, ana: Path) -> dict:
     top = collections.Counter()
     ifade = {"once": collections.Counter(), "sonra": collections.Counter()}
     veri_ad = {"once": collections.Counter(), "sonra": collections.Counter()}
+    k4_hata = {"once": collections.Counter(), "sonra": collections.Counter()}
     for g in UO.girdiler(ana, None, s8_taban):
         simgeler, bicim_ = ice_aktarilan_veri(g)
         birimler = None
@@ -258,6 +259,21 @@ def kiyas(once: Path, sonra: Path, s8_taban: Path, ana: Path) -> dict:
                 sonuc["dusen" if kol == "K4" else "dusen_k5"].append(
                     {"etiket": g.etiket, "kol": kol, "dosya": d, "hata_K": s.get(d, {}).get("hata_K"),
                      "durum": s.get(d, {}).get("durum"), "hata": _hata_sinifi(s.get(d, {}))})
+            if kol == "K4":
+                # Hüküm 1: K4'te satırında içe aktarılan veri yazımı geçen (kendi) hatalar, ad ve sınıf başına.
+                if birimler is None:
+                    birimler = {a: m.splitlines() for a, m in OO.birimleri_oku(g.proje).items()}
+                for yon, kk in (("once", o), ("sonra", s)):
+                    for d, r in kk.items():
+                        for h in r.get("hatalar") or []:
+                            if h.get("yer") != "kendi":
+                                continue
+                            sat = birimler.get(d, [])
+                            no = h.get("satir") or 0
+                            metin = sat[no - 1] if 1 <= no <= len(sat) else ""
+                            yazimlar = {yazim_sinifi(t, simgeler, bicim_) for t in re.findall(r"[A-Za-z_]\w*", metin)}
+                            for ys in sorted(y for y in yazimlar if y):
+                                k4_hata[yon][f"{_tablo_etiketi(ys[0], bicim_)}|{ys[1]}|{h.get('sinif')}"] += 1
             if kol == "K5":
                 for yon, kk in (("once", o), ("sonra", s)):
                     n = 0
@@ -278,6 +294,7 @@ def kiyas(once: Path, sonra: Path, s8_taban: Path, ana: Path) -> dict:
     sonuc["toplam"] = {f"{a}|{b}": n for (a, b), n in sorted(top.items())}
     sonuc["donusum_ifade_turu"] = {k: dict(v.most_common()) for k, v in ifade.items()}
     sonuc["veri_degeri_donusumu_ad"] = {k: dict(v.most_common()) for k, v in veri_ad.items()}
+    sonuc["k4_hata_satirinda_veri_yazimi"] = {k: dict(v.most_common()) for k, v in k4_hata.items()}
     return sonuc
 
 
