@@ -12,6 +12,18 @@ Berke'nin isteği (13:1x): "kötü çıkan haberleri önlemek için planı sen y
 - `DURUM.md`'de merdiven her oturum sonunda bugünkü ürünle yeniden ölçülür (taban koşusu ≈ 13 dk).
 - Bir kural "main'de" sayılmak için iki şey ister: saf modül + ürüne bağlanması (ya da bağlamanın hangi pakette yapılacağı yazılı).
 
+## P0. Ölçüm bütünlüğü: işçi süreçler ana deponun kodunu çalıştırıyor (yarının İLK işi; her şeyden önce)
+
+**Bulgu (2 Aralık 14:0x; `DURUM.md`):** sabit ürün ağacından yapılan ürün koşusunda `c_namer`'ın `ProcessPoolExecutor` işçileri ürün ağacının değil ana deponun (`/Users/apple/Black_Widow`, düzenlenebilir kurulum) `c_namer.py`'sini çalıştırıyor. Aynı ağaç + aynı betikle kanıt satırı, ana depoda kural yokken 0, varken 226. Yalın yoklamada (Ghidra aşaması yok) işçi doğru dosyayı yüklüyor; düzenek bilinmiyor.
+
+| Adım | İş | Kabul |
+|---|---|---|
+| P0-1 (Opus; teşhis) | İşçi havuzu açılmadan hemen önce ana sürecin `sys.path`, `sys.meta_path` ve `karadul.__file__`'ını, işçide `c_namer.__file__`'ı köken kaydına yaz; `cat`'te ana depo ≠ ürün ağacı iken koş. Öbür işçi havuzlarını listele (hangi adımlar süreç açıyor) | düzenek tek cümleyle yazılır; etkilenen adımların listesi |
+| P0-2 (Opus; onarım) | İşçi başlatıcısı paketin yolunu açıkça taşır (ana sürecin `karadul.__file__` kökü işçinin `sys.path`'inin başına); işçi başka kökten yüklediyse koşu hata verir (sessiz karışma yok) | ana depo ≠ ürün ağacı iken işçi ürün ağacının kodunu çalıştırır; `urun_kos` künyesi işçiyi de denetler |
+| P0-3 (ana oturum) | Geçmiş ölçümlerin denetimi: işçide koşan kodu değiştirip yalnız worktree / ürün ağacı koşusuyla ölçülmüş, ana oturumca main'de yeniden ölçülmemiş sayılar (ad kanalı paketleri) listelenir; gerekenler yeniden ölçülür | liste + yeniden ölçüm kararı |
+
+Bu onarılana kadar: işçide koşan kodu değiştiren paketler ürün ölçümünü ana oturumun main'e aldıktan SONRA yaptığı koşuyla kesinleştirir; ajanın ürün ağacı sayıları "ön sayı" etiketiyle yazılır.
+
 ## A. Yazılan kurallar ürüne bağlı değil (ürün 906, ölçüm kolu 3 859)
 
 **Neden:** önsöz, veri bildirimi, dönüşüm saf modül; ürün adımı yoktu.
