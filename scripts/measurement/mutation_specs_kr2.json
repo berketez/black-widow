@@ -182,7 +182,7 @@
       "desc": "dönüş tipi deseni eski sabit listeye döner (uint64_t tanınmaz)",
       "module": "karadul/reconstruction/c_algorithm_id.py",
       "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni",
-      "find": "    rf\"(?!{_C_STATEMENT_KEYWORDS}\\b)[A-Za-z_]\\w*(?:\\s*\\*+\\s*|\\s+)\"",
+      "find": "    rf\"(?!{_C_STATEMENT_KEYWORDS}\\b)[A-Za-z_]\\w*(?:\\s*\\[\\w*\\])*(?:\\s*\\*+\\s*|\\s+)\"",
       "replace": "    rf\"(?!{_C_STATEMENT_KEYWORDS}\\b)(?:void|int|long|undefined\\d?)(?:\\s*\\*+\\s*|\\s+)\""
     },
     {
@@ -240,6 +240,22 @@
       "test": "tests/test_kr2_kripto_onarim.py::TestOlcumAraci::test_aday_aileleri",
       "find": "        a, g = etiket_aileleri(ad, esleme)\n        aileler |= a",
       "replace": "        a, g = etiket_aileleri(\"x\" + ad, esleme)\n        aileler |= a"
+    },
+    {
+      "id": "kr2_dizi_donusu_yok",
+      "desc": "ek kayıt 3: Ghidra dizi dönüşü (uint8_t  [16]) tanınmaz",
+      "module": "karadul/reconstruction/c_algorithm_id.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni::test_ghidra_dizi_donusu_ve_alt_satirda_parantez",
+      "find": "[A-Za-z_]\\w*(?:\\s*\\[\\w*\\])*(?:\\s*\\*+\\s*|\\s+)\"",
+      "replace": "[A-Za-z_]\\w*(?:\\s*\\*+\\s*|\\s+)\""
+    },
+    {
+      "id": "kr2_alt_satir_parantez_yok",
+      "desc": "ek kayıt 3: yorum üreticisinde ad ile '(' arasında satır sonu kabul edilmez",
+      "module": "karadul/reconstruction/c_comment_generator.py",
+      "test": "tests/test_kr2_kripto_onarim.py::TestBaslikDeseni::test_ghidra_dizi_donusu_ve_alt_satirda_parantez",
+      "find": "    r\"^\" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r\"\\s*\\(([^)]*)\\)\",\n)",
+      "replace": "    r\"^\" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r\"[ \\t]*\\(([^)]*)\\)\",\n)"
     }
   ]
 }
