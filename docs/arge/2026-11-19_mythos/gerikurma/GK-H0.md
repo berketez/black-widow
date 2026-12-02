@@ -53,6 +53,7 @@ Komut: `baglama_yokla.py olc --s8-taban ANA/s8_taban_82595172 --kosu GKH0/kosu1`
 - K4 sayıları GK-VT2'nin tablosuyla birebir (1 807; çıktı başına da aynı): sağlama tuttu.
 - Derlenen 1 807 birimin her biri tek işlev taşıyor (birim = işlev). Çok işlevli birimler (`import_thunks/`, `main.c` …) K4'te geçmiyor; bu yüzden içe aktarım taslağı derlenen kümede yok ve "içe aktarımı gölgeleyen tanım" 0.
 - `ld_tanimli` (mac/tmux birleşik nesnesinin dış tanımlı simgesi) 609 = birim sayısı.
+- **Simge okuyucusunun çapraz denetimi (10:04):** her nesnenin dış tanımlı / tanımsız ad kümesi `/usr/bin/nm -P` ile ve bağımsız okuyucu `karsilastir_komut.Nesne` ile ayrı ayrı çıkarıldı: **1 807 / 1 807 nesnede eşit** (ELF 1 198, Mach-O 609; `ozet/nm_capraz.json`, betik `ozet/nm_capraz.py`). ELF'te sayım bu yüzden tek okuyucuya dayanmıyor.
 
 ### Çözülmeyen başvuru, sınıf sınıf (ayrı ad; parantezde birim × ad)
 
