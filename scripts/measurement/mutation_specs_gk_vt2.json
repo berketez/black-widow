@@ -1,0 +1,176 @@
+{
+  "_comment": "GK-VT2 önsözde veri bildirimi (karadul/reconstruction/gerikurma/bildirim.py veri kararı) ve urun_onsoz_olc.py K4 kolu mutasyon koruması. Her mutant karar tablosunun (GK-VT2_on_kayit.md §2) bir kuralını ya da bir sayımı bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_vt2.json",
+  "mutants": [
+    {
+      "id": "gkvt2_dokum_yokken_karar_kurulur",
+      "desc": "Döküm verilmese de karar kurulur (bayt eşitlik bozulur)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    if veri_dokumu is None:\n        return evren\n",
+      "replace": "    if veri_dokumu is None:\n        veri_dokumu = {\"durum\": \"tamam\", \"kayitlar\": []}\n",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_onek_esleme_yok",
+      "desc": "`_` öneki atılarak arama yapılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    elif ad.startswith(\"_\") and ad[1:] in indeks:",
+      "replace": "    elif False and ad[1:] in indeks:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_cok_kayit_ilki_alinir",
+      "desc": "Aynı ada farklı kayıtlar düştüğünde ilki kullanılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    if len({_kayit_imzasi(k) for k in kayitlar}) > 1:",
+      "replace": "    if len({_kayit_imzasi(k) for k in kayitlar}) > 99:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_onek_tanimli_tip_kullanilir",
+      "desc": "Önekli ad tanımlı kaydın tipini alır (önek: erişim tanımlı tipten farklı)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    if boyut is not None:\n        if eslesme != ESLESME_BIREBIR:\n            return None, None, \"onek_tanimli\"",
+      "replace": "    if boyut is not None:\n        if eslesme == \"hicbiri\":\n            return None, None, \"onek_tanimli\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_undefined_boy_sinirsiz",
+      "desc": "`undefinedN` her boyda yazılır (undefined3 / 16 uydurulur)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        if boyut in UNDEFINED_BOYLARI and str(kayit.get(\"tip\")) == tip and tip in tipler:",
+      "replace": "        if str(kayit.get(\"tip\")) == tip:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_erisim_cok_genislik_ilki",
+      "desc": "Birden çok erişim genişliğinde ilki seçilir",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    if len(genislikler) > 1:\n        return None, None, \"erisim_cok\"",
+      "replace": "    if len(genislikler) > 9:\n        return None, None, \"erisim_cok\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_belirsiz_deger_eski_dizi",
+      "desc": "Tipi gelmeyen değer kullanımında eski dizi bildirimi yazılır (V1'i bozar)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        return VeriKarari(**ortak, kural=\"7\", deger_satiri=None, deger_kaynagi=None,",
+      "replace": "        return VeriKarari(**ortak, kural=\"7\", deger_satiri=eski, deger_kaynagi=None,",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_adres_kullaniminda_tekil",
+      "desc": "Yalnız adres kullanımında da tekil satır yazılır (kural 5 bozulur)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        satir = veri_satiri(tip, ad, True)\n        return VeriKarari(**ortak, kural=\"5\"",
+      "replace": "        satir = veri_satiri(tip, ad, False)\n        return VeriKarari(**ortak, kural=\"5\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_dizi_tipli_tekil",
+      "desc": "Dizi tipli kayıt da tekil yazılır (kural 1 bozulur)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        satir = veri_satiri(oge, ad, True)",
+      "replace": "        satir = veri_satiri(oge, ad, not True)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_dizgi_ogesi_yanlis",
+      "desc": "Dizgi öğesi `char` yerine `undefined` yazılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        return \"char\" if str(kayit.get(\"tip\")) in _DIZGI_TIPLERI else None",
+      "replace": "        return \"undefined\" if str(kayit.get(\"tip\")) in _DIZGI_TIPLERI else None",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_genel_isaretci_cozulmez",
+      "desc": "Ghidra'nın genel `pointer`'ı `undefined *`'a çevrilmez",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    if t == GENEL_ISARETCI:\n        t = \"undefined *\"",
+      "replace": "    if t == GENEL_ISARETCI:\n        t = \"pointer\"",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_kipte_olmayan_tip_kabul",
+      "desc": "Kipte tanımlı olmayan tip adı da kabul edilir (tip uydurulur)",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    if any(a not in C_TIP_SOZCUKLERI and a not in tipler for a in adlar):",
+      "replace": "    if any(a in () for a in adlar):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_dizinleme_deger_sayilmaz",
+      "desc": "Kayıt varken dizinleme değer isteyen kullanım sayılmaz",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        dizin_deger = kayit is not None and not dizi_tipli(kayit)\n        istekler",
+      "replace": "        dizin_deger = False\n        istekler",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_proje_duzeyi_degil_birim_duzeyi",
+      "desc": "Karar proje düzeyinde değil yalnız ilk birimin kullanımıyla",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        sonuc[ad] = veri_karari(ad, veri_dokumu, indeks, evren.bilinen_tipler, any(istekler),",
+      "replace": "        sonuc[ad] = veri_karari(ad, veri_dokumu, indeks, evren.bilinen_tipler, istekler[-1],",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_birim_karari_uygulamaz",
+      "desc": "Birim önsözü değer isteyen birimde de adres satırını yazar",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "                istek = vkarar.deger_istiyor(vk)",
+      "replace": "                istek = False",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_kesildi_tanimaz",
+      "desc": "Kesilen döküm tamam sayılır",
+      "module": "karadul/reconstruction/gerikurma/bildirim.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    if veri_dokumu.get(\"durum\") != \"tamam\":",
+      "replace": "    if veri_dokumu.get(\"durum\") == \"yok-boyle-durum\":",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_betik_k4_dokumsuz",
+      "desc": "K4 kolu dökümü evrene vermez",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "    evren = B.evren_kur(birimler, islevler, semboller, tipler, imza_tablosu=tablo, veri_dokumu=dokum)",
+      "replace": "    evren = B.evren_kur(birimler, islevler, semboller, tipler, imza_tablosu=tablo)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_betik_v1_dizi_tipli_sayar",
+      "desc": "V1 sayımı dizi tipli kaydı da yanlış davranış adayı sayar",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "            if not (es == B.ESLESME_BIREBIR and B.dizi_tipli(kayit)):\n                v1.append(b.ad)",
+      "replace": "            if True:\n                v1.append(b.ad)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkvt2_betik_dokum_yoksa_durmaz",
+      "desc": "K4'te döküm yoksa durmaz (sessizce döküm kapalı ölçer)",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_vt2_veri_bildirimi.py",
+      "find": "        if dokum is None:\n            raise SystemExit(",
+      "replace": "        if dokum is None and False:\n            raise SystemExit(",
+      "expect": "killed"
+    }
+  ]
+}

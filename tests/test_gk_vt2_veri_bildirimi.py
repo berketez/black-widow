@@ -386,3 +386,16 @@ def test_bildirim_modulu_saf():
     metin = (DEPO / "karadul" / "reconstruction" / "gerikurma" / "bildirim.py").read_text(encoding="utf-8")
     for yasak in ("open(", "read_text", "subprocess", "os.system", "Path("):
         assert yasak not in metin
+
+
+def test_betik_v1_dizi_tipli_kaydi_saymaz(tmp_path):
+    """V1: dizi tipli kayıt (kural 1) değer olarak kullanılsa da yanlış davranış adayı değildir."""
+    U = _betik()
+    proje, statik = _yapay_girdi(tmp_path, _dokum(_kayit("DAT_00222a00", boyut=56, tip="undefined1[56]"),
+                                                  _kayit("DAT_00401000", boyut=8, tip="undefined8")))
+    g = U.Girdi("debian/cat", proje, statik)
+    birimler = U.OO.birimleri_oku(proje)
+    indeks = B.veri_dokumu_indeksi(U.veri_dokumu(g))
+    for kol, beklenen in (("K3", (0, 1)), ("K4", (0, 1))):
+        v = U.veri_ozeti(U.uret(kol, g, birimler).onsozler["src/a.c"], indeks)
+        assert (v["v1"], v["v1_ham"]) == beklenen, kol
