@@ -1,0 +1,437 @@
+{
+ "_comment": "GK-E4a — K2'nin yönlendirilmiş girdi üreteci, kapsam kapısı, korumalı kabuğun yazma kotası ve sıkı tanık tanımı. Saf testlerle ölür (öykünücü gerekmez).",
+ "mutants": [
+  {
+   "id": "gke4a_coz_kaydirmali_anlik",
+   "desc": "cmp anlığında lsl #12 yok sayılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kiyas_coz_anlik_ve_yazmac",
+   "find": "        imm = ((w >> 10) & 0xFFF) << (12 if (w >> 22) & 1 else 0)",
+   "replace": "        imm = (w >> 10) & 0xFFF",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_coz_tbz_ust_bit",
+   "desc": "tbz / tbnz'de bit numarasının üst biti (b5) düşer",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kiyas_coz_kosullu_sifir_bit_maske",
+   "find": "        return (\"bit\", 64, w & 31, ((w >> 31) << 5) | ((w >> 19) & 31))",
+   "replace": "        return (\"bit\", 64, w & 31, (w >> 19) & 31)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_coz_sp",
+   "desc": "sp ile karşılaştırma kaynak aranan karşılaştırma sayılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kiyas_coz_anlik_ve_yazmac",
+   "find": "        if rn == 31:                                # sp ile karşılaştırma: kaynak aranmaz",
+   "replace": "        if rn == 99:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_coz_kaydirmali_islenen",
+   "desc": "kaydırmalı yazmaç işleneni kaydırmasız sayılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kiyas_coz_anlik_ve_yazmac",
+   "find": "        if (w >> 10) & 0x3F:                        # kaydırmalı işlenen",
+   "replace": "        if False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_coz_ccmn",
+   "desc": "ccmn anlığı ccmp gibi okunur (işaret çevrilmez)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kiyas_coz_kosullu_sifir_bit_maske",
+   "find": "            imm = (w >> 16) & 31\n            return (\"kiyas\", g, rn, (\"imm\", imm if (w >> 30) & 1 else (-imm) & _maske(g)))",
+   "replace": "            imm = (w >> 16) & 31\n            return (\"kiyas\", g, rn, (\"imm\", imm))",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_maske_ayrilmis",
+   "desc": "bit maskesinde ayrılmış kodlama (hepsi bir) kabul edilir",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_bit_maskesi",
+   "find": "    if s == boy - 1:",
+   "replace": "    if s == boy + 99:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_etiket_eksi_bir",
+   "desc": "değer düzeyi kapsamda −1 komşusu tanınmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_islenen_genislet_ve_etiket",
+   "find": "\"-1\" if d == _maske(g) else",
+   "replace": "\"-1\" if d == 2 else",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kip_tek_tip",
+   "desc": "tek tip bayt kipi başka bayt yazar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kip_sozcugu_kipler",
+   "find": "bytes([int(kip[4:], 16)]) * 8",
+   "replace": "bytes([int(kip[4:], 16) ^ 1]) * 8",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kip_isaretci_hiza",
+   "desc": "işaretçi kipinde sözcük hizasız adres verir",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kip_sozcugu_kipler",
+   "find": "((v >> 8) % 32) * 8)",
+   "replace": "((v >> 8) % 32) * 8 + 1)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_yapili_duzen",
+   "desc": "yapılı girdilerde yazmaç düzeni 0 (sekiz ayrı bölge) hiç kurulmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_yapili_girdiler_kip_ve_duzen",
+   "find": "        if (k // len(YAPILI_KIPLER)) % 2 == 0:",
+   "replace": "        if (k // len(YAPILI_KIPLER)) % 2 == 99:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_donus_yonlendirme_kipten_sonra",
+   "desc": "kipli girdide yönlendirilmiş çağrı dönüşü uygulanmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_donus_uygula",
+   "find": "    x0 = donus.get((sira, \"x0\"), x0)",
+   "replace": "    x0 = x0 if kip else donus.get((sira, \"x0\"), x0)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_yonlendir_ust_bit",
+   "desc": "yazmaç yönlendirmesi üst bitleri siler",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_yonlendir_yazmac_bellek_donus",
+   "find": "(r, (v & ~m & MASKE64) | deger) if r == ad",
+   "replace": "(r, deger) if r == ad",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_yonlendir_bayt_yeri",
+   "desc": "bellek yönlendirmesi baytı sözcükte yanlış yere yazar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_yonlendir_yazmac_bellek_donus",
+   "find": "        kay = 8 * (a & 7)",
+   "replace": "        kay = 8 * (k % 8) + 0",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kosu_yonlendirme_onceligi",
+   "desc": "öykünmede yönlendirilmiş bellek sözcüğü okunmaz (kip kazanır)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kosu_yukleme_kip_yonlendirme_ve_iz",
+   "find": "            v = self.bellek.get(anahtar)",
+   "replace": "            v = None",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kosu_iz_taze",
+   "desc": "birimin kendi yazdığı bayt da yönlendirilebilir kaynak sayılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kosu_yukleme_kip_yonlendirme_ve_iz",
+   "find": "                b[k] = kaynak[a]\n                taze = False",
+   "replace": "                b[k] = kaynak[a]",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kaynak_en_yakin",
+   "desc": "kaynak aramada en yakın yükleme önce gelmez",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kaynak_bul_oncelik_ve_dogrusal",
+   "find": "        for devir, adres, boyut, v in reversed(iz.yukleme[-KAYNAK_ARAMA:]):",
+   "replace": "        for devir, adres, boyut, v in iz.yukleme[-KAYNAK_ARAMA:]:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kaynak_isaret_genisletme",
+   "desc": "işaret genişletmeli yükleme eşleşmez",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kaynak_bul_oncelik_ve_dogrusal",
+   "find": " or (bit < g and _isaret_genislet(alt, bit, g) == deger):",
+   "replace": ":",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kaynak_dogrusal_isaret",
+   "desc": "doğrusal eşleşmede farkın işareti ters",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kaynak_bul_oncelik_ve_dogrusal",
+   "find": "                    return [(kaynak, bit, -c)]",
+   "replace": "                    return [(kaynak, bit, c + 0)]",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_geri_besleme",
+   "desc": "görülen hedefe de girdi önerilir (kapsam geri beslemesi yok)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_esitlik_ve_komsulari_kaynaga_yazar",
+   "find": "                    if h in gorulen or self.deneme[anahtar] >= HEDEF_DENEME:",
+   "replace": "                    if self.deneme[anahtar] >= HEDEF_DENEME:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_deneme_siniri",
+   "desc": "hedef başına deneme sınırı uygulanmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_deneme_siniri_ve_butce",
+   "find": "                    if h in gorulen or self.deneme[anahtar] >= HEDEF_DENEME:",
+   "replace": "                    if h in gorulen or self.deneme[anahtar] >= HEDEF_DENEME + 99:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_butce",
+   "desc": "yönlendirilmiş girdi bütçesi uygulanmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_deneme_siniri_ve_butce",
+   "find": "        if imza in self.imzalar or self.uretilen + len(self.kuyruk) >= self.n_yonlu:",
+   "replace": "        if imza in self.imzalar:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_yineleme",
+   "desc": "aynı girdi iki kez kuyruğa girer",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_esitlik_ve_komsulari_kaynaga_yazar",
+   "find": "        if imza in self.imzalar or self.uretilen + len(self.kuyruk) >= self.n_yonlu:",
+   "replace": "        if self.uretilen + len(self.kuyruk) >= self.n_yonlu:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_komsu",
+   "desc": "eşitlik hedefinde sabitin kendisi yerine komşusu yazılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_esitlik_ve_komsulari_kaynaga_yazar",
+   "find": "                        d = {\"0\": 0, \"-1\": -1, \"+1\": 1}[h]",
+   "replace": "                        d = {\"0\": 22, \"-1\": -1, \"+1\": 1}[h]",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_ikinci_islenen",
+   "desc": "ilk işlenenin kaynağı yoksa ikinci işlenen denenmez",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_ikinci_islenen_yazmac_sifir_bit_maske",
+   "find": "                        if not tamam and b_yazmac:",
+   "replace": "                        if not tamam and b_yazmac and False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_sifir_isaretci",
+   "desc": "64 bitte sıfır dışı hedef işaretçi değil 1 olur",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_ikinci_islenen_yazmac_sifir_bit_maske",
+   "find": "% Y.BOLGE_SAYISI) if g == 64 else 1",
+   "replace": "% Y.BOLGE_SAYISI) if g == 999 else 1",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_bit",
+   "desc": "bit sınamasında yanlış bit çevrilir",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_ikinci_islenen_yazmac_sifir_bit_maske",
+   "find": "a ^ (1 << ek), \"kıyas\")",
+   "replace": "a ^ (1 << ek + 1), \"kıyas\")",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_uretec_anahtar",
+   "desc": "YONLU_KIYAS kapalıyken de öneri üretilir",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_anahtarlar_kapaliyken_oneri_yok",
+   "find": "        if YONLU_KIYAS:\n            for pc, (_, tur, g, a, b, ek, b_yazmac) in ilk.items():",
+   "replace": "        if True:\n            for pc, (_, tur, g, a, b, ek, b_yazmac) in ilk.items():",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_tuzak_genislik",
+   "desc": "işaretçi onarımı 64 bit olmayan kaynağa da yazar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_tuzak_onarimi_en_yakin_kaynaga_isaretci",
+   "find": "                if sb == 64 and TUZAK_ALT <= gozlem.tuzak_adresi - sv < TUZAK_UST:",
+   "replace": "                if TUZAK_ALT <= gozlem.tuzak_adresi - sv < TUZAK_UST:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_tuzak_deneme",
+   "desc": "kaynak başına işaretçi onarımı sınırı uygulanmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_tuzak_onarimi_en_yakin_kaynaga_isaretci",
+   "find": "                    if self.deneme[(\"tuzak\", kaynak)] < TUZAK_DENEME:",
+   "replace": "                    if self.deneme[(\"tuzak\", kaynak)] < TUZAK_DENEME + 9:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kapi_kucuk_taraf",
+   "desc": "kapı iki tarafın büyüğüne bakar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kapsam_karari_iki_tarafin_kucugu",
+   "find": "        if degerler and min(degerler) < esik:",
+   "replace": "        if degerler and degerler[0] < esik:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kapi_dal",
+   "desc": "kapı koşullu (dal + seçim) kapsamına bakmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_kapsam_karari_iki_tarafin_kucugu",
+   "find": "    for olcu, esik in ((\"komut\", KAPSAM_KOMUT_ESIGI), (\"dal\", KAPSAM_DAL_ESIGI)):",
+   "replace": "    for olcu, esik in ((\"komut\", KAPSAM_KOMUT_ESIGI),):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kapi_uygulanmaz",
+   "desc": "kapsam ölçütü tutmasa da fark_yok yazılır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_kapi_dusuk_kapsamda_hukumsuz",
+   "find": "    if KAPSAM_KAPISI and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):",
+   "replace": "    if False and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kapi_anahtar",
+   "desc": "KAPSAM_KAPISI kapalıyken de kapı uygulanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_kapi_dusuk_kapsamda_hukumsuz",
+   "find": "    if KAPSAM_KAPISI and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):",
+   "replace": "    if h.hukum in (FARK_YOK, FARK_YOK_TUZAK):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_cift_simetrik_atlama",
+   "desc": "ayrı nedenle hükümsüz iki taraf da atlanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_ek_girdide_hukumsuz_kurallari",
+   "find": "                if ga.son == gb.son and ga.neden == gb.neden:",
+   "replace": "                if ga.son == gb.son:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_cift_tek_taraf",
+   "desc": "ek girdide tek taraf hükümsüzken çift hükümsüz olmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_ek_girdide_hukumsuz_kurallari",
+   "find": "    if tek_taraf is not None and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):",
+   "replace": "    if False and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_cift_arayuz_korunur",
+   "desc": "tek taraf hükümsüz, görülmüş arayüz farkını siler",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_ek_girdide_hukumsuz_kurallari",
+   "find": "    if tek_taraf is not None and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):",
+   "replace": "    if tek_taraf is not None:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_cift_tek_taraf_surer",
+   "desc": "tek taraf hükümsüzden sonra kalan ek girdiler koşmaz (karşı örnek kaybolur)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_ek_girdide_hukumsuz_kurallari",
+   "find": "                        tek_taraf = CiftHukmu(HUKUMSUZ, \"tek taraf hükümsüz (ek girdi): \" + tek.neden,\n                                              girdi=girdi.dizin, disarida=tek.disarida)\n                continue",
+   "replace": "                        tek_taraf = CiftHukmu(HUKUMSUZ, \"tek taraf hükümsüz (ek girdi): \" + tek.neden,\n                                              girdi=girdi.dizin, disarida=tek.disarida)\n                break",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_cift_taban_kesin",
+   "desc": "taban bitmeden (kesin fark / hükümsüz varken) ek girdilere geçilir",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_ek_girdide_hukumsuz_kurallari",
+   "find": "    if not bitti and (YAPILI_BELLEK or yonlu):",
+   "replace": "    if (YAPILI_BELLEK or yonlu):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_cift_yapili_anahtar",
+   "desc": "YAPILI_BELLEK kapalıyken de yapılı girdiler koşar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_cift_anahtarlar_kapaliyken_yalniz_taban",
+   "find": "        sira = collections.deque(yapili_girdiler(sabitler, tohum, n) if YAPILI_BELLEK else ())",
+   "replace": "        sira = collections.deque(yapili_girdiler(sabitler, tohum, n))",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_adim_tuzak_kapisiz",
+   "desc": "adım 'tuzak' kapıyı da açar (adım adım katkı karışır)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e4a_uretec.py::test_uretec_adimlari_tek_tanim",
+   "find": "    \"tuzak\": (True, True, True, False),",
+   "replace": "    \"tuzak\": (True, True, True, True),",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kota_kok",
+   "desc": "kök kotası aşımı karar vermez",
+   "module": "scripts/arge/gerikurma/zemin_korumali.py",
+   "test": "tests/test_gk_z1_zemin.py::test_kota_karari_kok_ve_cagri",
+   "find": "    if kok_kotasi_mb is not None and kok_bayt > kok_kotasi_mb * 1024 * 1024:",
+   "replace": "    if False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kota_cagri",
+   "desc": "çağrı kotası aşımı karar vermez",
+   "module": "scripts/arge/gerikurma/zemin_korumali.py",
+   "test": "tests/test_gk_z1_zemin.py::test_kota_karari_kok_ve_cagri",
+   "find": "        return \"cagri\"",
+   "replace": "        return \"\"",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kota_dolu_kok",
+   "desc": "kotası dolu kökte süreç yine başlatılır",
+   "module": "scripts/arge/gerikurma/zemin_korumali.py",
+   "test": "tests/test_gk_z1_zemin.py::test_calistir_dolu_kokte_surec_baslatmaz",
+   "find": "    if kota:                         # kök zaten dolu: hiçbir süreç başlatılmaz",
+   "replace": "    if kota and False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kota_bag",
+   "desc": "dizin boyu simgesel bağı izler",
+   "module": "scripts/arge/gerikurma/zemin_korumali.py",
+   "test": "tests/test_gk_z1_zemin.py::test_dizin_boyu_alt_dizinleri_sayar_bagi_izlemez",
+   "find": "                        if e.is_dir(follow_symlinks=False):",
+   "replace": "                        if e.is_dir():",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kota_zorla",
+   "desc": "zorlanan kök ölçümü önbellekten döner",
+   "module": "scripts/arge/gerikurma/zemin_korumali.py",
+   "test": "tests/test_gk_z1_zemin.py::test_kok_olcumu_onbellegi_ve_zorlama",
+   "find": "        if (not zorla and onceki is not None",
+   "replace": "        if (onceki is not None",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_kota_hizli_yazan",
+   "desc": "son ölçümden beri yazılan bayt hesaba katılmaz",
+   "module": "scripts/arge/gerikurma/zemin_korumali.py",
+   "test": "tests/test_gk_z1_zemin.py::test_olcum_gerekli_hizli_yazani_yakalar",
+   "find": "kok_bayt + olcumden_beri_yazilan > kok_kotasi_mb * 1024 * 1024",
+   "replace": "kok_bayt > kok_kotasi_mb * 1024 * 1024",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_tanik_iki_kosu",
+   "desc": "sıkı tanık tanımı: ikinci koşuda başka testle ölüm de sayılır",
+   "module": "scripts/arge/gerikurma/zemin_olc.py",
+   "test": "tests/test_gk_z1_zemin.py::test_iki_kosuda_ayni_testle_olum",
+   "find": "    return bool(set(olduren_testler(ilk, taban, kararli)) & set(olduren_testler(ikinci, taban, kararli)))",
+   "replace": "    return bool(olduren_testler(ilk, taban, kararli) and olduren_testler(ikinci, taban, kararli))",
+   "expect": "killed"
+  },
+  {
+   "id": "gke4a_tanik_kota_sinifi",
+   "desc": "kota aşımı takımın bildirdiği başarısızlık sayılır",
+   "module": "scripts/arge/gerikurma/zemin_olc.py",
+   "test": "tests/test_gk_z1_zemin.py::test_komut_sonucu_ve_sinif_kota",
+   "find": "    if kota_asimi:\n        return \"kota_asimi\"",
+   "replace": "    if kota_asimi:\n        return \"kaldi\"",
+   "expect": "killed"
+  }
+ ]
+}

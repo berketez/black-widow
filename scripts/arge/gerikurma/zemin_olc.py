@@ -1145,6 +1145,76 @@ def ozet(a: argparse.Namespace) -> None:
         print(json.dumps(f, ensure_ascii=False)[:1500])
 
 
+# ------------------------------------------------------------- GK-E4a: adım adım rapor (iki program, tek tablo)
+def hukumsuz_sinifi(neden: str) -> str:
+    """Hükümsüz hücrenin neden sınıfı (döküm için)."""
+    for onek, ad in (("kapsam", "kapsam kapısı"), ("tek taraf hükümsüz", "tek taraf hükümsüz (ek girdi)"),
+                     ("yerleştirme: işlevden ayrılmış parça", "yerleştirme: ayrılmış parça"),
+                     ("yerleştirme", "yerleştirme: diğer"), ("küme dışı komut: SIMD", "küme dışı: SIMD"),
+                     ("küme dışı komut", "küme dışı: diğer"), ("bütçe", "bütçe"), ("mutant nesnesi yok", "nesne yok")):
+        if neden.startswith(onek):
+            return ad
+    return neden[:40]
+
+
+def tanik_ozeti(kayitlar: list[dict]) -> dict:
+    """Mutant düzeyi dağılım + yanlış kabul payı (hükümlülerde ve bütün tanıklarda; tek taraflı %95 üst sınır)."""
+    sayim = collections.Counter(k["mutant_duzeyi"] for k in kayitlar)
+    n = len(kayitlar)
+    fy = sum(v for s_, v in sayim.items() if s_.startswith("fark_yok"))
+    hukumlu = n - sayim.get("hükümsüz", 0)
+    neden = collections.Counter()
+    for k in kayitlar:
+        if k["mutant_duzeyi"] == "hükümsüz":           # mutantın bütün hücreleri hükümsüz: sınıflar hücre hücre
+            neden.update({hukumsuz_sinifi(c["neden"]) for c in k["hucre"].values()})
+    return {"tanik": n, "fark_var": sayim.get("fark_var", 0), "arayuz": sayim.get("fark_var_arayuz", 0),
+            "fark_yok": fy, "hukumsuz": sayim.get("hükümsüz", 0),
+            "yanlis_kabul_hukumlu": [fy, hukumlu, round(fy / hukumlu, 4) if hukumlu else None, ust_sinir_95(fy, hukumlu)],
+            "yanlis_kabul_tum": [fy, n, round(fy / n, 4) if n else None, ust_sinir_95(fy, n)],
+            "hukumsuz_payi": round(sayim.get("hükümsüz", 0) / n, 4) if n else None,
+            "hukumsuz_neden_mutant": dict(neden.most_common())}
+
+
+def rapor(a: argparse.Namespace) -> None:
+    """``<program>_k2_<etiket>_<adım>.json`` dosyalarından: adım × (yalnız zstd, sqlite3, zstd + sqlite3) tablosu,
+    kalan ``fark_yok`` tanıkları, süre (hücre başına ortanca ve %95)."""
+    sonuc: dict = {"etiket": a.etiket, "adim": {}}
+    for adim in a.adim:
+        parca = {}
+        for prog in ("zstd", "sqlite3"):
+            yol = OZET / f"{prog}_k2_{a.etiket}_{adim}.json"
+            if yol.exists():
+                parca[prog] = json.loads(yol.read_text())
+        if not parca:
+            continue
+        satir = {}
+        for ad, progs in (("zstd", ("zstd",)), ("sqlite3", ("sqlite3",)), ("zstd+sqlite3", ("zstd", "sqlite3"))):
+            if all(p in parca for p in progs):
+                satir[ad] = tanik_ozeti([k for p in progs for k in parca[p]["kayitlar"]])
+        sureler = sorted(x for v in parca.values() for x in v.get("hucre_sure_sn", []))
+        satir["sure_hucre_sn"] = {"n": len(sureler), "ortanca": sureler[len(sureler) // 2] if sureler else None,
+                                  "yuzde95": sureler[int(0.95 * (len(sureler) - 1))] if sureler else None,
+                                  "kosu_sn": {p: v["sure_sn"] for p, v in parca.items()},
+                                  "yuk": {p: v["yuk"] for p, v in parca.items()}}
+        satir["imza"] = {p: v["hukum_imzasi_sha256"][:16] for p, v in parca.items()}
+        satir["oykun_sha256"] = sorted({v["oykun_sha256"][:16] for v in parca.values()})
+        satir["fark_yok_tanik"] = [
+            {"program": p, "kimlik": k["kimlik"], "dosya": k["dosya"], "islev": k["islev"], "islec": k["islec"],
+             "hucre": {pr: {"hukum": c["hukum"], "neden": c["neden"][:80], "girdi_sayisi": c.get("girdi_sayisi"),
+                            "kapsam": {t: c.get("kapsam", {}).get(t) for t in ("a", "b")},
+                            "uretec": c.get("kapsam", {}).get("uretec")} for pr, c in k["hucre"].items()}}
+            for p, v in parca.items() for k in v["kayitlar"] if k["mutant_duzeyi"].startswith("fark_yok")]
+        sonuc["adim"][adim] = satir
+        for ad in ("zstd", "sqlite3", "zstd+sqlite3"):
+            if ad in satir:
+                o = satir[ad]
+                print(f"{adim:8s} {ad:13s} tanık {o['tanik']:3d}  fark_var {o['fark_var']:3d}  arayüz {o['arayuz']:3d}  "
+                      f"fark_yok {o['fark_yok']:3d}  hükümsüz {o['hukumsuz']:3d}  yanlış kabul hükümlü "
+                      f"{o['yanlis_kabul_hukumlu']}  tüm {o['yanlis_kabul_tum']}")
+        print(f"{adim:8s} süre {satir['sure_hucre_sn']}  imza {satir['imza']}")
+    _kayit(OZET / f"rapor_{a.etiket}.json", sonuc)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -1172,6 +1242,10 @@ def main() -> None:
                    help="üretecin adım adım katkısı: once = GK-E3 motoru … kapi = hepsi (oykun.URETEC_ADIMLARI)")
     k.add_argument("--inceleme", action="store_true", help="fark_yok hücrelerinde değişen komutların yürütülmesi")
     k.set_defaults(islem=k2)
+    k = alt.add_parser("rapor")
+    k.add_argument("--etiket", required=True)
+    k.add_argument("--adim", nargs="+", default=["once", "yapili", "kiyas", "tuzak", "kapi"])
+    k.set_defaults(islem=rapor)
     k = alt.add_parser("incele")
     k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
     k.add_argument("--etiket", required=True)

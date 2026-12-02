@@ -220,6 +220,11 @@ def test_uretec_deneme_siniri_ve_butce():
     assert len(u.kuyruk) == 4                                                 # bütçe: en çok n_yonlu
     assert all(u.deneme[("a", 0x100010, h)] <= O.HEDEF_DENEME for h in ("0", "-1", "+1"))
     assert [u.sonraki(i) is not None for i in range(6)] == [True] * 4 + [False] * 2
+    u = O.Uretec((3,), n_yonlu=100)                                          # bütçe geniş: sınırı deneme sayısı koyar
+    for t in g[:10]:
+        u.gozle("a", t, _iz(kiyas=[(0x100010, "kiyas", 64, dict(t.yazmaclar)["x1"], 0x777, None, False)]),
+                O.Gozlem(son="dönüş"))
+    assert len(u.kuyruk) == 3 * O.HEDEF_DENEME
 
 
 def test_uretec_ikinci_islenen_yazmac_sifir_bit_maske():
@@ -337,6 +342,131 @@ def test_a46_uretec_surec_baslatmaz():
         elif isinstance(d, ast.ImportFrom) and d.module:
             adlar.add(d.module.split(".")[0])
     assert not adlar & {"subprocess", "multiprocessing", "pty", "unicorn", "qiling", "capstone", "angr", "z3"}
+
+
+# ---------------------------------------------------------------- çift döngüsü (saf; sahte öykünücü)
+class _SahteCalistirici:
+    """``cift_hukmu``'nun gördüğü tek yöntem ``calistir``'dır; gözlemi verilen kural üretir (öykünme yok)."""
+
+    def __init__(self, kural):
+        self.kural = kural
+        self.cagri = []
+
+    def calistir(self, yer, cozucu, girdi, sabitler, bitis=None, iz=None):
+        self.cagri.append((yer.ad, girdi.dizin, girdi.koken))
+        return self.kural("a" if yer.ad == "_a" else "b", girdi, iz)
+
+
+def _donus(x0=0, kosulan=(), yonler=None):
+    return O.Gozlem(olaylar=[O.Olay("dönüş")], son="dönüş", donus=O.donus_kayitlari(x0, 0, 0), kosulan=set(kosulan),
+                    yonler=dict(yonler or {}))
+
+
+_NOP4 = (0xD503201F).to_bytes(4, "little") * 3 + (0xD65F03C0).to_bytes(4, "little")
+
+
+def _sahte_cift(kural, baytlar=_NOP4):
+    ya, yb = Y.Yerlesim("_a", Y.KOD_TABANI, baytlar), Y.Yerlesim("_b", Y.KOD_TABANI, baytlar)
+    oyk = _SahteCalistirici(kural)
+    return O.cift_hukmu(oyk, ya, yb, Y.NesneCozucu(), baglam=O.KuralBaglami()), oyk
+
+
+_TAM = {Y.KOD_TABANI + 4 * i for i in range(4)}
+
+
+def test_cift_ek_girdiler_taban_bitince_kosar_ve_sayilir():
+    h, oyk = _sahte_cift(lambda t, g, iz: _donus(kosulan=_TAM))
+    assert h.hukum == O.FARK_YOK and h.girdi_sayisi == O.N_GIRDI + O.N_YAPILI
+    assert h.kapsam["uretec"]["yapili"] == O.N_YAPILI and h.kapsam["uretec"]["atlanan"] == 0
+    kokenler = [k for _, _, k in oyk.cagri]
+    assert kokenler[:2 * O.N_GIRDI] == ["taban"] * (2 * O.N_GIRDI) and set(kokenler[2 * O.N_GIRDI:]) == {"yapılı"}
+
+
+def test_cift_kapi_dusuk_kapsamda_hukumsuz(monkeypatch):
+    kural = lambda t, g, iz: _donus(kosulan={Y.KOD_TABANI})                  # dört komutun biri
+    monkeypatch.setattr(O, "KAPSAM_KOMUT_ESIGI", 0.5)
+    h, _ = _sahte_cift(kural)
+    assert h.hukum == O.HUKUMSUZ and h.neden.startswith("kapsam: komut 0.25 < 0.50")
+    assert h.girdi_sayisi == O.N_GIRDI + O.N_YAPILI and h.kapsam["a"]["komut"] == 0.25
+    monkeypatch.setattr(O, "KAPSAM_KAPISI", False)
+    assert _sahte_cift(kural)[0].hukum == O.FARK_YOK                          # kapı kapalı: GK-E3'ün hükmü
+    monkeypatch.setattr(O, "KAPSAM_KAPISI", True)
+    monkeypatch.setattr(O, "KAPSAM_KOMUT_ESIGI", 0.25)
+    assert _sahte_cift(kural)[0].hukum == O.FARK_YOK                          # eşikte geçer
+
+
+def test_cift_kapi_fark_var_ve_arayuze_dokunmaz(monkeypatch):
+    monkeypatch.setattr(O, "KAPSAM_KOMUT_ESIGI", 0.9)
+    h, _ = _sahte_cift(lambda t, g, iz: _donus(x0=1 if t == "a" else 2, kosulan={Y.KOD_TABANI}))
+    assert h.hukum == O.FARK_VAR_ARAYUZ                                       # kapı ret yönlü: fark hükmünü silmez
+    kesin = lambda t, g, iz: O.Gozlem(olaylar=[O.Olay("çağrı", "_g" if t == "a" else "_h"), O.Olay("dönüş")],
+                                      son="dönüş", donus=O.donus_kayitlari(0, 0, 0), kosulan={Y.KOD_TABANI})
+    assert _sahte_cift(kesin)[0].hukum == O.FARK_VAR
+
+
+def test_cift_yapili_girdide_gorulen_fark():
+    """Fark yalnız sıfır bellekli girdide görünür: taban kaçırır, ek girdi karşı örnek verir."""
+    h, _ = _sahte_cift(lambda t, g, iz: O.Gozlem(
+        olaylar=[O.Olay("çağrı", "_h" if (t == "b" and g.kip == "sifir") else "_g"), O.Olay("dönüş")], son="dönüş",
+        donus=O.donus_kayitlari(0, 0, 0), kosulan=_TAM))
+    assert h.hukum == O.FARK_VAR and h.girdi == O.N_GIRDI and h.kanal == "a"
+
+
+def _huk(neden="küme dışı komut: SIMD (vektör)"):
+    return O.Gozlem(son=O.HUKUMSUZ, neden=neden)
+
+
+def test_cift_ek_girdide_hukumsuz_kurallari(monkeypatch):
+    monkeypatch.setattr(O, "KAPSAM_KAPISI", False)
+    # iki taraf aynı nedenle hükümsüz: girdi atlanır, hüküm öbür girdilerden
+    h, _ = _sahte_cift(lambda t, g, iz: _huk() if g.kip == "utf8" else _donus(kosulan=_TAM))
+    assert h.hukum == O.FARK_YOK and h.kapsam["uretec"]["atlanan"] == 2 and h.girdi_sayisi == O.N_GIRDI + O.N_YAPILI - 2
+    assert h.kapsam["uretec"]["tek_taraf"] == 0
+    # tek taraf hükümsüz: çift hükümsüz (taraflar ayrıştı, fark gösterilemedi)
+    h, _ = _sahte_cift(lambda t, g, iz: _huk() if (g.kip == "utf8" and t == "b") else _donus(kosulan=_TAM))
+    assert h.hukum == O.HUKUMSUZ and h.neden.startswith("tek taraf hükümsüz (ek girdi): küme dışı komut")
+    # iki taraf ayrı nedenle hükümsüz: atlanmaz
+    h, _ = _sahte_cift(lambda t, g, iz: _huk("bütçe: adım" if t == "a" else "küme dışı komut: x") if g.kip == "utf8"
+                       else _donus(kosulan=_TAM))
+    assert h.hukum == O.HUKUMSUZ and h.neden.startswith("tek taraf hükümsüz")
+    # arayüz farkı görülmüşse tek taraf hükümsüz onu silmez
+    h, _ = _sahte_cift(lambda t, g, iz: _huk() if (g.kip == "utf8" and t == "b")
+                       else _donus(x0=(1 if t == "a" else 2) if g.dizin == 5 else 0, kosulan=_TAM))
+    assert h.hukum == O.FARK_VAR_ARAYUZ and h.girdi == 5
+    # tek taraf hükümsüzden SONRAKİ ek girdide görülen kesin fark hükmü verir (karşı örnek kaybolmaz)
+    h, _ = _sahte_cift(lambda t, g, iz: _huk() if (g.kip == "utf8" and t == "b") else O.Gozlem(
+        olaylar=[O.Olay("çağrı", "_h" if (t == "b" and g.kip == "metin") else "_g"), O.Olay("dönüş")], son="dönüş",
+        donus=O.donus_kayitlari(0, 0, 0), kosulan=_TAM))
+    assert h.hukum == O.FARK_VAR and h.girdi == O.N_GIRDI + 6 and h.kapsam["uretec"]["tek_taraf"] == 1
+    # taban girdisinde hükümsüz GK-E1'deki gibi kesindir (ek girdilere geçilmez)
+    h, oyk = _sahte_cift(lambda t, g, iz: _huk() if g.dizin == 3 else _donus(kosulan=_TAM))
+    assert h.hukum == O.HUKUMSUZ and h.girdi == 3 and max(d for _, d, _ in oyk.cagri) == 3
+
+
+def test_cift_anahtarlar_kapaliyken_yalniz_taban(monkeypatch):
+    O.uretec_ayarla("once")
+    try:
+        h, oyk = _sahte_cift(lambda t, g, iz: _donus(kosulan={Y.KOD_TABANI}))
+    finally:
+        O.uretec_ayarla("kapi")
+    assert h.hukum == O.FARK_YOK and h.girdi_sayisi == O.N_GIRDI and len(oyk.cagri) == 2 * O.N_GIRDI
+    assert "uretec" not in h.kapsam
+    monkeypatch.setattr(O, "YAPILI_BELLEK", False)                            # yönlendirme açık, yapılı bellek kapalı
+    h, oyk = _sahte_cift(lambda t, g, iz: _donus(kosulan=_TAM))
+    assert h.kapsam["uretec"]["yapili"] == 0 and {k for _, _, k in oyk.cagri} == {"taban"}
+
+
+def test_cift_yonlendirilmis_girdi_kuyruktan_kosar():
+    """İzdeki karşılaştırma üretece gider; önerdiği girdi koşar ve farkı açığa çıkarır (x1 == 77001)."""
+    def kural(t, g, iz):
+        x1 = dict(g.yazmaclar)["x1"] & 0xFFFFFFFF
+        if iz is not None:
+            iz.kiyas.append((Y.KOD_TABANI + 4, "kiyas", 32, x1, 77001, None, False))
+        hedef = "_h" if (t == "b" and x1 == 77001) else "_g"
+        return O.Gozlem(olaylar=[O.Olay("çağrı", hedef), O.Olay("dönüş")], son="dönüş",
+                        donus=O.donus_kayitlari(0, 0, 0), kosulan=_TAM)
+    h, oyk = _sahte_cift(kural)
+    assert h.hukum == O.FARK_VAR and h.girdi == O.N_GIRDI + O.N_YAPILI and oyk.cagri[-1][2] == "kıyas"
 
 
 # ---------------------------------------------------------------- bellek modeli: kip ve yönlendirme (saf)

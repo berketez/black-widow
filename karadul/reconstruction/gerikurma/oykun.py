@@ -1558,9 +1558,11 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
             bitti = True
             break
     # 2. ek girdiler (GK-E4a): yapılı bellek, sonra üretecin kuyruğu. Ek girdide iki taraf da aynı nedenle
-    #    hükümsüzse girdi atlanır (yeni yol küme dışı komuta ya da bütçeye vardı); tek taraf hükümsüzse
-    #    çift hükümsüzdür (taraflar ayrıştı ama fark gösterilemedi).
-    ek = {"yapili": 0, "atlanan": 0}
+    #    hükümsüzse girdi atlanır (yeni yol küme dışı komuta ya da bütçeye vardı). Tek taraf hükümsüzse
+    #    taraflar ayrışmıştır ama fark gösterilememiştir: kalan girdiler yine koşar (karşı örnek çıkarsa
+    #    ``fark_var`` / arayüz hükmü geçerlidir), çıkmazsa çift ``fark_yok`` değil ``hükümsüz``dür.
+    ek = {"yapili": 0, "atlanan": 0, "tek_taraf": 0}
+    tek_taraf: CiftHukmu | None = None
     if not bitti and (YAPILI_BELLEK or yonlu):
         sira = collections.deque(yapili_girdiler(sabitler, tohum, n) if YAPILI_BELLEK else ())
         dizin = n + N_YAPILI
@@ -1576,20 +1578,24 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
                 dizin += 1
             ga, gb = kos(girdi, False)
             if ga.son == HUKUMSUZ or gb.son == HUKUMSUZ:
-                if ga.son == gb.son and ga.neden == gb.neden and not ga.neden.startswith("bütçe: süre"):
-                    ek["atlanan"] += 1
-                    continue
                 if ga.neden.startswith("bütçe: süre") or gb.neden.startswith("bütçe: süre"):
                     break
-                tek = ga if ga.son == HUKUMSUZ else gb
-                if not b.arayuz:                # arayüz farkı görülmüşse o hüküm kalır (karşı örneği var)
-                    b.bitti = CiftHukmu(HUKUMSUZ, "tek taraf hükümsüz (ek girdi): " + tek.neden,
-                                        girdi=girdi.dizin, disarida=tek.disarida)
-                break
+                if ga.son == gb.son and ga.neden == gb.neden:
+                    ek["atlanan"] += 1
+                else:
+                    ek["tek_taraf"] += 1
+                    if tek_taraf is None:
+                        tek = ga if ga.son == HUKUMSUZ else gb
+                        tek_taraf = CiftHukmu(HUKUMSUZ, "tek taraf hükümsüz (ek girdi): " + tek.neden,
+                                              girdi=girdi.dizin, disarida=tek.disarida)
+                continue
             kapsam_ekle((ga, gb))
             if b.ekle(girdi.dizin, ga, gb) is not None:
                 break
     h = b.sonuc()
+    if tek_taraf is not None and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):
+        tek_taraf.kural, tek_taraf.arayuz, tek_taraf.girdi_sayisi, tek_taraf.adim = h.kural, h.arayuz, h.girdi_sayisi, h.adim
+        h = tek_taraf
     h.kapsam = {"a": kapsam_ozeti(ya.baytlar, ya.taban, kosulan[0], yonler[0]),
                 "b": kapsam_ozeti(yb.baytlar, yb.taban, kosulan[1], yonler[1])}
     if uretec is not None or ek["yapili"]:
