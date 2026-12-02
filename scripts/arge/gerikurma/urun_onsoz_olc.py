@@ -23,7 +23,13 @@ Kollar (üçü de ürün kipi: projenin ``types.h``'si ETKİN, GK-0 önsözü YO
   Biçim (Mach-O / ELF) dökümden okunur (``ghidra_combined_results.json``). Ön kayıt
   ``docs/arge/2026-11-19_mythos/gerikurma/GK-KT_on_kayit.md``.
 
-K1 / K2 / K3'te dosya başına bayraklar ``-include <proje>/include/types.h -include <önsöz>``:
+* ``K4`` (GK-VT2): K3 + veri dökümü (``static/ghidra_data.json``, GK-VT1): veri bildiriminin
+  biçimi ve tipi dökümden ve adın projedeki kullanım biçiminden (``bildirim.veri_karari``).
+  Ön kayıt ``docs/arge/2026-11-19_mythos/gerikurma/GK-VT2_on_kayit.md``. Döküm yalnız bugünkü
+  S8 tabanında var: ``--s8-taban <ANA>/s8_taban_82595172`` (girdi o kökün ``out/src``'u ve
+  çalışma alanı; Ollama yok). ``vt2`` alt komutu K3 → K4 kıyasını yazar.
+
+K1 / K2 / K3 / K4'te dosya başına bayraklar ``-include <proje>/include/types.h -include <önsöz>``:
 önsöz bildirimleri ``types.h``'nin tiplerini anar, başlık önce gelmelidir; ``.c``
 dosyasının kendi ``#include "types.h"`` satırı başlık korumasıyla boşa düşer.
 
@@ -69,10 +75,21 @@ assert _spec.loader is not None
 _spec.loader.exec_module(OO)
 D = OO.D   # derlenebilirlik.py (onsoz_olc'nin yüklediği nesne; ham tanı sarmalayıcısı kurulu)
 
-OLCUM_KOLLARI = ("K0", "K0i", "K1", "K2", "K3")
-ONSOZLU_KOLLAR = ("K1", "K2", "K3")
-#: Önsözünde imza tablosu açık olan kollar (GK-KT).
-TABLOLU_KOLLAR = ("K3",)
+OLCUM_KOLLARI = ("K0", "K0i", "K1", "K2", "K3", "K4")
+ONSOZLU_KOLLAR = ("K1", "K2", "K3", "K4")
+#: Önsözünde imza tablosu açık olan kollar (GK-KT; K4 = K3 + veri dökümü).
+TABLOLU_KOLLAR = ("K3", "K4")
+#: Önsözünde veri dökümü açık olan kollar (GK-VT2).
+VERILI_KOLLAR = ("K4",)
+VERI_DOKUMU = "ghidra_data.json"
+#: Veri imza tablosundan (bu pakette YOK; GK-VT1 notu 3) yararlanabilecek libc / POSIX veri adları.
+#: Yalnız sayım içindir (gönderim hükmü 8): K4'te tipli yazılmayan bu adlar sayılır.
+VERI_IMZA_ADAYLARI = frozenset({
+    "stderr", "stdout", "stdin", "__stderrp", "__stdoutp", "__stdinp", "optind", "optarg", "opterr",
+    "optopt", "environ", "__environ", "program_invocation_name", "program_invocation_short_name",
+    "__progname", "__stack_chk_guard", "errno", "_DefaultRuneLocale", "__mb_cur_max", "timezone",
+    "daylight", "tzname", "signgam", "h_errno", "sys_errlist", "sys_nerr",
+})
 EN_COK_IS = D.ONTANIM_IS   # eşzamanlı clang üst sınırı (ORTAK_D1 §9: 4; GK-0 öntanımıyla aynı)
 
 #: Girdi kökleri (gönderim hüküm 1; ORTAK_D1 §9): etiket → (proje, özgün çalışma alanı kökü).
@@ -99,12 +116,15 @@ class Girdi:
     statik: Path     # ghidra_functions.json, symbols.json
 
 
-def girdiler(ana: Path, yalniz: list[str] | None = None) -> list[Girdi]:
+def girdiler(ana: Path, yalniz: list[str] | None = None, s8_taban: Path | None = None) -> list[Girdi]:
     sonuc = []
     adaylar = [(e, ana / "dogrulama" / "gkb" / "s8" / a / "out" / "src",
                 ana / "s8_taban_534e252b" / a) for e, a in S8_ANAHTARLARI.items()]
     adaylar.append((OLLAMA, ana / "dogrulama" / "gkb" / "sonra" / "mac" / "Ollama" / "out" / "src",
                     ana / "ollama_ba_kapali"))
+    if s8_taban is not None:
+        # GK-VT2: bugünkü S8 ürün tabanı (veri dökümü yalnız orada); proje ve çalışma alanı aynı kökte.
+        adaylar = [(e, s8_taban / a / "out" / "src", s8_taban / a) for e, a in S8_ANAHTARLARI.items()]
     for etiket, proje, alan in adaylar:
         if yalniz and etiket not in yalniz:
             continue
@@ -313,11 +333,22 @@ class Uretim:
     atlanmasiz: dict[str, B.BirimOnsozu]   # aynı evren, tip kümesi atlaması kapalı (sessiz çakışma)
 
 
+def veri_dokumu(g: Girdi) -> dict | None:
+    """GK-VT2: çalışma alanının veri dökümü (``static/ghidra_data.json``); yoksa None."""
+    yol = g.statik / VERI_DOKUMU
+    return _json(yol) if yol.is_file() else None
+
+
 def uret(kol: str, g: Girdi, birimler: dict[str, str]) -> Uretim:
     islevler, semboller = _dokumler(g)
     tipler = bilinen_tipler(kol, g)
     tablo = I.Arayici(bicim(g)) if kol in TABLOLU_KOLLAR else None
-    evren = B.evren_kur(birimler, islevler, semboller, tipler, imza_tablosu=tablo)
+    dokum = None
+    if kol in VERILI_KOLLAR:
+        dokum = veri_dokumu(g)
+        if dokum is None:
+            raise SystemExit(f"{kol}: veri dökümü yok (DUR, bildir): {g.statik / VERI_DOKUMU}")
+    evren = B.evren_kur(birimler, islevler, semboller, tipler, imza_tablosu=tablo, veri_dokumu=dokum)
     # Sessiz çakışma: bildirim.py tip kümesindeki adı bildirmez (`birim_onsozu`) ve veri
     # simgesi saymaz (`evren_kur`). Aynı kararlarla, yalnız bu iki atlama kapalıyken ne
     # yazılacağını görmek için ikinci bir önsöz üretilir (ölçülmez; yalnız sayılır).
@@ -369,6 +400,54 @@ def onsoz_ozeti(o: B.BirimOnsozu) -> dict:
         "veri_dizin_kullanimi": sum(v.dizin for v in o.veri_kullanimi),
         "veri_adres_kullanimi": sum(v.adres for v in o.veri_kullanimi),
         "veri_simgesi": len(o.veri_kullanimi),
+    }
+
+
+def veri_ozeti(o: B.BirimOnsozu, indeks: dict) -> dict:
+    """GK-VT2 (K3 ve K4; döküm varsa): birimdeki veri bildirimlerinin sayımı.
+
+    ``v1``: dizi bildirilip (``…[];``) değer isteyen biçimde kullanılan, dökümde dizi tipli
+    OLMAYAN ad (ön kayıt V1; yanlış davranış adayı). ``v1_ham``: dizi tipli olanlar dahil.
+    ``bicim``: K4'ün kararı (biçim | kaynak | kural); ``eslesme``: dökümde eşleşme sınıfı.
+    """
+    kul = {v.ad: v for v in o.veri_kullanimi}
+    v1: list[str] = []
+    v1_ham = 0
+    for b in o.bildirimler:
+        if b.tur != "veri" or not b.satir.endswith("[];") or b.ad not in kul:
+            continue
+        es, kayit = B.dokum_kaydi(b.ad, indeks)
+        v = kul[b.ad]
+        if v.deger > 0 or (kayit is not None and not B.dizi_tipli(kayit) and v.dizin > 0):
+            v1_ham += 1
+            if not (es == B.ESLESME_BIREBIR and B.dizi_tipli(kayit)):
+                v1.append(b.ad)
+    return {
+        "v1": len(v1), "v1_ham": v1_ham, "v1_adlar": sorted(v1),
+        "bicim": dict(collections.Counter(f"{x.bicim}|{x.kaynak or '-'}|{x.kural}" for x in o.veri_bicimleri)),
+        "eslesme": dict(collections.Counter(B.dokum_kaydi(v.ad, indeks)[0] for v in o.veri_kullanimi)),
+    }
+
+
+def veri_karar_ozeti(u: Uretim, onsozler: dict[str, B.BirimOnsozu]) -> dict:
+    """GK-VT2 (K4): ad düzeyinde kararlar, karışık kullanım ve birimler arası farklı satır."""
+    satirlar: dict[str, set[str]] = collections.defaultdict(set)
+    for o in onsozler.values():
+        for b in o.bildirimler:
+            if b.tur == "veri":
+                satirlar[b.ad].add(b.satir)
+    kararlar = u.evren.veri_kararlari
+    tabanlar = {a.lstrip("_") for a in VERI_IMZA_ADAYLARI}   # `_stderr`, Mach-O `___stack_chk_guard` …
+    imza_adayi = {ad: k.kural for ad, k in kararlar.items() if ad.lstrip("_") in tabanlar}
+    return {
+        "dokum_durumu": u.evren.veri_dokumu_durumu,
+        "ad": len(kararlar),
+        "kural": dict(collections.Counter(f"{k.kural}|{k.neden or '-'}" for k in kararlar.values())),
+        "eslesme": dict(collections.Counter(k.eslesme for k in kararlar.values())),
+        "karisik_ad": sum(1 for k in kararlar.values() if k.karisik),
+        "farkli_satirli_ad": sorted(a for a, s in satirlar.items() if len(s) > 1),
+        "veri_imza_adayi": imza_adayi,
+        "veri_imza_adayi_tipsiz": sum(1 for a, kural in imza_adayi.items() if kural not in ("1", "2")),
     }
 
 
@@ -458,6 +537,8 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
     u: Uretim | None = None
     siradan: dict[str, str] = {}
     onsoz_dizini = kok_cikti / "onsoz"
+    dokum = veri_dokumu(g) if kol in ONSOZLU_KOLLAR else None
+    dokum_indeksi = B.veri_dokumu_indeksi(dokum) if dokum is not None else None   # GK-VT2 sayımı
     if kol in ONSOZLU_KOLLAR:
         u = uret(kol, g, birimler)
         siradan = dict(T.ad_alani(types_h.read_text(encoding="utf-8", errors="replace")).siradan_adlar)
@@ -482,6 +563,8 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
         if u is not None:
             o = u.onsozler[anahtar]
             kayit["onsoz"] = onsoz_ozeti(o)
+            if dokum_indeksi is not None:
+                kayit["veri"] = veri_ozeti(o, dokum_indeksi)
             kayit["cakisma"] = cakismalar(o, u.atlanmasiz[anahtar], siradan)
             if kayit.get("durum") == "tamam":
                 kayit.update(OO._ek_atif(ham, dosya, g.proje, oy, {v.ad for v in o.veri_kullanimi},
@@ -508,6 +591,17 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
             f"{k.kaynak or '-'}|{k.neden or 'yazilir'}" for k in u.evren.islevler.values()))
         if kol in TABLOLU_KOLLAR:
             ozet["tablo"] = tablo_ozeti(u, bicim(g))
+        if kol in VERILI_KOLLAR:
+            vk = veri_karar_ozeti(u, u.onsozler)
+            # ad düzeyindeki ayrıntı (üçüncü taraf adları) yalnız koşu kökünde
+            (kok_cikti / "veri_kararlari.json").write_text(json.dumps(
+                {"ozet": vk, "kararlar": {a: dataclasses.asdict(k) for a, k in u.evren.veri_kararlari.items()}},
+                ensure_ascii=False, indent=1), encoding="utf-8")
+            ozet["veri_karar"] = {k: v for k, v in vk.items() if k not in ("farkli_satirli_ad", "veri_imza_adayi")}
+            ozet["veri_karar"]["farkli_satirli_ad"] = len(vk["farkli_satirli_ad"])
+            ozet["veri_karar"]["veri_imza_adayi"] = len(vk["veri_imza_adayi"])
+        if dokum is not None:
+            ozet["veri_dokumu_sha256"] = _sha((g.statik / VERI_DOKUMU).read_bytes())
     (kok_cikti / "ozet.json").write_text(json.dumps(ozet, ensure_ascii=False, indent=1), encoding="utf-8")
     return ozet
 
@@ -515,7 +609,7 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
 def komut_olc(args: argparse.Namespace) -> int:
     cikti = _cikti_denetle(args.cikti, args.ana)
     ozetler = []
-    for g in girdiler(args.ana, args.yalniz):
+    for g in girdiler(args.ana, args.yalniz, args.s8_taban):
         print(f"[{datetime.datetime.now():%H:%M:%S}] {args.kol} {g.etiket}", flush=True)
         o = koku_olc(g, args.kol, cikti, args)
         print(f"    {o['olculen']} / {o['c_dosyasi_toplam']}; geçen K {o['dosya_gecen_K']}, "
@@ -533,7 +627,7 @@ def komut_belirlenimci(args: argparse.Namespace) -> int:
     """H6: tip kümesi ve iki kolun önsözleri iki kez üretilir (ayrı okuma ve evren); özetler eşit mi."""
     cikti = _cikti_denetle(args.cikti, args.ana)
     sonuc = {}
-    for g in girdiler(args.ana, args.yalniz):
+    for g in girdiler(args.ana, args.yalniz, args.s8_taban):
         ozler = []
         for _ in range(2):
             birimler = OO.birimleri_oku(g.proje)
@@ -544,6 +638,8 @@ def komut_belirlenimci(args: argparse.Namespace) -> int:
                 "K2": OO.onsoz_kume_ozeti(uret("K2", g, birimler).onsozler),
                 "K3": OO.onsoz_kume_ozeti(uret("K3", g, birimler).onsozler),
             })
+            if veri_dokumu(g) is not None:   # GK-VT2 (V7)
+                ozler[-1]["K4"] = OO.onsoz_kume_ozeti(uret("K4", g, birimler).onsozler)
         sonuc[g.etiket] = {"birinci": ozler[0], "ikinci": ozler[1], "esit": ozler[0] == ozler[1]}
         print(g.etiket, sonuc[g.etiket]["esit"], flush=True)
     (cikti / f"belirlenimcilik_{args.ad}.json").write_text(json.dumps(sonuc, indent=1), encoding="utf-8")
@@ -871,6 +967,132 @@ def komut_kiyas(args: argparse.Namespace) -> int:
     return 0
 
 
+def _kendi_siniflari(r: dict) -> collections.Counter:
+    return collections.Counter(h["sinif"] for h in r.get("hatalar", []) if h.get("yer") == "kendi")
+
+
+def vt2_kiyas(olcum: Path) -> dict:
+    """GK-VT2: K3 → K4 (aynı girdi). V1 (dizi + değer geçişi), V2 (geçen / düşen / yeni geçen),
+    V3 (K4 bildirim kaynağı), düşen dosyaların nedeni, ad düzeyinde karar sayımları."""
+    sonuc = []
+    for etiket in S8_ETIKETLERI:
+        ad = etiket.replace("/", "__")
+        yol3, yol4 = olcum / "K3" / ad / "dosyalar.jsonl", olcum / "K4" / ad / "dosyalar.jsonl"
+        if not (yol3.is_file() and yol4.is_file()):
+            continue
+        k3 = {r["dosya"]: r for r in _jsonl(yol3)}
+        k4 = {r["dosya"]: r for r in _jsonl(yol4)}
+        o4 = json.loads((olcum / "K4" / ad / "ozet.json").read_text(encoding="utf-8"))
+        s3 = json.loads((olcum / "K3" / ad / "ozet.json").read_text(encoding="utf-8")).get("sinif_tam", {})
+        s4 = o4.get("sinif_tam", {})
+        g3, g4 = _gecen(list(k3.values())), _gecen(list(k4.values()))
+        dusen = []
+        for d in sorted(g3 - g4):
+            r3, r4 = k3[d], k4[d]
+            yz = (r4.get("onsoz") or {}).get("yazilmayan") or {}
+            neden = "veri_bicimi_belirsiz" if yz.get(B.NEDEN_VERI_BICIMI_BELIRSIZ) else "tekil_bildirimle_hata"
+            dusen.append({"dosya": d, "neden": neden, "k3_v1": (r3.get("veri") or {}).get("v1", 0),
+                          "k4_sinif": dict(_kendi_siniflari(r4)), "k4_hata_yeri": r4.get("hata_yeri")})
+        bicim: collections.Counter = collections.Counter()
+        eslesme: collections.Counter = collections.Counter()
+        for r in k4.values():
+            bicim.update((r.get("veri") or {}).get("bicim") or {})
+            eslesme.update((r.get("veri") or {}).get("eslesme") or {})
+        v1 = {k: sum((r.get("veri") or {}).get("v1", 0) for r in kk.values()) for k, kk in (("K3", k3), ("K4", k4))}
+        v1_ham = {k: sum((r.get("veri") or {}).get("v1_ham", 0) for r in kk.values()) for k, kk in (("K3", k3), ("K4", k4))}
+        v1_gecen = {k: sum(1 for d in gg if ((kk[d].get("veri") or {}).get("v1", 0)) > 0)
+                    for k, kk, gg in (("K3", k3, g3), ("K4", k4, g4))}
+        veri3 = sum(sum(v for kk, v in ((r.get("onsoz") or {}).get("bildirim") or {}).items() if kk.startswith("veri:"))
+                    for r in k3.values())
+        sonuc.append({
+            "etiket": etiket, "dosya": len(k3), "gecen": [len(g3), len(g4)],
+            "dusen": dusen, "dusen_sayisi": len(dusen),
+            "dusen_neden": dict(collections.Counter(x["neden"] for x in dusen)),
+            "dusen_k3_v1_tasiyan": sum(1 for x in dusen if x["k3_v1"] > 0),
+            "dusen_k4_sinif": dict(sum((collections.Counter(x["k4_sinif"]) for x in dusen), collections.Counter())),
+            "yeni_gecen": sorted(g4 - g3),
+            "hata_K": [sum(r.get("hata_K", 0) for r in k3.values() if r.get("durum") == "tamam"),
+                       sum(r.get("hata_K", 0) for r in k4.values() if r.get("durum") == "tamam")],
+            "V1": v1, "V1_ham": v1_ham, "V1_gecen_dosya": v1_gecen,
+            "K3_veri_bildirimi": veri3,
+            "K4_bicim": dict(sorted(bicim.items())), "K4_eslesme": dict(sorted(eslesme.items())),
+            "K4_veri_karar": o4.get("veri_karar"),
+            "sinif_farki": {a: s4.get(a, 0) - s3.get(a, 0) for a in sorted(set(s3) | set(s4))
+                            if s4.get(a, 0) != s3.get(a, 0)},
+        })
+    return {"ciktilar": sonuc}
+
+
+def _kaynak_dagilimi(bicim: dict) -> collections.Counter:
+    """K4 bildirim biçimi sayacı (biçim|kaynak|kural) → kaynak sınıfı."""
+    c: collections.Counter = collections.Counter()
+    for k, n in bicim.items():
+        b, kaynak, _ = k.split("|")
+        if b == B.BICIM_YAZILMADI:
+            c["yazilmayan"] += n
+        elif kaynak in (B.KAYNAK_DOKUM_TIPLI, B.KAYNAK_DOKUM_BOYLU, B.KAYNAK_DOKUM_ERISIM):
+            c[kaynak] += n
+        else:
+            c["eski"] += n
+    return c
+
+
+def vt2_md(r: dict) -> str:
+    c = r["ciktilar"]
+    out = ["# GK-VT2 — K3 → K4 (veri dökümünden bildirim)\n",
+           "| Çıktı | `.c` | geçen K3 → **K4** | düşen (V1 taşıyan) | yeni geçen | V1 dizi+değer geçişi K3 → K4 | "
+           "V1'li geçen dosya K3 → K4 | hata K3 → K4 | K4 kaynak: tipli / boylu / erişim / eski / yazılmayan |",
+           "|---|---|---|---|---|---|---|---|---|"]
+
+    def satir(et, xs):
+        t = lambda f: sum(f(x) for x in xs)  # noqa: E731
+        kd: collections.Counter = collections.Counter()
+        for x in xs:
+            kd.update(_kaynak_dagilimi(x["K4_bicim"]))
+        out.append(
+            f"| {et} | {_y(t(lambda x: x['dosya']))} | {_y(t(lambda x: x['gecen'][0]))} → "
+            f"**{_y(t(lambda x: x['gecen'][1]))}** | {_y(t(lambda x: x['dusen_sayisi']))} "
+            f"({_y(t(lambda x: x['dusen_k3_v1_tasiyan']))}) | {_y(t(lambda x: len(x['yeni_gecen'])))} | "
+            f"{_y(t(lambda x: x['V1']['K3']))} → **{_y(t(lambda x: x['V1']['K4']))}** | "
+            f"{_y(t(lambda x: x['V1_gecen_dosya']['K3']))} → {_y(t(lambda x: x['V1_gecen_dosya']['K4']))} | "
+            f"{_y(t(lambda x: x['hata_K'][0]))} → {_y(t(lambda x: x['hata_K'][1]))} | "
+            f"{_y(kd['dokum_tipli'])} / {_y(kd['dokum_boylu'])} / {_y(kd['dokum_erisim'])} / {_y(kd['eski'])} / "
+            f"{_y(kd['yazilmayan'])} |")
+
+    for x in c:
+        satir(x["etiket"], [x])
+    if len(c) > 1:
+        satir("**S8 toplam**", c)
+    out.append("\n## Düşen dosyaların nedeni (K4'ün kendi hata sınıfları, toplam)\n")
+    neden: collections.Counter = collections.Counter()
+    sinif: collections.Counter = collections.Counter()
+    for x in c:
+        neden.update(x["dusen_neden"])
+        sinif.update(x["dusen_k4_sinif"])
+    out.append(f"- neden: {json.dumps(dict(neden), ensure_ascii=False)}")
+    out.append(f"- K4 hata sınıfı (düşen dosyalarda): {json.dumps(dict(sinif.most_common(12)), ensure_ascii=False)}")
+    out.append("\n## Ad düzeyinde kararlar (K4)\n")
+    out.append("| Çıktı | ad | kural / neden | karışık kullanımlı ad | farklı satırla yazılan ad | "
+               "veri imza tablosu adayı (tipsiz) |")
+    out.append("|---|---|---|---|---|---|")
+    for x in c:
+        vk = x["K4_veri_karar"] or {}
+        out.append(f"| {x['etiket']} | {_y(vk.get('ad'))} | {json.dumps(vk.get('kural'), ensure_ascii=False)} | "
+                   f"{_y(vk.get('karisik_ad'))} | {_y(vk.get('farkli_satirli_ad'))} | "
+                   f"{_y(vk.get('veri_imza_adayi'))} ({_y(vk.get('veri_imza_adayi_tipsiz'))}) |")
+    return "\n".join(out) + "\n"
+
+
+def komut_vt2(args: argparse.Namespace) -> int:
+    r = vt2_kiyas(args.olcum.expanduser().resolve())
+    hedef = args.cikti.expanduser().resolve()
+    hedef.mkdir(parents=True, exist_ok=True)
+    (hedef / f"vt2_kiyas_{args.ad}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    (hedef / f"vt2_kiyas_{args.ad}.md").write_text(vt2_md(r), encoding="utf-8")
+    print(f"kıyas: {hedef / f'vt2_kiyas_{args.ad}.md'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -881,6 +1103,8 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--cikti", required=True, type=Path)
         p.add_argument("--is", dest="is_sayisi", type=int, default=D.ONTANIM_IS)
         p.add_argument("--ad", default="olcum")
+        p.add_argument("--s8-taban", type=Path, default=None,
+                       help="GK-VT2: bugünkü S8 ürün tabanı (…/ANA/s8_taban_82595172); verilirse yalnız S8")
         if ad == "olc":
             p.add_argument("--kol", choices=OLCUM_KOLLARI, required=True)
             p.add_argument("--dosya-zaman-asimi", type=int, default=D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
@@ -890,11 +1114,15 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--gkc", required=True, type=Path, help="GK-C koşu kökü (ozet/)")
     k.add_argument("--cikti", required=True, type=Path)
     k.add_argument("--ad", default="olcum")
+    v = alt.add_parser("vt2", help="GK-VT2: K3 → K4 kıyası (V1–V3, düşen dosyaların nedeni)")
+    v.add_argument("--olcum", required=True, type=Path)
+    v.add_argument("--cikti", required=True, type=Path)
+    v.add_argument("--ad", default="olcum")
     args = ap.parse_args(argv)
     if getattr(args, "is_sayisi", 1) > EN_COK_IS:
         raise SystemExit(f"eşzamanlı clang en çok {EN_COK_IS} (ORTAK_D1 §9)")
     return {"tipler": komut_tipler, "olc": komut_olc, "belirlenimci": komut_belirlenimci,
-            "kiyas": komut_kiyas}[args.komut](args)
+            "kiyas": komut_kiyas, "vt2": komut_vt2}[args.komut](args)
 
 
 if __name__ == "__main__":
