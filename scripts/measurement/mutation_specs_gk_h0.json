@@ -1,0 +1,140 @@
+{
+  "_comment": "GK-H0 bağlama yoklaması (scripts/arge/gerikurma/baglama_yokla.py) saf sayım işlevlerinin mutasyon koruması. Her mutant ön kaydın (GK-H0_on_kayit.md §1) bir sınıf kuralını ya da bir sayımı bozar; test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_h0.json",
+  "mutants": [
+    {
+      "id": "gkh0_onek_her_bicimde",
+      "desc": "Mach-O dışında da `_` atılır",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "return ham[1:] if macho and ham.startswith(\"_\") else ham",
+      "replace": "return ham[1:] if ham.startswith(\"_\") else ham",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_kendi_tanimi_tanimsiz",
+      "desc": "Birimin kendi tanımladığı ad tanımsızdan çıkarılmaz",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "tanimsiz=frozenset(tanimsiz - set(tanimli))",
+      "replace": "tanimsiz=frozenset(tanimsiz)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_zayif_tanimsiz_yok",
+      "desc": "Zayıf tanımsız (w / v) sayılmaz",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "DIS_TANIMSIZ = frozenset(\"Uwv\")",
+      "replace": "DIS_TANIMSIZ = frozenset(\"U\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_kopyalanan_ithal_yok",
+      "desc": "ELF'in B türü (kopyalanan içe aktarım) içe aktarım sayılmaz",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "ITHAL_TURLERI = frozenset(\"UwvBDVC\")",
+      "replace": "ITHAL_TURLERI = frozenset(\"UwvDVC\")",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_ortak_any",
+      "desc": "Bir tanım ortak (C) ise çift sayılmaz",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "        if all(simgeler[b].tanimli[ad] == ORTAK for b in birimler):",
+      "replace": "        if any(simgeler[b].tanimli[ad] == ORTAK for b in birimler) :",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_onek_elf_de",
+      "desc": "Mach-O öneki sınıfı ELF'te de verilir",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "    if b.macho and ad.startswith(\"_\") and ad[1:] in b.ithal:",
+      "replace": "    if ad.startswith(\"_\") and ad[1:] in b.ithal:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_eksik_birim_yok",
+      "desc": "Eksik birim sınıfı hiç verilmez",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "    if ad in b.proje_islevleri:\n        return S_EKSIK",
+      "replace": "    if ad in b.proje_islevleri and False:\n        return S_EKSIK",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_cift_ad_esiz",
+      "desc": "Çift ad sınıfı eşi olmadan verilir",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "    if ad.startswith(\"_\") and veri_adresli_mi(ad[1:]) and ad[1:] in b.program_adlari:",
+      "replace": "    if ad.startswith(\"_\") and veri_adresli_mi(ad[1:]):",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_cekirdek_ithal_yok",
+      "desc": "Çekirdekte içe aktarım çözülmüş sayılmaz",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "                 if any(a not in tanimli and not cozulur(a) for a in simgeler[b].tanimsiz)}",
+      "replace": "                 if any(a not in tanimli for a in simgeler[b].tanimsiz)}",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_cekirdek_tek_gecis",
+      "desc": "Çekirdek tek geçişte durur (sabit nokta yok)",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "        kume -= dusen\n",
+      "replace": "        return frozenset(kume - dusen)\n",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_parametre_sayisi_yok",
+      "desc": "Parametre sayısı farkı tip farkı sayılır",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "    if len(bildirim_imzasi.parametreler) != len(tanim_imzasi.parametreler):",
+      "replace": "    if False:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_en_kotu_sinif_yok",
+      "desc": "Ad düzeyinde ilk sınıf kalır (en kötüsü değil)",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "            if eski is None or sira.get(sinif, 2) > sira.get(eski, 2):",
+      "replace": "            if eski is None:",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_ld_onek_atilmaz",
+      "desc": "ld çift adında Mach-O öneki atılmaz",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "            cift.append(c_adi(m.group(1), macho))",
+      "replace": "            cift.append(m.group(1))",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_basvuru_ad_sayar",
+      "desc": "Üst sınırda başvuru yerine ad sayılır",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "        bv_azal = sum(len(v) for a, v in cozulmeyen.items() if sinif[a] in s)",
+      "replace": "        bv_azal = sum(1 for a, v in cozulmeyen.items() if sinif[a] in s)",
+      "expect": "killed"
+    },
+    {
+      "id": "gkh0_veri_satiri_soyulmaz",
+      "desc": "Veri satırı boşluktan soyulmadan karşılaştırılır",
+      "module": "scripts/arge/gerikurma/baglama_yokla.py",
+      "test": "tests/test_gk_h0_baglama_yokla.py",
+      "find": "satirlar.setdefault(bd.ad, set()).add(bd.satir.strip())",
+      "replace": "satirlar.setdefault(bd.ad, set()).add(bd.satir)",
+      "expect": "killed"
+    }
+  ]
+}
