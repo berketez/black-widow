@@ -26,12 +26,13 @@ _AD1_GOVDE = (
 )
 
 
-def _kur(tmp: Path, *, imza: bool, pcode: list[dict] | None = None) -> dict[str, Path]:
+def _kur(tmp: Path, *, imza: bool, pcode: list[dict] | None = None,
+         govde: str | None = None) -> dict[str, Path]:
     static = tmp / "static"
     (static / "ghidra_output").mkdir(parents=True)
     dec = tmp / "dec"
     dec.mkdir()
-    (dec / "FUN_00101000.c").write_text(_AD1_GOVDE, encoding="utf-8")
+    (dec / "FUN_00101000.c").write_text(govde or _AD1_GOVDE, encoding="utf-8")
     fonks = {"functions": [{
         "name": "FUN_00101000", "address": "00101000", "size": 64,
         "parameters": [{"name": "param_1", "type": "int", "ordinal": 0},
@@ -214,21 +215,91 @@ def test_yerel_ek_sirasi_en_iyi_aday_adiyla_gruplar():
     assert n._yerel_ek_sirasi(keys) == ["F::lVar1", "F::lVar2"]
 
 
+_AD1_IKI_DIZGI = (
+    "char * FUN_00101000(int param_1,char *param_2)\n"
+    "{\n"
+    "  char *pcVar1;\n"
+    "  char *pcVar2;\n"
+    "  pcVar1 = param_2 + 1;\n"
+    "  pcVar2 = param_2 + param_1;\n"
+    "  if (*pcVar1 == *pcVar2) {\n"
+    "    return pcVar1;\n"
+    "  }\n"
+    "  return pcVar2;\n"
+    "}\n"
+)
+
+
 def test_uctan_uca_ek_depolamayi_izler(tmp_path):
     """İki yerel aynı adı ister; eksiz ad düşük ofsetli değişkene gider (Ghidra adı sırası değil)."""
     pc = [{"n": "FUN_00101000", "vars": [
-        {"name": "lVar1", "storage": "(register, 0x4010, 8)"},
-        {"name": "lVar2", "storage": "(register, 0x4008, 8)"},
+        {"name": "pcVar1", "storage": "(register, 0x4010, 8)"},
+        {"name": "pcVar2", "storage": "(register, 0x4008, 8)"},
     ]}]
-    _r1, prov1 = _kos(_kur(tmp_path / "a", imza=False, pcode=pc))
-    _r2, prov2 = _kos(_kur(tmp_path / "b", imza=False, pcode=None))
-    pf1 = prov1["per_function"].get("FUN_00101000", {})
-    pf2 = prov2["per_function"].get("FUN_00101000", {})
-    if "lVar1" in pf1 and "lVar2" in pf1 and pf1["lVar1"]["new_name"] != pf1["lVar2"]["new_name"]:
-        a1, a2 = pf1["lVar1"]["new_name"], pf1["lVar2"]["new_name"]
-        b1, b2 = pf2["lVar1"]["new_name"], pf2["lVar2"]["new_name"]
-        if a1 == a2 + "_2" or a2 == a1 + "_2":
-            # kimlikli: lVar2 (0x4008) eksiz; kimliksiz (bugünkü sıra): lVar1 eksiz
-            assert len(a2) < len(a1) and len(b1) < len(b2)
-    else:
-        pytest.skip("gövde bu iki yerele aynı adı vermedi")
+    _r1, prov1 = _kos(_kur(tmp_path / "a", imza=False, pcode=pc, govde=_AD1_IKI_DIZGI))
+    _r2, prov2 = _kos(_kur(tmp_path / "b", imza=False, pcode=None, govde=_AD1_IKI_DIZGI))
+    pf1 = prov1["per_function"]["FUN_00101000"]
+    pf2 = prov2["per_function"]["FUN_00101000"]
+    a1, a2 = pf1["pcVar1"]["new_name"], pf1["pcVar2"]["new_name"]
+    b1, b2 = pf2["pcVar1"]["new_name"], pf2["pcVar2"]["new_name"]
+    # kimlikli: pcVar2 (0x4008) adı önce alır (ek sırası önde); kimliksiz (bugünkü sıra): pcVar1
+    assert a1 != a2 and b1 != b2
+    assert (len(a2), a2) < (len(a1), a1)
+    assert (len(b1), b1) < (len(b2), b2)
+
+
+# --- ana süreçte kapı (işçinin yüklediği kod farklıysa) -------------------------------------
+
+def _eski_isci_adaylari(n: cn.CVariableNamer) -> None:
+    """Eski işçi kodunun ürettiği adaylar: kapısız type_based / dataflow parametre adayları."""
+    n._add_candidate(cn._NamingCandidate("param_1", "result", 0.2, "type_based", "Type: int"),
+                     func_name="FUN_00101000")
+    n._add_candidate(cn._NamingCandidate("param_2", "buf_2", 0.5, "dataflow",
+                                         "Usage pattern in FUN_00101000"), func_name="FUN_00101000")
+    n._add_candidate(cn._NamingCandidate("uVar1", "buf", 0.5, "dataflow",
+                                         "Auto-var usage in FUN_00101000"), func_name="FUN_00101000")
+    n._add_candidate(cn._NamingCandidate("param_2", "len", 0.4, "body_param", "x"),
+                     func_name="FUN_00101000")
+
+
+def test_ana_surec_kapisi_imza_islemede_cevirir():
+    n = _namer()
+    fi = _fi(True)
+    n._func_by_name[fi.name] = fi
+    n._imza_isleme_acik = True
+    _eski_isci_adaylari(n)
+    kanit = n._split_imza_param_kanit()
+    assert n._kanit_ana_surec == 2
+    assert set(kanit) == {"FUN_00101000::param_1", "FUN_00101000::param_2"}
+    assert [c.strategy for c in n._candidates["FUN_00101000::param_2"]] == ["body_param"]
+    assert [c.strategy for c in n._candidates["FUN_00101000::uVar1"]] == ["dataflow"]
+    assert n._candidates["FUN_00101000::param_1"] == []
+
+
+def test_ana_surec_kapisi_bayrak_kapali_dokunmaz():
+    n = _namer()
+    fi = _fi(False)
+    n._func_by_name[fi.name] = fi
+    n._imza_isleme_acik = False
+    _eski_isci_adaylari(n)
+    assert n._split_imza_param_kanit() == {}
+    assert n._kanit_ana_surec == 0
+    assert [c.strategy for c in n._candidates["FUN_00101000::param_1"]] == ["type_based"]
+
+
+def test_ana_surec_kapisi_islev_bayragina_bakar():
+    n = _namer()
+    fi = _fi(False)
+    n._func_by_name[fi.name] = fi
+    n._imza_isleme_acik = True
+    _eski_isci_adaylari(n)
+    assert n._split_imza_param_kanit() == {}
+
+
+def test_static_yolu_deobfuscated(tmp_path):
+    (tmp_path / "static").mkdir()
+    (tmp_path / "deobfuscated").mkdir()
+    (tmp_path / "static" / cn.IMZA_ISLEME_RAPORU).write_text("{}", encoding="utf-8")
+    fj = tmp_path / "deobfuscated" / "ghidra_functions.json"
+    assert cn._static_yolu(fj, cn.IMZA_ISLEME_RAPORU) == tmp_path / "static" / cn.IMZA_ISLEME_RAPORU
+    assert cn._static_yolu(fj, "yok.json") is None

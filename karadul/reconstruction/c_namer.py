@@ -380,6 +380,7 @@ class _ProvenanceRecorder:
         # GK-AD1: imza işlemesinden gelen parametrede ad yerine kanıt satırı (anahtar → kanıtlar);
         # None iken bölüm yazılmaz (bayrak kapalı koşunun kaydı aynı kalır).
         self.imza_param_kanit: dict[str, list[dict[str, Any]]] | None = None
+        self.imza_param_kanit_ana_surec = 0
         # P12b / AD-01: kebap dizgisinin fonksiyondaki rolü (ad değil): anahtar -> [{string, role,
         # api, arg_index, api_distinct_strings, emitters, function_kebab_strings}]
         self.string_roles: dict[str, list[dict[str, Any]]] = {}
@@ -609,6 +610,7 @@ class _ProvenanceRecorder:
         }
         if self.imza_param_kanit is not None:
             out["imza_param_kanit"] = self.imza_param_kanit
+            out["imza_param_kanit_ana_surec"] = self.imza_param_kanit_ana_surec
         return out
 
 
@@ -2619,6 +2621,7 @@ class CVariableNamer:
             prov.role_evidence = role_evidence
             if getattr(self, "_imza_isleme_acik", False):
                 prov.imza_param_kanit = imza_kanit
+                prov.imza_param_kanit_ana_surec = getattr(self, "_kanit_ana_surec", 0)
             prov.string_roles = string_roles
             prov.candidate_keys = sum(1 for c in self._candidates.values() if c)
             prov.pre_names_given = len(pre_names) if pre_names else 0
@@ -4457,8 +4460,38 @@ class CVariableNamer:
             )
         self._add_candidate(cand, func_name=func_info.name)
 
+    def _imza_param_kanit_ana_surec(self) -> int:
+        """İşçide dönüşmemiş eşik altı parametre adaylarını ana süreçte kanıt adayına çevir.
+
+        Kapı (``_add_param_candidate``) işçi süreçte uygulanır; ürün koşusunda işçinin yüklediği
+        kod ana süreçten farklı olabildiği ölçüldü (GK-AD1: S8 EV kolunda kapı açık, kanıt 0).
+        Burada aynı kural ana süreçte yeniden uygulanır; çevrilen aday sayısı döner (köken
+        kaydında ``imza_param_kanit_ana_surec``). Bayrak kapalıyken hiçbir şey yapmaz.
+        """
+        if not getattr(self, "_imza_isleme_acik", False):
+            return 0
+        n = 0
+        for key, cands in self._candidates.items():
+            if "::" not in key:
+                continue
+            func_name, old_name = key.split("::", 1)
+            info = self._func_by_name.get(func_name)
+            if info is None or not info.imza_isleme or not old_name.startswith("param_"):
+                continue
+            for i, c in enumerate(cands):
+                param_dali = (c.strategy == "type_based" and c.reason.startswith("Type: ")) or (
+                    c.strategy == "dataflow" and c.reason.startswith("Usage pattern in "))
+                if param_dali and c.strategy in IMZA_PARAM_KANIT_KANALLARI:
+                    cands[i] = _NamingCandidate(
+                        old_name=c.old_name, new_name=c.new_name, confidence=c.confidence,
+                        strategy=STRATEGY_IMZA_PARAM_KANIT, reason=f"{c.strategy}: {c.reason}",
+                    )
+                    n += 1
+        return n
+
     def _split_imza_param_kanit(self) -> dict[str, list[dict[str, Any]]]:
         """Kanıt satırı adaylarını (GK-AD1) ad adaylarından ayır; anahtar başına sıralı kanıt."""
+        self._kanit_ana_surec = self._imza_param_kanit_ana_surec()
         kanit: dict[str, list[dict[str, Any]]] = {}
         for key in list(self._candidates):
             cands = self._candidates[key]
