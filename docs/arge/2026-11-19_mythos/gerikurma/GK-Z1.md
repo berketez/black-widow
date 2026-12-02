@@ -70,3 +70,14 @@ Betik: `scripts/arge/gerikurma/zemin_olc.py` (`klon`, `kur`, `yoklama`, `kapsam`
 - K2 küçük sınaması (08:41, 9 tanık, 3,5 sn): mutant düzeyi `fark_var` 3, `fark_yok` 1 (`ZSTD_getcBlockSize`, `<` → `<=`), hükümsüz 5; hücre hükümsüzlerinin 10 / 12'si "yerleştirme: işlevden ayrılmış parça" (clang −O1 / −O2'de `.cold.N` parçaları), 2'si SIMD. K1 `geçti` 0. Yol çalışıyor.
 - Nesne denetimi (saf Python, `karsilastir_komut.Nesne`): mutantın −O2 nesnesinde değişen işlevler mutasyonlu işlev ve onu satır içine alanlar; zstd'de kaynak yolu göreli verildiği için (`lib/…`, çalışma dizini kopyanın kökü) `__FILE__` dizgisi özgünle mutantta aynı (assert iletileri K2'de sahte fark üretmez). sqlite3'te yollar mutlak: mutant `-ffile-prefix-map=<işçi>=<kaynak>` ile derleniyor.
 - 08:45: sqlite3 sürücüsü yazıldı, ön kayıt eki 2 commit'lendi (`6d38cdb9`) — sqlite3'te hiçbir mutant koşulmadan önce.
+
+### zstd tanık üretimi bitti (08:39 – 08:52; `ozet/zstd_tanik_ana.json`)
+
+| Örneklem | İşlev | öldü (tanık) | yaşadı | çökme | zaman aşımı | derlenmedi | bayt eşit (4 adayda) | aday yok | öldü payı (test edilen) | çökme + zaman aşımı payı |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ilk 160 (asıl ön kayıt) | 160 | **43** | 63 | 41 | 0 | 8 | 1 | 4 | 43 / 147 = %29,3 | 41 / 147 = %27,9 |
+| 320 (ek örneklemle) | 320 | **80** | 128 | 82 | 0 | 17 | 5 | 8 | 80 / 290 = %27,6 | 82 / 290 = %28,3 |
+
+- Çökme işaretleri (komut düzeyi): SIGABRT 107 (çoğu `DEBUGLEVEL=2` assert'i), SIGSEGV 57, SIGBUS 4. Bu dilimde tanık sayılmadı (ön kayıt).
+- Öldüren komut: yalnız `fuzzer` 33, `fuzzer` + `zstreamtest` 20, yalnız `zstreamtest` 12, üçü 10, öbür bileşimler 4. Tanıkların işleci: `kosul_degil` 20, `arguman_sirasi` 18, `atama_silme` 14, `sabit` 10, `karsilastirma` 9, `sinir` 9 (`isaret_genislik` 0).
+- **Maliyet (yük altında, yük ortalaması 11–19):** mutant başına (derleme + iki bağlama + üç komut) ortanca 10,95 sn, %90'lık 14,5 sn, en çok 64,5 sn; tek dosya derlemesi ortanca 0,57 sn; işlev başına ortalama 1,18 aday. 320 işlev 702,6 sn duvar saati (4 işçi).
