@@ -33,7 +33,7 @@
       "desc": "void engeli kalkar: dönüş hep işlenir",
       "module": "karadul/ghidra/imza_karari.py",
       "test": "tests/test_gk_as1_imza_karari.py::test_void_donus_okuyan_varsa_donus_islenmez",
-      "find": "    donus_isle = not (oz.donus_void and any(c.donus_okundu for c in gelen))",
+      "find": "    donus_isle = not (oz.donus_void and okuyan_boylar)",
       "replace": "    donus_isle = True",
       "expect": "killed"
     },
@@ -42,8 +42,8 @@
       "desc": "void engeli yalnız bütün çağıranlar okursa",
       "module": "karadul/ghidra/imza_karari.py",
       "test": "tests/test_gk_as1_imza_karari.py::test_void_donus_okuyan_varsa_donus_islenmez",
-      "find": "any(c.donus_okundu for c in gelen)",
-      "replace": "all([c.donus_okundu for c in gelen])",
+      "find": "    okuyan_boylar = [int(c.donus_boy) for c in gelen if c.donus_okundu]",
+      "replace": "    okuyan_boylar = ([int(c.donus_boy) for c in gelen] if all(c.donus_okundu for c in gelen) else [])",
       "expect": "killed"
     },
     {
