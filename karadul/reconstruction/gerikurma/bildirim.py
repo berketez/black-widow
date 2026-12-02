@@ -21,6 +21,12 @@ Uydurma yok (tasarım §9.2 risk 2; gönderim hükmü 2)
 * Aynı ad için iki kaynak farklı imza söylüyorsa bildirim yazılmaz ve
   ``celiski`` diye sayılır: projede farklı imzalı iki tanım (P18) ya da tanım ↔
   Ghidra imzası farkı.
+* GK-C3: tanım ↔ Ghidra imzası farkında Ghidra tarafı ``undefined`` ailesinden olan
+  konum (``undefinedN``: "N bayt, türü bilinmiyor") bilgisizdir ve çelişki üretmez;
+  koşullar: işaretçi derinliği eşit, ``undefinedN``'de tanım tipinin boyu çıkarılabilir
+  ve N'ye eşit, dizi / işlev işaretçisi yok, dönüşte ``void`` ↔ değer yok; parametre
+  sayısı farkı her zaman çelişki (``konum_karsilastir``; GK-C3_on_kayit.md §2). Çelişki
+  böyle kalkınca bildirim yine tanımın başlığının kopyasıdır (kaynak ``tanimdan``).
 * Ghidra'nın imzayı bilmediği taslak (dönüş ``undefined``, parametre yok) için
   bildirim yazılmaz (``imza_bilinmiyor``): taslağın ``void f(void)`` gösterimi
   bilgi değil, öntanımdır.
@@ -154,6 +160,8 @@ class IslevKarari:
     bildirim: str | None        # `...;` satırı; None = yazılmaz
     neden: str | None           # yazılmadıysa NEDEN_*
     tip_eksik: tuple[str, ...] = ()   # NEDEN_TIP_EKSIK ise eksik tip adları
+    #: GK-C3 sayacı: tanım ↔ Ghidra imzasında bilgisiz sayılan konumların sınıfları (önsözü değiştirmez).
+    bilgisiz_konumlar: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -387,6 +395,114 @@ def ghidra_imzasi(kayit: Mapping) -> Imza:
         parametreler=tuple(ghidra_tipi(p.get("type", "")) for p in parametreler),
         degisken=False,
     )
+
+
+# ---------------------------------------------------------------------------
+# GK-C3: tanım ↔ Ghidra imzası — `undefined…` konumları bilgisiz (GK-C3_on_kayit.md §2)
+# ---------------------------------------------------------------------------
+KONUM_ESIT = "esit"
+KONUM_BILGISIZ_BOY = "bilgisiz_boy_esit"       # `undefinedN` ↔ N baytlık tip (derinlik eşit)
+KONUM_BILGISIZ_BOYSUZ = "bilgisiz_boysuz"      # çıplak `undefined` (genişlik iddiası yok), derinlik eşit
+KONUM_VOID_DEGER = "void_deger"                # dönüşte bir yan `void`, öbürü değil
+KONUM_DIZI = "dizi"                            # bir yanda dizi gösterimi
+KONUM_ISLEV_ISARETCISI = "islev_isaretcisi"    # tanım tipi işlev işaretçisi
+KONUM_DERINLIK_G = "derinlik_g_fazla"          # `undefined8 *` ↔ `uint64_t`
+KONUM_DERINLIK_T = "derinlik_t_fazla"          # `undefined8` ↔ `char *`
+KONUM_BOY_FARKI = "boy_farki"                  # `undefinedN` ↔ N'den farklı boylu tip
+KONUM_BOY_BILINMIYOR = "boy_bilinmiyor"        # tanım tipinin boyu çıkarılamıyor
+KONUM_BILGILI_FARK = "bilgili_fark"            # Ghidra tipi `undefined` ailesinden değil
+#: Kuralın çelişki saymadığı konum sınıfları.
+BILGISIZ_KONUMLAR = frozenset({KONUM_BILGISIZ_BOY, KONUM_BILGISIZ_BOYSUZ})
+
+_C3_NITELEYICILER = frozenset({"const", "volatile", "restrict", "__restrict", "__restrict__"})
+_UNDEFINED_AILESI_RE = re.compile(r"^undefined(\d*)$")
+_DIZI_GOSTERIMI_RE = re.compile(r"\[\s*\d*\s*\]")
+
+#: Yalnız veri modelinden (ILP32 / LP64 / LLP64) bağımsız boylar. `long`, `size_t`, işaretçi,
+#: `struct` … YOK: boyları çıkarılamaz, o konum çelişki kalır (ön kayıt §2).
+TIP_BOYLARI: Mapping[str, int] = {
+    ad: boy for boy, adlar in {
+        1: ("char", "signed char", "unsigned char", "int8_t", "uint8_t", "_Bool", "bool", "byte", "sbyte",
+            "uchar", "undefined1", "int_least8_t", "uint_least8_t"),
+        2: ("short", "short int", "signed short", "signed short int", "unsigned short", "unsigned short int",
+            "int16_t", "uint16_t", "word", "sword", "ushort", "wchar16", "undefined2", "int_least16_t",
+            "uint_least16_t"),
+        4: ("int", "signed", "signed int", "unsigned", "unsigned int", "int32_t", "uint32_t", "dword", "sdword",
+            "uint", "wchar32", "float", "undefined4", "int_least32_t", "uint_least32_t"),
+        8: ("long long", "long long int", "signed long long", "signed long long int", "unsigned long long",
+            "unsigned long long int", "int64_t", "uint64_t", "qword", "sqword", "longlong", "ulonglong",
+            "double", "undefined8", "int_least64_t", "uint_least64_t"),
+        16: ("__int128", "unsigned __int128"),
+    }.items() for ad in adlar
+}
+
+
+def tip_parcalari(tip: str) -> tuple[str, int, bool, bool]:
+    """(temel tip, işaretçi derinliği, dizi mi, işlev işaretçisi mi); niteleyiciler atılır."""
+    t = " ".join(str(tip).split())
+    islev = "(" in t
+    dizi = bool(_DIZI_GOSTERIMI_RE.search(t))
+    t = _DIZI_GOSTERIMI_RE.sub(" ", t)
+    sozcukler = [s for s in _AD_RE.findall(t) if s not in _C3_NITELEYICILER]
+    return " ".join(sozcukler), t.count("*"), dizi, islev
+
+
+def tip_boyu(temel: str, tipler: frozenset[str]) -> int | None:
+    """Temel tipin bayt boyu; adı kipte tanımlı değilse ya da tabloda yoksa None (uydurma yok)."""
+    adlar = temel.split()
+    if not adlar or not all(a in C_TIP_SOZCUKLERI or a in tipler for a in adlar):
+        return None
+    return TIP_BOYLARI.get(temel)
+
+
+def konum_karsilastir(tanim_tipi: str, ghidra_tipi_: str, donus: bool, tipler: frozenset[str]) -> str:
+    """Tek konumun (dönüş ya da parametre) sınıfı; ``BILGISIZ_KONUMLAR`` dışındakiler çelişkidir."""
+    if tanim_tipi == ghidra_tipi_:
+        return KONUM_ESIT
+    gt, gd, gdizi, _ = tip_parcalari(ghidra_tipi_)
+    tt, td, tdizi, tislev = tip_parcalari(tanim_tipi)
+    m = _UNDEFINED_AILESI_RE.match(gt)
+    t_void = tt == "void" and td == 0
+    if m is None:
+        if donus and (gt == "void" and gd == 0) != t_void:
+            return KONUM_VOID_DEGER
+        return KONUM_BILGILI_FARK
+    if donus and t_void:
+        return KONUM_VOID_DEGER
+    if gdizi or tdizi:
+        return KONUM_DIZI
+    if tislev:
+        return KONUM_ISLEV_ISARETCISI
+    if not tt:
+        return KONUM_BILGILI_FARK
+    if gd > td:
+        return KONUM_DERINLIK_G
+    if gd < td:
+        return KONUM_DERINLIK_T
+    if not m.group(1):
+        return KONUM_BILGISIZ_BOYSUZ
+    boy = tip_boyu(tt, tipler)
+    if boy is None:
+        return KONUM_BOY_BILINMIYOR
+    return KONUM_BILGISIZ_BOY if boy == int(m.group(1)) else KONUM_BOY_FARKI
+
+
+def imza_uyumu(tanim: Imza, ghidra: Imza, tipler: frozenset[str]) -> tuple[bool, tuple[str, ...]]:
+    """Tanım ↔ Ghidra imzası uyumlu mu; uyumluysa bilgisiz sayılan konumların sınıfları.
+
+    Parametre sayısı farkı her zaman çelişkidir. Farklı her konum ``BILGISIZ_KONUMLAR``'da olmalı.
+    """
+    if len(tanim.parametreler) != len(ghidra.parametreler):
+        return False, ()
+    siniflar = []
+    for i, (t, g) in enumerate(zip((tanim.donus, *tanim.parametreler), (ghidra.donus, *ghidra.parametreler))):
+        s = konum_karsilastir(t, g, i == 0, tipler)
+        if s == KONUM_ESIT:
+            continue
+        if s not in BILGISIZ_KONUMLAR:
+            return False, ()
+        siniflar.append(s)
+    return True, tuple(siniflar)
 
 
 def imzadaki_tip_adlari(imza: str, ad: str) -> tuple[str, ...]:
@@ -682,10 +798,17 @@ def _islev_karari(
     bilgili = [k for k in kayitlar if ghidra_imzasi_bilgili(k)]
     tanim_imzasi = ayrik[0]
     assert tanim_imzasi is not None
+    bilgisiz: tuple[str, ...] = ()
     if bilgili:
         ghidra_esaslari = {ghidra_imzasi(k).esas for k in bilgili}
-        if len(ghidra_esaslari) > 1 or tanim_imzasi.esas not in ghidra_esaslari:
+        if len(ghidra_esaslari) > 1:
             return yazilmaz(NEDEN_CELISKI, KAYNAK_GHIDRA if taslak else KAYNAK_TANIM)
+        if tanim_imzasi.esas not in ghidra_esaslari:
+            # GK-C3: Ghidra'nın `undefined…` konumu tip iddiası değildir; yalnız bilgisiz
+            # konumlardan oluşan fark çelişki sayılmaz (kural: GK-C3_on_kayit.md §2).
+            uyumlu, bilgisiz = imza_uyumu(tanim_imzasi, ghidra_imzasi(bilgili[0]), tipler)
+            if not uyumlu:
+                return yazilmaz(NEDEN_CELISKI, KAYNAK_GHIDRA if taslak else KAYNAK_TANIM)
     kaynak = KAYNAK_TANIM
     if taslak:
         if not bilgili:
@@ -697,12 +820,13 @@ def _islev_karari(
             if cevap.tip_eksik:
                 return yazilmaz(NEDEN_TIP_EKSIK, KAYNAK_IMZA_TABLOSU, tuple(cevap.tip_eksik))
             return IslevKarari(ad=ad, kaynak=KAYNAK_IMZA_TABLOSU, bildirim=cevap.satir, neden=None)
-        kaynak = KAYNAK_GHIDRA
+        # GK-C3: çelişki bilgisiz konumlarla kalktıysa bildirimin kaynağı tanımdır, Ghidra'nın imzası değil.
+        kaynak = KAYNAK_TANIM if bilgisiz else KAYNAK_GHIDRA
     imza = tanimlar[0].imza
     eksik = tuple(a for a in imzadaki_tip_adlari(imza, ad) if a not in tipler)
     if eksik:
-        return yazilmaz(NEDEN_TIP_EKSIK, kaynak, eksik)
-    return IslevKarari(ad=ad, kaynak=kaynak, bildirim=f"{imza};", neden=None)
+        return dataclasses.replace(yazilmaz(NEDEN_TIP_EKSIK, kaynak, eksik), bilgisiz_konumlar=bilgisiz)
+    return IslevKarari(ad=ad, kaynak=kaynak, bildirim=f"{imza};", neden=None, bilgisiz_konumlar=bilgisiz)
 
 
 # ---------------------------------------------------------------------------

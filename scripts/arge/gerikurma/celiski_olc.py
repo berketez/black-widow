@@ -113,7 +113,7 @@ def tanim_boyu(temel: str, tipler: frozenset[str]) -> int | None:
 
 def konum_sinifi(t: str, g: str, donus: bool, tipler: frozenset[str]) -> str:
     gt, gd, gdizi, _ = _parca(g)
-    tt, td, _, tislev = _parca(t)
+    tt, td, tdizi, tislev = _parca(t)
     m = _UNDEF_RE.match(gt)
     t_void = tt == "void" and td == 0
     if m is None:
@@ -123,10 +123,12 @@ def konum_sinifi(t: str, g: str, donus: bool, tipler: frozenset[str]) -> str:
         return "bilgili_fark"
     if donus and t_void:
         return "void_deger"
-    if gdizi:
+    if gdizi or tdizi:   # tanım tarafı dizi: ön kayıttan sonra eklenen daraltma (GK-C3.md kalem 3)
         return "dizi"
     if tislev:
         return "islev_isaretcisi"
+    if not tt:           # adsız / boş tip: ön kayıttan sonra eklenen daraltma
+        return "bilgili_fark"
     if gd > td:
         return "derinlik_g_fazla"
     if gd < td:
