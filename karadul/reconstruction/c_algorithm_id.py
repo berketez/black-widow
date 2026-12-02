@@ -1192,7 +1192,9 @@ _C_STATEMENT_KEYWORDS = (
 )
 FUNC_RETURN_TYPE_PATTERN: str = (
     r"(?:(?:const|unsigned|signed|struct|enum|union|static|inline|extern|volatile|long|short)\s+)*"
-    rf"(?!{_C_STATEMENT_KEYWORDS}\b)[A-Za-z_]\w*(?:\s*\*+\s*|\s+)"
+    # Ghidra dizi dönüşünü "uint8_t  [16]" diye yazar (geçerli C değil ama işlev başlığıdır;
+    # KR-2 ek kayıt 3, libcrypto _ChaCha20_ctr32_sve).
+    rf"(?!{_C_STATEMENT_KEYWORDS}\b)[A-Za-z_]\w*(?:\s*\[\w*\])*(?:\s*\*+\s*|\s+)"
 )
 #: İşlev adı (yakalama grubu 1); anahtar sözcük olamaz.
 FUNC_NAME_PATTERN: str = rf"(?!{_C_STATEMENT_KEYWORDS}\b)(\w+)"

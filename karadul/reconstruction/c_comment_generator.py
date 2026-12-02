@@ -902,8 +902,9 @@ _FUNC_RE = _FUNC_SIG_RE
 # KR-2: Ghidra uzun imzayı böler: dönüş tipi ayrı satırda ("int32_t\nFUN_…(…)") ya da parametre
 # listesi sonraki satırlara taşar. İmza en çok bu kadar satıra yayılabilir.
 _SIG_MAX_LINES: int = 32
+# Ad ile "(" arasında satır sonu olabilir (KR-2 ek kayıt 3: Ghidra "ulong uzun_ad\n   (EC_GROUP *…").
 _SIG_MULTI_RE = re.compile(
-    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"[ \t]*\(([^)]*)\)",
+    r"^" + FUNC_RETURN_TYPE_PATTERN + FUNC_NAME_PATTERN + r"\s*\(([^)]*)\)",
 )
 
 

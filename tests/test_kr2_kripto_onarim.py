@@ -517,6 +517,18 @@ class TestBaslikDeseni:
         funcs = CAlgorithmIdentifier()._extract_functions(text, {}, "f")
         assert [f[0] for f in funcs] == ["FUN_00101000"]
 
+    def test_ghidra_dizi_donusu_ve_alt_satirda_parantez(self) -> None:
+        """Ek kayıt 3 (libcrypto): "uint8_t  [16]" dönüşü; ad ile "(" ayrı satırda."""
+        dizi = ("uint8_t  [16]\n_ChaCha20_ctr32_sve(ulong *param_1,long len,\n"
+                "                   ulong *buf)\n\n{\n  return 0;\n}\n")
+        alt = ("ulong _ec_point_ladder_step\n                (EC_GROUP *param_1,EC_POINT *param_2,\n"
+               "                BN_CTX *param_5)\n\n{\n  return 0;\n}\n")
+        ident = CAlgorithmIdentifier()
+        assert [f[0] for f in ident._extract_functions(dizi, {}, "x")] == ["_ChaCha20_ctr32_sve"]
+        assert [f[0] for f in ident._extract_functions(alt, {}, "x")] == ["_ec_point_ladder_step"]
+        assert ccg._match_signature(dizi.split("\n"), 0)[0::2] == ("_ChaCha20_ctr32_sve", 2)
+        assert ccg._match_signature(alt.split("\n"), 0)[0::2] == ("_ec_point_ladder_step", 2)
+
     def test_anahtar_sozcuk_islev_degil(self) -> None:
         # tip yerinde de ad yerinde de anahtar sözcük olamaz ("static if", "WORD while")
         text = "else if (x) {\n  y = 1;\n}\nreturn f(x) {\n}\nstatic if (x) {\n}\nWORD while (y) {\n}\n"
