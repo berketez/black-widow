@@ -109,6 +109,40 @@ Araç: `zemin_olc.py incele` (iki tarafın `objdump` dökümü kabukta, her komu
 
 - **Sonuç (zstd): 6 / 6 `fark_yok` sınıf (a), girdi üretecinin kusuru.** (b) gözlem modeli farka bakmıyor: 0; (c) fark çağrılanın içinde: 0; (d) başka: 0. Üç tanesi sabit kümesinde duran bir değerin (3, 100, 1010) ilgili argüman yazmacına hiç düşmemesi (her girdide argüman başına bağımsız karışım; `sabit` payı %14, 64 girdide belirli bir sabitin belirli bir yazmaca düşme olasılığı düşük); üç tanesi tembel belleğin yapısız rastgele içeriği (sıfır alan, geçerli işaretçi, tek tip bayt dizisi üretilemiyor). Bu, GK-E3'ün G-6 / G-8 işinin (üreteç, kapsam kapısı) doğrudan hedefi; kapsam kapısı (mutasyon bloğu yürütülmediyse `fark_yok` yerine `hükümsüz`) 6'nın 3'ünü (2, 3, 4) yakalardı, kalan 3'ü (1, 5, 6) yalnız değer düzeyinde kapsam (eşitlik / `switch` kolu) yakalar.
 
+## sqlite3 tanık üretimi ve K2 / K1 (08:52 – 09:23; ön kayıt eki 2)
+
+- **Kapsam** (`ozet/sqlite3_kapsam_ozet.json`): `testfixture`'ın bağlama komutunda yeniden derlenen `src/*.c` işlevleri 2 011; 15 test dosyası **1 444'ünü (%71,8)** çalıştırdı; kapsanan ve −O1 / −O2'de simgeli 1 183. Kapsam derlemesi + 15 dosya + llvm-cov 21 sn.
+- **Üretim** (`ozet/sqlite3_tanik_ana.json`; tohumlu sıranın ilk 160 işlevi; 4 işçi, 1 565 sn duvar saati, yük 13–19): öldü **44**, yaşadı 70, çökme 24, zaman aşımı 2, derlenmedi 10, bayt eşit 7, aday yok 3. Test edilen 140: öldü payı **%31,4**, çökme + zaman aşımı %18,6. Mutant başına ortanca 16,4 sn (%90'lık 20,8; bağlama 142 dosyayı tek clang çağrısında yeniden derliyor ≈ 11,6 sn); işlev başına 1,5 aday. İki mutant her test dosyasında 60 sn sınıra takıldı (zaman aşımı; 15 dakikaya yakın işçi süresi). Çökme komutları SIGSEGV 210, SIGBUS 20, SIGABRT 7, SIGTRAP 2; zaman aşımına düşen komut 17. Öldüren dosya sayısı: tek dosya 15 tanık, 14–15 dosyanın hepsi 8 tanık. İşleç: `kosul_degil` 15, `atama_silme` 10, `karsilastirma` 9, `sabit` 7, `arguman_sirasi` 3.
+- **K2 / K1** (09:21, `ozet/sqlite3_k2_ana_k1.json`, imza `9cd04a82b10c…`; ikinci koşu `…_k2.json` aynı imza): 44 tanık → `fark_var` **23**, arayüz **7**, `fark_yok` **8**, hükümsüz **6**. `fark_yok` / hükümlü **8 / 38 = %21,1** (tek taraflı %95 üst **%34,8**); bütün tanıklar 8 / 44 = %18,2 (üst %30,4). Hücre: `fark_var` 46, arayüz 14, `fark_yok` 16, hükümsüz 12 (güvenilir küme dışı komut 10, yerleştirme 2). Kanallar: a 42, c 4; arayüz b 6, d 8. **K1 `geçti` 0 / 88 hücre.**
+
+### `fark_yok` tanıklarının elle incelemesi (sqlite3, 8 / 8)
+
+Ek araç: `ozet/incele/hizala.py` (iki dökümü hizalar; yalnız yazmaç adı farkı olan blokları ayırır, "anlamlı fark" bloklarının en çok kaç girdide yürütüldüğünü basar).
+
+| # | İşlev (dosya:satır) | Mutasyon | Öldüren (dosya) | İnceleme | Sınıf |
+|---|---|---|---|---|---|
+| 1 | `sqlite3PagerSharedLock` (pager.c:5256) | `if( rc!=SQLITE_OK )` değillendi | 9 dosya | anlamlı fark blokları 0 / 64 (−O1, −O2) | (a) yol hiç koşulmadı |
+| 2 | `sqlite3Utf8Read` (utf.c:156) | `sqlite3Utf8Trans1[c-0xc0]` → `[c-0xc1]` | `func` | Tablo okuması 3 / 64'te yürüdü; üçünde de ardından devam baytı (0x80–0xBF) yok, `c < 0x80` → iki tarafta da `0xFFFD`. Ayıran girdi: geçerli çok baytlı UTF-8 dizisi; devam döngüsü 0 / 64 | (a) ayıran girdi üretilmedi (bellek içeriği) |
+| 3 | `sqlite3FixInit` (attach.c:533) | `(iDb==1)` → `(iDb==2)` | 3 dosya | karşılaştırma 0 / 64 (önceki yükleme geçersiz işaretçide tuzak) | (a) yol hiç koşulmadı |
+| 4 | `accessPayload` (btree.c:5135) | `aNew = sqlite3Realloc(…)` silindi | 4+ dosya | anlamlı fark 0 / 64 | (a) yol hiç koşulmadı |
+| 5 | `sqlite3ColumnIndex` (select.c:325) | döngüdeki eşleşme koşulu değillendi | `join` | Döngüye 2 / 64 girdi girdi; ikisi de `pTab->aCol` geçersiz işaretçisinden `hName` okurken tuzağa düştü (iki tarafta aynı tuzak); koşul 0 / 64 | (a) yol hiç koşulmadı (bellekteki işaretçi alanı) |
+| 6 | `sqlite3ExprCodeTarget` (expr.c:5182) | bir `case`'in `break;`'i silindi | `join` | anlamlı fark 0 / 64 (`switch` kolu koşulmadı) | (a) yol hiç koşulmadı |
+| 7 | `sqlite3Insert` (insert.c:1169) | `srcTab = pParse->nTab++;` silindi | `select1` (+ 3 dosyada çökme) | anlamlı fark 0 / 64 | (a) yol hiç koşulmadı |
+| 8 | `whereLoopAddBtree` (where.c:3979) | `szIdxRow<szTabRow` → `>` | `where` | anlamlı fark 0 / 64 | (a) yol hiç koşulmadı |
+
+- **Sonuç (sqlite3): 8 / 8 sınıf (a).** (b), (c), (d): 0.
+
+## Birleşik sonuç (zstd + sqlite3)
+
+| | Tanık | `fark_var` | arayüz | `fark_yok` | hükümsüz | `fark_yok` / hükümlü (üst %95) | `fark_yok` / bütün tanıklar (üst %95) |
+|---|---|---|---|---|---|---|---|
+| asıl örneklemler (zstd ilk 160 + sqlite3 160) | 87 | 29 | 12 | 13 | 33 | 13 / 54 = %24,1 (%35,5) | 13 / 87 = %14,9 (%22,7) |
+| hepsi (zstd 320 + sqlite3 160) | **124** | **33** | **24** | **14** | **53** | **14 / 71 = %19,7 (%29,1)** | 14 / 124 = %11,3 (%17,1) |
+
+- **14 / 14 `fark_yok` sınıf (a):** girdi üreteci o yolu koşmadı (10) ya da yolu koşup ayıran değeri / içeriği üretmedi (4: eşitlik sınırı 3, `switch` kolları 100 / 1010, UTF-8 devam baytları). Gözlem modelinin baktığı yerde kalıp farkı görmediği tek bir örnek yok. (b) 0, (c) 0, (d) 0.
+- Okunuş (hüküm 6): oran testin öldürebildiği mutantlar üstünde; tek derleyici, iki program; eşik değil. Bu dilimde K2'nin yanlış kabulü **gözlem modelinden değil üreteçten** geliyor.
+- Ölçülen yan sayı (`hizala.py`): "iki gövdenin yazmaç adı dışındaki farklı komutlarından hiçbiri iki tarafta da yürütülmediyse hücre `hükümsüz`" kuralı, ürün yolunda da uygulanabilir (mutasyonun yerini bilmeyi gerektirmez); bu 14 tanığın **7'sini** (zstd `CCtxParams_setParameter`; sqlite3 `PagerSharedLock`, `Insert`, `ExprCodeTarget`, `FixInit`, `whereLoopAddBtree`, `accessPayload`) `fark_yok`'tan çıkarırdı. Kalan 7'de fark komutu yürütülüyor ama ayıran durum oluşmuyor: yerleşim değişikliği yüzünden "yürütüldü" görünen bloklar (zstd `setParametersUsingCCtxParams`, `DCtx_setParameter`, `isRLE` −O2, `ldm_skipRawSeqStoreBytes`), eşitlik sınırı (`getcBlockSize`), yapılı bellek (`ColumnIndex` geçersiz işaretçi, `Utf8Read` devam baytı). Bunlar için G-8'in değer düzeyi kapsamı (eşitlik / ±1, döngüde 0 / 1 / çok yineleme) ve yapılı bellek üreteci gerekir. GK-E3'e girdi.
+
 ## Sıra 7 — ikinci koşu (Z7)
 
 - (b) zstd K2 ikinci koşusu (09:05, `ozet/zstd_k2_ana_k2.json`): hüküm imzası `140515db9e5b889b…` — birinci koşuyla **birebir aynı**; sayılar aynı (10 / 17 / 6 / 47).
