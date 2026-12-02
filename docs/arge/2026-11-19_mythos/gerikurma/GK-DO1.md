@@ -20,7 +20,7 @@
 | 6 | Ölçüm 2 (D3–D5) ve elle inceleme | bitti (aşağıda; + arayüz kanalı eki, `906dbc93`) |
 | 7 | Hüküm 7 (D6) | bitti; "≥ 20" doğrudan sağlanamadı (aşağıda) |
 | 8 | Mutasyon | bitti, `8be760db` (23 / 23; eski 16 / 16, 17 / 17, 19 / 19) |
-| 9 | Tam takım | bitti (aşağıda) |
+| 9 | Tam takım | bitti: 12 277 geçti / 55 atlandı / 0 kaldı (aşağıda) |
 | 10 | Öneri | bitti (aşağıda) |
 
 ## İlk satır
@@ -125,6 +125,7 @@
 | değeri dönüştüren (K5) | 40 | **0** | 7 | 4 | 29 |
 
   Hüküm verilen 11 çiftin 6'sında adres geçiren nesnenin hükmü daha kötü (`fark_var` → arayüz 3, `fark_var` → `fark_yok` 1, arayüz → `fark_yok` 2), 5'inde aynı, hiçbirinde daha iyi değil. **"Değer yerine adres" gerçekten daha çok fark veriyor** (4 / 11 ↔ 0 / 11); örneklem küçük (29 / 40 `hükümsüz`: aynı `_stderr` körlüğü).
+  **Z2'nin ne olduğu:** 40 işlevin 39'unda zorla yazılmış dönüşüm YOK — dizi bildirimli ad işaretçi parametresine yalnız uyarıyla (uyumsuz işaretçi tipleri) geçiyor, adres örtük geçiyor; 1'inde R1 zorla yazıldı (o çift `hükümsüz`). Yani Z2, R1'in var oluş nedenini (dizi bildirimi + değer isteyen kullanım = yanlış davranış) ölçer; "R1'in bugün reddettiği 63 geçiş zorla yazılırsa ne olur" sorusunu DEĞİL. O soru S8'de ölçülemedi (Z1: 1 işlev, `hükümsüz`).
 
 ## Kalem 8 — mutasyon (09:51–09:55)
 
@@ -145,7 +146,7 @@
 | D4 TAHMİN | taban %10–%25; dönüşümlü %12–%30 | %9,0; %6,5 | ikisi de **tutmadı** (altında) |
 | D5 | dönüşümün suçlu olduğu `fark_var` 0 | **0 / 13** (hepsi incelendi); ek: kanal b'de dönüşen argümanın yazmacında fark 0 / 479 | **tuttu** (ön kayıt yalnız kesin kanalı sayıyordu; arayüz kanalı sonradan eklendi) |
 | D6 Z1 | tutmaz / hükümsüz (2 dosya) | 2 işlev: `fark_yok` 1, `hükümsüz` 1 | beklendiği gibi **hüküm yok**; "≥ 20" sağlanamadı |
-| D6 Z2 TAHMİN | adres geçiren nesnede fark payı daha yüksek | `fark_var` 4 ↔ 0 (hüküm verilen 11 çift); herhangi fark 10 / 11 ↔ 7 / 11 | **tuttu** (örneklem küçük) |
+| D6 Z2 TAHMİN | adres geçiren nesnede fark payı daha yüksek | `fark_var` 4 ↔ 0 (hüküm verilen 11 çift); herhangi fark 10 / 11 ↔ 7 / 11 | **tuttu** (örneklem küçük; R1'in ana sınıfını ölçer, bugün reddedilen 63 geçişi değil) |
 | D7 | iki koşu bayt eşit | 3 / 3 çıktı (689 metin, 1 318 kayıt) | **tuttu** |
 | D8 | mutant ≥ 12 hepsi ölür; eski tanımlar ölür | 23 / 23; 16 / 16, 17 / 17, 19 / 19 | **tuttu** |
 
@@ -153,7 +154,7 @@
 
 1. **Derleme tarafı tam:** kural, bütün hataları dönüşüm olan 960 dosyanın 958'ini açtı; iki tur gerekmedi, geri alma olmadı. Kuralın reddettiği sınıflar S8'de zaten çok küçük (146 geçiş): bu veri kümesinde "dar kural" ile "hepsini dönüştür" arasındaki fark 2 dosya. Kuralın darlığı S8'de sınanmadı sayılır; R1 / R2'nin değeri GK-VT2 öncesi biçimde (Z2) ve başka ikililerde ortaya çıkar.
 2. **Davranış tarafı:** dönüşümlü işlevlerde K2'nin kesin fark payı tabanınkinden yüksek değil (%6,5 ↔ %9,0; hüküm verilenlerde %10,6 ↔ %10,0) ve 13 farkın hiçbiri dönüşümden gelmiyor. K1'in 21 `geçti`'si en güçlü kanıt: o işlevlerde dönüşümlü kaynak özgünle bayt eşit koda derleniyor.
-3. **Ama denetimin kapsamı eksik:** K2, dönüşümlü işlevlerin %38,5'inde hüküm veremedi ve hüküm veremediği yer rastgele değil: en büyük ikinci dönüşüm türü (`_stderr` ailesi: veri simgesinin değeri → `FILE *`) neredeyse hiç yargılanamadı; dizgi sabitlerinin yarısı da öyle. Bu sınıfların doğruluğu bu pakette yalnız dolaylı kanıtla (Z2: adres geçiren biçim daha kötü; GK-VT2 V4: tekil bildirimin biçimi %96 doğru) duruyor.
+3. **Ama denetimin kapsamı eksik:** K2, dönüşümlü işlevlerin %38,5'inde hüküm veremedi ve hüküm veremediği yer rastgele değil: en büyük ikinci dönüşüm türü (`_stderr` ailesi: veri simgesinin değeri → `FILE *`) neredeyse hiç yargılanamadı; dizgi sabitlerinin yarısı da öyle. Bu sınıfların doğruluğu bu pakette yalnız dolaylı kanıtla (Z2: adres geçiren biçim daha kötü; hüküm verilen işlevlerde dönüşen argümanın yazmacı özgünle eşit; GK-VT2 V4: tekil bildirimin biçimi %96 doğru) duruyor.
 4. **"Derlenen ama aynı davranmayan" dosya var ve dönüşüm onu görünür kılıyor:** yeni geçen 958 dosyanın bir kısmı (örneklemde 200'de 13 kesin, 32 arayüz farkı) özgünle aynı davranmıyor; nedenleri dönüşüm değil (eksik değişken argüman, `bool` dönüş, ifade sırası). K5'in +958'i B1 için kazançtır, B3 için değil: B3'ü K1 / K2 söyler.
 5. **Zemin dar:** S8 (C; AArch64; LP64). Ollama / Go, x86-64, PE (LLP64) ölçülmedi; veri modeli kodu PE için yazıldı ama gerçek ikilide sınanmadı.
 
@@ -176,11 +177,30 @@
 
 ## Tam takım
 
-(aşağıda; koşu sürerken yazıldı)
+- Önce ORTAK_D1 §6'daki geçici bağlar (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json` (3), `sigs_macos_system.json`, `scripts/node_modules` → ana ağaç); commit'lenmedi, bitince kaldırıldı (`git status` temiz).
+- `PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider -rs`, **son kod durumunda** (`906dbc93`; 10:15:39 – 10:27:24): **12 277 geçti / 55 atlandı / 0 kaldı** (152 seçilmedi), 703,2 sn, yük altında (`uptime` 10,3 / 11,6 / 11,5 → 8,6 / 9,5 / 10,5). Taban 12 161 (GK-VT2 main'de) + bu paketin 116 testi = 12 277: **beklenenle aynı.** Günlük `GKDO1/ozet/tam_takim.log`.
+- Not: tam takım iki kez koştu. İlki `8be760db`'de (09:54 – 10:06; 12 276 / 55 / 0; 750,4 sn; günlük `tam_takim_ilk_8be760db.log`); ardından `arayuz` komutu ve bir test eklendiği için (`906dbc93`) son durumda yinelendi. Atlanan 55 tabandakiyle aynı sayıda.
 
 ## Koşu kökü ve disk
 
-(kapanışta)
+- `~/karadul_olcum/runs/dalga1-2026-11-23/GKDO1/`: ölçüm sonunda 196,4 MB (`du -sk` 201 140 KB). Paket bitişinde `ozet/` dışı silindi (≈ 179,5 MB: `olcum/` K4 / K5 `dosyalar.jsonl` + önsözler + gölge proje, `olcum_ikinci/`, `aday/` 2 400 nesne, `aday_deneme/`, `zorla/`, kopyası `ozet/kesif/`'e alınan keşif betikleri). **Kalan `ozet/` 17 MB** (`du -sk` 17 360 KB): sınıflama (`sinifla_s8.{md,json}`, taslağı, çıktı başına `sinifla/*.jsonl`), kıyas (`do1_kiyas_s8.{md,json}`), çıktı başına K4 / K5 `ozet.json` (`olcum_ozetleri/`), dönüşüm kayıtları (`donusum_kayitlari/*.jsonl`: 22 137 kayıt; üçüncü taraf adı içerir, depoya girmez), Ölçüm 2 (`aday_200.json`, `k2_olcum2.json`, `k2_olcum2_tekrar.json`, `arayuz_donusen_arguman.json`), hüküm 7 (`zorla.json`, `k2_zorla.json`), `d7_belirlenimcilik.json`, `elle_inceleme.md`, mutasyon ve tam takım günlükleri, koşu günlükleri ve yük künyeleri, yeniden üretme betiği `kos.sh`.
+- `GKD/` ve başka hiçbir köke yazılmadı (aday derlemesi `cift_kumesi.korumali` düzeniyle kendi kökümde). Ortak scratchpad'e yazılmadı. Boş alan 10:29'da 265 GiB (`df`).
+- Arka planda süreç kalmadı (`pgrep -P`); bekleme döngüsü bırakılmadı.
+
+## Commit'ler (dal `worktree-agent-a8c8c86d6e70b0104`, taban `ff29706c`)
+
+- `2dd79841` Belge: GK-DÖ1 ön kayıt (sınıflama tablosu, kuralın tam metni, D1–D8; ölçümden önce) ve ilerleme dosyası
+- `e91752cb` Özellik: gerikurma/donusum.py — tamsayı ↔ işaretçi açık dönüşümü (saf modül, ürüne bağlı değil)
+- `dee099fd` Ölçüm: urun_onsoz_olc.py K5 kolu (K4 + açık dönüşüm)
+- `41d9c3df` Ölçüm: donusum_olc.py — S8 K4 dönüşüm tanılarının sınıflaması
+- `12e35914` Test: GK-DÖ1 — kural, ifade türleri, tur sınırı ve geri alma, K5 kolu, sınıflama özeti
+- `0b7230f9` Ölçüm: donusum_olc.py — K4 → K5 kıyası, Ölçüm 2 (K1, K2), hüküm 7
+- `8be760db` Test: GK-DÖ1 mutasyon tanımı (23 / 23)
+- `906dbc93` Ölçüm: donusum_olc.py arayuz komutu (K2 kanal b'de dönüşen argümanın yazmacı) + testi
+- `a7b5a014` Belge: GK-DÖ1 — sonuçlar, ön kaydın hükmü, öneri
+- (bu commit) Belge: GK-DÖ1 tam takım, koşu kökü, kapanış
+
+Yama yok (`config.py`'ye ve "Dokunma" listesindeki dosyalara dokunulmadı; `mutation_specs_gk_{c2,vt2}.json` değişmedi: bayatlayan `find` yok).
 
 ## Doğrulanmayan / sınırlar
 
@@ -190,3 +210,5 @@
 - Hüküm 7 Z1 iki işlevle kaldı; R2'nin (0 dışı sabit) reddi ölçümle değil gerekçeyle duruyor.
 - Sınıflamadaki kaynak ifade türü belirteçlerden çıkarıldı (kör noktalar ön kayıt §0); gözle bakılan örnek ≈ 95 geçiş (dört çıktıdan; yanlış sınıflanan görülmedi), sistematik doğruluk ölçümü yok.
 - İkinci tur ve geri alma S8'de hiç tetiklenmedi: bu yollar yalnız testlerle (kayıtlı tanılar) sınandı.
+
+## PAKET BİTTİ
