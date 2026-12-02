@@ -187,6 +187,11 @@ _MERGED_BANNER = (
 # işaret); C'de tam karşılığı olmayan boyutlar (3, 5, 6, 7 bayt) değer genişliği aynı olan
 # `_BitInt` ile yazılır (sizeof derleyicinindir; yapı üyesinde dökümden gelen bayt dizisi
 # kullanılır). `float10` (x87 80 bit) yazılmaz: hedefte karşılığı olmayabilir.
+#
+# GK-TK (2026-12-02): `code` Ghidra'da İŞLEV tipidir, işlev işaretçisi değil (karar verici:
+# `setCoreType("code",1,TYPE_CODE,false)`, `TypeCode` "the function being pointed to by a function
+# pointer"); işlev işaretçisi `code *`'dır. Eskiden `typedef void (*code)(void);` yazılıyordu:
+# `(**(code **)X)()` bir kat fazla çözülüyordu (K2'de dört aday yanlış davrandı; GK-E2).
 GHIDRA_TYPEDEF_LINES: tuple[str, ...] = (
     "// ---- Ghidra undefined type definitions ----",
     "// undefinedN = N bytes of unknown kind (Ghidra). These typedefs only let the",
@@ -200,7 +205,7 @@ GHIDRA_TYPEDEF_LINES: tuple[str, ...] = (
     "typedef unsigned _BitInt(40) undefined5;",
     "typedef unsigned _BitInt(48) undefined6;",
     "typedef unsigned _BitInt(56) undefined7;",
-    "typedef void    (*code)(void);",
+    "typedef void    code(void);",
     "",
     "// ---- Ghidra built-in base types (Ghidra's own definitions: size and sign) ----",
     "// 3/5/6/7-byte integers have no C type; _BitInt keeps the value width (the storage",

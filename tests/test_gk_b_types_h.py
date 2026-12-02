@@ -475,3 +475,54 @@ def test_dokum_yoksa_metin_yine_onarilir(tmp_path):
     out, _ = _build(tmp_path, dump=None)
     text = (out / "include" / "types.h").read_text()
     assert "VAL_-3" not in text and "#include <" not in text
+
+
+# ---------------------------------------------------------------------------
+# GK-TK: Ghidra'nın ``code`` tipi bir İŞLEV tipidir (işlev işaretçisi ``code *``)
+# ---------------------------------------------------------------------------
+# Dayanak: Ghidra 12.1.2 karar verici kaynağı ``ghidra_arch.cc``
+# ``setCoreType("code",1,TYPE_CODE,false)``; ``type.hh`` ``TypeCode``: "the function being
+# pointed to by a function pointer". Eski tanım ``typedef void (*code)(void);`` bir kat fazlaydı:
+# ``(**(code **)X)()`` iki kez okuyordu (GK-E2: dört aday K2'de yanlış davrandı).
+
+_CODE_SATIRI = re.compile(r"^typedef\s+void\s+code\s*\(\s*void\s*\)\s*;$")
+# ``code`` işlev tipi, ``code *`` işlev işaretçisi; Ghidra'nın üç yazımı tek dosyada.
+_CODE_SINAMASI = """\
+_Static_assert(__builtin_types_compatible_p(code *, void (*)(void)), "code * islev isaretcisi");
+_Static_assert(!__builtin_types_compatible_p(code, void (*)(void)), "code isaretci degil");
+struct yontem_tablosu { code *ac; code *kapat; };
+void cagir(void *nesne, long adres, struct yontem_tablosu *t) {
+    (**(code **)((char *)nesne + 0x98))();
+    (*(code *)adres)();
+    t->ac();
+}
+"""
+
+
+def _code_sinamasi(tmp_path: Path, baslik: str, ad: str = "s.c") -> list[str]:
+    kaynak = tmp_path / ad
+    kaynak.write_text(baslik + "\n" + _CODE_SINAMASI)
+    return _clang_errors(kaynak, "-w")
+
+
+def test_code_satiri_islev_tipi():
+    satirlar = [s.strip() for s in cpb.GHIDRA_TYPEDEF_LINES
+                if re.search(r"\bcode\b", s) and s.strip().startswith("typedef")]
+    assert len(satirlar) == 1 and _CODE_SATIRI.match(satirlar[0]), satirlar
+    assert not any("(*code)" in s for s in cpb.GHIDRA_TYPEDEF_LINES)
+
+
+@needs_clang
+def test_uretilen_types_h_code_islev_tipi_derleyiciyle(tmp_path):
+    out, _ = _build(tmp_path)
+    header = out / "include" / "types.h"
+    text = header.read_text()
+    assert len(re.findall(r"^typedef\s+void\s+code\s*\(\s*void\s*\)\s*;$", text, re.MULTILINE)) == 1
+    assert "(*code)" not in text
+    assert _code_sinamasi(tmp_path, f'#include "{header}"') == []
+    # Sınamanın sağlaması: eski tanımla aynı dosya derlenmez (iki _Static_assert de düşer).
+    eski = re.sub(r"^typedef\s+void\s+code\s*\(\s*void\s*\)\s*;$", "typedef void (*code)(void);",
+                  text, flags=re.MULTILINE)
+    assert eski != text
+    (tmp_path / "eski.h").write_text(eski)
+    assert len(_code_sinamasi(tmp_path, f'#include "{tmp_path / "eski.h"}"', "e.c")) >= 2
