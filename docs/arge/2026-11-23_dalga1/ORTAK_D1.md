@@ -254,6 +254,9 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 
 | Paket (10:0x'ten sonra) | Yazabileceği dosyalar |
 |---|---|
-| GK-C3 (Berke'nin ajan sayısı onayından sonra) | `karadul/reconstruction/gerikurma/bildirim.py` (yalnız işlev bildiriminin çelişki kuralı), `tests/test_gk_c_bildirim.py`, yeni `tests/test_gk_c3_celiski.py`, `scripts/measurement/mutation_specs_gk_{c,kt,vt2,c3}.json`, yeni `scripts/arge/gerikurma/celiski_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-C3*.md`. Ghidra kuyruğuna girer (öykünme) |
+| GK-C3 (10:3x'te gönderildi) | `karadul/reconstruction/gerikurma/bildirim.py` (yalnız işlev bildiriminin çelişki kuralı), `tests/test_gk_c_bildirim.py`, yeni `tests/test_gk_c3_celiski.py`, `scripts/measurement/mutation_specs_gk_{c,kt,vt2,c3}.json`, yeni `scripts/arge/gerikurma/celiski_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-C3*.md`. Ghidra kuyruğuna girer (öykünme) |
 
 **10:1x güncellemesi (taban):** GK-TK2 main'e girdi (`ac0a6ef8`; `typedef void code();`, yeni `gerikurma/islev_adresi.py`; doğrulanıyor). GK-AS2 ana oturumca doğrulandı. Birleşik ölçüm (ana oturum): `GKAS2/s8_EV2` üstünde K4 **2 180 / 7 127**. Beklenen birleşik tam takım: 12 397 + 30 = 12 427 geçti / 60 atlandı / 0 kaldı (henüz koşulmadı).
+| GK-MÖ1 (10:3x'te gönderildi) | içe aktarım adlarının yazıldığı ürün dosyası (ajan sıra 1'de belirler; `karadul/reconstruction/c_project_builder.py` ise yalnız o yer), yeni `tests/test_gk_mo1_macho_onek.py`, yeni `scripts/measurement/mutation_specs_gk_mo1.json`, yeni `scripts/arge/gerikurma/macho_onek_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-MO1*.md`. Ghidra kuyruğuna girer |
+
+**10:3x güncellemesi (taban):** GK-H0 ve KR-1 main'e girdi (yalnız yeni dosyalar). Bugün main'e giren on paketin onu da ana oturumca doğrulandı (KR-1 kısmen). A-49'a ek: test takımının yorumlayıcısı (Tcl) araçtır. Birleşik tam takım `dfce9f57`'de koşuyor.
