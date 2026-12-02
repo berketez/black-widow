@@ -251,6 +251,225 @@ def komut_say(a: argparse.Namespace) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ Ghidra'sız yeniden oynatma (types.h)
+class _SaltOkurAlan:
+    """Çalışma alanını yalnız okuyan vekil (GK-B ``gkb_oynat.py``): dizin yaratmaz."""
+
+    def __init__(self, kok: Path) -> None:
+        self.kok = kok
+
+    def get_stage_dir(self, ad: str) -> Path:
+        return self.kok / ad
+
+
+def _ws(taban: Path, an: str) -> Path:
+    alanlar = [p for p in sorted((taban / an / "ws" / "workspaces").glob("*/*"))
+               if (p / "reports" / "pipeline_result.json").exists()]
+    if len(alanlar) != 1:
+        raise SystemExit(f"{an}: çalışma alanı tek değil: {alanlar}")
+    return alanlar[0]
+
+
+def satir_farki(eski: str, yeni: str) -> list[tuple[int, str, str]]:
+    a, b = eski.splitlines(), yeni.splitlines()
+    if len(a) != len(b):
+        return [(-1, f"satır sayısı {len(a)}", f"satır sayısı {len(b)}")]
+    return [(i + 1, x, y) for i, (x, y) in enumerate(zip(a, b)) if x != y]
+
+
+def komut_oynat(a: argparse.Namespace) -> int:
+    agac = Path(a.agac).expanduser().resolve()
+    sys.path.insert(0, str(agac))
+    for ad in [m for m in sys.modules if m == "karadul" or m.startswith("karadul.")]:
+        del sys.modules[ad]
+    import karadul  # noqa: E402
+    assert Path(karadul.__file__).resolve().is_relative_to(agac), karadul.__file__
+    from karadul.config import Config  # noqa: E402
+    from karadul.reconstruction.c_project_builder import CProjectBuilder  # noqa: E402
+
+    taban = Path(a.taban).expanduser().resolve()
+    kok = Path(a.kok).expanduser().resolve()
+    if kok == taban or taban in kok.parents:
+        raise SystemExit("çıktı kökü girdi kökünün içinde olamaz")
+    sonuc = {"agac": str(agac), "karadul": karadul.__file__, "taban": str(taban), "ciktilar": {}}
+    for e, an in S8_ANAHTARLARI.items():
+        if a.yalniz and e not in a.yalniz:
+            continue
+        ws = _ws(taban, an)
+        girdi = ws / "reconstructed" / "annotated"
+        if not any(girdi.rglob("*.c")):
+            raise SystemExit(f"{ws}: reconstructed/annotated yok")
+        hedef = kok / "oynat" / an / "out" / "src"
+        if hedef.exists():
+            shutil.rmtree(hedef)
+        t0 = time.monotonic()
+        r = CProjectBuilder(Config()).build(girdi, hedef, workspace=_SaltOkurAlan(ws))
+        sure = time.monotonic() - t0
+        yeni = (hedef / "include" / "types.h").read_text(encoding="utf-8")
+        eski_yol = taban / an / "out" / "src" / "include" / "types.h"
+        eski = eski_yol.read_text(encoding="utf-8")
+        fark = satir_farki(eski, yeni)
+        # Yalnız types.h kalır (ara ürün küçük tutulur).
+        (kok / "oynat" / an / "types.h").write_text(yeni, encoding="utf-8")
+        shutil.rmtree(kok / "oynat" / an / "out")
+        kayit = {"basari": r.success, "sn": round(sure, 2), "types_h_sha256": _sha(yeni.encode()),
+                 "taban_types_h_sha256": _sha(eski.encode()), "fark_satir": len(fark), "fark": fark[:5]}
+        if a.klon:
+            kaynak = taban / an / "out" / "src"
+            klon = kok / "klon" / an / "out" / "src"
+            if klon.exists():
+                shutil.rmtree(klon)
+            klon.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["/bin/cp", "-c", "-R", str(kaynak), str(klon)], check=True)
+            (klon / "include" / "types.h").unlink()
+            (klon / "include" / "types.h").write_text(yeni, encoding="utf-8")
+            kayit["klon"] = str(klon)
+        sonuc["ciktilar"][e] = kayit
+        print(e, json.dumps({k: v for k, v in kayit.items() if k != "fark"}, ensure_ascii=False), kayit["fark"],
+              flush=True)
+    Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+def komut_agac_kiyas(a: argparse.Namespace) -> int:
+    """İki ürün çıktısı (``out``) dosya dosya: sha256; farklı metin dosyalarında satır farkı."""
+    ta, tb = Path(a.taban).expanduser(), Path(a.yeni).expanduser()
+
+    def h(r: Path) -> dict[str, str]:
+        return {p.relative_to(r).as_posix(): _sha(p.read_bytes()) for p in r.rglob("*") if p.is_file()}
+
+    ha, hb = h(ta), h(tb)
+    farkli = sorted(k for k in set(ha) & set(hb) if ha[k] != hb[k])
+    ayrinti = {}
+    for k in farkli:
+        try:
+            fa = (ta / k).read_text(encoding="utf-8")
+            fb = (tb / k).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            ayrinti[k] = "ikili"
+            continue
+        f = satir_farki(fa, fb)
+        ayrinti[k] = {"fark_satir": len(f), "ornek": f[:4]}
+    ch = [k for k in set(ha) & set(hb) if k.endswith((".c", ".h"))]
+    sonuc = {"taban": str(ta), "yeni": str(tb), "dosya_taban": len(ha), "dosya_yeni": len(hb),
+             "yalniz_taban": sorted(set(ha) - set(hb)), "yalniz_yeni": sorted(set(hb) - set(ha)),
+             "c_h_ortak": len(ch), "c_h_esit": sum(1 for k in ch if ha[k] == hb[k]),
+             "farkli": farkli, "ayrinti": ayrinti}
+    print(json.dumps({k: v for k, v in sonuc.items() if k != "ayrinti"}, ensure_ascii=False))
+    for k, v in ayrinti.items():
+        print(" ", k, json.dumps(v, ensure_ascii=False)[:600])
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+# ------------------------------------------------------------------ ürün kipi K2 zinciri
+def _statik(ws_kok: Path, an: str) -> Path:
+    statik = sorted((ws_kok / an).glob("ws/workspaces/*/*/static"))
+    if len(statik) != 1:
+        raise SystemExit(f"tek çalışma alanı beklenirdi: {ws_kok / an}: {statik}")
+    return statik[0]
+
+
+def komut_derlen(a: argparse.Namespace) -> int:
+    """``urun_onsoz_olc.koku_olc`` (değiştirilmeden) verilen proje köklerinde, kol K2."""
+    U = _betik("urun_onsoz_olc", "gktk_urun_onsoz_olc")
+    kok = Path(a.kok).expanduser().resolve()
+    ws_kok = Path(a.ws_kok).expanduser().resolve()
+    cikti = Path(a.cikti).expanduser().resolve()
+    for girdi in (kok, ws_kok):
+        if cikti == girdi or girdi in cikti.parents:
+            raise SystemExit("çıktı girdi kökünün içinde olamaz")
+    cikti.mkdir(parents=True, exist_ok=True)
+    args = SimpleNamespace(is_sayisi=a.is_sayisi, dosya_zaman_asimi=a.dosya_zaman_asimi)
+    ozetler = []
+    yuk0 = os.getloadavg()
+    for e, an in S8_ANAHTARLARI.items():
+        if a.yalniz and e not in a.yalniz:
+            continue
+        g = U.Girdi(e, kok / an / "out" / "src", _statik(ws_kok, an))
+        print(f"[{datetime.datetime.now():%H:%M:%S}] {a.kol} {e}", flush=True)
+        o = U.koku_olc(g, a.kol, cikti, args)
+        print(f"    geçen K {o['dosya_gecen_K']} / {o['olculen']}; hata K {o['hata_toplam_K']}; {o['sure_sn']} sn",
+              flush=True)
+        ozetler.append(o)
+    kunye = {"zaman": datetime.datetime.now().isoformat(timespec="seconds"), "kok": str(kok),
+             "ws_kok": str(ws_kok), "kol": a.kol, "is": a.is_sayisi, "yuk_bas": yuk0, "yuk_son": os.getloadavg(),
+             "araclar_sha256": {p: _sha((DEPO / p).read_bytes())[:16] for p in (
+                 "scripts/arge/gerikurma/urun_onsoz_olc.py", "scripts/arge/gerikurma/derlenebilirlik.py",
+                 "scripts/arge/gerikurma/onsoz_olc.py", "karadul/reconstruction/gerikurma/bildirim.py",
+                 "karadul/reconstruction/gerikurma/tip_kumesi.py")}}
+    (cikti / f"ozet_{a.kol}.json").write_text(json.dumps({"kunye": kunye, "ozetler": ozetler},
+                                                         ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+def _jsonl(yol: Path) -> list[dict]:
+    return [json.loads(s) for s in yol.read_text(encoding="utf-8").splitlines() if s.strip()]
+
+
+def _gecti(k: dict) -> bool:
+    return k.get("durum") == "tamam" and k.get("hata_K") == 0
+
+
+_ISLEV_ISARETCISI = ("-Wincompatible-function-pointer-types", "-Wincompatible-function-pointer-types-strict")
+
+
+def _ip_tanisi(k: dict) -> int:
+    """İşlev işaretçisi uyumsuzluğu tanıları: saklanan hata kayıtlarında (dosya başına ilk 400)
+    seçeneği ``-Wincompatible-function-pointer-types`` ya da kalıbı "incompatible function pointer"
+    olanlar. ``sayim`` bu sınıfı ayırmıyor (``deger_tip_uyusmazligi`` içinde)."""
+    return sum(1 for h in k.get("hatalar", [])
+               if h.get("secenek") in _ISLEV_ISARETCISI or "incompatible function pointer" in (h.get("kalip") or ""))
+
+
+def _neden(k: dict) -> list[str]:
+    c = collections.Counter()
+    for h in k.get("hatalar", []):
+        c[f"{h.get('sinif')}|{h.get('secenek') or '-'}|{h.get('kalip', '')[:90]}"] += 1
+    return [f"{n}× {s}" for s, n in c.most_common(6)]
+
+
+def komut_kiyas(a: argparse.Namespace) -> int:
+    once, sonra = Path(a.once), Path(a.sonra)
+    sonuc = {"once": str(once), "sonra": str(sonra), "ciktilar": {}}
+    top = collections.Counter()
+    for e in S8_ANAHTARLARI:
+        d = e.replace("/", "__")
+        ko = {k["dosya"]: k for k in _jsonl(once / a.kol / d / "dosyalar.jsonl")}
+        ks = {k["dosya"]: k for k in _jsonl(sonra / a.kol / d / "dosyalar.jsonl")}
+        assert set(ko) == set(ks), e
+        go = {f for f, k in ko.items() if _gecti(k)}
+        gs = {f for f, k in ks.items() if _gecti(k)}
+        dusen = sorted(go - gs)
+        yeni = sorted(gs - go)
+        ip_o = sum(_ip_tanisi(k) for k in ko.values())
+        ip_s = sum(_ip_tanisi(k) for k in ks.values())
+        ip_dosya_o = sum(1 for k in ko.values() if _ip_tanisi(k))
+        ip_dosya_s = sum(1 for k in ks.values() if _ip_tanisi(k))
+        hk_o = sum(k.get("hata_K", 0) for k in ko.values())
+        hk_s = sum(k.get("hata_K", 0) for k in ks.values())
+        degisen = sum(1 for f in ko if ko[f].get("hata_K") != ks[f].get("hata_K"))
+        r = {"dosya": len(ko), "gecen_once": len(go), "gecen_sonra": len(gs), "dusen": len(dusen),
+             "yeni_gecen": len(yeni), "hata_K_once": hk_o, "hata_K_sonra": hk_s,
+             "hata_sayisi_degisen_dosya": degisen,
+             "islev_isaretcisi_tanisi_once": ip_o, "islev_isaretcisi_tanisi_sonra": ip_s,
+             "islev_isaretcisi_tanili_dosya_once": ip_dosya_o, "islev_isaretcisi_tanili_dosya_sonra": ip_dosya_s,
+             "dusenler": [{"dosya": f, "hata_K": ks[f].get("hata_K"), "neden": _neden(ks[f])} for f in dusen],
+             "yeni_gecenler": [{"dosya": f, "hata_K_once": ko[f].get("hata_K"), "neden_once": _neden(ko[f])}
+                               for f in yeni]}
+        sonuc["ciktilar"][e] = r
+        for x in ("dosya", "gecen_once", "gecen_sonra", "dusen", "yeni_gecen", "hata_K_once", "hata_K_sonra",
+                  "hata_sayisi_degisen_dosya", "islev_isaretcisi_tanisi_once", "islev_isaretcisi_tanisi_sonra",
+                  "islev_isaretcisi_tanili_dosya_once", "islev_isaretcisi_tanili_dosya_sonra"):
+            top[x] += r[x]
+        print(e, {x: r[x] for x in r if not isinstance(r[x], list)}, flush=True)
+    sonuc["toplam"] = dict(top)
+    print("TOPLAM", dict(top))
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 # ------------------------------------------------------------------ main
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -259,6 +478,34 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--kok", required=True, help="S8 kökü (…/ANA/s8_taban_82595172)")
     s.add_argument("--cikti", required=True)
     s.set_defaults(islem=komut_say)
+    o = alt.add_parser("oynat")
+    o.add_argument("--agac", required=True, help="ürün kodunun ağacı (karadul buradan yüklenir)")
+    o.add_argument("--taban", required=True, help="S8 kökü (çalışma alanı + out/src; salt okunur)")
+    o.add_argument("--kok", required=True, help="çıktı kökü")
+    o.add_argument("--cikti", required=True)
+    o.add_argument("--yalniz", action="append")
+    o.add_argument("--klon", action="store_true")
+    o.set_defaults(islem=komut_oynat)
+    g = alt.add_parser("agac_kiyas")
+    g.add_argument("--taban", required=True)
+    g.add_argument("--yeni", required=True)
+    g.add_argument("--cikti", required=True)
+    g.set_defaults(islem=komut_agac_kiyas)
+    d = alt.add_parser("derlen")
+    d.add_argument("--kok", required=True, help="proje kökü: <kok>/<anahtar>/out/src")
+    d.add_argument("--ws-kok", required=True, help="Ghidra dökümleri: <ws-kok>/<anahtar>/ws/workspaces/*/*/static")
+    d.add_argument("--cikti", required=True)
+    d.add_argument("--kol", default="K2")
+    d.add_argument("--yalniz", action="append")
+    d.add_argument("--is", dest="is_sayisi", type=int, default=4)
+    d.add_argument("--dosya-zaman-asimi", type=int, default=60)
+    d.set_defaults(islem=komut_derlen)
+    k = alt.add_parser("kiyas")
+    k.add_argument("--once", required=True)
+    k.add_argument("--sonra", required=True)
+    k.add_argument("--kol", default="K2")
+    k.add_argument("--cikti", required=True)
+    k.set_defaults(islem=komut_kiyas)
     a = ap.parse_args(argv)
     return a.islem(a)
 
