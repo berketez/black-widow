@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import difflib
 import hashlib
 import importlib.util
 import json
@@ -319,6 +320,14 @@ def komut_son_cikti(arg) -> int:
     farkli: list[str] = []
     s_once: collections.Counter = collections.Counter()
     s_sonra: collections.Counter = collections.Counter()
+    # Yorum soyulduktan sonra kalan farkın satır satır sınıfı:
+    #   kok_yolu        — yalnız koşu kökünün mutlak yolu (compile_commands.json)
+    #   uretilen_yorum  — iki taraf da tam satır blok yorum (sonraki bir adımın
+    #                     ürettiği açıklama; ör. c_comment_generator)
+    #   baska           — öbür her fark (kod, yapı; beklenen 0)
+    sinif: collections.Counter = collections.Counter()
+    baska_ornek: list[dict] = []
+    tam_yorum = re.compile(r"^\s*(?:/\*.*\*/|//.*)\s*$")
     for ad in sorted(a & b):
         x = (once / ad).read_bytes()
         y = (sonra / ad).read_bytes()
@@ -327,22 +336,50 @@ def komut_son_cikti(arg) -> int:
         _say_metin(xs, s_once)
         _say_metin(ys, s_sonra)
         ham += x == y
-        if YORUM.sub("", xs) == YORUM.sub("", ys):
+        xs_y, ys_y = YORUM.sub("", xs), YORUM.sub("", ys)
+        if xs_y == ys_y:
             soyulmus += 1
-        else:
-            farkli.append(ad)
+            continue
+        farkli.append(ad)
+        xl = xs_y.replace(str(once), "<KOK>").split("\n")
+        yl = ys_y.replace(str(sonra), "<KOK>").split("\n")
+        if xl == yl:
+            sinif["kok_yolu_dosya"] += 1
+            continue
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, xl, yl, autojunk=False).get_opcodes():
+            if op == "equal":
+                continue
+            eski, yeni = xl[i1:i2], yl[j1:j2]
+            if all(tam_yorum.match(s) for s in eski + yeni):
+                # Değişen yorumun ±2 satır komşuluğunda tabanda OPAQUE_PRED var mı
+                # (sonraki adımın ileri bakış penceresini yorum dolduruyordu).
+                ham_satirlar = xs.split("\n")
+                komsu = any("OPAQUE_PRED" in ham_satirlar[k]
+                            for k in range(max(0, i1 - 2), min(len(ham_satirlar), i2 + 2)))
+                sinif["uretilen_yorum_komsu_opak" if komsu else "uretilen_yorum_komsu_degil"] += 1
+                if op == "replace" and len(eski) == len(yeni):
+                    sinif["uretilen_yorum_satir_degisti"] += len(eski)
+                else:
+                    sinif["uretilen_yorum_satir_eklendi"] += len(yeni)
+                    sinif["uretilen_yorum_satir_silindi"] += len(eski)
+            else:
+                sinif["baska_satir"] += max(len(eski), len(yeni))
+                if len(baska_ornek) < 20:
+                    baska_ornek.append({"dosya": ad, "satir": i1 + 1, "islem": op})
     sonuc = {
         "once": str(once), "sonra": str(sonra),
         "dosya_once": len(a), "dosya_sonra": len(b),
         "yalniz_once": sorted(a - b)[:20], "yalniz_sonra": sorted(b - a)[:20],
         "ortak": len(a & b), "ham_esit": ham, "soyulmus_esit": soyulmus,
         "soyulmus_farkli": farkli[:50], "soyulmus_farkli_sayisi": len(farkli),
+        "fark_sinifi": dict(sinif), "baska_ornek": baska_ornek,
         "yorum_once": _sayac_json(s_once), "yorum_sonra": _sayac_json(s_sonra),
     }
     Path(arg.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({k: sonuc[k] for k in ("dosya_once", "dosya_sonra", "ortak", "ham_esit",
                                              "soyulmus_esit", "soyulmus_farkli_sayisi",
-                                             "yorum_once", "yorum_sonra")}, ensure_ascii=False))
+                                             "fark_sinifi")}, ensure_ascii=False)
+          + " yorum %s → %s" % (sonuc["yorum_once"]["toplam"], sonuc["yorum_sonra"]["toplam"]))
     return 0
 
 
