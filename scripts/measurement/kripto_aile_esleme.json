@@ -1,0 +1,557 @@
+{
+ "surum": 1,
+ "aciklama": "KR-1 ön kaydı: gerçek işlev adı -> algoritma ailesi (ad_kaliplari) ve ürün etiketi -> aile kümesi (etiket_kaliplari). Kalıplar küçük harfe çevrilmiş ada uygulanır (re.search). Yalnız genel algoritma adları; üçüncü taraf ad listesi yok. Ölçümden önce donduruldu; eksik çıkan kalıp ek kayıtla eklenir, ölçülmüş sayılar silinmez.",
+ "aileler": [
+  {
+   "aile": "AES",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])aes(?![a-z])",
+    "(?<![a-z])aes(_|ni|enc|dec|key|ctr|gcm|cbc|ecb|xts|ccm|ofb|cfb|wrap|[0-9])",
+    "rijndael"
+   ]
+  },
+  {
+   "aile": "DES/3DES",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])(des|3des|tdes|des3)(?![a-z])",
+    "triple_?des"
+   ]
+  },
+  {
+   "aile": "ChaCha/Salsa",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "chacha",
+    "salsa20",
+    "(?<![a-z])salsa"
+   ]
+  },
+  {
+   "aile": "RC4",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])(rc4|arc4|arcfour)"
+   ]
+  },
+  {
+   "aile": "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "blowfish",
+    "twofish",
+    "(?<![a-z])bf_(en|de)crypt",
+    "camellia",
+    "(?<![a-z])cast5?_",
+    "(?<![a-z])idea_",
+    "(?<![a-z])x?tea_(en|de)crypt",
+    "(?<![a-z])gost",
+    "(?<![a-z])seed_(en|de)crypt"
+   ]
+  },
+  {
+   "aile": "SHA-1",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])sha_?1(?![0-9])"
+   ]
+  },
+  {
+   "aile": "SHA-256",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])sha_?2?_?(224|256)"
+   ]
+  },
+  {
+   "aile": "SHA-512",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])sha_?2?_?(384|512)"
+   ]
+  },
+  {
+   "aile": "SHA-3/Keccak",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])sha_?3(?![0-9])",
+    "keccak",
+    "(?<![a-z])shake_?(128|256)?",
+    "shathree"
+   ]
+  },
+  {
+   "aile": "MD5",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])md5"
+   ]
+  },
+  {
+   "aile": "MD4/RIPEMD/Whirlpool/Tiger",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])md4",
+    "ripemd",
+    "whirlpool",
+    "(?<![a-z])tiger"
+   ]
+  },
+  {
+   "aile": "BLAKE2",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "blake"
+   ]
+  },
+  {
+   "aile": "SM3",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])sm3"
+   ]
+  },
+  {
+   "aile": "SM4",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])sm4"
+   ]
+  },
+  {
+   "aile": "Poly1305",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "poly1305"
+   ]
+  },
+  {
+   "aile": "GHASH/GCM",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])ghash",
+    "(?<![a-z])gcm",
+    "gf128",
+    "(?<![a-z])gmult"
+   ]
+  },
+  {
+   "aile": "HMAC/KDF",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "hmac",
+    "pbkdf",
+    "(?<![a-z])hkdf",
+    "scrypt",
+    "argon2"
+   ]
+  },
+  {
+   "aile": "Büyük sayı/Montgomery",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])bn_",
+    "bignum(?!ber)",
+    "montgomery",
+    "(?<![a-z])mont_",
+    "(?<![a-z])mpi_",
+    "mod_?exp",
+    "(?<![a-z])rsa",
+    "(?<![a-z])dh_"
+   ]
+  },
+  {
+   "aile": "Eliptik eğri",
+   "sinif": "kripto",
+   "ad_kaliplari": [
+    "(?<![a-z])ec_(point|group|key|gf)",
+    "ecdsa",
+    "ecdh",
+    "ed25519",
+    "x25519",
+    "curve25519",
+    "(?<![a-z])ecp_",
+    "nistp",
+    "(?<![a-z])secp"
+   ]
+  },
+  {
+   "aile": "CRC",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "(?<![a-z])crc"
+   ]
+  },
+  {
+   "aile": "Adler-32",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "adler"
+   ]
+  },
+  {
+   "aile": "SipHash",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "siphash"
+   ]
+  },
+  {
+   "aile": "xxHash",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "(?<![a-z])xxh",
+    "xxhash"
+   ]
+  },
+  {
+   "aile": "Diğer kriptosuz karma (Murmur/FNV/City)",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "murmur",
+    "(?<![a-z])fnv",
+    "cityhash"
+   ]
+  },
+  {
+   "aile": "Base64",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "base_?64",
+    "(?<![a-z])b64"
+   ]
+  },
+  {
+   "aile": "Base32/Base-N",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "base_?32",
+    "(?<![a-z])b32",
+    "base_?58",
+    "basenc",
+    "(?<![a-z])z85"
+   ]
+  },
+  {
+   "aile": "zlib/deflate",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "deflate",
+    "inflate",
+    "(?<![a-z])zlib(?![a-z])",
+    "(?<![a-z])(un)?compress2?$"
+   ]
+  },
+  {
+   "aile": "LZ ailesi",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "(?<![a-z])(lz4|lzf|lz77|lzw|lzma|lzo|lzss)",
+    "(?<![a-z])zstd_compressblock",
+    "(?<![a-z])zstd_.*(lazy|btopt|btultra|doublefast|fast|ldm|matchstate|insertandfind|hashchain|bt_)",
+    "(?<![a-z])zstd_ldm",
+    "(?<![a-z])zstd_(decompresssequences|execsequence|decodesequence|buildseqtable|decodeseqheaders)"
+   ]
+  },
+  {
+   "aile": "Huffman/FSE",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "(?<![a-z])huf_",
+    "huffman",
+    "(?<![a-z])fse_"
+   ]
+  },
+  {
+   "aile": "bzip2/BWT",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "(?<![a-z])bz2_",
+    "(?<![a-z])bwt"
+   ]
+  },
+  {
+   "aile": "PRNG (MT/xorshift)",
+   "sinif": "algoritma",
+   "ad_kaliplari": [
+    "mt19937",
+    "(?<![a-z])genrand",
+    "xoshiro",
+    "xorshift",
+    "(?<![a-z])pcg32"
+   ]
+  }
+ ],
+ "etiket_kaliplari": [
+  {
+   "kalip": "^aes(?![a-z])|aes key setup|aes \\(low-level\\)",
+   "aileler": [
+    "AES"
+   ]
+  },
+  {
+   "kalip": "^des$|des key setup|^des(?![a-z])",
+   "aileler": [
+    "DES/3DES"
+   ]
+  },
+  {
+   "kalip": "aes/des/3des",
+   "aileler": [
+    "AES",
+    "DES/3DES"
+   ]
+  },
+  {
+   "kalip": "chacha|salsa",
+   "aileler": [
+    "ChaCha/Salsa",
+    "Poly1305"
+   ]
+  },
+  {
+   "kalip": "^rc4|\\(evp\\)$|rc4 ",
+   "aileler": [
+    "RC4"
+   ]
+  },
+  {
+   "kalip": "blowfish|twofish|cast5|camellia|idea|tea|gost",
+   "aileler": [
+    "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED"
+   ]
+  },
+  {
+   "kalip": "^md5/sha-1$",
+   "aileler": [
+    "MD5",
+    "SHA-1"
+   ]
+  },
+  {
+   "kalip": "^blake2/sha-512$",
+   "aileler": [
+    "BLAKE2",
+    "SHA-512"
+   ]
+  },
+  {
+   "kalip": "^sha-1|sha-1 \\(|pbkdf2-sha1",
+   "aileler": [
+    "SHA-1"
+   ]
+  },
+  {
+   "kalip": "^sha-256|sha-256 \\(",
+   "aileler": [
+    "SHA-256"
+   ]
+  },
+  {
+   "kalip": "^sha-384|^sha-512|sha-512 \\(",
+   "aileler": [
+    "SHA-512"
+   ]
+  },
+  {
+   "kalip": "keccak|sha-3",
+   "aileler": [
+    "SHA-3/Keccak"
+   ]
+  },
+  {
+   "kalip": "^md5|md5 \\(",
+   "aileler": [
+    "MD5"
+   ]
+  },
+  {
+   "kalip": "^blake2$",
+   "aileler": [
+    "BLAKE2"
+   ]
+  },
+  {
+   "kalip": "whirlpool",
+   "aileler": [
+    "MD4/RIPEMD/Whirlpool/Tiger"
+   ]
+  },
+  {
+   "kalip": "poly1305",
+   "aileler": [
+    "Poly1305"
+   ]
+  },
+  {
+   "kalip": "hmac|pbkdf|password-based key derivation|argon2|scrypt",
+   "aileler": [
+    "HMAC/KDF"
+   ]
+  },
+  {
+   "kalip": "^crc",
+   "aileler": [
+    "CRC"
+   ]
+  },
+  {
+   "kalip": "hash function rounds",
+   "aileler": [
+    "SHA-1",
+    "SHA-256",
+    "SHA-512",
+    "MD5",
+    "MD4/RIPEMD/Whirlpool/Tiger",
+    "SM3",
+    "SHA-3/Keccak",
+    "BLAKE2"
+   ]
+  },
+  {
+   "kalip": "openssl hash|windows (cryptoapi|bcrypt) hash",
+   "aileler": [
+    "SHA-1",
+    "SHA-256",
+    "SHA-512",
+    "MD5",
+    "SHA-3/Keccak",
+    "BLAKE2",
+    "SM3",
+    "MD4/RIPEMD/Whirlpool/Tiger"
+   ]
+  },
+  {
+   "kalip": "openssl symmetric|windows (cryptoapi|bcrypt) (en|de)cryption|feistel|s-box substitution|xor-based encryption|key expansion|block cipher mode",
+   "aileler": [
+    "AES",
+    "DES/3DES",
+    "ChaCha/Salsa",
+    "RC4",
+    "Blowfish/Twofish/CAST/Camellia/IDEA/TEA/GOST/SEED",
+    "SM4",
+    "GHASH/GCM"
+   ]
+  },
+  {
+   "kalip": "galois field",
+   "aileler": [
+    "AES",
+    "GHASH/GCM",
+    "Eliptik eğri",
+    "CRC"
+   ]
+  },
+  {
+   "kalip": "modular exponentiation|^rsa|diffie-hellman|openssl (signing|verification|key context)",
+   "aileler": [
+    "Büyük sayı/Montgomery"
+   ]
+  },
+  {
+   "kalip": "elliptic curve|ecdsa|^ec |ed25519|curve25519|rsa/ec",
+   "aileler": [
+    "Eliptik eğri",
+    "Büyük sayı/Montgomery"
+   ]
+  },
+  {
+   "kalip": "^zlib|zlib ",
+   "aileler": [
+    "zlib/deflate",
+    "Adler-32",
+    "CRC"
+   ]
+  },
+  {
+   "kalip": "lz-family compression",
+   "aileler": [
+    "LZ ailesi",
+    "zlib/deflate"
+   ]
+  },
+  {
+   "kalip": "^lz4",
+   "aileler": [
+    "LZ ailesi"
+   ]
+  },
+  {
+   "kalip": "zstandard",
+   "aileler": [
+    "LZ ailesi",
+    "Huffman/FSE",
+    "xxHash"
+   ]
+  },
+  {
+   "kalip": "huffman coding",
+   "aileler": [
+    "Huffman/FSE",
+    "zlib/deflate",
+    "bzip2/BWT"
+   ]
+  },
+  {
+   "kalip": "bzip2",
+   "aileler": [
+    "bzip2/BWT"
+   ]
+  },
+  {
+   "kalip": "base64",
+   "aileler": [
+    "Base64"
+   ]
+  },
+  {
+   "kalip": "csprng|rng seeding",
+   "aileler": [
+    "PRNG (MT/xorshift)",
+    "ChaCha/Salsa",
+    "AES",
+    "SHA-256",
+    "SHA-512"
+   ]
+  }
+ ],
+ "genel_etiketler": [
+  "hash function rounds",
+  "openssl hash",
+  "openssl symmetric",
+  "feistel",
+  "s-box substitution",
+  "xor-based encryption",
+  "key expansion",
+  "block cipher mode",
+  "galois field",
+  "modular exponentiation",
+  "huffman coding",
+  "lz-family compression",
+  "zstandard",
+  "openssl signing",
+  "openssl verification",
+  "openssl key context",
+  "windows",
+  "csprng",
+  "rng seeding"
+ ],
+ "kripto_disi_etiket": [
+  "tls",
+  "keychain",
+  "certificate",
+  "x.509"
+ ],
+ "katmanlar": {
+  "K1_sabit": "c_algorithm_id._scan_constants (detection_method constant)",
+  "K2_yapi": "c_algorithm_id._scan_structural (detection_method structural)",
+  "K3_api": "c_algorithm_id._scan_apis (detection_method api; çağrılan işlevin adı)",
+  "K4_muhendislik": "engineering EngineeringAlgorithmAnalyzer (engineering_algorithms.json; kripto / sıkıştırma kategorileri)",
+  "K5_imza_vt": "SignatureDB.match_all (signature_matches.json; eşleşen ad -> ad_kaliplari)",
+  "K6_yara": "YaraScanner (dosya düzeyi; işlev etiketi vermez)",
+  "K7_capa": "CAPAScanner (ARM64'te desteklenmiyor)",
+  "K8_findcrypt_bayt": "SignatureDB._match_by_bytes + _FINDCRYPT_CONSTANTS (match_all func_bytes=None)",
+  "K9_son_ad": "ürün çıktısındaki son işlev adı (naming_map) -> ad_kaliplari (bütün ad kanalları birlikte)"
+ }
+}
