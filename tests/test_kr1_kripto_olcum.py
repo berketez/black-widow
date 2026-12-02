@@ -176,6 +176,12 @@ def test_nm_simgeleri_ve_taban():
               0x109999: "sha256_block_data_order_baska"}
     assert kto.ad_eslesmesinden_taban(s, ghidra) == 0x100000
     assert kto.ad_eslesmesinden_taban(s, {0x1: "yok"}) is None
+    # Mach-O: Ghidra adı baştaki "_" ile
+    assert kto.ad_eslesmesinden_taban(s, {0x1000: "_SHA256_Init", 0x1080: "_AES_encrypt"}) == 0
+    # Simgesiz kopya: adres örtüşmesinden
+    simgesiz = {0x101000: "FUN_00101000", 0x101040: "FUN_00101040", 0x101080: "FUN_00101080"}
+    assert kto.adres_ortusmesinden_taban(s, simgesiz) == 0x100000
+    assert kto.adres_ortusmesinden_taban(s, {0x5: "FUN_5"}) is None
 
 
 _YOK = {k: "yok" for k in ("K1_sabit", "K2_yapi", "K2_yapi_adsiz", "K3_api",

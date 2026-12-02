@@ -481,9 +481,21 @@ def ad_eslesmesinden_taban(simgeler: dict[int, str], adres_ad: dict[int, str]) -
     """Gerçek ad kaynağı ile Ghidra'nın aynı adı verdiği işlevlerin adres farkının en sığı (mod)."""
     ad_adres_g: dict[str, int] = {}
     for a, ad in adres_ad.items():
-        ad_adres_g.setdefault(ad, a)
+        # Mach-O: Ghidra "_ad", nm kolu "ad"
+        ad_adres_g.setdefault(ad[1:] if ad.startswith("_") else ad, a)
     farklar = Counter(ad_adres_g[ad] - a for a, ad in simgeler.items() if ad in ad_adres_g)
     return farklar.most_common(1)[0][0] if farklar else None
+
+
+def adres_ortusmesinden_taban(simgeler: dict[int, str], adres_ad: dict[int, str],
+                              adaylar: tuple[int, ...] = (0, 0x100000, 0x100000000)) -> int | None:
+    """Ad eşleşmesi yokken (simgesiz kopya): gerçek ad adreslerinin en çoğunu Ghidra işlev
+    başına düşüren aday taban; en az yarısı örtüşmüyorsa None."""
+    if not simgeler:
+        return None
+    en_iyi = max(adaylar, key=lambda t: sum(1 for a in simgeler if a + t in adres_ad))
+    ortusen = sum(1 for a in simgeler if a + en_iyi in adres_ad)
+    return en_iyi if ortusen * 2 >= len(simgeler) else None
 
 
 def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
@@ -496,6 +508,8 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
         # Mach-O kitaplık: gerçek adlar dışa aktarım + yerel simgeler (nm); ürüne de görünür.
         simgeler = nm_islev_simgeleri(Path(nm_dosyasi).read_text(encoding="utf-8"))
         taban = ad_eslesmesinden_taban(simgeler, adres_ad)
+        if taban is None:  # simgesiz kopya: ad yok, adres örtüşmesinden
+            taban = adres_ortusmesinden_taban(simgeler, adres_ad)
         if taban is None:
             sonuc["durum"] = "taban_bulunamadi"
             return sonuc
@@ -517,9 +531,14 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
     # Ad sızıntısı denetimi: ürünün Ghidra'dan aldığı ad gerçek adla aynı mı (dışa aktarım /
     # .dynsym ile gelen adlar). K1 ve K2-adsız ad okumaz; K3, K5, K9 ve K2'nin ad kullanan
     # desenleri için bu sayı bağlamdır.
+    def _ayni(a: int, ad: str) -> bool:
+        # Mach-O'da Ghidra C adlarını baştaki "_" ile tutar; nm kolunda o "_" atılmıştır.
+        g = adres_ad.get(a)
+        return g is not None and (g == ad or g == "_" + ad)
+
     sonuc["gercek_ad_gorunen"] = {
-        "islev": sum(1 for a, ad in gt.items() if adres_ad.get(a) == ad),
-        "aile_islevi": sum(1 for a in aile_islevleri if adres_ad.get(a) == gt[a]),
+        "islev": sum(1 for a, ad in gt.items() if _ayni(a, ad)),
+        "aile_islevi": sum(1 for a in aile_islevleri if _ayni(a, gt[a])),
     }
     sonuc["aile_sayilari"] = gt_aileleri(simgeler, esleme)
 
