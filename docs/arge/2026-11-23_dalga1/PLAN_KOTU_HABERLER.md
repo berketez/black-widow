@@ -1,0 +1,112 @@
+# Kötü haberler için plan (2 Aralık 2026, uygulama oturumu 8'in kapanışı)
+
+Berke'nin isteği (13:1x): "kötü çıkan haberleri önlemek için planı sen yap". Bu belge 2 Aralık'ta ölçülen altı kötü haberin her biri için nedeni, çareyi, paket sırasını ve kabul ölçütünü yazar. Sayıların kaynağı `DURUM.md` "2 Aralık" bölümüdür; burada yeni ölçüm yok. Sonraki oturumun iş listesi bu belgeden çıkar.
+
+Özet sıra (yarının ilk dalgası, aynı anda en çok 7 ajan): **B-1, C-1, E-1, D-1** hemen; **A-2, F-1, G-1** onların ardından. Her paketin gönderim metni ayrıca yazılır.
+
+## 0. Süreç dersi (bütün paketleri bağlar)
+
+**Ölçüm kolundaki kazanç ürünün kazancı değildir.** Üç oturum boyunca "derlenen dosya" sayısı ölçüm aracının dışarıdan verdiği önsözle raporlandı; ürünün kendi çıktısı 877'de kaldı ve bu ancak 2 Aralık öğlen fark edildi.
+
+- Bundan sonra geri kurma paketlerinin dönüş mesajında ilk satır iki sayı taşır: **ürünün kendi çıktısıyla** (bayrak kapalı ve paketin bayrağı açık) ve ölçüm koluyla.
+- `DURUM.md`'de merdiven her oturum sonunda bugünkü ürünle yeniden ölçülür (taban koşusu ≈ 13 dk).
+- Bir kural "main'de" sayılmak için iki şey ister: saf modül + ürüne bağlanması (ya da bağlamanın hangi pakette yapılacağı yazılı).
+
+## A. Yazılan kurallar ürüne bağlı değil (ürün 906, ölçüm kolu 3 859)
+
+**Neden:** önsöz, veri bildirimi, dönüşüm saf modül; ürün adımı yoktu.
+
+| Paket | İş | Bağımlılık | Kabul |
+|---|---|---|---|
+| A-1 = GK-M1 (çalışıyor) | Ürün `geri_kurma/` ağacına önsözü ve derleme komutlarını yazar (bayrak `analysis.geri_kurma=onsoz`) | — | ürünün komutlarıyla derlenen = K4 kolu, dosya dosya; bayrak kapalı bayt eşit |
+| A-2 = GK-M2 (Opus) | Açık dönüşümün (`donusum.py`) adıma bağlanması: adım `clang -fsyntax-only` çağırır, dönüşümlü birimi `geri_kurma/birim/`'e yazar | A-1; K-5 (Berke onayladı) | ürünün çıktısı = K5 kolu; `clang` yoksa "atlandı: derleyici yok"; süre ayrı satır |
+| A-3 (Opus) | GK-VT3 ve GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda aynı eşitlik | A-1, GK-VT3 | EV kolunda ürün çıktısı = ölçüm kolu |
+| A-4 (ana oturum + Berke) | `geri_kurma` bayrağının öntanımda açılması | A-1…A-3; süre ölçümü; 119'luk sette geriye gitme yok | Berke'nin kararı; README'deki derleme iddiası ölçülen orana bağlanır |
+
+**Hedef:** A-2 bitince ürünün kendi çıktısıyla derlenen dosya 906 → ≈ 2 800 (bayrak açık, imza işleme kapalı).
+
+## B. Yerel değişken / parametre adlarının isabeti %7 (eşik %91)
+
+**Ölçüm (GK-AD1 ön kaydı; Debian 7 ikili, gevşek ölçüt, bayrak kapalı):** `api_param` %20, `passthrough` %15, çağrı grafı yayılımı %10, `body_param` %7, `local_var` %1,3. Hiçbir kanal A-14'ün eşiğine yakın değil. Ürün bugün bu adları koda yazıyor: okuyan 10 adın 9'unda yanlış yönlendiriliyor.
+
+**Karar (Berke kararı ana oturuma bıraktı; iki kural birlikte uygulanır: "ad kanalı susturulmaz, düzeltilir" ve A-14):**
+
+1. **Ad silinmez, yeri değişir.** Eşiği sağlamayan kanalın adı koda yazılmaz; işlevin belge bloğuna **öneri satırı** olarak yazılır (kanal, ölçülen isabet). Kodda Ghidra'nın yansız adı kalır. Böylece bilgi kaybolmaz, yanlış ad da koda girmez.
+2. **Önce düzeltme denenir, sonra indirilir.** Sıra aşağıda; indirme öntanımı ancak ölçümden sonra ve bayrak arkasında başlar.
+
+| Paket | İş | Kabul |
+|---|---|---|
+| B-1 = GK-AD2 (Opus; ölçüm) | Kanal kanal ve **kanal uzlaşması** (iki bağımsız kanal aynı adı / aynı rolü veriyorsa) isabeti; Debian 7 ikili + hedef setinden GT'li en az 3 program (A-14); yanlış adların sınıfı (genel ad / yanlış rol / yakın rol) | her kanal ve uzlaşma bileşimi için Wilson alt sınırı; "hangi bileşim eşiği geçiyor" tablosu |
+| B-2 = GK-AD3 (Opus) | Güçlendirme: en iyi iki kanalda (`api_param`, `passthrough`) kanıt koşulu (belgeli imza tablosundaki parametre adı; çağrı yerinde aynı argümanın tutarlılığı); `body_param`'da yalnız uzlaşmalı ad | kanal isabeti önce → sonra; doğru ad kaybı 0 |
+| B-3 = GK-AD4 (Opus) | Öneri satırı düzeneği (bayrak `yerel_ad_esigi`): eşik altı ad koda değil belge bloğuna | bayrak kapalı bayt eşit; bayrak açık: koddaki yerel adların isabeti ≥ eşik; öneri satırı sayısı |
+| B-4 (Mythos; tasarım) | Ad kayıtlarının Ghidra adı yerine **depolama kimliğiyle** anahtarlanması (yüksek değişken dökümüne tanım adresi) | GK-AS3'ün kör noktası kapanır: yerelde kimlik %43 → hedef ≥ %90 |
+| B-5 (ana oturum + Berke) | Bayrağın öntanımda açılması | B-1…B-3; hedef setinde ölçüm |
+
+**Dürüst beklenti:** B-3'ten sonra koda yazılan yerel ad sayısı çok düşer (bugünkü ≈ 8 400 bağın büyük kısmı öneriye iner). Bu bir kayıp değil, bugünkü yanlışın görünür olmasıdır; asıl kazanç B-2 ve B-4'ten gelir.
+
+## C. İmza işleme öntanımda açılamıyor (derlenebilirlik +%, yanlış ad 7 415 → 9 860)
+
+**Neden (GK-AS3, GK-AD1):** bayrak açılınca hiç ölçülmemiş iki dal ilk kez ateşliyor (`type_based` ve `dataflow` parametre dalları) ve yayılım kanalının adlarını eziyor; çakışma eki Ghidra sırasını izliyor.
+
+| Paket | İş | Kabul |
+|---|---|---|
+| C-1 = GK-AD1 (çalışıyor) | İki dal kanıt satırına; çakışma eki depolama kimliğinden | EV'de doğru ≥ 596, yanlış ≤ 7 415 + pay; kayan bağların taşıdığı doğru ad kaybı 0 |
+| C-2 (ana oturum) | GK-AD1 main'e girince bugünkü ürünle K ↔ EV ad ölçümünün yenilenmesi (`ad_bagi_olc.py`) | doğru → yanlış ≤ yanlış → doğru |
+| C-3 (Opus) | Büyük ikilide süre ve bellek (imza işleme ≈ 1,3 kat; hedef setinden en büyük iki ikili) | süre oranı ve tepe bellek kayıtta |
+| C-4 (ana oturum + Berke) | `analysis.imza_isleme` öntanımı `acik`, politika `kanit_v1` (GK-VA1 tutarsa `kanit_v2`) | C-1…C-3; 119'luk sette ad kaybı 0 |
+
+## D. Öykünme (K2): belirlenimci değil, tanık az, kör noktalar
+
+| Paket | İş | Kabul |
+|---|---|---|
+| D-1 = GK-E5 (Mythos) | (a) süre payı yerine **adım bütçesi** (belirlenimcilik); (b) Linux'ta `_X` ↔ `X` içe aktarılan veri adı eşlemesi (GK-VT3'ün bulduğu körlük: 131 / 131 `hükümsüz`); (c) yanlış ret sınıfları için kural (kitaplık çağrısı dönüşümü, tek taraf boş sayfa tuzağı); (d) arayüz kanalı b'nin (çağrıda argüman yazmacı) imzası bilinen çağrılanda kesin sayılması | iki koşu hüküm imzası eşit; Ölçüm 1'de `fark_var` 0 / 200; N1 geçiş 0; GK-VT3 örnekleminde `hükümsüz` %100 → ölçülen |
+| D-2 = GK-E6 (Mythos) | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i bu yüzden `hükümsüz`) | geliştirme kümesinde `hükümsüz` %47 → ölçülen; N1 geçiş 0 |
+| D-3 = GK-Z2 (Opus) | **Üçüncü program: redis'in süreç içi birim testleri** (aşağıdaki karar); tanık üretimi | yoklama: mutant öldürme oranı ve hükümlü tanık verimi; ağa çıkan test 0 |
+| D-4 = GK-E4b (ana oturum koşar) | Tam ölçüm: program başına ≥ 299 hükümlü tanık, yeni tohum; eşik yeniden seçilir | yanlış kabulün tek taraflı %95 üst sınırı ≤ %1, üç programda ayrı ayrı |
+| D-5 (Berke) | "Sınandı" damgasının açılması (A-47'nin kaldırılması) | D-4 tutarsa |
+
+**Üçüncü program kararı (Berke kararı ana oturuma bıraktı; A-49'un altı koşulu aynen):** aday `~/karadul_olcum/kimlik_v1/x_redis` (redis 8.0.2; kaynağı elimizde, kendi derlediğimiz). Yalnız **süreç içi birim testleri** koşulur (`REDIS_TEST` ile derleme, `redis-server test <ad>`: ziplist, quicklist, intset, zipmap, sha1, util, endianconv, crc64, zmalloc, sds, mstr, dict, listpack, kvstore, ebuckets). Tcl ile sunucu açan bütünleşik testler **koşulmaz, sayılır** (ağ kapalı kuralı: yerel soket de ağdır). Sınır: işlev evreni veri yapısı modülleriyle sınırlı; yetmezse dördüncü aday gnupg'nin `t-*` birim testleri (bağımlılıkları kurulu değilse yapılmaz; paket kurulmaz).
+
+## E. "Derleniyor ama aynı davranmıyor" sınıfları
+
+| Paket | İş | Kabul |
+|---|---|---|
+| E-1 = GK-VA1 (çalışıyor) / GK-VA2 | Değişken argümanlı işlevler: tanıma, imza, çağrı yerinde argüman (GK-DÖ1'in 13 farkının 8'i) | 8 çiftte `fark_var` kalkar; yeni `fark_var` 0 |
+| E-2 = GK-EÖ1 (Opus) | Linux'ta `_` + içe aktarılan veri adının C adıyla yazılması (GK-MÖ1'in Linux dalı; 8 604 geçiş, en çok zstd) | derlenen dosya düşmez; bağlamada "adresli / önekli veri" sınıfı azalır; D-1(b) ile birlikte K2 körlüğü |
+| E-3 (Opus) | Temel kitaplık işlevlerinin imza tablosuna eklenmesi (`bzero`, `memcpy`, `memset`, `strlen` … ; Mach-O ve ELF) + `__stack_chk_guard` (2 317 hata satırı; tabloya girmedi: nedeni GK-VT3 raporundan) | arayüz farkı azalır; yeni hata 0 |
+| E-4 (Mythos; tasarım) | `bool` dönüş, çağıran-kaydeden yazmaç (ipa-ra), ifade sırası: decompile hatalarının ürün tarafında onarılabilir olanları | sınıf başına sayım + onarım kuralı ya da "model katmanına" hükmü |
+
+## F. Derlenmeyen %46 (en üst basamakta 3 268 dosya; ilk hata sınıfı, ana oturumun sayımı)
+
+| Sınıf | İlk hata olduğu dosya | Çare |
+|---|---|---|
+| Çağrıda argüman sayısı / tipi (`too few / too many arguments`) | 1 187 (%36) | F-1: bildirim ↔ çağrı yeri arite uzlaşması (imza işlemenin çağrı yerlerine yansımayan kısmı; değişken argüman E-1 ile kesişir) — Mythos tasarım turu |
+| Bildirimi yazılamayan işlev (öbür adlar) | 658 (%20) | F-2: kalan "çelişki" (308 ad: `long` / `size_t` boyu → hedefin veri modeli önsöze; tamsayı ↔ işaretçi derinliği) ve `imza_bilinmiyor` — Opus |
+| Değer tipi uyuşmazlığı | 499 (%15) | F-3: sınıfla (atama / dönüş / yapı ↔ skaler); dönüşüm kuralının reddettikleri ve yapı dönüşleri — Opus, önce sayım |
+| Taslak işlev bildirimi (`thunk_FUN_…`) | 261 (%8) | F-4: taslakların bildirimi hedefinden (GK-H0 önerisi 3 ile birlikte: taslaklar bağlama kümesinden çıkar) — Opus |
+| P-code işleçleri (`CONCAT`, `SUB`, `ZEXT` …) | 161 (%5; 448 dosyada geçiyor) | F-5 = GK-G: anlamı tanımlı işleçler için başlık (tasarımda var; hiç yazılmadı) — Opus, küçük |
+| Tamamlanmamış tip, üye erişimi | 232 (%7) | F-6: yapı kurtarmanın çıktısıyla `types.h` uzlaşması — Opus, önce sayım |
+| Çözülmemiş yazmaç / yığın değişkeni | 91 (%3) | model katmanı ya da imza onarımı; şimdilik sayılır |
+
+Sıra: F-5 (küçük, kesin) → F-4 → F-2 → F-1 (tasarım) → F-3 / F-6.
+
+## G. Bağlama ve çalıştırma: veri yok
+
+Bugün çıktı yalnız kod içeriyor; programın verisi (`.data`, `.rodata`, dizgiler, işlev işaretçisi tabloları) taşınmıyor. Bu yapılmadan B2 ("projeyle bağlanır") ve sonrası olmaz.
+
+| Paket | İş | Kabul |
+|---|---|---|
+| G-1 = GK-V0 (Mythos; tasarım turu, kod yok) | Veri bölümlerinin taşınması: baytların C dizisi olarak yazımı, veri içindeki işaretçilerin simgeye çevrilmesi (yeniden yerleştirme kayıtları), sabit dizgiler, BSS; hangi ölçümle doğrulanacağı | adım adım uygulanabilir plan + küçük sınama (`cat`) |
+| G-2 … | Uygulama dilimleri (G-1'in planına göre) | bağlanabilir çekirdek (bugün 1 210 birim) ve "adresli veri" sınıfı (183 ad) |
+
+## H. Kripto tanıma kapsaması %15
+
+| Paket | İş | Kabul |
+|---|---|---|
+| H-1 = KR-3 (Opus) | Tablo veride: sabit tablosunun `ghidra_data.json`'dan okunması; ölü FindCrypt bayt kolunun aynı yoldan bağlanması | Debian +2, libcrypto +16 işlev (KR-2'nin sayımı); kriptosuz yanlış alarm 0 |
+| H-2 (Opus; ölçüm) | **Bağımsız küme:** KR-2'nin dört ek kaydı ölçüm kümesine bakılarak yapıldı; hiç bakılmamış en az 5 kripto + 5 kriptosuz ikilide yeniden ölçüm | isabet ve yanlış alarm, KR-2'nin sayılarıyla yan yana |
+| H-3 = KR-4 (Mythos; tasarım + ilk dilim) | Yapıyla tanıma: sabit taşımayan çekirdekler (kaçan 300 işlevin 292'si): tur yapısı, döndürme miktarları, permütasyon dizinleri, durum genişliği (P-code üstünde) | aile başına kesinlik ≥ eşik; kapsama önce → sonra |
+
+## Bu planın kapsamadıkları (bilerek)
+
+C dışındaki diller (GK-L), model katmanı (GK-J / GK-K), çıktı ağacının kalan paketleri (ÇA-E … ÇA-H), MCP ve paketleme. Sıraları `gerikurma/GERI_KURMA_TASARIM.md` ve `SONRAKI_OTURUM.md`'de; bu plan onların önüne geçmez, yalnız 2 Aralık'ta ölçülen açıkları kapatır.
