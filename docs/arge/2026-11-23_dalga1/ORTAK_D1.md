@@ -260,3 +260,9 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | GK-MÖ1 (10:3x'te gönderildi) | içe aktarım adlarının yazıldığı ürün dosyası (ajan sıra 1'de belirler; `karadul/reconstruction/c_project_builder.py` ise yalnız o yer), yeni `tests/test_gk_mo1_macho_onek.py`, yeni `scripts/measurement/mutation_specs_gk_mo1.json`, yeni `scripts/arge/gerikurma/macho_onek_olc.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-MO1*.md`. Ghidra kuyruğuna girer |
 
 **10:3x güncellemesi (taban):** GK-H0 ve KR-1 main'e girdi (yalnız yeni dosyalar). Bugün main'e giren on paketin onu da ana oturumca doğrulandı (KR-1 kısmen). A-49'a ek: test takımının yorumlayıcısı (Tcl) araçtır. Birleşik tam takım `dfce9f57`'de koşuyor.
+
+**10:4x güncellemesi (taban):** GK-DÖ1 main'e girdi (`2c68edf6`; yeni `gerikurma/donusum.py`, `urun_onsoz_olc.py`'de K5 kolu; ajanın sayısı S8 K4 1 807 → K5 2 765; doğrulama sırada).
+
+| Paket (10:4x'ten sonra) | Yazabileceği dosyalar |
+|---|---|
+| GK-AS3 | yalnız yeni dosyalar: `scripts/arge/gerikurma/ad_bagi_olc.py`, `tests/test_gk_as3_ad_bagi.py`, `scripts/measurement/mutation_specs_gk_as3.json`, `docs/arge/2026-11-19_mythos/gerikurma/GK-AS3*.md` |
