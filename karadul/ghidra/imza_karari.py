@@ -18,6 +18,12 @@ Politikalar (``POLITIKALAR``):
 İki politikada da **dönüşte ``void`` engeli**: geçiş 1'in prototipi ``void`` dönüyorsa dönüş
 yalnız hiçbir çağıran dönüş yazmacını okumuyorsa işlenir; okuyan varsa parametreler işlenir,
 işlevin var olan dönüşü korunur. Değişken argümanlı işlev genişletilmez.
+
+* ``kanit_v1`` (GK-AS2; V1): ``kanit``'in aynısı, tek fark ``void`` engelinde: geçiş 1 ``void``
+  bulduysa ve en az bir çağıran dönüş yazmacını okuyorsa dönüş, okuyan çağıranların okuduğu **en
+  geniş** boyda ``undefined<boy>`` olarak işlenir (``Karar.donus_boy``; tip iddiası değil, boy).
+  Okunan boy bilinmiyorsa (0) engel ``kanit``'teki gibi kalır. Çağıranlar farklı boy okuyorsa
+  ``Karar.okuma_farkli`` işaretlenir ve sayılır. Öntanım (``OLAGAN_POLITIKA``) değişmez.
 """
 from __future__ import annotations
 
@@ -26,7 +32,9 @@ from dataclasses import dataclass
 
 POLITIKA_HEPSI = "hepsi"
 POLITIKA_KANIT = "kanit"
-POLITIKALAR: tuple[str, ...] = (POLITIKA_HEPSI, POLITIKA_KANIT)
+#: GK-AS2 V1: ``kanit`` + ``void`` engelinde dönüş, çağıranların okuduğu en geniş boyda.
+POLITIKA_KANIT_V1 = "kanit_v1"
+POLITIKALAR: tuple[str, ...] = (POLITIKA_HEPSI, POLITIKA_KANIT, POLITIKA_KANIT_V1)
 #: Bayrak açıkken öntanımlı politika (tasarım §3.1).
 OLAGAN_POLITIKA = POLITIKA_KANIT
 
@@ -72,6 +80,8 @@ class Karar:
     param_n: int | None         # işlenecek parametre sayısı (işlenmezse None)
     donus_isle: bool            # dönüş işlenir mi (void engeli)
     neden: str                  # karar nedeni (sayım anahtarı)
+    donus_boy: int | None = None   # V1: dönüş bu boyda ``undefined<boy>`` işlenir (None: geçiş 1'inki)
+    okuma_farkli: bool = False     # V1: okuyan çağıranlar farklı boy okuyor (en geniş seçildi)
 
 
 def cagri_haritasi(ozetler: Iterable[IslevOzeti]) -> dict[str, list[Cagri]]:
@@ -91,15 +101,21 @@ def karar_ver(oz: IslevOzeti, gelen: list[Cagri], politika: str) -> Karar:
         return Karar(EYLEM_ISLENMEZ, None, False, oz.atlama)
     if oz.param_n is None:
         return Karar(EYLEM_ISLENMEZ, None, False, NEDEN_DECOMPILE_YOK)
-    donus_isle = not (oz.donus_void and any(c.donus_okundu for c in gelen))
+    okuyan_boylar = [int(c.donus_boy) for c in gelen if c.donus_okundu]
+    donus_isle = not (oz.donus_void and okuyan_boylar)
+    v1 = {}
+    if politika == POLITIKA_KANIT_V1 and not donus_isle and max(okuyan_boylar) > 0:
+        # V1: dönüş, okuyan çağıranların en geniş okumasında undefined<boy> olarak işlenir.
+        donus_isle = True
+        v1 = {"donus_boy": max(okuyan_boylar), "okuma_farkli": len(set(okuyan_boylar)) > 1}
     d = oz.param_n
     if politika == POLITIKA_HEPSI:
         return Karar(EYLEM_ISLE, d, donus_isle, "hepsi")
     sayilar = [c.arg_n for c in gelen]
     if not sayilar or d >= max(sayilar):
-        return Karar(EYLEM_ISLE, d, donus_isle, "tanim_yeter")
+        return Karar(EYLEM_ISLE, d, donus_isle, "tanim_yeter", **v1)
     if not oz.varargs and len(set(sayilar)) == 1:
-        return Karar(EYLEM_GENISLET, sayilar[0], donus_isle, "cagiranlar_ortak")
+        return Karar(EYLEM_GENISLET, sayilar[0], donus_isle, "cagiranlar_ortak", **v1)
     return Karar(EYLEM_ISLENMEZ, None, False, NEDEN_TUTARSIZ)
 
 
@@ -138,11 +154,19 @@ def sayim(kararlar_: Mapping[str, Karar]) -> dict[str, dict[str, int]]:
     eylem: dict[str, int] = {}
     neden: dict[str, int] = {}
     donus_engeli = 0
+    v1_boy: dict[str, int] = {}
+    v1_farkli = 0
     for k in kararlar_.values():
         eylem[k.eylem] = eylem.get(k.eylem, 0) + 1
         if k.eylem == EYLEM_ISLENMEZ:
             neden[k.neden] = neden.get(k.neden, 0) + 1
         elif not k.donus_isle:
             donus_engeli += 1
+        elif k.donus_boy is not None:
+            v1_boy[str(k.donus_boy)] = v1_boy.get(str(k.donus_boy), 0) + 1
+            v1_farkli += k.okuma_farkli
+    void = {"donus_islenmedi": donus_engeli}
+    if v1_boy:   # yalnız V1 kararı varsa (``kanit`` / ``hepsi`` raporu değişmez)
+        void.update({"v1_boyla_islenen": dict(sorted(v1_boy.items())), "v1_okuma_farkli": v1_farkli})
     return {"eylem": dict(sorted(eylem.items())), "islenmeyen_neden": dict(sorted(neden.items())),
-            "void_engeli": {"donus_islenmedi": donus_engeli}}
+            "void_engeli": void}

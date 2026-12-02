@@ -26,7 +26,8 @@ def _oz(adres: str, n: int | None, *, varargs: bool = False, void: bool = False,
 
 # --- politika ---------------------------------------------------------------
 def test_politikalar_ve_olagan():
-    assert K.POLITIKALAR == ("hepsi", "kanit")
+    # GK-AS2: V1 yeni seçenek olarak eklendi; öntanım değişmedi.
+    assert K.POLITIKALAR == ("hepsi", "kanit", "kanit_v1")
     assert K.OLAGAN_POLITIKA == "kanit"
 
 

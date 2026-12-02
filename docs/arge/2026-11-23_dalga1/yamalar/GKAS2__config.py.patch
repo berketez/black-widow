@@ -1,0 +1,12 @@
+--- a/karadul/config.py	2026-12-02 08:31:00
++++ b/karadul/config.py	2026-12-02 08:31:00
+@@ -412,7 +412,8 @@
+     # Okuyan: ghidra/headless.py _analyze_pyghidra → ghidra/imza_isleme.py. Öntanımda açma kararı
+     # ad bağı kayma ölçümü ve büyük ikilide süre ölçümünden sonra (GK-AS1_ON_TASARIM §3.4).
+     imza_isleme: str = "kapali"
+-    # GK-AS1: karar politikası, ``imza_karari.POLITIKALAR`` ("kanit" | "hepsi"); bilinmeyen değer hata.
++    # GK-AS1: karar politikası, ``imza_karari.POLITIKALAR`` ("kanit" | "hepsi" | "kanit_v1"; GK-AS2:
++    # V1, void engelinde dönüş çağıranların okuduğu en geniş boyda); bilinmeyen değer hata.
+     imza_isleme_politikasi: str = "kanit"
+     # GK-AS1: belgeli imza tablosu (reconstruction/gerikurma/imza_tablosu.py) içe aktarılan
+     # işlevlere otomatik analizden ÖNCE ``IMPORTED`` kaynağıyla uygulanır (tip yöneticisinde

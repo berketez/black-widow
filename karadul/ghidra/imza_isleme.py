@@ -255,12 +255,36 @@ def _cakisan_adi_degistir(ad: str, haric: Any, func: Any) -> None:
             return
 
 
+def v1_donusu(program: Any, model_adi: str | None, boy: int) -> Any:
+    """GK-AS2 V1: ``undefined<boy>`` dönüş ve çağrı düzeninin o boy için dönüş deposu.
+
+    Depo çağrı düzeninden (``getStorageLocations``'ın ilk öğesi, genişletmedeki gibi); bulunamazsa
+    ``ValueError("v1_donus: …")`` (çağıran engeli geri koyar, sayar).
+    """
+    import jpype
+    from ghidra.program.model.data import DataType, Undefined
+    from ghidra.program.model.listing import ReturnParameterImpl
+
+    cspec = program.getCompilerSpec()
+    model = cspec.getCallingConvention(model_adi) if model_adi else None
+    if model is None:
+        model = cspec.getDefaultCallingConvention()
+    if model is None:
+        raise ValueError("v1_donus: çağrı düzeni yok")
+    dt = Undefined.getUndefinedDataType(int(boy))
+    yerler = model.getStorageLocations(program, jpype.JArray(DataType)([dt]), False)
+    if len(yerler) < 1 or yerler[0] is None or yerler[0].isUnassignedStorage():
+        raise ValueError("v1_donus: dönüş deposu yok")
+    return ReturnParameterImpl(dt, yerler[0], program)
+
+
 def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_isle: bool,
-                kaynak: Any) -> None:
+                kaynak: Any, donus_boy: int | None = None) -> None:
     """Kayıttan ``commitParamsToDatabase(hf, True, COMMIT | NO_COMMIT, kaynak)``'ın aynısı.
 
     ``param_n`` > kayıttaki sayı ise (genişletme) eklenen parametreler ``undefined<n>``;
-    depolamaları çağrı düzeninden. Uymazsa ``ValueError`` (işlenmez, sayılır).
+    depolamaları çağrı düzeninden. Uymazsa ``ValueError`` (işlenmez, sayılır). ``donus_boy``
+    (GK-AS2 V1): dönüş geçiş 1'inki yerine ``undefined<donus_boy>`` (``v1_donusu``).
     """
     from ghidra.program.model.data import DefaultDataType, Undefined
     from ghidra.program.model.listing import (
@@ -293,7 +317,9 @@ def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_
             params.append(ParameterImpl("param_%d" % (i + 1), ek_tip, yerler[i + 1], program))
     elif param_n < d:
         raise ValueError("işlenecek sayı kayıttakinden küçük")
-    if donus_isle:
+    if donus_isle and donus_boy:
+        donus = v1_donusu(program, kayit.model, donus_boy)
+    elif donus_isle:
         if kayit.donus_tipi is None:
             donus = ReturnParameterImpl(DefaultDataType.dataType, VariableStorage.UNASSIGNED_STORAGE,
                                         program)
@@ -317,6 +343,25 @@ def imzayi_isle(program: Any, func: Any, kayit: IslevKaydi, param_n: int, donus_
         func.setVarArgs(kayit.varargs)
 
 
+def _isle_v1_yedekli(program: Any, func: Any, kayit: IslevKaydi, kr: K.Karar,
+                     hatalar: dict[str, int]) -> None:
+    """Kararı işler. V1 dönüşünün deposu bulunamazsa engel geri konur (dönüş korunur), sayılır."""
+    from ghidra.program.model.symbol import SourceType
+
+    if kr.donus_boy:
+        try:
+            imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS,
+                        donus_boy=kr.donus_boy)
+            return
+        except ValueError as exc:
+            if not str(exc).startswith("v1_donus"):
+                raise
+            hatalar["v1_donus_engel_geri"] = hatalar.get("v1_donus_engel_geri", 0) + 1
+        imzayi_isle(program, func, kayit, int(kr.param_n), False, SourceType.ANALYSIS)
+        return
+    imzayi_isle(program, func, kayit, int(kr.param_n), kr.donus_isle, SourceType.ANALYSIS)
+
+
 def _bellek_mb() -> float | None:
     try:
         from java.lang import Runtime
@@ -330,8 +375,6 @@ def _bellek_mb() -> float | None:
 def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: int,
                 gecis_2_paralel: bool = True) -> dict[str, Any]:
     """Geçiş 1 → karar → işleme 1 → geçiş 2 → işleme 2. Rapor sözlüğü döner (``SEMA``)."""
-    from ghidra.program.model.symbol import SourceType
-
     t_bas = time.monotonic()
     fm = program.getFunctionManager()
     funcs: dict[str, Any] = {}
@@ -369,8 +412,7 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
             if kr.eylem == K.EYLEM_ISLENMEZ:
                 continue
             try:
-                imzayi_isle(program, funcs[k.adres], k, int(kr.param_n), kr.donus_isle,
-                            SourceType.ANALYSIS)
+                _isle_v1_yedekli(program, funcs[k.adres], k, kr, hatalar)
                 islenen.append(k)
             except Exception as exc:  # noqa: BLE001 — işlev işlenmez, sayılır
                 ad = type(exc).__name__ if not isinstance(exc, ValueError) else str(exc).split(":")[0]
@@ -401,8 +443,7 @@ def imza_gecisi(program: Any, politika: str, func_timeout: int, is_parcacigi: in
                 sayi_degisti += 1
                 continue
             try:
-                imzayi_isle(program, funcs[k2.adres], k2, int(kr.param_n), kr.donus_isle,
-                            SourceType.ANALYSIS)
+                _isle_v1_yedekli(program, funcs[k2.adres], k2, kr, hatalar2)
                 isl2 += 1
             except Exception as exc:  # noqa: BLE001
                 hatalar2[type(exc).__name__] = hatalar2.get(type(exc).__name__, 0) + 1

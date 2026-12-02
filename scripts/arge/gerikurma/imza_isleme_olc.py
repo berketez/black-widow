@@ -75,6 +75,9 @@ KOLLAR = {
           "imza_tablosu_ghidra": False},
     "ET": {"imza_isleme": "acik", "imza_isleme_politikasi": K.POLITIKA_KANIT,
            "imza_tablosu_ghidra": True},
+    # GK-AS2: E + V1 (void engelinde dönüş, çağıranların okuduğu en geniş boyda undefined<boy>).
+    "EV": {"imza_isleme": "acik", "imza_isleme_politikasi": K.POLITIKA_KANIT_V1,
+           "imza_tablosu_ghidra": False},
     # Yalnız H2'nin paralel ↔ seri sınaması: geçiş 2 seri.
     "ES": {"imza_isleme": "acik", "imza_isleme_politikasi": K.POLITIKA_KANIT,
            "imza_tablosu_ghidra": False, "imza_isleme_gecis2_seri": True},
