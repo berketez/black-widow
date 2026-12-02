@@ -590,6 +590,38 @@ def _betik(ad: str):
     return mod
 
 
+#: Tohumlu örneklem (değişken argümanlı çağrı içeren işlevlerden; K2 önce → sonra).
+VA_ORNEK_TOHUMU = 20261202
+VA_ORNEK_N = 100
+
+
+def komut_orneklem(args: argparse.Namespace) -> int:
+    """`cagri_yeri` çıktısından: tanınan işleve çağrısı olan işlevlerin tohumlu örneklemi (adresler)."""
+    import bisect
+    import random
+
+    cy = json.loads(Path(args.cagri_yeri).read_text(encoding="utf-8"))
+    _, dokum = girdi_bul(Path(args.s8_taban), cy["anahtar"])
+    islevler = sorted((int(f["address"], 16), int(f.get("size") or 0))
+                      for f in json.loads(dokum.read_text(encoding="utf-8"))["functions"]
+                      if not f.get("is_thunk") and not f.get("is_external"))
+    baslar = [a for a, _ in islevler]
+    havuz: set[int] = set()
+    for yer, k in cy["cagri_kayitlari"].items():
+        if k.get("hedef") is None:      # yalnız işlenen çağrılana yapılan çağrılar
+            continue
+        y = int(yer, 16)
+        i = bisect.bisect_right(baslar, y) - 1
+        if i >= 0 and y < islevler[i][0] + islevler[i][1]:
+            havuz.add(islevler[i][0])
+    secilen = random.Random(args.tohum).sample(sorted(havuz), min(args.n, len(havuz)))
+    _yaz(Path(args.cikti), {"sema": SEMA, "olcum": "orneklem", "anahtar": cy["anahtar"],
+                            "havuz": len(havuz), "n": len(secilen), "tohum": args.tohum,
+                            "adresler": ["%x" % a for a in sorted(secilen)]})
+    print("havuz", len(havuz), "seçilen", len(secilen), flush=True)
+    return 0
+
+
 def komut_aday_secili(args: argparse.Namespace) -> int:
     """Adresi verilen işlevlerin birimlerini derler (K1 düzeyleri + K2 profili) ve K1 hükmünü yazar.
 
@@ -606,7 +638,10 @@ def komut_aday_secili(args: argparse.Namespace) -> int:
     c = DO.Cikti(e, Path(args.s8_taban).expanduser().resolve(), K2)
     g4 = DO._gecen(DO._kol(olcum, UO.DONUSUM_TABAN_KOLU, e))
     g5 = DO._gecen(DO._kol(olcum, "K5", e))
-    adresler = {int(a, 16) for a in args.adres}
+    adresler = {int(a, 16) for a in (args.adres or [])}
+    if args.adres_dosyasi:
+        adresler |= {int(a, 16) for a in json.loads(
+            Path(args.adres_dosyasi).read_text(encoding="utf-8"))["adresler"]}
     secilen: list[dict] = []
     for dosya, liste in sorted(c.basliklar.items()):
         for ad, adres, boyut in liste:
@@ -655,9 +690,17 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--olcum", required=True, help="urun_onsoz_olc.py olc'un --cikti kökü (K4 ve K5)")
     s.add_argument("--kok", required=True, help="aday nesnelerinin yazılacağı kök (kendi koşu kökün)")
     s.add_argument("--etiket", default="mac/tmux")
-    s.add_argument("--adres", nargs="+", required=True)
+    s.add_argument("--adres", nargs="+")
+    s.add_argument("--adres-dosyasi", help="`orneklem` çıktısı (adresler alanı)")
     s.add_argument("--cikti", required=True)
     s.set_defaults(isle=komut_aday_secili)
+    o = alt.add_parser("orneklem")
+    o.add_argument("--cagri-yeri", required=True, help="`cagri_yeri` çıktısı")
+    o.add_argument("--s8-taban", default=str(S8_TABAN))
+    o.add_argument("--n", type=int, default=VA_ORNEK_N)
+    o.add_argument("--tohum", type=int, default=VA_ORNEK_TOHUMU)
+    o.add_argument("--cikti", required=True)
+    o.set_defaults(isle=komut_orneklem)
     t = alt.add_parser("tanima")
     t.add_argument("--s8-taban", default=str(S8_TABAN))
     t.add_argument("--yalniz", nargs="*")

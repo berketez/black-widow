@@ -103,7 +103,19 @@ Küçük sınama (`degisken_arguman_olc.py cagri_yeri`; tek Ghidra oturumu, ür�
 
 **Derlenebilirlik, mac/tmux 2 590 dosya (`urun_onsoz_olc.py olc`; `ozet/derle_*.json`; geçen = `hata_K == 0`):**
 
-DERLE_TABLOSU
+Üç kol da aynı ürün ağacıyla (`urun-606be976`) ya da bugünkü main'in tabanıyla; `EV` = `kanit_v1` (bu paketin aynı ağaçla koştuğu kol; 238,2 sn; imza geçişi 14,0 sn, `EV3`'te 21,1 sn).
+
+| Ölçü | taban (bayrak kapalı, `ANA/s8_taban_9f346e41`) | `EV` (`kanit_v1`) | `EV3` (`kanit_v2`) | `EV` → `EV3` düşen / yeni |
+|---|---|---|---|---|
+| K4 geçen | 616 | 1 375 | 1 311 | 72 / 8 |
+| K5 geçen | 1 097 | 1 651 | 1 573 | 87 / 9 |
+| K5 dönüşüm (toplam) | 7 526 | 2 257 | 2 164 | — |
+| K5 "dizgi sabiti → çağrı argümanı, program işlevi" | 1 972 | 695 | 608 | — |
+
+- **Düşenlerin nedeni:** K4'te düşen 72'nin 68'i, K5'te düşen 87'nin 81'i yeni yanlış adı (`input_csi_dispatch_2`; §9) taşıyan dosya. Adı taşıyan 165 dosyadan `EV`'de geçen 68 (K4) / 81 (K5), `EV3`'te geçen 0. Ad dışında düşen: K4'te 4 (`FUN_1000048b0`, `FUN_100047c50`, `FUN_1000a3710`, `FUN_100049ebc`; hata sınıfı tamamlanmamış tip 2, değer tip uyuşmazlığı 2), K5'te bunlara ek `FUN_1000031f8`, `FUN_10001e8b4` (6); tek tek incelenmedi.
+- Yeni geçen 8 (K4) / 9 (K5). Bu sınıf "derlenen ama aynı davranmayan" kod olduğu için kazanç derlenebilirlikte değil davranışta beklenir (§9).
+- **Ad hattı (`naming_map.json` düzeyinde sayım; `ad_bagi_olc.py` koşulmadı):** taban → `EV3` işlev adı kaydı 450 → 445 (ortakta değişen 0), aday 22 → 24 (yeni ikisinden biri `FUN_10004cb14` → `input_csi_dispatch_2`). `EV` çıktısında bu ad 0 dosyada: adı `kanit_v2` tetikliyor. Yerel ad kaydı sayımı ölçülmedi.
+- Yalnız mac/tmux ölçüldü; debian/tmux ve S8'in kalanı `EV3` ile **koşulmadı**.
 
 ## 9. Davranış — GK-DÖ1'in 8 çifti, K2 (bugünkü motor)
 
@@ -120,6 +132,7 @@ Aday: `degisken_arguman_olc.py aday_secili` (K4'te geçen birim ürünün kendi 
 | `10009da68` | K5 / `fark_var` | **derlenmiyor** / hükümsüz | kesin |
 | `10002323c` | K5 / `fark_var` | K4 / geçmedi / `fark_var` (aynı ayrılma: kuyruk çağrısı) | **belirsiz** (kuyruk) |
 
+- **Ayrıştırma (`EV` = `kanit_v1`, aynı ürün ağacı; `ozet/k2_sekiz_ev.json`):** sekiz çiftin hükmü bayrak kapalı tabanla aynı (`fark_var` 7, `fark_yok:iki_taraf_tuzak` 1; sekiz birim de K4'te derleniyor, K1 geçmedi). Aşağıdaki değişim yalnız değişken argüman kuralından (`EV` → `EV3`).
 - **`fark_var` 7 → 2; `fark_yok` 0 → 3; hükümsüz 0 → 3; `fark_yok:iki_taraf_tuzak` 1 → 0.** `fark_var` kalkan 5 çiftin 3'ü `fark_yok`, 1'i kapsam kapısından hükümsüz (fark bulunmadı), 1'i derlenmediği için hükümsüz. Yeni `fark_var` 0 (bu 8 çiftte). Bugünkü motorda `10009d348` önce de `fark_var` değildi (GK-DÖ1'in ölçümü eski motorlaydı).
 - Kalan iki `fark_var` tam olarak çağrı yeri kanıtı belirsiz olduğu için **işlenmeyen** çağrıları taşıyan işlevler: "uydurma argüman yazılmaz" kuralının bedeli (seçenek b ile kurtarılabilir: §11 adım 4).
 - **İki çift derlenmez oldu ve nedeni argümanlar değil ad hattı:** çıktıda çağrı `input_csi_dispatch_2("%s: @%u","window_update_focus",…)` diye yazılmış; bu ad `FUN_10004cb14`'e `c_namer`'ın `string_context/oz_ad` kanalının verdiği **yeni** aday (`naming_map.json` → `candidates`; taban ve `GKAS2/s8_EV2`'de yok), bildirimi yok ("call to undeclared function"). Ad 165 dosyada geçiyor; **165'in 0'ı derleniyor** (K4 ve K5). Çağrı yerine gelen `__func__` dizgileri kanalı yanıltıyor (§11 adım 1). Bu, `kanit_v2`'nin bugünkü hâliyle açılamayacağı anlamına gelir.
@@ -136,7 +149,7 @@ Aday: `degisken_arguman_olc.py aday_secili` (K4'te geçen birim ürünün kendi 
 | VA3 | yalnız imza işlemeyle 0 … 2; çağrı yeri seçeneğiyle ≥ 5 / 8 | yalnız imza: çağrı yeri sayımında değişiklik yok (K2 ile ayrı ölçülmedi); çağrı yeri imzasıyla `fark_var` 7 → 2 (kalkan 5: 3 `fark_yok`, 2 hükümsüz) | ≥ 5 **tuttu** (hükümsüzler "kalktı" sayılırsa; `fark_yok`'a dönen 3) |
 | VA4 | yeni `fark_var` 0 | 8 çiftte 0; örneklem ölçülmedi | kısmen (8 çift) |
 | VA5 | K4 / K5'te düşen 0; yeni geçen ≥ 0 | mac/tmux, §8 tablosu: düşen var (ad hattı etkileşimi: 165 dosya) | **tutmadı** |
-| VA6 | bayrak kapalı ve `kanit` / `kanit_v1` çıktısı bayt eşit | VA6_SONUC | VA6_HUKUM |
+| VA6 | bayrak kapalı ve `kanit` / `kanit_v1` çıktısı bayt eşit | bayrak kapalı kol, `debian/coreutils/cat`: bu dalın ağacı ↔ `ANA/s8_taban_9f346e41` ortak 322 dosya, farklı 0, ad haritası eşit (`ozet/esitlik_va6.json`). mac/tmux bayrak kapalı ve `kanit` / `kanit_v1` kollarının bayt eşitliği ölçülmedi (`EV` kolunun raporunda `degisken_arguman` bölümü yok, yanlış ad 0 dosyada) | `cat` + bayrak kapalı **tuttu**; kalanı ölçülmedi |
 | VA7 | belirlenimcilik (aynı ikili iki koşu) | ölçülmedi | — |
 | VA8 | test ≥ 20, mutant ≥ 12, hepsi ölür; eski tanımlar yine ölür | test 51; mutant 25 / 25; eski `gk_as1` 20 / 20, `gk_as2` 26 / 26 (üç tanımın `find` metni yeni koda taşındı) | **tuttu** |
 
