@@ -9,6 +9,10 @@ K4; veri dökümü yoksa K3) kurduğu gibi kurar — evren ``bildirim.evren_kur`
 ``tip_kumesi.tip_kumesi(include/types.h)``, imza tablosu ``imza_tablosu.Arayici(biçim, C adları)``,
 veri dökümü ``static/ghidra_data.json``. Kabul ölçütü "ürünün önsözü = K4 önsözü, bayt bayt".
 
+GK-G1: önsözün sonuna birimin çağırdığı Ghidra P-code işleçlerinin (``CONCAT44``, ``SUB84`` …)
+başlığı eklenir (``pcode_baslik``; yalnız ``bildirim``'in ``pcode_isleci`` dediği adlar). Ölçüm
+kolu K4P aynı işlevi (``pcode_basligi_ekle``) çağırır: ürünün önsözü = K4P önsözü. ``src/`` değişmez.
+
 Saf: derleyici çağırmaz, hiçbir şey çalıştırmaz; yalnız dosya okur ve (``yaz``) ``geri_kurma/``
 altına yazar. Proje ağacının geri kalanına (``src/``, ``include/``, ad haritaları) dokunmaz.
 """
@@ -24,9 +28,10 @@ from typing import Any, Mapping
 
 from karadul.reconstruction.gerikurma import bildirim as B
 from karadul.reconstruction.gerikurma import imza_tablosu as I
+from karadul.reconstruction.gerikurma import pcode_baslik as PB
 from karadul.reconstruction.gerikurma import tip_kumesi as T
 
-BIRIM_SURUMU = "gk-m1/1"
+BIRIM_SURUMU = "gk-m1/2"     # gk-m1/2: önsöze P-code işleç başlığı (GK-G1)
 
 #: Proje kökünde adımın yazdığı tek ağaç ve içindeki adlar.
 DIZIN = "geri_kurma"
@@ -124,9 +129,38 @@ def evren_kur(girdi: Girdi) -> B.Evren:
         imza_tablosu=I.Arayici(bicim(girdi), c_adlari), veri_dokumu=girdi.veri_dokumu)
 
 
+def pcode_basligi_ekle(o: B.BirimOnsozu, int128: bool) -> tuple[B.BirimOnsozu, PB.Baslik]:
+    """GK-G1: önsözün sonuna birimin çağırdığı P-code işleçlerinin başlığı (yoksa önsöz aynen).
+
+    Tek tanım: ürün (``onsozler``) ve ölçüm kolu K4P / K5P bunu çağırır."""
+    b = PB.birim_basligi(o.yazilmayan, B.NEDEN_PCODE, int128)
+    return (dataclasses.replace(o, metin=o.metin + b.metin) if b.metin else o), b
+
+
+def int128_var(girdi: Girdi) -> bool:
+    """Hedefte ``__int128`` var mı (Ghidra'nın adres genişliği; 8 baytı aşan işleçler buna bağlı)."""
+    return PB.int128_var(girdi.program_bilgisi)
+
+
 def onsozler(girdi: Girdi) -> tuple[B.Evren, dict[str, B.BirimOnsozu]]:
     evren = evren_kur(girdi)
-    return evren, {k: B.birim_onsozu(girdi.birimler[k], evren) for k in sorted(girdi.birimler)}
+    i128 = int128_var(girdi)
+    return evren, {k: pcode_basligi_ekle(B.birim_onsozu(girdi.birimler[k], evren), i128)[0]
+                   for k in sorted(girdi.birimler)}
+
+
+def pcode_ozeti(onsozler_: Mapping[str, B.BirimOnsozu], int128: bool) -> dict:
+    """GK-G1 sayacı: başlıklı birim, yazılan işleç (ad → birim), yazılmayan (neden → ad-birim)."""
+    yazilan: collections.Counter = collections.Counter()
+    yazilmayan: collections.Counter = collections.Counter()
+    baslikli = 0
+    for k in sorted(onsozler_):
+        b = PB.birim_basligi(onsozler_[k].yazilmayan, B.NEDEN_PCODE, int128)
+        baslikli += bool(b.metin)
+        yazilan.update(b.yazilan)
+        yazilmayan.update(n for _, n in b.yazilmayan)
+    return {"surum": PB.BASLIK_SURUMU, "int128": int128, "baslikli_birim": baslikli,
+            "yazilan_islec": dict(sorted(yazilan.items())), "yazilmayan_islec": dict(sorted(yazilmayan.items()))}
 
 
 def onsoz_kume_ozeti(onsozler_: Mapping[str, B.BirimOnsozu]) -> str:
@@ -184,7 +218,7 @@ def _topla(sayaclar: list[dict], alan: str) -> dict:
 
 def _modul_surumleri() -> dict:
     return {Path(m.__file__).name: hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest()
-            for m in (B, T, I) } | {
+            for m in (B, T, I, PB)} | {
         Path(__file__).name: hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
 
 
@@ -200,6 +234,7 @@ def kayit_kur(girdi: Girdi, evren: B.Evren, onsozler_: Mapping[str, B.BirimOnsoz
         "birim_sayisi": len(birimler),
         "onsoz_kume_sha256": onsoz_kume_ozeti(onsozler_),
         "modul_surumleri": _modul_surumleri(),
+        "pcode_baslik": pcode_ozeti(onsozler_, int128_var(girdi)),
         "evren": {
             "islev_karari": dict(sorted(collections.Counter(
                 f"{k.kaynak or '-'}|{k.neden or 'yazilir'}" for k in evren.islevler.values()).items())),

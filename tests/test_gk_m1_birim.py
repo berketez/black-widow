@@ -218,7 +218,8 @@ def test_kayit_sayaclari(tmp_path):
                 toplam[a] = toplam.get(a, 0) + n
         assert kayit["toplam"][alan] == dict(sorted(toplam.items()))
     assert sum(kayit["toplam"]["bildirim"].values()) > 0
-    assert set(kayit["modul_surumleri"]) == {"bildirim.py", "tip_kumesi.py", "imza_tablosu.py", "birim.py"}
+    assert set(kayit["modul_surumleri"]) == {"bildirim.py", "tip_kumesi.py", "imza_tablosu.py", "birim.py",
+                                             "pcode_baslik.py"}   # GK-G1: önsöze P-code işleç başlığı
     assert "sure_sn" not in kayit
     assert kayit["evren"]["tip_kumesi_boyu"] == len(T.tip_kumesi(TYPES_H))
 
