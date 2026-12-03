@@ -106,8 +106,11 @@ def oneri_sayilari(rec: Path, out_src: Path) -> dict:
                     blok += 1
     kanal = collections.Counter(o.get("kanal") for v in t.values() for o in v)
     cel = sum(1 for v in t.values() for o in v if o.get("rakip_ad"))
+    # Aynı işlevde aynı (Ghidra adı, önerilen ad) çifti birden çok kanaldan (ör. R2 + R1): fazlalık satır.
+    yinelenen = sum(len(v) - len({(o.get("ghidra_adi"), o.get("ad")) for o in v}) for v in t.values())
     return {"oneri": sum(n), "islev": len(n), "islev_basina": n, "blok_satiri": blok,
-            "sinira_takilan_islev": kesik, "kanal": dict(sorted(kanal.items())), "celiskili": cel}
+            "sinira_takilan_islev": kesik, "kanal": dict(sorted(kanal.items())), "celiskili": cel,
+            "yinelenen_cift": yinelenen}
 
 
 def ikili_olc(anahtar: str, k_kok: Path, a_kok: Path, dsym: Path, gevsek, tam) -> tuple[dict, dict]:
@@ -163,6 +166,7 @@ def _topla(ikililer: list[dict]) -> dict:
         "blok_satiri": sum(s["sayim"]["blok_satiri"] for s in ikililer),
         "sinira_takilan_islev_blokta": sum(s["sayim"]["sinira_takilan_islev"] for s in ikililer),
         "celiskili": sum(s["sayim"]["celiskili"] for s in ikililer),
+        "yinelenen_cift": sum(s["sayim"]["yinelenen_cift"] for s in ikililer),
         "kanal": dict(sorted(sum((collections.Counter(s["sayim"]["kanal"]) for s in ikililer),
                                  collections.Counter()).items())),
     }
