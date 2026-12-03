@@ -381,7 +381,8 @@ def komut_kos(args) -> int:
                  "--output-dir", str(hedef / "ws"), "--output", str(hedef / "out")]
         t0 = time.monotonic()
         with open(hedef / "kosu.log", "w", encoding="utf-8") as gunluk:
-            surec = subprocess.Popen(komut, cwd=agac, env=ortam, stdout=gunluk,
+            # P0: cwd = koşu dizini (ağaç yalnız PYTHONPATH'te): pyghidra'nın sildiği cwd kaydı ağaç olamaz.
+            surec = subprocess.Popen(komut, cwd=hedef, env=ortam, stdout=gunluk,
                                      stderr=subprocess.STDOUT, start_new_session=True)
             try:
                 kod = surec.wait(timeout=zaman_asimi)
