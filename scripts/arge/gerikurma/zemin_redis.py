@@ -562,6 +562,7 @@ def tanik(a: argparse.Namespace) -> None:
                     else:
                         d["o2_sha"] = ZO.sha256_dosya(md / "O2.o")[:16]
                         nesne = argv[argv.index("-o") + 1]
+                        (md / "bin").mkdir(exist_ok=True)        # bağlayıcı çıktı dizinini kendisi açmaz
                         r = Z.calistir(ZO.KOK, baglama_argv(bag["baglama"], md / "bin" / "redis-server",
                                                             {nesne: str(md / "O2.o")}),
                                        kaynak / "src", sure_sn=600, cikti_oneki=md / "bagla")
