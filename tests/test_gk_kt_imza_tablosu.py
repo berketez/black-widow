@@ -35,6 +35,8 @@ SDK_BASLIKLARI = (
     "stdio.h", "stdlib.h", "string.h", "stdarg.h", "stdint.h", "inttypes.h", "unistd.h", "err.h",
     "fnmatch.h", "pwd.h", "grp.h", "regex.h", "dlfcn.h", "langinfo.h", "poll.h", "locale.h", "time.h",
     "math.h", "setjmp.h", "assert.h", "errno.h", "ctype.h", "wchar.h",
+    # GK-KT2 (ikinci dilim): temel kitaplık işlevlerinin POSIX başlıkları
+    "strings.h", "fcntl.h", "sys/types.h", "sys/stat.h", "sys/wait.h", "sys/time.h", "signal.h", "dirent.h",
 )
 _SDK_YOK = shutil.which(CLANG) is None or not Path(CLANG).exists()
 

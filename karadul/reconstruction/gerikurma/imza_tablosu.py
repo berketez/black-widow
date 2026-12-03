@@ -499,6 +499,11 @@ _KAYITLAR: tuple[Kayit, ...] = (
     _k("readdir", "struct dirent *", ("DIR *",), AILE_POSIX_SISTEM, _POSIX + ": readdir", _S),
     _k("closedir", "int", ("DIR *",), AILE_POSIX_SISTEM, _POSIX + ": closedir", _S),
     _k("dirfd", "int", ("DIR *",), AILE_POSIX_SISTEM, _POSIX + ": dirfd", _S),
+
+    # (j) GK-KT2: BSD bellek / dize ekleri
+    _k("bzero", "void", ("void *", "size_t"), AILE_BSD_BELLEK,
+       "BSD libc kılavuzu bzero(3) (4.3BSD); POSIX.1-2001 <strings.h> (POSIX.1-2008'de kaldırıldı)", _S),
+    _k("strsep", "char *", ("char **", "const char *"), AILE_BSD_BELLEK, "BSD libc kılavuzu strsep(3) (4.4BSD)", _S),
 )
 
 #: C adı → kayıt (salt okunur).
