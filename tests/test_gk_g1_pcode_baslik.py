@@ -8,6 +8,7 @@ sınama programımıza girer, ``clang`` ile derlenir ve ÇALIŞTIRILIR (hedef ik
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -329,3 +330,91 @@ def test_baslik_temel_bayraklarla_uyarisiz_derlenir(tmp_path):
     d = subprocess.run([_CLANG, "-fsyntax-only", "-std=c11", "-Wall", "-Wextra", "--target=aarch64-unknown-linux-gnu",
                         str(c)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
     assert d.returncode == 0 and "warning" not in d.stderr, d.stderr
+
+
+# ---------------------------------------------------------------------------
+# Ürün bağlaması (birim.py) ve ölçüm kolu K4P: tek tanım, bayt eşit önsöz
+# ---------------------------------------------------------------------------
+from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
+from karadul.reconstruction.gerikurma import birim as BR  # noqa: E402
+from tests.test_gk_m1_birim import _betik, _birim, _yapay  # noqa: E402
+
+GOVDE_P = ("unsigned long k(unsigned long a, unsigned int b)\n{\n"
+           "  return CONCAT44(b, (unsigned int)a) + (unsigned long)SUB168((unsigned __int128)a * a, 8)"
+           " + (unsigned long)LZCOUNT(b) + (unsigned long)NAN(a);\n}")
+
+
+def _pcode_projesi(tmp_path, program=None):
+    kw = {} if program is None else {"program": program}
+    proje, statik = _yapay(tmp_path, **kw)
+    (proje / "src" / "p.c").write_text(_birim("k", "00004000", GOVDE_P), encoding="utf-8")
+    return proje, statik
+
+
+def test_urun_onsozune_baslik_yalniz_islec_cagiran_birime(tmp_path):
+    proje, statik = _pcode_projesi(tmp_path)
+    girdi = BR.girdi_oku(proje, statik)
+    evren, on = BR.onsozler(girdi)
+    for k, o in on.items():
+        ham = B.birim_onsozu(girdi.birimler[k], evren)
+        if k == "src/p.c":
+            b = P.birim_basligi(ham.yazilmayan, B.NEDEN_PCODE)
+            assert b.yazilan == ("CONCAT44", "LZCOUNT", "SUB168")
+            assert b.yazilmayan == (("NAN", P.NEDEN_AILE),)
+            assert o.metin == ham.metin + b.metin and o.metin.endswith(b.metin) and b.metin
+            assert o.yazilmayan == ham.yazilmayan and o.bildirimler == ham.bildirimler
+        else:
+            assert o == ham
+
+
+def test_int128_yoksa_genis_islec_yazilmaz(tmp_path):
+    prog = {"processor": "ARM", "address_size": 32, "executable_format": "Executable and Linking Format (ELF)"}
+    proje, statik = _pcode_projesi(tmp_path, program=prog)
+    _, on = BR.onsozler(BR.girdi_oku(proje, statik))
+    m = on["src/p.c"].metin
+    assert "#define CONCAT44(" in m and "#define LZCOUNT(" in m and "SUB168" not in m
+
+
+def test_k4p_kolu_urunle_bayt_esit_k4_kolu_baslıksiz(tmp_path):
+    U = _betik()
+    proje, statik = _pcode_projesi(tmp_path)
+    g = U.Girdi("debian/cat", proje, statik)
+    birimler = U.OO.birimleri_oku(proje)
+    k4 = U.uret("K4", g, birimler)
+    k4p = U.pcode_uret(k4, g)
+    _, on = BR.onsozler(BR.girdi_oku(proje, statik))
+    assert list(on) == list(k4p.onsozler)
+    assert all(on[k].metin == k4p.onsozler[k].metin for k in on)
+    assert BR.onsoz_kume_ozeti(on) == U.OO.onsoz_kume_ozeti(k4p.onsozler)
+    assert [k for k in on if on[k].metin != k4.onsozler[k].metin] == ["src/p.c"]
+    assert k4p.atlanmasiz == k4.atlanmasiz
+    assert U.PCODE_KOLLARI == {"K4P": "K4", "K5P": "K5"} and U.PCODE_DONUSUM_TABAN_KOLU == "K4P"
+    assert "K4P" not in U.OLCUM_KOLLARI and "K4P" not in U.ONSOZLU_KOLLAR and "K5P" in U.KOL_SECENEKLERI
+
+
+def test_kayit_pcode_sayaci(tmp_path):
+    proje, statik = _pcode_projesi(tmp_path)
+    kayit = BR.yaz(proje, BR.girdi_oku(proje, statik))
+    assert kayit["pcode_baslik"] == {"surum": P.BASLIK_SURUMU, "int128": True, "baslikli_birim": 1,
+                                     "yazilan_islec": {"CONCAT44": 1, "LZCOUNT": 1, "SUB168": 1},
+                                     "yazilmayan_islec": {P.NEDEN_AILE: 1}}
+    assert "pcode_baslik.py" in kayit["modul_surumleri"]
+    assert kayit["surum"] == BR.BIRIM_SURUMU == "gk-m1/2"
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+def test_urun_komutuyla_islecli_birim_derlenir(tmp_path):
+    """Ürünün ``compile_commands.json`` komutu (``-c`` → ``-fsyntax-only``): yalnız ``NAN`` kalır."""
+    proje, statik = _pcode_projesi(tmp_path)
+    BR.yaz(proje, BR.girdi_oku(proje, statik))
+    komutlar = json.loads((proje / "geri_kurma" / "compile_commands.json").read_text(encoding="utf-8"))
+    k = next(c for c in komutlar if c["file"] == "src/p.c")
+    arg = [_CLANG if a == "clang" else ("-fsyntax-only" if a == "-c" else a) for a in k["arguments"]]
+    d = subprocess.run(arg, cwd=k["directory"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    hatalar = [s for s in d.stderr.splitlines() if "error:" in s]
+    assert hatalar and all("'NAN'" in s for s in hatalar), d.stderr
+    GOVDE_P2 = GOVDE_P.replace(" + (unsigned long)NAN(a)", "")
+    (proje / "src" / "p.c").write_text(_birim("k", "00004000", GOVDE_P2), encoding="utf-8")
+    BR.yaz(proje, BR.girdi_oku(proje, statik))
+    d = subprocess.run(arg, cwd=k["directory"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert d.returncode == 0, d.stderr

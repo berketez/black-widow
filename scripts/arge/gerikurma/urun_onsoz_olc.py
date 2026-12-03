@@ -72,6 +72,7 @@ if str(DEPO) not in sys.path:
     sys.path.insert(0, str(DEPO))
 
 from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
+from karadul.reconstruction.gerikurma import birim as BR  # noqa: E402
 from karadul.reconstruction.gerikurma import donusum as DN  # noqa: E402
 from karadul.reconstruction.gerikurma import imza_tablosu as I  # noqa: E402
 from karadul.reconstruction.gerikurma import tip_kumesi as T  # noqa: E402
@@ -93,6 +94,13 @@ VERILI_KOLLAR = ("K4",)
 #: (bu yüzden önsöz listelerinde yer almaz: ``koku_olc`` önsözü ``DONUSUM_TABAN_KOLU`` ile üretir).
 DONUSUMLU_KOLLAR = ("K5",)
 DONUSUM_TABAN_KOLU = "K4"
+#: GK-G1: önsözüne P-code işleç başlığı eklenen kollar → taban kolu (K4P = K4 + başlık; K5P = K5'in
+#: dönüşümü, önsözü K4P'ninki ve taban kaydı aynı ``--cikti`` altındaki K4P). Başlığı ürünle aynı işlev
+#: (``birim.pcode_basligi_ekle``) ekler. ``OLCUM_KOLLARI`` / önsöz listelerinde yer almazlar: eski
+#: kolların üretimi ve raporu değişmez.
+PCODE_KOLLARI = {"K4P": "K4", "K5P": "K5"}
+PCODE_DONUSUM_TABAN_KOLU = "K4P"
+KOL_SECENEKLERI = (*OLCUM_KOLLARI, *PCODE_KOLLARI)
 #: Derleyicinin tanıya kaynak aralığı yazdıran bayrağı (dönüşümün yeri buradan okunur).
 ARALIK_BAYRAGI = "-fdiagnostics-print-source-range-info"
 GOLGE_DIZINI = "golge"
@@ -346,6 +354,24 @@ class Uretim:
     evren: B.Evren
     onsozler: dict[str, B.BirimOnsozu]
     atlanmasiz: dict[str, B.BirimOnsozu]   # aynı evren, tip kümesi atlaması kapalı (sessiz çakışma)
+
+
+def program_bilgisi(g: Girdi) -> dict | None:
+    yol = g.statik / "ghidra_combined_results.json"
+    if not yol.is_file():
+        return None
+    bilgi = _json(yol).get("program_info")
+    return bilgi if isinstance(bilgi, dict) else None
+
+
+def pcode_int128(g: Girdi) -> bool:
+    return BR.PB.int128_var(program_bilgisi(g))
+
+
+def pcode_uret(u: Uretim, g: Girdi) -> Uretim:
+    """GK-G1: önsözlere P-code işleç başlığı (ürünle aynı işlev; ``atlanmasiz`` yalnız sayım, değişmez)."""
+    i128 = pcode_int128(g)
+    return dataclasses.replace(u, onsozler={k: BR.pcode_basligi_ekle(o, i128)[0] for k, o in u.onsozler.items()})
 
 
 def veri_modeli_oku(g: Girdi) -> DN.VeriModeli | None:
@@ -648,23 +674,27 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
     u: Uretim | None = None
     siradan: dict[str, str] = {}
     onsoz_dizini = kok_cikti / "onsoz"
-    okol = DONUSUM_TABAN_KOLU if kol in DONUSUMLU_KOLLAR else kol   # GK-DÖ1: K5'in önsözü K4'ünküdür
+    temel = PCODE_KOLLARI.get(kol, kol)                               # GK-G1: K4P → K4, K5P → K5
+    okol = DONUSUM_TABAN_KOLU if temel in DONUSUMLU_KOLLAR else temel   # GK-DÖ1: K5'in önsözü K4'ünküdür
     dokum = veri_dokumu(g) if okol in ONSOZLU_KOLLAR else None
     dokum_indeksi = B.veri_dokumu_indeksi(dokum) if dokum is not None else None   # GK-VT2 sayımı
     if okol in ONSOZLU_KOLLAR:
         u = uret(okol, g, birimler)
+        if kol in PCODE_KOLLARI:
+            u = pcode_uret(u, g)
         siradan = dict(T.ad_alani(types_h.read_text(encoding="utf-8", errors="replace")).siradan_adlar)
         onsoz_dizini.mkdir(exist_ok=True)
         for k, o in u.onsozler.items():
             _onsoz_yolu(onsoz_dizini, k).write_text(o.metin, encoding="utf-8")
-    donusumlu = kol in DONUSUMLU_KOLLAR
+    donusumlu = temel in DONUSUMLU_KOLLAR
     model = veri_modeli_oku(g) if donusumlu else None
     golge = golge_proje(kok_cikti, g) if donusumlu else None
     taban: dict[str, dict] = {}
     if donusumlu:
         # K5: K4 aynı --cikti kökünde ölçüldüyse (ve önsöz kümesi aynıysa) dönüşüm yalnız orada
         # `-Wint-conversion` hatası veren birimlerde denenir; öbür birimlerin K4 kaydı aynen alınır.
-        taban_kok = cikti / DONUSUM_TABAN_KOLU / g.etiket.replace("/", "__")
+        taban_kolu = PCODE_DONUSUM_TABAN_KOLU if kol in PCODE_KOLLARI else DONUSUM_TABAN_KOLU
+        taban_kok = cikti / taban_kolu / g.etiket.replace("/", "__")
         if (taban_kok / "ozet.json").is_file() and (taban_kok / "dosyalar.jsonl").is_file() and \
                 _json(taban_kok / "ozet.json").get("onsoz_kume_sha256") == OO.onsoz_kume_ozeti(u.onsozler):
             taban = {r["dosya"]: r for r in _jsonl(taban_kok / "dosyalar.jsonl")}
@@ -727,6 +757,8 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
     ozet["sinif_tam"] = OO.sinif_tam(kayitlar)
     if u is not None:
         ozet["onsoz_kume_sha256"] = OO.onsoz_kume_ozeti(u.onsozler)
+        if kol in PCODE_KOLLARI:
+            ozet["pcode_baslik"] = BR.pcode_ozeti(u.onsozler, pcode_int128(g))
         ozet["tip_kumesi_boyu"] = len(u.evren.bilinen_tipler)
         ozet["tip_eksik_adlari"] = dict(tip_eksik_adlari(u).most_common())
         ozet["evren_karar"] = dict(collections.Counter(
@@ -1254,7 +1286,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--s8-taban", type=Path, default=None,
                        help="GK-VT2: bugünkü S8 ürün tabanı (…/ANA/s8_taban_82595172); verilirse yalnız S8")
         if ad == "olc":
-            p.add_argument("--kol", choices=OLCUM_KOLLARI, required=True)
+            p.add_argument("--kol", choices=KOL_SECENEKLERI, required=True)
             p.add_argument("--dosya-zaman-asimi", type=int, default=D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
     k = alt.add_parser("kiyas")
     k.add_argument("--olcum", required=True, type=Path)
