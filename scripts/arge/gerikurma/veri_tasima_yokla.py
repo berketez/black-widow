@@ -55,6 +55,7 @@ def _modul(ad: str, yol: Path):
 
 #: Araç yolları ve hedef üçlüleri TEK yerde: GK-H0'ın yoklaması (değiştirilmez, içe aktarılır).
 BY = _modul("gkv0_baglama_yokla", DEPO / "scripts/arge/gerikurma/baglama_yokla.py")
+OTOOL = str(Path(BY.NM).with_name("otool"))   # /usr/bin/otool (ORTAK_D1 §3: tam yol)
 
 ANAHTARLAR: tuple[str, ...] = (
     "debian/coreutils/cat", "debian/coreutils/sort", "debian/tree/tree", "debian/sqlite3/sqlite3",
@@ -309,6 +310,32 @@ def kapsam_sonu(adres: int, sinirlar: Sequence[int], bolum_sonu: int) -> int:
 
 
 # ---------------------------------------------------------------- temsil: bölüm nesnesi + takma ad
+YUVA_HEPSI = "hepsi"            # yuva bölümü (.got / __got) her zaman taşınır (ön kayıttaki biçim)
+YUVA_BASVURULAN = "basvurulan"  # yalnız koddaki bir ad ya da başka bir yuva onu gösteriyorsa
+YUVA_KIPLERI = (YUVA_HEPSI, YUVA_BASVURULAN)
+
+
+def tasinan_bolumler(ik: "Ikili", adlar: Mapping[str, int], yuva_kipi: str = YUVA_HEPSI) -> dict[str, "Bolum"]:
+    """Taşınan bölümler. ``basvurulan`` kipinde yuva bölümü, içine koddaki bir ad ya da taşınan başka
+    bir bölümdeki yuvanın hedefi düşmüyorsa taşınmaz (bağlayıcı onu yeniden üretir)."""
+    if yuva_kipi not in YUVA_KIPLERI:
+        raise ValueError("bilinmeyen yuva kipi: %r" % (yuva_kipi,))
+    out = {b.ad: b for b in ik.bolumler if b.sinif in TASINAN_SINIFLAR}
+    if yuva_kipi == YUVA_HEPSI:
+        return out
+    hedefler = set(adlar.values())
+    for a, y in ik.yuvalar.items():
+        kaynak = ik.bolum(a)
+        if y.hedef is not None and kaynak is not None and kaynak.sinif in TASINAN_SINIFLAR \
+                and kaynak.sinif != S_YUVA:
+            hedefler.add(y.hedef)
+    for ad in [k for k, b in out.items() if b.sinif == S_YUVA]:
+        b = out[ad]
+        if not any(b.adres <= h < b.son for h in hedefler):
+            del out[ad]
+    return out
+
+
 def bolum_simgesi(b: Bolum) -> str:
     return "kv_" + re.sub(r"[^A-Za-z0-9]", "_", b.ad).strip("_") + "_%x" % b.adres
 
@@ -374,12 +401,13 @@ def c_adi_simge(ad: str, bicim: str) -> str:
     return "_" + ad if bicim == "macho" else ad
 
 
-def veri_birimi_uret(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]) -> tuple[str, dict]:
+def veri_birimi_uret(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str],
+                     yuva_kipi: str = YUVA_HEPSI) -> tuple[str, dict]:
     """Veri biriminin C kaynağı + üretim kaydı (sayılar; ad listesi kayda girmez).
 
     ``adlar``: koddaki adresli veri adı → Ghidra adresi. ``islevler``: işlev başı adresi → C adı.
     """
-    tasinan = {b.ad: b for b in ik.bolumler if b.sinif in TASINAN_SINIFLAR}
+    tasinan = tasinan_bolumler(ik, adlar, yuva_kipi)
     ithal: dict[str, str] = {}
     govde: list[str] = []
     kayit = {"bolum": [], "yuva_hedefi": collections.Counter(), "tasinmayan_hedefli_yuva": 0}
@@ -418,7 +446,9 @@ def veri_birimi_uret(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int,
     for b in tasinan.values():
         s = bolum_simgesi(b)
         if b.sinif == S_SIFIR:
-            govde.append(f"__attribute__((aligned({b.hiza}))) kv_bayt {s}[{b.boy}];")
+            # açık ilk değer: Mach-O'da ilk değersiz dizi ORTAK simge olur ve takma ad bağlanamaz
+            # (mac/tmux'ta ölçüldü: sıfır bölümlerdeki 286 takma adın 286'sı tanımsız kaldı)
+            govde.append(f"__attribute__((aligned({b.hiza}))) kv_bayt {s}[{b.boy}] = {{0}};")
             kayit["bolum"].append({"sinif": b.sinif, "boy": b.boy, "yuva": 0, "bayt": 0})
             continue
         alanlar, ilk = [], []
@@ -533,8 +563,9 @@ def elf_nesne_oku(yol: Path) -> dict:
         hedef_bolum = None
         if s is not None and str(s.type).endswith("SECTION"):
             hedef_bolum = s.shndx
-        yer.append({"bolum": sec.name if sec is not None else None, "ofset": r.address,
-                    "tur": str(r.type).rsplit(".", 1)[-1], "simge": s.name if s is not None else "",
+        ad = s.name if s is not None else ""
+        yer.append({"bolum": dizin.get(sec.name) if sec is not None else None, "ofset": r.address,
+                    "tur": str(r.type).rsplit(".", 1)[-1], "simge": ad, "simge_c": ad,
                     "simge_bolumu": hedef_bolum, "ek": r.addend})
     icerik = {i: (b"" if str(s.type).endswith("NOBITS") else bytes(s.content)) for i, s in enumerate(bolumler)}
     adlar = {i: s.name for i, s in enumerate(bolumler)}
@@ -543,14 +574,79 @@ def elf_nesne_oku(yol: Path) -> dict:
             "dizin": dizin, "bolum_simgesi": bolum_simgeleri}
 
 
-def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str], nesne: Path) -> dict:
+_OTOOL_BASLIK = re.compile(r"^Relocation information \(([^)]+)\) \d+ entries")
+
+
+def otool_r_ayristir(metin: str) -> list[tuple[str, int, str, bool, str]]:
+    """``otool -rv`` çıktısı → [(bölüm "SEG,SECT", bölüm içi ofset, tür, dış simgeli mi, simge / değer)]."""
+    out: list[tuple[str, int, str, bool, str]] = []
+    bolum = ""
+    for satir in metin.splitlines():
+        m = _OTOOL_BASLIK.match(satir)
+        if m:
+            bolum = m.group(1)
+            continue
+        p = satir.split()
+        if not bolum or len(p) < 7 or p[0] == "address":
+            continue
+        try:
+            ofset = int(p[0], 16)
+        except ValueError:
+            continue
+        # sütunlar: address pcrel length extern type scattered symbolnum/value (length "?( 3)" iki parça
+        # olabilir): sondan sayılır
+        out.append((bolum, ofset, p[-3], p[-4] == "True", p[-1]))
+    return out
+
+
+def macho_nesne_oku(yol: Path) -> dict:
+    """Derlenen Mach-O nesnesi, ``elf_nesne_oku`` ile aynı biçimde.
+
+    Simge anahtarı C adıdır (baştaki ``_`` atılır); yeniden yerleştirmede ``simge`` HAM addır. Ek,
+    yuvanın yerindeki 8 bayttır (``lief``'in verdiği kayıt eki taşımıyor; nesnede yerinde yazılı).
+    Simge boyu Mach-O'da yoktur (0 yazılır; boy karşılaştırması yapılmaz).
+    """
+    import lief
+    o = lief.parse(str(yol))
+    bolumler = list(o.sections)
+    simgeler: dict[str, tuple[int, int, int]] = {}
+    for s in o.symbols:
+        ns = s.numberof_sections
+        if not s.name or not ns or ns > len(bolumler):
+            continue
+        sec = bolumler[ns - 1]
+        ad = s.name[1:] if s.name.startswith("_") else s.name
+        simgeler[ad] = (ns - 1, s.value - sec.virtual_address, 0)
+    turler = {i: ("NOBITS" if str(sec.type).endswith("ZEROFILL") else "PROGBITS") for i, sec in enumerate(bolumler)}
+    icerik = {i: (b"" if turler[i] == "NOBITS" else bytes(sec.content)) for i, sec in enumerate(bolumler)}
+    # Yeniden yerleştirme kayıtları ``/usr/bin/otool -rv``'den: ``lief``'in ``address`` alanı nesnede
+    # bölümün dosya ofsetini de içeriyor (kv.o'da ölçüldü: 181616 = ``__data``'nın dosya ofseti).
+    dizin = {f"{x.segment_name},{x.name}": i for i, x in enumerate(bolumler)}
+    cikti = subprocess.run([OTOOL, "-rv", str(yol)], capture_output=True, text=True, errors="replace",
+                           check=True).stdout
+    yer = []
+    for bolum_adi, ofset, tur, dis, ham in otool_r_ayristir(cikti):
+        i = dizin.get(bolum_adi)
+        if i is None:
+            continue
+        ek = int.from_bytes(icerik[i][ofset:ofset + 8], "little") if icerik[i] else 0
+        yer.append({"bolum": i, "ofset": ofset, "tur": tur, "simge": ham if dis else "",
+                    "simge_c": (ham[1:] if ham.startswith("_") else ham) if dis else "",
+                    "simge_bolumu": None if dis else -1, "ek": ek})
+    return {"simge": simgeler, "icerik": icerik, "bolum_adi": {i: f"{x.segment_name},{x.name}" for i, x in enumerate(bolumler)},
+            "bolum_turu": turler, "yer": yer, "dizin": {}, "bolum_simgesi": {}}
+
+
+def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str], nesne: Path,
+                yuva_kipi: str = YUVA_HEPSI) -> dict:
     """(a) ölçütü, ELF: bayt + işaretçi sözcüğü + takma ad ofseti, bölüm bölüm."""
-    n = elf_nesne_oku(nesne)
-    tasinan = {b.ad: b for b in ik.bolumler if b.sinif in TASINAN_SINIFLAR}
+    n = elf_nesne_oku(nesne) if ik.bicim == "elf" else macho_nesne_oku(nesne)
+    tasinan = tasinan_bolumler(ik, adlar, yuva_kipi)
     islev_adi_adres = {v: k for k, v in islevler.items()}
     ithal_adlari = {y.simge for y in ik.yuvalar.values() if y.simge is not None}
     # nesnedeki yeniden yerleştirmeler: (bölüm adı, ofset) → kayıt
     yer = {(r["bolum"], r["ofset"]): r for r in n["yer"]}
+    sonuc_tur = collections.Counter(r["tur"] for r in n["yer"])
     blob = {}  # simge → (shndx, değer, Bolum)
     for b in tasinan.values():
         s = n["simge"].get(bolum_simgesi(b))
@@ -559,23 +655,23 @@ def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]
 
     def geri_coz(r: dict) -> tuple | None:
         """Nesnedeki yeniden yerleştirmenin hedefi → özgün anlamda ("adres", a) / ("ithal", ad, ek)."""
-        ad = r["simge"]
+        ad = r["simge_c"]
         if r["simge_bolumu"] is not None:
             for sh, deger, b in blob.values():
                 if sh == r["simge_bolumu"] and deger <= r["ek"] <= deger + b.boy:
                     return ("adres", b.adres + r["ek"] - deger)
             return None
+        if r["simge"] in ithal_adlari:
+            return ("ithal", r["simge"], r["ek"])
         if ad in blob:
             return ("adres", blob[ad][2].adres + r["ek"])
         # İçe aktarılan ad önce: çıktıda içe aktarım taslağı (PLT saplaması) içe aktarılan işlevle AYNI
         # adı taşır (``function_index.json``); ad özgün ikilide içe aktarılan simgeyse hedef odur.
-        if ad in ithal_adlari:
-            return ("ithal", ad, r["ek"])
         if ad in islev_adi_adres:
             return ("adres", islev_adi_adres[ad] + r["ek"])
         if ad in n["simge"]:
             return None
-        return ("ithal", ad, r["ek"])
+        return ("ithal", r["simge"], r["ek"])
 
     sonuc = {"bolum": [], "bayt": 0, "bayt_esit": 0, "yuva": 0, "yuva_esit": 0,
              "yuva_farki": collections.Counter(), "bolum_nesnesi": 0, "bolum_nesnesi_eksik": 0}
@@ -588,9 +684,12 @@ def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]
         sh, deger, boy = s
         satir = {"sinif": b.sinif, "boy": b.boy, "nesne_boyu": boy,
                  "nesne_bolumu_turu": n["bolum_turu"].get(sh), "hiza_tutuyor": deger % b.hiza == 0}
+        if ik.bicim != "elf":
+            satir["nesne_boyu"] = None      # Mach-O simgesi boy taşımaz
+            satir["hiza_tutuyor"] = None    # nesne içi adres bölüm tabanına göre; ölçülmedi
         if b.sinif == S_SIFIR:
             satir.update({"bayt": 0, "esit": 0, "sifir_bolumde": n["bolum_turu"].get(sh) == "NOBITS",
-                          "boy_esit": boy == b.boy})
+                          "boy_esit": (boy == b.boy) if ik.bicim == "elf" else None})
             sonuc["bolum"].append(satir)
             continue
         aday = n["icerik"][sh][deger:deger + b.boy]
@@ -603,7 +702,7 @@ def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]
             if p.yuva is None:
                 continue
             h = hedef_coz(p.yuva, ik, tasinan, islevler, ithal_sayaci)
-            r = yer.get((n["bolum_adi"][sh], deger + p.ofset))
+            r = yer.get((sh, deger + p.ofset))
             if h.tur == "tasinmayan":
                 # bayt olarak taşındı: özgün baytla eşit mi (yeniden yerleştirme beklenmez)
                 ayni = r is None and aday[p.ofset:p.ofset + 8] == b.icerik[p.ofset:p.ofset + 8]
@@ -643,6 +742,7 @@ def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]
             takma_esit += 1
     sonuc.update({"takma_ad": takma, "takma_ad_esit": takma_esit, "takma_ad_nesnede_yok": takma_yok})
     sonuc["yuva_farki"] = dict(sonuc["yuva_farki"])
+    sonuc["nesne_yeniden_yerlestirme_turu"] = dict(sorted(sonuc_tur.items()))
     return sonuc
 
 
@@ -897,7 +997,8 @@ def _hazirla(a: argparse.Namespace):
 
 def komut_uret(a: argparse.Namespace) -> int:
     g, ik, ad_adres, islevler = _hazirla(a)
-    kaynak, kayit = veri_birimi_uret(ik, ad_adres, islevler)
+    kaynak, kayit = veri_birimi_uret(ik, ad_adres, islevler, a.yuva)
+    kayit["yuva_kipi"] = a.yuva
     a.cikti.mkdir(parents=True, exist_ok=True)
     (a.cikti / "kv.c").write_text(kaynak, encoding="utf-8")
     kayit["kaynak_sha256"] = hashlib.sha256(kaynak.encode("utf-8")).hexdigest()
@@ -922,19 +1023,23 @@ def komut_dogrula(a: argparse.Namespace) -> int:
     if r.returncode != 0:
         (a.cikti / "derleme_stderr.txt").write_text(r.stderr, encoding="utf-8")
         out["hukum"] = "derlenmedi"
-    elif ik.bicim == "elf":
-        out["a"] = dogrula_elf(ik, ad_adres, islevler, nesne)
     else:
-        out["a"] = dogrula_nm(ik, ad_adres, nesne)
+        out["a"] = dogrula_elf(ik, ad_adres, islevler, nesne, a.yuva)
+        # bağımsız okuyucuyla çapraz denetim (ELF) / Mach-O'nun tek ölçütü: nm
+        out["nm"] = dogrula_nm(ik, ad_adres, nesne, a.yuva)
+        out.setdefault("a", out["nm"])
+    out["yuva_kipi"] = a.yuva
     (a.cikti / "dogrula.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({k: v for k, v in out.get("a", out).items() if k != "bolum"}, ensure_ascii=False))
+    if "nm" in out:
+        print("nm:", json.dumps(out["nm"], ensure_ascii=False))
     return 0 if r.returncode == 0 else 1
 
 
-def dogrula_nm(ik: Ikili, adlar: Mapping[str, int], nesne: Path) -> dict:
-    """Mach-O için dar ölçüt: yalnız takma ad ofsetleri (``nm``); bayt ve yuva karşılaştırması YOK."""
+def dogrula_nm(ik: Ikili, adlar: Mapping[str, int], nesne: Path, yuva_kipi: str = YUVA_HEPSI) -> dict:
+    """Dar ölçüt (``nm``; biçimden bağımsız): yalnız takma ad ofsetleri; bayt ve yuva karşılaştırması YOK."""
     tanimli, _t = nm_ayristir(nm_oku(nesne))
-    tasinan = {b.ad: b for b in ik.bolumler if b.sinif in TASINAN_SINIFLAR}
+    tasinan = tasinan_bolumler(ik, adlar, yuva_kipi)
     takma = esit = yok = 0
     for ad, adres in adlar.items():
         b = ik.bolum_ya_da_son(adres)
@@ -1006,6 +1111,7 @@ def main(argv: list[str] | None = None) -> int:
         u.add_argument("--s8-taban", type=Path, required=True)
         u.add_argument("--anahtar", required=True)
         u.add_argument("--cikti", type=Path, required=True)
+        u.add_argument("--yuva", choices=YUVA_KIPLERI, default=YUVA_HEPSI)
     b = alt.add_parser("baglama")
     b.add_argument("--nesneler", type=Path, required=True)
     b.add_argument("--veri-nesnesi", type=Path, required=True)
