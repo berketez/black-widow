@@ -63,6 +63,31 @@ def kurallari_ayarla(durum: str) -> None:
     O.DONMEZ_CAGRI_KURALI = O.BELLEK_TUZAGI_KURALI = durum == "acik"
 
 
+# GK-E5: kural başına anahtar (ana oturumun tek tek doğrulaması için). ``--e5 a`` gibi virgüllü liste;
+# ``kapali`` hepsini kapatır. Ortam değişkeni ``KARADUL_K2_E5`` bu betiği içe aktaran öbür ölçüm
+# betiklerinde (``donusum_olc.py k2``) aynı anahtarları ayarlar (öntanım: hepsi açık).
+E5_ANAHTARLARI = {"a": (O, "ADIM_BUTCELI")}
+E5_ORTAM = "KARADUL_K2_E5"
+
+
+def e5_ayarla(deger: str) -> dict[str, bool]:
+    acik = set() if deger == "kapali" else {x.strip() for x in deger.split(",") if x.strip()}
+    bilinmeyen = acik - set(E5_ANAHTARLARI)
+    if bilinmeyen:
+        raise SystemExit(f"bilinmeyen GK-E5 anahtarı: {sorted(bilinmeyen)} (geçerli: {sorted(E5_ANAHTARLARI)}, kapali)")
+    for ad, (modul, alan) in E5_ANAHTARLARI.items():
+        setattr(modul, alan, ad in acik)
+    return e5_durumu()
+
+
+def e5_durumu() -> dict[str, bool]:
+    return {alan: bool(getattr(modul, alan)) for modul, alan in E5_ANAHTARLARI.values()}
+
+
+if os.environ.get(E5_ORTAM):
+    e5_ayarla(os.environ[E5_ORTAM])
+
+
 def _betik(ad: str):
     yol = Path(__file__).resolve().parent / f"{ad}.py"
     spec = importlib.util.spec_from_file_location(f"gke2_{ad}", yol)
@@ -228,6 +253,8 @@ def _ozet(kayitlar: list[dict]) -> dict:
 def olc(a: argparse.Namespace, olcum: int) -> None:
     kurallari_ayarla(a.kurallar)
     O.uretec_ayarla(a.uretec)
+    if a.e5 is not None:
+        e5_ayarla(a.e5)
     t0 = time.time()
     yuk0 = os.getloadavg()
     ciktilar = {e: Cikti(e) for e in S8_YOLLARI}
@@ -265,7 +292,12 @@ def olc(a: argparse.Namespace, olcum: int) -> None:
         "sabitler": {"N_GIRDI": O.N_GIRDI, "K2_TOHUM": O.K2_TOHUM, "ADIM_BUTCESI": O.ADIM_BUTCESI,
                      "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN,
                      "KUYRUK_CAGRI_KURALI": O.KUYRUK_CAGRI_KURALI,
-                     "DONMEZ_CAGRI_KURALI": O.DONMEZ_CAGRI_KURALI, "BELLEK_TUZAGI_KURALI": O.BELLEK_TUZAGI_KURALI},
+                     "DONMEZ_CAGRI_KURALI": O.DONMEZ_CAGRI_KURALI, "BELLEK_TUZAGI_KURALI": O.BELLEK_TUZAGI_KURALI,
+                     "CIFT_ADIM_BUTCESI": O.CIFT_ADIM_BUTCESI, **e5_durumu()},
+        "girdi_imzasi_sha256": hashlib.sha256(json.dumps(
+            [(k["cikti"], k["dosya"], k["islev"], k["girdi_sayisi"]) for k in kayitlar]).encode()).hexdigest(),
+        "sure_nedenli_hukumsuz": sum(1 for k in kayitlar if k["hukum"] == O.HUKUMSUZ and k["neden"].startswith(O.SURE_NEDENI)),
+        "butce_dolan_cift": sum(1 for k in kayitlar if ((k.get("kapsam") or {}).get("uretec") or {}).get("butce_doldu")),
         "goruntu": {e: c.goruntu.payi() for e, c in ciktilar.items()},
         "kod_sha256": {p: hashlib.sha256((Path(__file__).resolve().parents[3] / p).read_bytes()).hexdigest()[:16]
                        for p in ("karadul/reconstruction/gerikurma/oykun.py",
@@ -287,6 +319,9 @@ def olc(a: argparse.Namespace, olcum: int) -> None:
 def _kural_ayarla(kural: str, deger: bool) -> None:
     if kural == "kuyruk":
         O.KUYRUK_CAGRI_KURALI = deger
+    elif kural.startswith("e5"):                # GK-E5: tek anahtar (e5a …); öbür anahtarlar öntanımda
+        modul, alan = E5_ANAHTARLARI[kural[2:]]
+        setattr(modul, alan, deger)
     elif kural == "e4a":                        # GK-E4a: üreteç + kapsam kapısı (GK-E3 kuralları açık kalır)
         O.uretec_ayarla("kapi" if deger else "once")
     else:
@@ -386,12 +421,15 @@ def main() -> None:
         o.add_argument("--kurallar", choices=("acik", "kapali"), default="acik", help="GK-E3 kuralları")
         o.add_argument("--uretec", choices=tuple(O.URETEC_ADIMLARI), default="kapi",
                        help="GK-E4a üreteci ve kapsam kapısı (once = GK-E3 motoru; tuzak = üreteç, kapı kapalı)")
+        o.add_argument("--e5", default=None,
+                       help="GK-E5 anahtarları: açık olanların virgüllü listesi (a = adım bütçesi, b = veri adı eşlemesi) "
+                            "ya da 'kapali'; verilmezse öntanım (hepsi açık)")
         o.set_defaults(islem=lambda a, no=no: olc(a, no))
     m = alt.add_parser("n1")
     m.add_argument("--kume", required=True)
     m.add_argument("--islev", type=int, default=100)
     m.add_argument("--cikti", required=True)
-    m.add_argument("--kural", choices=("kuyruk", "e3", "e4a"), default="kuyruk")
+    m.add_argument("--kural", choices=("kuyruk", "e3", "e4a", *(f"e5{x}" for x in E5_ANAHTARLARI)), default="kuyruk")
     m.set_defaults(islem=n1)
     k = alt.add_parser("kiyas")
     k.add_argument("--once", required=True)

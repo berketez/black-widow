@@ -37,7 +37,7 @@ N_GIRDI = 64
 K2_TOHUM = 20261130
 ADIM_BUTCESI = 5_000            # çalıştırma başına yürütülen komut
 SAYFA_BUTCESI = 64              # çalıştırma başına dokunulan 4 KB'lik sayfa (kod / sabit dışı)
-SURE_BUTCESI_SN = 60.0          # çift başına duvar saati
+SURE_BUTCESI_SN = 600.0         # çift başına duvar saati: YALNIZ askıda kalma emniyeti (GK-E5; tetiklenirse hükümsüz)
 ORTUSME_ARALIGI = 4             # her 4 girdiden biri (i % 4 == 3) örtüşen işaretçi taşır
 # GK-E4a (ön kayıt ``GK-E4a_on_kayit.md``): yönlendirilmiş girdi üreteci (G-6) ve kapsam kapısı (G-8).
 # Dört anahtar da kapalıyken motor GK-E3'ün davranışını verir (yalnız 64 taban girdisi; kapsam kayıttır).
@@ -57,7 +57,14 @@ IZ_SINIRI = 512                 # bir çalıştırmada kaydedilen karşılaştı
 KUCUK_SABIT_UST = 0xFFFFFF      # doğrusal eşleşmede (kaynak ± c) denenen işlev sabitlerinin üst sınırı (imm12 << 12)
 KUCUK_SABIT_SAYISI = 32
 TUZAK_ALT, TUZAK_UST = -256, 4096   # tuzak adresi − kaynak değeri bu aralıktaysa kaynak "işaretçi" sayılır
-YONLU_SURE_PAYI = 0.5           # süre bütçesinin bu payı dolunca yeni yönlendirilmiş girdi koşulmaz
+# GK-E5 (a) — belirlenimci bütçe (ön kayıt §1). Ek girdiler duvar saatiyle değil yürütülen adımla kesilir:
+# hüküm ve koşulan girdi sayısı makinenin yüküne bağlı olmaz. Anahtar kapalıyken GK-E4a'nın süre payı
+# (ESKI_SURE_BUTCESI_SN × YONLU_SURE_PAYI = 30 sn) aynen geçerlidir: önce → sonra kıyası aynı kodla yapılır.
+ADIM_BUTCELI = True
+CIFT_ADIM_BUTCESI = 300_000     # ek girdilerde iki tarafın yürüttüğü toplam adım (atlanan girdiler dahil)
+ESKI_SURE_BUTCESI_SN = 60.0     # yalnız ADIM_BUTCELI kapalıyken: GK-E4a'nın çift başına duvar saati
+YONLU_SURE_PAYI = 0.5           # yalnız ADIM_BUTCELI kapalıyken: süre bütçesinin bu payı dolunca ek girdi koşulmaz
+SURE_NEDENI = "bütçe: süre"     # emniyet kesicisinin hükümsüz nedeni (tek tanım)
 KAPSAM_AYRINTISI = False        # açıkken kapsam kaydına yürütülen komut ofsetleri de girer (inceleme araçları)
 SON_KARSI_ORNEK = None          # son çiftin kesin karşı örneği (girdi, gözlem a, gözlem b); inceleme araçları okur
 # kapsam kapısının eşikleri: iki tarafın küçüğü. Ön kaydın seçim kuralının GELİŞTİRME kümesindeki çıktısı
@@ -1418,7 +1425,7 @@ class Oykunucu:
                 if g.adim >= ADIM_BUTCESI:
                     return bitir(HUKUMSUZ, "bütçe: adım")
                 if bitis is not None and g.adim % 256 == 0 and time.monotonic() > bitis:
-                    return bitir(HUKUMSUZ, "bütçe: süre")
+                    return bitir(HUKUMSUZ, SURE_NEDENI)
                 govde = yer.taban <= pc < yer.son
                 if govde:
                     w = int.from_bytes(yer.baytlar[pc - yer.taban:pc - yer.taban + 4], "little")
@@ -1531,7 +1538,7 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
         if y.hukumsuz:
             return CiftHukmu(HUKUMSUZ, "yerleştirme: " + y.hukumsuz)
     sabitler = tuple(sorted(set(sabitleri_topla(ya.baytlar)) | set(sabitleri_topla(yb.baytlar))))
-    bitis = t0 + SURE_BUTCESI_SN
+    bitis = t0 + (SURE_BUTCESI_SN if ADIM_BUTCELI else ESKI_SURE_BUTCESI_SN)
     b = HukumBirikimi(baglam if baglam is not None else _cozucu_baglami(cozucu))
     kosulan: tuple[set, set] = (set(), set())
     yonler: tuple[dict, dict] = ({}, {})
@@ -1569,14 +1576,26 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
     #    hükümsüzse girdi atlanır (yeni yol küme dışı komuta ya da bütçeye vardı). Tek taraf hükümsüzse
     #    taraflar ayrışmıştır ama fark gösterilememiştir: kalan girdiler yine koşar (karşı örnek çıkarsa
     #    ``fark_var`` / arayüz hükmü geçerlidir), çıkmazsa çift ``fark_yok`` değil ``hükümsüz``dür.
-    ek = {"yapili": 0, "atlanan": 0, "tek_taraf": 0}
+    ek = {"yapili": 0, "atlanan": 0, "tek_taraf": 0, "ek_adim": 0, "butce_doldu": False}
+    sure_asimi = False                              # GK-E5: emniyet kesicisi ek girdilerde tetiklendi
     tek_taraf: CiftHukmu | None = None
     kokenler: dict[int, tuple[str, str]] = {}       # ek girdinin dizini → (köken, kip): karşı örnek kaydı
     if not bitti and (YAPILI_BELLEK or yonlu):
         sira = collections.deque(yapili_girdiler(sabitler, tohum, n) if YAPILI_BELLEK else ())
         dizin = n + N_YAPILI
-        yonlu_bitis = t0 + SURE_BUTCESI_SN * YONLU_SURE_PAYI
-        while time.monotonic() < yonlu_bitis:
+        yonlu_bitis = t0 + ESKI_SURE_BUTCESI_SN * YONLU_SURE_PAYI
+        while True:
+            if ADIM_BUTCELI:
+                # GK-E5 (a): yeni ek girdi ancak yürütülen adım bütçenin altındaysa başlar (duvar saatinden
+                # bağımsız); duvar saati yalnız emniyettir ve tetiklenirse hüküm hükümsüzdür.
+                if ek["ek_adim"] >= CIFT_ADIM_BUTCESI:
+                    ek["butce_doldu"] = True
+                    break
+                if time.monotonic() > bitis:
+                    sure_asimi = True
+                    break
+            elif time.monotonic() >= yonlu_bitis:
+                break
             if sira:
                 girdi = sira.popleft()
                 ek["yapili"] += 1
@@ -1587,8 +1606,10 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
                 dizin += 1
             kokenler[girdi.dizin] = (girdi.koken, girdi.kip)
             ga, gb = kos(girdi, False)
+            ek["ek_adim"] += ga.adim + gb.adim
             if ga.son == HUKUMSUZ or gb.son == HUKUMSUZ:
-                if ga.neden.startswith("bütçe: süre") or gb.neden.startswith("bütçe: süre"):
+                if ga.neden.startswith(SURE_NEDENI) or gb.neden.startswith(SURE_NEDENI):
+                    sure_asimi = ADIM_BUTCELI
                     break
                 if ga.son == gb.son and ga.neden == gb.neden:
                     ek["atlanan"] += 1
@@ -1604,6 +1625,12 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
                 SON_KARSI_ORNEK = (girdi, ga, gb)
                 break
     h = b.sonuc()
+    if sure_asimi and h.hukum != FARK_VAR:
+        # GK-E5 (a): emniyet tetiklendi; girdi dizisi yarıda kaldı. Kısaltılmış fark_yok / arayüz hükmü
+        # dönmez (yalnız emniyetten önce bulunmuş kesin karşı örnek geçerli kalır).
+        kesik = CiftHukmu(HUKUMSUZ, f"{SURE_NEDENI} (emniyet kesicisi; {h.girdi_sayisi} girdi)")
+        kesik.kural, kesik.arayuz, kesik.girdi_sayisi, kesik.adim = h.kural, h.arayuz, h.girdi_sayisi, h.adim
+        h = kesik
     if tek_taraf is not None and h.hukum in (FARK_YOK, FARK_YOK_TUZAK):
         tek_taraf.kural, tek_taraf.arayuz, tek_taraf.girdi_sayisi, tek_taraf.adim = h.kural, h.arayuz, h.girdi_sayisi, h.adim
         h = tek_taraf
