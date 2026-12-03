@@ -197,10 +197,11 @@ def derle(kayit: dict, proje: Path, uclusuz: bool = False) -> dict:
         s = subprocess.run(arg, cwd=str(proje), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                            stderr=subprocess.PIPE, timeout=DOSYA_ZAMAN_ASIMI_SN, check=False)
     except subprocess.TimeoutExpired:
-        return {"dosya": kayit["file"], "durum": "zaman_asimi"}
+        return {"dosya": BR.kopyadan_birim(kayit["file"]), "durum": "zaman_asimi"}
     hata = sum(1 for sat in s.stderr.decode("utf-8", "replace").splitlines() if ": error:" in sat)
-    return {"dosya": kayit["file"], "durum": "tamam", "cikis": s.returncode, "hata": hata,
-            "gecti": s.returncode == 0 and hata == 0}
+    # GK-M2: dönüşümlü birimin `file` alanı kopyayı (`geri_kurma/birim/…`) gösterir; kıyas birim yoluyla.
+    return {"dosya": BR.kopyadan_birim(kayit["file"]), "durum": "tamam", "cikis": s.returncode, "hata": hata,
+            "gecti": s.returncode == 0 and hata == 0, "kopya": kayit["file"] != BR.kopyadan_birim(kayit["file"])}
 
 
 def komut_derle(args) -> int:
@@ -218,20 +219,22 @@ def komut_derle(args) -> int:
         k4 = [json.loads(s) for s in (k4_kok / "dosyalar.jsonl").read_text(encoding="utf-8").splitlines()]
         k4_gecen = {r["dosya"] for r in k4 if r.get("durum") == "tamam" and r.get("hata_K") == 0}
         fark_urun, fark_k4 = sorted(urun_gecen - k4_gecen), sorted(k4_gecen - urun_gecen)
-        uclusuz = {f: derle(next(k for k in cc if k["file"] == f), proje, True)["gecti"]
+        uclusuz = {f: derle(next(k for k in cc if BR.kopyadan_birim(k["file"]) == f), proje, True)["gecti"]
                    for f in fark_urun + fark_k4}
         # M3: önsözler bayt eşit
         onsoz_fark = []
         for k in cc:
-            urun = (proje / BR.onsoz_yolu(k["file"])).read_bytes()
-            olcum = U._onsoz_yolu(k4_kok / "onsoz", k["file"]).read_bytes()
+            b = BR.kopyadan_birim(k["file"])
+            urun = (proje / BR.onsoz_yolu(b)).read_bytes()
+            olcum = U._onsoz_yolu(k4_kok / "onsoz", b).read_bytes()
             if urun != olcum:
-                onsoz_fark.append(k["file"])
+                onsoz_fark.append(b)
         kayit = _json(proje / BR.DIZIN / BR.KAYIT_DOSYASI)
         k4_ozet = _json(k4_kok / "ozet.json")
         sonuc[e] = {
             "birim": len(cc), "k4_birim": len(k4),
             "urun_gecen": len(urun_gecen), "k4_gecen": len(k4_gecen),
+            "kopya_birim": sum(1 for r in sonuclar if r.get("kopya")),
             "yalniz_urunde_gecen": fark_urun, "yalniz_k4te_gecen": fark_k4,
             "fark_uclusuz_gecti": uclusuz,
             "zaman_asimi": sum(1 for r in sonuclar if r["durum"] != "tamam"),

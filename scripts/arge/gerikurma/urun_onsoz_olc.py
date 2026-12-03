@@ -101,6 +101,11 @@ DONUSUM_TABAN_KOLU = "K4"
 PCODE_KOLLARI = {"K4P": "K4", "K5P": "K5"}
 PCODE_DONUSUM_TABAN_KOLU = "K4P"
 KOL_SECENEKLERI = (*OLCUM_KOLLARI, *PCODE_KOLLARI)
+#: GK-M2: derleme hedefi. ``konak`` (öntanım; bugünkü davranış: hedef üçlüsü verilmez, clang konak
+#: hedefiyle derler) | ``urun`` (ürünün ``compile_commands.json``'ındaki üçlü: ``birim.hedef_bayraklari``).
+HEDEF_KONAK = "konak"
+HEDEF_URUN = "urun"
+HEDEF_SECENEKLERI = (HEDEF_KONAK, HEDEF_URUN)
 #: Derleyicinin tanıya kaynak aralığı yazdıran bayrağı (dönüşümün yeri buradan okunur).
 ARALIK_BAYRAGI = "-fdiagnostics-print-source-range-info"
 GOLGE_DIZINI = "golge"
@@ -372,6 +377,15 @@ def pcode_uret(u: Uretim, g: Girdi) -> Uretim:
     """GK-G1: önsözlere P-code işleç başlığı (ürünle aynı işlev; ``atlanmasiz`` yalnız sayım, değişmez)."""
     i128 = pcode_int128(g)
     return dataclasses.replace(u, onsozler={k: BR.pcode_basligi_ekle(o, i128)[0] for k, o in u.onsozler.items()})
+
+
+def hedef_bayraklari(g: Girdi, hedef: str) -> list[str]:
+    """GK-M2: ``urun`` → ürünün derleme komutundaki hedef bayrağı (tek tanım ``birim``); ``konak`` → yok."""
+    if hedef == HEDEF_KONAK:
+        return []
+    if hedef != HEDEF_URUN:
+        raise ValueError(f"bilinmeyen hedef: {hedef!r}")
+    return BR.hedef_bayraklari(BR.hedef_uclusu_bilgiden(program_bilgisi(g)))
 
 
 def veri_modeli_oku(g: Girdi) -> DN.VeriModeli | None:
@@ -689,20 +703,23 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
     donusumlu = temel in DONUSUMLU_KOLLAR
     model = veri_modeli_oku(g) if donusumlu else None
     golge = golge_proje(kok_cikti, g) if donusumlu else None
+    hedef = getattr(args, "hedef", HEDEF_KONAK)
+    hedef_ek = hedef_bayraklari(g, hedef)            # GK-M2: `konak` → [] (bugünkü komut aynen)
     taban: dict[str, dict] = {}
     if donusumlu:
-        # K5: K4 aynı --cikti kökünde ölçüldüyse (ve önsöz kümesi aynıysa) dönüşüm yalnız orada
+        # K5: K4 aynı --cikti kökünde ölçüldüyse (ve önsöz kümesi ve hedef aynıysa) dönüşüm yalnız orada
         # `-Wint-conversion` hatası veren birimlerde denenir; öbür birimlerin K4 kaydı aynen alınır.
         taban_kolu = PCODE_DONUSUM_TABAN_KOLU if kol in PCODE_KOLLARI else DONUSUM_TABAN_KOLU
         taban_kok = cikti / taban_kolu / g.etiket.replace("/", "__")
         if (taban_kok / "ozet.json").is_file() and (taban_kok / "dosyalar.jsonl").is_file() and \
-                _json(taban_kok / "ozet.json").get("onsoz_kume_sha256") == OO.onsoz_kume_ozeti(u.onsozler):
+                _json(taban_kok / "ozet.json").get("onsoz_kume_sha256") == OO.onsoz_kume_ozeti(u.onsozler) and \
+                _json(taban_kok / "ozet.json").get("hedef", HEDEF_KONAK) == hedef:
             taban = {r["dosya"]: r for r in _jsonl(taban_kok / "dosyalar.jsonl")}
 
     def tek(anahtar: str) -> dict:
         dosya = g.proje / anahtar
         proje = g.proje
-        ek: list[str] = []
+        ek: list[str] = list(hedef_ek)
         oy = None
         if kol != "K0":
             ek += ["-include", str(types_h)]
@@ -753,6 +770,9 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
     ozet = D._ozetle(g.etiket, g.proje, len(birimler), len(birimler), 0, kayitlar, sure,
                      SimpleNamespace(dogrula_w=False))
     ozet["kol"] = kol
+    if hedef != HEDEF_KONAK:     # GK-M2: öntanımın özeti bugünküyle aynı kalır
+        ozet["hedef"] = hedef
+        ozet["hedef_bayraklari"] = hedef_ek
     ozet["types_h_sha256"] = _sha(types_h.read_bytes())
     ozet["sinif_tam"] = OO.sinif_tam(kayitlar)
     if u is not None:
@@ -798,6 +818,7 @@ def komut_olc(args: argparse.Namespace) -> int:
         ozetler.append(o)
     kunye = _kunye(args)
     kunye["kol"] = args.kol
+    kunye["hedef"] = getattr(args, "hedef", HEDEF_KONAK)
     (cikti / f"ozet_{args.kol}_{args.ad}.json").write_text(json.dumps(
         {"kunye": kunye, "ozetler": ozetler}, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
@@ -1288,6 +1309,8 @@ def main(argv: list[str] | None = None) -> int:
         if ad == "olc":
             p.add_argument("--kol", choices=KOL_SECENEKLERI, required=True)
             p.add_argument("--dosya-zaman-asimi", type=int, default=D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
+            p.add_argument("--hedef", choices=HEDEF_SECENEKLERI, default=HEDEF_KONAK,
+                           help="GK-M2: konak (öntanım; üçlüsüz) | urun (ürünün hedef üçlüsüyle)")
     k = alt.add_parser("kiyas")
     k.add_argument("--olcum", required=True, type=Path)
     k.add_argument("--gkb", required=True, type=Path, help="GK-B koşu kökü (olcum_urun/)")
