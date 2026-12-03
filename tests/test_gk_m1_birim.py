@@ -304,8 +304,12 @@ def test_adim_hata_hatti_durdurmaz(tmp_path):
 
 
 def test_birim_modulu_derleyici_cagirmaz():
+    """GK-M2'den beri: adım süreç başlatmaz; ``birim.py``'de tek süreç başlatma yeri ``clang_kos``
+    (kip ``donusum``; önsöz kipinin derleyici çağırmadığını ``test_gk_m2`` ayrıca sınar)."""
     metin = (DEPO / "karadul" / "reconstruction" / "gerikurma" / "birim.py").read_text(encoding="utf-8")
     adim = (DEPO / "karadul" / "pipeline" / "steps" / "geri_kurma.py").read_text(encoding="utf-8")
-    for yasak in ("subprocess", "os.system", "Popen", "donusum"):
-        assert yasak not in metin
+    for yasak in ("subprocess", "os.system", "Popen"):
         assert yasak not in adim.split('"""', 2)[2]
+    assert "os.system" not in metin and "shell=True" not in metin and "subprocess.run(" not in metin
+    govde = metin.split("def clang_kos(", 1)[1].split("\ndef ", 1)[0]
+    assert metin.count("subprocess.Popen(") == 1 and "subprocess.Popen(" in govde

@@ -13,23 +13,46 @@ GK-G1: önsözün sonuna birimin çağırdığı Ghidra P-code işleçlerinin (`
 başlığı eklenir (``pcode_baslik``; yalnız ``bildirim``'in ``pcode_isleci`` dediği adlar). Ölçüm
 kolu K4P aynı işlevi (``pcode_basligi_ekle``) çağırır: ürünün önsözü = K4P önsözü. ``src/`` değişmez.
 
-Saf: derleyici çağırmaz, hiçbir şey çalıştırmaz; yalnız dosya okur ve (``yaz``) ``geri_kurma/``
-altına yazar. Proje ağacının geri kalanına (``src/``, ``include/``, ad haritaları) dokunmaz.
+Önsöz kipi (``yaz(..., donusum=None)``) saftır: derleyici çağırmaz, hiçbir şey çalıştırmaz; yalnız
+dosya okur ve ``geri_kurma/`` altına yazar. Proje ağacının geri kalanına (``src/``, ``include/``, ad
+haritaları) dokunmaz.
+
+GK-M2 (A-50 madde 1, K-5): dönüşüm kipi (``yaz(..., donusum=DonusumAyari(...))``). Önsözler
+yazıldıktan sonra her birim ürünün kendi derleme komutuyla (``-c`` yerine ``-fsyntax-only`` + ölçüm
+aracının tanı bayrakları + kaynak aralığı; hedef üçlüsü dahil) tanı için derlenir; kendi satırında
+``-Wint-conversion`` tanısı veren birimde ``donusum.turlu_donustur`` uygulanır (kural GK-DÖ1'in;
+burada DEĞİŞMEZ). Dönüşüm yazılan birimin metni ``src/``'ye DEĞİL ``geri_kurma/birim/<aynı göreli
+yol>``'a yazılır ve ``compile_commands.json``'da o birimin ``file`` alanı kopyayı gösterir (ilke 4).
+Derleyici çağrısının sınırı (``clang_kos``): yalnız ``clang``, yalnız ``-fsyntax-only``, yalnız
+``geri_kurma/`` ya da ``src/`` altındaki (ürünün yazdığı) birim; kabuk yok, argüman listesi,
+``safe_subprocess.safe_env`` ortamı, süre ve çıktı boyu sınırı. Hiçbir şey çalıştırılmaz; nesne
+dosyası üretilmez. Derleyici yoksa dönüşüm "atlandı: derleyici yok" (hata değil); önsöz yine yazılır.
 """
 from __future__ import annotations
 
 import collections
+import concurrent.futures
 import dataclasses
 import hashlib
 import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Any, Mapping
 
+from karadul.core.safe_subprocess import safe_env
 from karadul.reconstruction.gerikurma import bildirim as B
+from karadul.reconstruction.gerikurma import donusum as DN
 from karadul.reconstruction.gerikurma import imza_tablosu as I
 from karadul.reconstruction.gerikurma import pcode_baslik as PB
 from karadul.reconstruction.gerikurma import tip_kumesi as T
+
+logger = logging.getLogger(__name__)
 
 BIRIM_SURUMU = "gk-m1/2"     # gk-m1/2: önsöze P-code işleç başlığı (GK-G1)
 
@@ -65,6 +88,38 @@ DERLEYICI = "clang"
 DIL_BAYRAGI = "-std=c11"
 DERLE_BAYRAGI = "-c"
 METIN_KODLAMASI = "utf-8"
+
+# ---------------------------------------------------------------------------
+# GK-M2: dönüşüm kipi (tanı derlemesi; A-50 madde 1)
+# ---------------------------------------------------------------------------
+DONUSUM_SURUMU = "gk-m2/1"
+#: Dönüşümlü birim kopyalarının ağacı: ``geri_kurma/birim/<birim yolu>``.
+BIRIM_DIZINI = "birim"
+#: Tanı derlemesi: ``-c`` yerine yalnız sözdizimi denetimi (nesne yok).
+SOZDIZIMI_BAYRAGI = "-fsyntax-only"
+#: Ölçüm aracının tanı bayrakları (``scripts/arge/gerikurma/derlenebilirlik.TANI_BAYRAKLARI``; eşitliği
+#: ``tests/test_gk_m2_donusum_adimi.py`` denetler) + kaynak aralığı (``urun_onsoz_olc.ARALIK_BAYRAGI``):
+#: K5P'nin tanıları aynı bayraklarla alınır (``-ferror-limit=0`` olmazsa 20 hatadan sonrası kaybolur).
+TANI_BAYRAKLARI = (
+    "-ferror-limit=0",
+    "-fno-color-diagnostics",
+    "-fno-caret-diagnostics",
+    "-fno-diagnostics-fixit-info",
+    "-fdiagnostics-show-category=name",
+)
+ARALIK_BAYRAGI = "-fdiagnostics-print-source-range-info"
+#: Birim başına süre sınırı (sn; birimin bütün tanı derlemeleri birlikte) ve tek derlemenin çıktı sınırı.
+BIRIM_SURE_SINIRI_SN = 60.0
+CIKTI_SINIRI_BAYT = 32 * 2**20
+#: Eşzamanlı tanı derlemesi üst sınırı (iş parçacığı; süreç havuzu değil).
+EN_COK_IS = 4
+#: Derleyicinin adı (yol değil): ``clang`` ya da ``clang-<sürüm>``; başka program çağrılmaz.
+_CLANG_ADI = re.compile(r"^clang(?:-\d+(?:\.\d+)*)?$")
+
+DURUM_CALISTI = "calisti"
+ATLANDI_DERLEYICI_YOK = "atlandı: derleyici yok"
+ATLANDI_SURE = "atlandı: süre"
+ATLANDI_CIKTI = "atlandı: çıktı boyu"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -182,20 +237,42 @@ def onsoz_yolu(birim: str) -> str:
     return f"{DIZIN}/{ONSOZ_DIZINI}/{birim}{ONSOZ_UZANTISI}"
 
 
-def derleme_argumanlari(birim: str, uclu: str | None) -> list[str]:
-    hedef = [f"--target={uclu}"] if uclu else []
-    return [DERLEYICI, *hedef, DIL_BAYRAGI, f"-I{BASLIK_DIZINI}",
-            "-include", TYPES_H, "-include", onsoz_yolu(birim), DERLE_BAYRAGI, birim]
+def kopya_yolu(birim: str) -> str:
+    """GK-M2: ``src/a/b.c`` → ``geri_kurma/birim/src/a/b.c`` (dönüşümlü birimin kopyası)."""
+    onsoz_yolu(birim)   # aynı yol denetimi
+    return f"{DIZIN}/{BIRIM_DIZINI}/{birim}"
 
 
-def derleme_kaydi(proje_koku: Path, birim: str, uclu: str | None) -> dict:
-    return {"directory": str(proje_koku), "file": birim, "arguments": derleme_argumanlari(birim, uclu)}
+def kopyadan_birim(dosya: str) -> str:
+    """``compile_commands.json``'ın ``file`` alanı → birim yolu (kopya ise öneki atılır; değilse aynen)."""
+    onek = f"{DIZIN}/{BIRIM_DIZINI}/"
+    return dosya[len(onek):] if dosya.startswith(onek) else dosya
+
+
+def hedef_bayraklari(uclu: str | None) -> list[str]:
+    """Derleme komutunun hedef bayrağı (üçlü yoksa yok). Ölçüm kolu ``--hedef urun`` bunu kullanır."""
+    return [f"--target={uclu}"] if uclu else []
+
+
+def derleme_argumanlari(birim: str, uclu: str | None, dosya: str | None = None) -> list[str]:
+    """Ürünün derleme komutu. ``dosya`` verilirse derlenen dosya odur (dönüşümlü kopya); önsöz birimin."""
+    return [DERLEYICI, *hedef_bayraklari(uclu), DIL_BAYRAGI, f"-I{BASLIK_DIZINI}",
+            "-include", TYPES_H, "-include", onsoz_yolu(birim), DERLE_BAYRAGI, dosya or birim]
+
+
+def derleme_kaydi(proje_koku: Path, birim: str, uclu: str | None, dosya: str | None = None) -> dict:
+    return {"directory": str(proje_koku), "file": dosya or birim,
+            "arguments": derleme_argumanlari(birim, uclu, dosya)}
+
+
+def hedef_uclusu_bilgiden(program_bilgisi: Any) -> str | None:
+    """Kurucunun (Makefile / CMake / compile_commands) kullandığı üçlü: tek tanım orada."""
+    from karadul.reconstruction.c_project_builder import target_triple
+    return target_triple(program_bilgisi)
 
 
 def hedef_uclusu(girdi: Girdi) -> str | None:
-    """Kurucunun (Makefile / CMake / compile_commands) kullandığı üçlü: tek tanım orada."""
-    from karadul.reconstruction.c_project_builder import target_triple
-    return target_triple(girdi.program_bilgisi)
+    return hedef_uclusu_bilgiden(girdi.program_bilgisi)
 
 
 # ---------------------------------------------------------------------------
@@ -248,11 +325,258 @@ def kayit_kur(girdi: Girdi, evren: B.Evren, onsozler_: Mapping[str, B.BirimOnsoz
     }
 
 
-def yaz(proje_koku: Path, girdi: Girdi) -> dict:
+# ---------------------------------------------------------------------------
+# GK-M2: dönüşüm kipi
+# ---------------------------------------------------------------------------
+@dataclasses.dataclass(frozen=True)
+class DonusumAyari:
+    """Dönüşüm kipinin ayarı. ``derleyici`` None → "atlandı: derleyici yok" (önsöz yine yazılır)."""
+    derleyici: str | None
+    birim_sure_siniri_sn: float = BIRIM_SURE_SINIRI_SN
+    cikti_siniri_bayt: int = CIKTI_SINIRI_BAYT
+    is_sayisi: int = EN_COK_IS
+
+
+def derleyici_bul(ayar: Any = None) -> str | None:
+    """Derleyicinin tam yolu: ayar (``tools.clang``; ad ya da yol) yoksa ``clang``, ``shutil.which`` ile.
+
+    Bulunamazsa None (dönüşüm atlanır). Adı ``clang`` olmayan program (ayar başka bir şeyi
+    gösteriyorsa) kabul edilmez: hata (A-50: yalnız ``clang``)."""
+    ad = str(ayar) if ayar not in (None, "") else DERLEYICI
+    yol = shutil.which(ad)
+    if yol is None:
+        return None
+    if not _CLANG_ADI.match(Path(yol).name):
+        raise ValueError(f"derleyici clang değil: {yol!r} (A-50: yalnız clang -fsyntax-only)")
+    return yol
+
+
+class SureAsimi(Exception):
+    """Birimin süre sınırı aşıldı."""
+
+
+class CiktiAsimi(Exception):
+    """Tanı çıktısı sınırı aşıldı."""
+
+
+def tani_argumanlari(derleyici: str, birim: str, uclu: str | None, dosya: str | None = None) -> list[str]:
+    """Ürünün derleme komutu → tanı derlemesi: ``-c`` yerine ``-fsyntax-only`` + tanı bayrakları.
+
+    Komutun gövdesi (hedef, dil, başlık dizini, iki ``-include``) ``derleme_argumanlari``'nınkidir."""
+    arg = derleme_argumanlari(birim, uclu, dosya)
+    i = arg.index(DERLE_BAYRAGI)
+    return [derleyici, *arg[1:i], SOZDIZIMI_BAYRAGI, *TANI_BAYRAKLARI, ARALIK_BAYRAGI, *arg[i + 1:]]
+
+
+def _izinli_dosya(proje: Path, dosya: str) -> bool:
+    """Derlenecek dosya ürünün yazdığı birim mi: ``src/**.c`` ya da ``geri_kurma/birim/**.c``."""
+    p = Path(dosya)
+    if p.is_absolute() or ".." in p.parts or p.suffix != ".c":
+        return False
+    return p.parts[:1] == (KAYNAK_DIZINI,) or p.parts[:2] == (DIZIN, BIRIM_DIZINI)
+
+
+def clang_kos(arg: list[str], proje: Path, sure_sn: float, cikti_siniri: int) -> str:
+    """Tek tanı derlemesi; ham tanı metni (stderr). Kabuk yok; stdout atılır; hiçbir şey çalıştırılmaz.
+
+    Yalnız ``clang``, yalnız ``-fsyntax-only`` (``-c`` / ``-o`` yok), son argüman ürünün birimi.
+    Süre aşımında ``SureAsimi``, çıktı ``cikti_siniri``'nı aşarsa ``CiktiAsimi`` (süreç öldürülür)."""
+    if (not arg or not _CLANG_ADI.match(Path(arg[0]).name) or SOZDIZIMI_BAYRAGI not in arg
+            or DERLE_BAYRAGI in arg or "-o" in arg or not _izinli_dosya(proje, arg[-1])):
+        raise ValueError(f"izinsiz derleyici çağrısı: {arg!r}")
+    if sure_sn <= 0:
+        raise SureAsimi(arg[-1])
+    p = subprocess.Popen([str(x) for x in arg], cwd=str(proje), env=safe_env(), shell=False,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    parcalar: list[bytes] = []
+    durum = {"boy": 0, "asti": False}
+
+    def oku() -> None:
+        assert p.stderr is not None
+        while True:
+            b = p.stderr.read(1 << 16)
+            if not b:
+                return
+            if durum["boy"] + len(b) > cikti_siniri:
+                durum["asti"] = True
+                p.kill()
+                return
+            parcalar.append(b)
+            durum["boy"] += len(b)
+
+    okuyucu = threading.Thread(target=oku, daemon=True)
+    okuyucu.start()
+    try:
+        p.wait(timeout=sure_sn)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        okuyucu.join()
+        raise SureAsimi(arg[-1]) from None
+    finally:
+        okuyucu.join()
+        if p.stderr is not None:
+            p.stderr.close()
+    if durum["asti"]:
+        raise CiktiAsimi(arg[-1])
+    return b"".join(parcalar).decode("utf-8", "replace")
+
+
+def gecis_anahtari(x: DN.Gecis) -> str:
+    """Sınıflama anahtarı: yer | yön | genişlik | kaynak ifade türü | çağrılanın türü (K5 koluyla aynı)."""
+    return "|".join((x.yer or "-", x.yon or "-", x.genislik, x.ifade_turu, x.cagrilan_turu or "-"))
+
+
+def donusum_ozeti(s: DN.Sonuc | None) -> dict:
+    """Birim başına dönüşüm kaydı; alan adları ve değerleri K5 kolunun ``donusum_ozeti``'yle aynı."""
+    if s is None:
+        return {"denendi": False, "uygulanan": 0}
+    return {
+        "denendi": True, "uygulanan": len(s.kayitlar), "tur": s.tur, "etiket": s.etiket,
+        "geri_alindi": s.geri_alindi, "geri_alinan": s.geri_alinan,
+        "kayitlar": [dataclasses.asdict(k) for k in s.kayitlar],
+        "ilk": dict(collections.Counter(f"{gecis_anahtari(x)}|{x.karar}|{x.dal}" for x in s.ilk_gecisler)),
+        "reddedilen": dict(collections.Counter(f"{x.karar}|{x.dal}" for x in s.reddedilen)),
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class BirimDonusumu:
+    birim: str
+    durum: str                      # DURUM_CALISTI | ATLANDI_SURE | ATLANDI_CIKTI
+    sonuc: DN.Sonuc | None = None   # None: dönüşüm tanısı yok (denenmedi) ya da atlandı
+    metin: str | None = None        # dönüşümlü metin (yazılan dönüşüm varsa)
+
+
+def _bos_dizinleri_sil(dizin: Path, kok: Path) -> None:
+    while dizin != kok and dizin.is_dir() and not any(dizin.iterdir()):
+        dizin.rmdir()
+        dizin = dizin.parent
+
+
+def birim_donustur(proje: Path, birim: str, metin: str, baglam: DN.Baglam, uclu: str | None,
+                   ayar: DonusumAyari, kilit: threading.Lock) -> BirimDonusumu:
+    """Tek birim: tanı derlemesi; kendi satırında ``-Wint-conversion`` varsa ``turlu_donustur``.
+
+    Ara metinler ve son metin ``geri_kurma/birim/<birim>``'e yazılır ve orada derlenir; yazılan
+    dönüşüm kalmazsa (yok / geri alındı / atlandı) kopya silinir. ``src/`` okunur, yazılmaz."""
+    assert ayar.derleyici is not None
+    son_an = time.monotonic() + ayar.birim_sure_siniri_sn
+    kopya_rel = kopya_yolu(birim)
+    kopya = proje / kopya_rel
+
+    def kos(dosya: str) -> str:
+        return clang_kos(tani_argumanlari(ayar.derleyici, birim, uclu, None if dosya == birim else dosya),
+                         proje, son_an - time.monotonic(), ayar.cikti_siniri_bayt)
+
+    def kopyayi_sil() -> None:
+        if kopya.is_file():
+            kopya.unlink()
+        with kilit:
+            _bos_dizinleri_sil(kopya.parent, proje / DIZIN / BIRIM_DIZINI)
+
+    def kopyada_derle(m: str) -> str:
+        with kilit:
+            kopya.parent.mkdir(parents=True, exist_ok=True)
+        kopya.write_text(m, encoding=METIN_KODLAMASI)
+        return kos(kopya_rel)
+
+    try:
+        # İlk tanı: ``src/``'deki birim (okunan metin diskteki baytlarla aynıysa; değilse, ör. geçersiz
+        # UTF-8 değiştirildiyse, okunan metin kopyada derlenir: dönüşüm hep okunan metnin konumlarıyla).
+        ozgun_esit = (proje / birim).read_bytes() == metin.encode(METIN_KODLAMASI)
+        ham = kos(birim) if ozgun_esit else kopyada_derle(metin)
+        # Tanının yolu birim yoluyla biter: ``src/x.c`` ve kopya ``geri_kurma/birim/src/x.c``
+        # (önsöz ``….c.h`` ile biter, eşleşmez).
+        if not any(t.secenek == DN.SECENEK_DONUSUM for t in DN.tanilari_coz(ham, birim)):
+            kopyayi_sil()
+            return BirimDonusumu(birim, DURUM_CALISTI)
+        ilk = [ham]
+
+        def derle(m: str) -> str:
+            if ilk and m == metin:          # ilk derleme yukarıda yapıldı (aynı metin, aynı komut)
+                return ilk.pop()
+            return kopyada_derle(m)
+
+        s = DN.turlu_donustur(metin, derle, birim, baglam, birim=birim)
+    except SureAsimi:
+        kopyayi_sil()
+        return BirimDonusumu(birim, ATLANDI_SURE)
+    except CiktiAsimi:
+        kopyayi_sil()
+        return BirimDonusumu(birim, ATLANDI_CIKTI)
+    if s.kayitlar:
+        kopya.write_text(s.metin, encoding=METIN_KODLAMASI)
+        return BirimDonusumu(birim, DURUM_CALISTI, s, s.metin)
+    kopyayi_sil()
+    return BirimDonusumu(birim, DURUM_CALISTI, s)
+
+
+def donusturulenler(proje: Path, girdi: Girdi, evren: B.Evren, onsozler_: Mapping[str, B.BirimOnsozu],
+                    uclu: str | None, ayar: DonusumAyari) -> dict[str, BirimDonusumu]:
+    """Bütün birimler (iş parçacığı havuzu, en çok ``min(EN_COK_IS, çekirdek)``); sonuç birim sırasıyla."""
+    bilgi = girdi.program_bilgisi or {}
+    model = DN.veri_modeli(bilgi.get("address_size"), bilgi.get("executable_format"))
+    kilit = threading.Lock()
+    is_sayisi = max(1, min(ayar.is_sayisi, EN_COK_IS, os.cpu_count() or 1))
+    anahtarlar = sorted(onsozler_)
+
+    def tek(k: str) -> BirimDonusumu:
+        return birim_donustur(proje, k, girdi.birimler[k], DN.baglam_kur(evren, onsozler_[k], model),
+                              uclu, ayar, kilit)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=is_sayisi) as havuz:
+        return dict(zip(anahtarlar, havuz.map(tek, anahtarlar)))
+
+
+def donusum_kaydi(ayar: DonusumAyari, sonuclar: Mapping[str, BirimDonusumu] | None,
+                  model: DN.VeriModeli | None) -> dict:
+    """Kaydın ``donusum`` bölümü: durum, sayaçlar (K5 kolunun ``donusum_kol_ozeti`` adlarıyla),
+    birim başına özet (yalnız denenen ya da atlanan birimler)."""
+    if sonuclar is None:
+        return {"surum": DONUSUM_SURUMU, "kural_surumu": DN.DONUSUM_KURAL_SURUMU,
+                "durum": ATLANDI_DERLEYICI_YOK}
+    birimler = {k: {"durum": r.durum, **donusum_ozeti(r.sonuc)} for k, r in sonuclar.items()
+                if r.durum != DURUM_CALISTI or r.sonuc is not None}
+    ds = list(birimler.values())
+    ilk: collections.Counter = collections.Counter()
+    red: collections.Counter = collections.Counter()
+    dal: collections.Counter = collections.Counter()
+    for d in ds:
+        ilk.update(d.get("ilk") or {})
+        red.update(d.get("reddedilen") or {})
+        dal.update(x["kural"] for x in d.get("kayitlar") or [])
+    return {
+        "surum": DONUSUM_SURUMU, "kural_surumu": DN.DONUSUM_KURAL_SURUMU, "durum": DURUM_CALISTI,
+        "derleyici": ayar.derleyici,
+        "veri_modeli": dataclasses.asdict(model) if model else None,
+        "birim_sure_siniri_sn": ayar.birim_sure_siniri_sn, "cikti_siniri_bayt": ayar.cikti_siniri_bayt,
+        "atlanan": dict(sorted(collections.Counter(r.durum for r in sonuclar.values()
+                                                   if r.durum != DURUM_CALISTI).items())),
+        "denenen_dosya": sum(1 for d in ds if d.get("denendi")),
+        "etiketli_dosya": sum(1 for d in ds if d.get("uygulanan")),
+        "donusum_toplam": sum(d.get("uygulanan", 0) for d in ds),
+        "dosya_basina_dagilim": {str(n): c for n, c in sorted(collections.Counter(
+            d.get("uygulanan", 0) for d in ds if d.get("uygulanan")).items())},   # JSON anahtarı metin
+        "ikinci_tur_dosya": sum(1 for d in ds if d.get("tur", 0) > 1),
+        "geri_alinan_dosya": dict(sorted(collections.Counter(
+            d["geri_alindi"] for d in ds if d.get("geri_alindi")).items())),
+        "uygulanan_dal": dict(sorted(dal.items())),
+        "ilk_gecis": dict(sorted(ilk.items())),
+        "reddedilen": dict(sorted(red.items())),
+        "birimler": dict(sorted(birimler.items())),
+    }
+
+
+def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None) -> dict:
     """``geri_kurma/`` ağacını yazar (önsözler, komutlar, kayıt) ve kaydı döner.
 
     Proje kökünün başka hiçbir yerine yazmaz; ağaç önceden varsa yalnız bu üç türden dosyalar
     üzerine yazılır (eski birimin önsözü kalmaz: ağaç baştan kurulur).
+
+    GK-M2: ``donusum`` verilirse (kip ``donusum``) önsözlerden sonra tanı derlemesi ve açık dönüşüm;
+    dönüşümlü birimler ``geri_kurma/birim/`` altına, komutları o kopyayı gösterir. ``donusum=None``
+    (kip ``onsoz``) davranışı GK-M1 / GK-G1'inkiyle bayt eşit.
     """
     t0 = time.monotonic()
     proje_koku = Path(proje_koku)
@@ -262,16 +586,30 @@ def yaz(proje_koku: Path, girdi: Girdi) -> dict:
     if kok.is_symlink() or (kok.exists() and not kok.is_dir()):
         raise ValueError(f"{kok} dizin değil")
     if kok.exists():
-        import shutil
         shutil.rmtree(kok)
     for k in sorted(onsozler_):
         hedef = proje_koku / onsoz_yolu(k)
         hedef.parent.mkdir(parents=True, exist_ok=True)
         hedef.write_text(onsozler_[k].metin, encoding=METIN_KODLAMASI)
-    komutlar = [derleme_kaydi(proje_koku, k, uclu) for k in sorted(onsozler_)]
+    sonuclar: dict[str, BirimDonusumu] | None = None
+    if donusum is not None:
+        if donusum.derleyici is None:
+            logger.warning("geri_kurma: dönüşüm %s", ATLANDI_DERLEYICI_YOK)
+        else:
+            sonuclar = donusturulenler(proje_koku, girdi, evren, onsozler_, uclu, donusum)
+            _bos_dizinleri_sil(kok / BIRIM_DIZINI, kok)
+    kopyali = {k for k, r in (sonuclar or {}).items() if r.metin is not None}
+    komutlar = [derleme_kaydi(proje_koku, k, uclu, kopya_yolu(k) if k in kopyali else None)
+                for k in sorted(onsozler_)]
     (kok / KOMUT_DOSYASI).write_text(json.dumps(komutlar, ensure_ascii=False, indent=1) + "\n",
                                      encoding=METIN_KODLAMASI)
     kayit = kayit_kur(girdi, evren, onsozler_, uclu)
+    if donusum is not None:
+        bilgi = girdi.program_bilgisi or {}
+        kayit["donusum"] = donusum_kaydi(donusum, sonuclar, DN.veri_modeli(
+            bilgi.get("address_size"), bilgi.get("executable_format")))
+        kayit["modul_surumleri"][Path(DN.__file__).name] = hashlib.sha256(
+            Path(DN.__file__).read_bytes()).hexdigest()
     # Süre kayda yazılmaz (belirlenimcilik: iki koşu bayt eşit); adım onu kendi sayacına yazar.
     (kok / KAYIT_DOSYASI).write_text(json.dumps(kayit, ensure_ascii=False, indent=1) + "\n",
                                      encoding=METIN_KODLAMASI)
