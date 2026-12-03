@@ -1,0 +1,266 @@
+{
+ "_comment": "GK-V1 veri birimi (karadul/reconstruction/gerikurma/veri_birimi.py) mutasyon koruması: sınıflama, hiza, parçalama sınırı, hedef sırası, bir-sonrası, takma ad ofseti, Mach-O öneki, .alt_entry, sıfır bölüm ilk değeri, yuva kipi, const, öz denetim, döküm ad süzgeci, zayıflık, harita. replace uzunluğu find'dan farklı (.pyc tuzağı). Gerçek ikili isteyen testler ölçüm kökü (ANA/s8_taban_716ae688) ve lief yoksa atlanır (mutant yaşar). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_v1.json",
+ "mutants": [
+  {
+   "id": "gkv1_sinif_tls",
+   "desc": "ELF iş parçacığı yerel bayrağı yok sayılır",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_elf_bolum_sinifi_tablosu",
+   "find": "    if bayrak & t[\"bayrak_tls\"]:\n        return S_TLS",
+   "replace": "    if False and bayrak & t[\"bayrak_tls\"]:\n        return S_TLS",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_sinif_relro_elf",
+   "desc": ".data.rel.ro yazılabilir sayılır",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_elf_bolum_sinifi_tablosu",
+   "find": "return S_RELRO if ad.startswith(t[\"relro_oneki\"]) else S_YAZILABILIR",
+   "replace": "return S_YAZILABILIR",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_sinif_relro_macho",
+   "desc": "__DATA_CONST yazılabilir sayılır",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_macho_bolum_sinifi_tablosu",
+   "find": "    if kesim == t[\"relro_kesimi\"]:\n        return S_RELRO",
+   "replace": "    if kesim == t[\"relro_kesimi\"]:\n        return S_YAZILABILIR",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_sinif_macho_yuva",
+   "desc": "LAZY_SYMBOL_POINTERS yuva sınıfından düşer",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_macho_bolum_sinifi_tablosu",
+   "find": "\"yuva_turleri\": frozenset({6, 7}),",
+   "replace": "\"yuva_turleri\": frozenset({6}),",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_hiza_elf",
+   "desc": "ELF hizası en az 2",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_gercek_ikili_okuyucu_ve_kaynak_yoklamayla_ayni",
+   "find": "max(1, hiza), icerik))",
+   "replace": "max(16, hiza), icerik))",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_hiza_macho",
+   "desc": "Mach-O hizası iki katı",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_gercek_ikili_okuyucu_ve_kaynak_yoklamayla_ayni",
+   "find": "sinif, 1 << hiza,",
+   "replace": "sinif, (1 << hiza) * 2,",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_parcala_sinir",
+   "desc": "bölümün son 8 baytındaki yuva bayt sayılır",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_parcala_sinirlari",
+   "find": "ic = sorted(a for a in yuvalar if b.adres <= a and a + 8 <= b.son)",
+   "replace": "ic = sorted(a for a in yuvalar if b.adres <= a and a + 8 < b.son)",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_parcala_ortusme",
+   "desc": "örtüşen yuva da alan olur",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_parcala_sinirlari",
+   "find": "        if o < konum:\n            continue  # önceki yuvayla",
+   "replace": "        if o < konum - 8:\n            continue  # önceki yuvayla",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_hedef_sirasi",
+   "desc": "işlev başı sınıfı atlanır (bölüm içi önce)",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_hedef_coz_sirasi",
+   "find": "    if y.hedef in islevler:\n        return Hedef(\"islev\"",
+   "replace": "    if y.hedef in islevler and False:\n        return Hedef(\"islev\"",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_bir_sonrasi",
+   "desc": "bölümün tam sonu tanınmaz",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_hedef_coz_sirasi",
+   "find": "            if adres == c.son and c.boy:",
+   "replace": "            if adres == c.son + 1 and c.boy:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_takma_ofset",
+   "desc": "takma ad ofseti bir kayar",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_kaynak_elf",
+   "find": "+ {t.ofset}\")",
+   "replace": "+ {t.ofset + 1}\")",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_macho_onek",
+   "desc": "Mach-O simge öneki yok",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_c_adi_simge_tek_yer",
+   "find": "_SIMGE_ONEKI = {\"macho\": \"_\", \"elf\": \"\"}",
+   "replace": "_SIMGE_ONEKI = {\"macho\": \"\", \"elf\": \"\"}",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_alt_entry",
+   "desc": ".alt_entry yazılmaz",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_kaynak_macho_onek_ve_alt_entry",
+   "find": "        if plan.bicim == \"macho\":\n            asm.append",
+   "replace": "        if plan.bicim == \"macho-\":\n            asm.append",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_sifir_ilk_deger",
+   "desc": "sıfır bölüm ilk değersiz (ortak simge)",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_kaynak_elf",
+   "find": "kv_bayt {s}[{b.boy}] = {{0}};\")",
+   "replace": "kv_bayt {s}[{b.boy}];\")",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_yuva_kipi",
+   "desc": "yuva kipi ters",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_tasinan_bolumler_yuva_kipi",
+   "find": "    if yuva_kipi == YUVA_HEPSI:\n        return out",
+   "replace": "    if not yuva_kipi == YUVA_HEPSI:\n        return out",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_yuva_kipi_hedef",
+   "desc": "taşınan bölümdeki yuvanın hedefi GOT kararına girmez",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_tasinan_bolumler_yuva_kipi",
+   "find": "                and kaynak_b.sinif != S_YUVA:",
+   "replace": "                and kaynak_b.sinif != S_YUVA and False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_salt_okunur_const",
+   "desc": "salt okunur nesne const değil",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_kaynak_elf",
+   "find": "        sabit = \"const \" if b.sinif == S_SALT_OKUNUR else \"\"\n        govde.append",
+   "replace": "        sabit = \"const \" if b.sinif == S_RELRO else \"\"\n        govde.append",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_oz_ortusme",
+   "desc": "öz denetim örtüşmeyi görmez",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_oz_denetim_bozuk_alanlari_yakalar",
+   "find": "            if p.ofset < konum:\n                hata[\"ortusen_alan\"]",
+   "replace": "            if p.ofset < konum - 100:\n                hata[\"ortusen_alan\"]",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_oz_eksik_yuva",
+   "desc": "öz denetim eksik yuva alanını görmez",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_oz_denetim_bozuk_alanlari_yakalar",
+   "find": "            if beklenen != {p.ofset for p in ps if p.yuva is not None}:",
+   "replace": "            if beklenen != {p.ofset for p in ps if p.yuva is not None} and False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_oz_hedef",
+   "desc": "öz denetim bölüm hedefinin adresini denetlemez",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_oz_denetim_bozuk_hedef_ve_takma_adi_yakalar",
+   "find": "or b.adres + h.ofset != y.hedef:",
+   "replace": "or b.adres + h.ofset == -12345:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_oz_takma_sinir",
+   "desc": "öz denetim takma ad sınırını gevşek tutar",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_oz_denetim_bozuk_hedef_ve_takma_adi_yakalar",
+   "find": "        elif not 0 <= t.ofset <= b.boy:",
+   "replace": "        elif not 0 <= t.ofset <= b.boy + 1000:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_dokum_suzgec",
+   "desc": "adli kipte süzgeç ters (adresli ad alınır, adlı atlanır)",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_dokum_takma_ad_kipleri_ve_suzgec",
+   "find": "if sec.dokum_takma_ad == DOKUM_ADLI and veri_adi_sinifi(ad) is not None:",
+   "replace": "if sec.dokum_takma_ad == DOKUM_ADLI and veri_adi_sinifi(ad) is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_dokum_ithal",
+   "desc": "içe aktarılan adla çakışma denetlenmez",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_dokum_takma_ad_kipleri_ve_suzgec",
+   "find": "            elif ad in ithal_c:",
+   "replace": "            elif ad in ithal_c and False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_dokum_ithal_c_adi",
+   "desc": "içe aktarılan adın C adı çevrilmez (Mach-O öneki)",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_dokum_ithal_cakismasi_macho_c_adiyla",
+   "find": "ithal_c = {simge_c_adi(y.simge, ik.bicim) for y",
+   "replace": "ithal_c = {(y.simge) for y",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_dokum_basvuru",
+   "desc": "koddan başvurulmayan döküm kaydı da alınır",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_dokum_takma_ad_kipleri_ve_suzgec",
+   "find": "            if not k.get(\"basvuru_sayisi\"):\n                continue\n            ad = str",
+   "replace": "            if not k.get(\"basvuru_sayisi\") and False:\n                continue\n            ad = str",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_zayif_elf",
+   "desc": "ELF zayıf bağlama yerine genel",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_zayif_okuyucular_yapay_baytlarda",
+   "find": "if bilgi >> 4 == 2 and shndx == 0:",
+   "replace": "if bilgi >> 4 == 0x1 and shndx == 0:",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_zayif_macho",
+   "desc": "Mach-O weak_import biti yanlış",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_zayif_okuyucular_yapay_baytlarda",
+   "find": "zayif, ad_ofs = (ham >> 8) & 1, ham >> 9",
+   "replace": "zayif, ad_ofs = (ham >> 10) & 1, ham >> 9",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_zayif_kaynak",
+   "desc": "zayıf içe aktarım weak yazılmaz",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_kaynak_elf",
+   "find": "\" __attribute__((weak))\" if ham in plan.ithal_zayif else \"\"",
+   "replace": "\"\" if ham in plan.ithal_zayif else \"\"",
+   "expect": "killed"
+  },
+  {
+   "id": "gkv1_harita_kaynak",
+   "desc": "haritada adın kaynağı hep kod",
+   "module": "karadul/reconstruction/gerikurma/veri_birimi.py",
+   "test": "tests/test_gk_v1_veri_birimi.py::test_harita_semasi_ve_belirlenimcilik",
+   "find": "\"kaynak\": t.kaynak}",
+   "replace": "\"kaynak\": \"kod\"}",
+   "expect": "killed"
+  }
+ ]
+}
