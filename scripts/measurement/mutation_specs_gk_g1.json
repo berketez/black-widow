@@ -1,0 +1,213 @@
+{
+  "_comment": "GK-G1 (P-code işleç başlığı: gerikurma/pcode_baslik.py + birim.py bağlaması + urun_onsoz_olc.py K4P / K5P) mutasyon koruması. Her aileye en az bir anlam mutantı (işaret, genişlik, bit sırası); tests/test_gk_g1_pcode_baslik.py KIRMIZI olmalı (anlam sınaması clang ile derlenip çalıştırılır). Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_g1.json",
+  "mutants": [
+    {
+      "id": "gkg1_concat_bit_sirasi",
+      "desc": "CONCAT: parçaların sırası ters (in1 en anlamlı olur) — bit sırası",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "(a & {maske(x)}) << {8 * y}) | ({w})(b & {maske(y)})",
+      "replace": "(b & {maske(y)}) << {8 * x}) | ({w})(a & {maske(x)}) "
+    },
+    {
+      "id": "gkg1_concat_kaydirma_genisligi",
+      "desc": "CONCAT: kaydırma in1 yerine in0 boyu kadar — genişlik",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "{maske(x)}) << {8 * y})",
+      "replace": "{maske(x)}) << {8 * x} )"
+    },
+    {
+      "id": "gkg1_concat_isaretli",
+      "desc": "CONCAT: dönüş tipi işaretli (Ghidra tipsiz düğümde TYPE_UINT) — işaret",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "return [f\"{_NITELIK} {isaretsiz(x + y)} {f}(",
+      "replace": "return [f\"{_NITELIK} {isaretli(x + y)} {f}("
+    },
+    {
+      "id": "gkg1_sub_isaret_genisletme_yok",
+      "desc": "SUB: y bayttan işaretle genişletme yok (işaretsiz değer) — işaret",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "f\"((u ^ s) - s); }}\",",
+      "replace": "f\"(u); }}\","
+    },
+    {
+      "id": "gkg1_sub_bit_ofseti",
+      "desc": "SUB: ofset bayt değil bit sayılır — genişlik",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": ">> (8 * c)) & {maske(y)}",
+      "replace": ">> (c)) & {maske(y)}"
+    },
+    {
+      "id": "gkg1_sub_ofset_siniri",
+      "desc": "SUB: ofset = girdi boyu 0 dönmez (kaydırma tip genişliğine ulaşır)",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "(c >= {x} ? 0 :",
+      "replace": "(c > {x} ? 0 :"
+    },
+    {
+      "id": "gkg1_zext_maskesiz",
+      "desc": "ZEXT: girdi düğüm genişliğine değil çıktı genişliğine maskelenir — genişlik",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "({isaretsiz(y)})(v & {maske(x)}); }}\",",
+      "replace": "({isaretsiz(y)})(v & {maske(y)} ); }}\","
+    },
+    {
+      "id": "gkg1_zext_isaretli",
+      "desc": "ZEXT: dönüş tipi işaretli (Ghidra TYPE_UINT) — işaret",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "return [f\"{_NITELIK} {isaretsiz(y)} {f}({genis(x)} v) {{ return",
+      "replace": "return [f\"{_NITELIK} {isaretli(y)} {f}({genis(x)} v) {{ return"
+    },
+    {
+      "id": "gkg1_sext_isaret_biti",
+      "desc": "SEXT: işaret biti bir üstte — genişlik",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "s = ({w})1 << {8 * x - 1};",
+      "replace": "s = ({w})1 << {8 * x};"
+    },
+    {
+      "id": "gkg1_sext_isaretsiz_donus",
+      "desc": "SEXT: dönüş tipi işaretsiz (Ghidra TYPE_INT) — işaret",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "return [f\"{_NITELIK} {isaretli(y)} {f}({genis(x)} v) {{ {w} m",
+      "replace": "return [f\"{_NITELIK} {isaretsiz(y)} {f}({genis(x)} v) {{ {w} m"
+    },
+    {
+      "id": "gkg1_carry_esit",
+      "desc": "CARRY: b = 0'da da taşma der (< yerine <=)",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "((a + b) & m) < a);",
+      "replace": "((a + b) & m) <= a);"
+    },
+    {
+      "id": "gkg1_scarry_isaret_kosulu",
+      "desc": "SCARRY: aynı işaret koşulu ters — işaret",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "(_Bool)(((a >> {b}) & 1) == ((b >> {b}) & 1) && ",
+      "replace": "(_Bool)(((a >> {b}) & 1) != ((b >> {b}) & 1) &&  "
+    },
+    {
+      "id": "gkg1_sborrow_islenen_sirasi",
+      "desc": "SBORROW: fark ters yönde (b - a) — işlenen sırası",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "r = (a - b) & m;",
+      "replace": "r = (b - a ) & m;"
+    },
+    {
+      "id": "gkg1_lzcount_genislik",
+      "desc": "LZCOUNT: düğüm boyu düzeltmesi yarım — genişlik",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "__builtin_clzll(v) - (int)(64 - 8 * n);",
+      "replace": "__builtin_clzll(v) - (int)(64 - 4 * n );"
+    },
+    {
+      "id": "gkg1_lzcount_sifir",
+      "desc": "LZCOUNT: 0 girdide düğüm boyu yerine 64",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "return v == 0 ? (int)(8 * n) :",
+      "replace": "return v == 0 ? (int)(64) :"
+    },
+    {
+      "id": "gkg1_lzcount_boy_kapisi_yok",
+      "desc": "LZCOUNT: 4 / 8 dışı girdi boyu derleme hatası vermez",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "((void)sizeof(char[({kosul}) ? 1 : -1]), ",
+      "replace": "((void)sizeof(char[1]), "
+    },
+    {
+      "id": "gkg1_kayan_nokta_suzgeci_yok",
+      "desc": "Kayan nokta argüman süzgeci yok (sessiz kesme)",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "_TAM_SUZGECI = (\"#define __GKG1_TAM(x) _Generic((x), float: (void)0, double: (void)0, \"\n                \"long double: (void)0, default: (x))\")",
+      "replace": "_TAM_SUZGECI = \"#define __GKG1_TAM(x) (x)\""
+    },
+    {
+      "id": "gkg1_concat_16_sinir",
+      "desc": "CONCAT: 16 baytlık sonuç (CONCAT88) yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "kosul = lambda x, y: x + y <= EN_BUYUK_BOY",
+      "replace": "kosul = lambda x, y: x + y < EN_BUYUK_BOY"
+    },
+    {
+      "id": "gkg1_belirsiz_ek_ilk_aday",
+      "desc": "Birden çok çözümlü ek ilk adayla yazılır (belirsiz ek sayılmaz)",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "    if len(adaylar) > 1:\n        return None, NEDEN_BELIRSIZ_EK\n",
+      "replace": ""
+    },
+    {
+      "id": "gkg1_int128_32bit",
+      "desc": "32 bit hedefte de __int128 varsayılır",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "and a == INT128_ADRES_GENISLIGI",
+      "replace": "and a >= 32"
+    },
+    {
+      "id": "gkg1_birim_neden_suzgeci",
+      "desc": "Başlık pcode_isleci dışındaki yazılmayan adları da alır",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "(ad for ad, n in yazilmayan if n == neden_pcode)",
+      "replace": "(ad for ad, n in yazilmayan)"
+    },
+    {
+      "id": "gkg1_urun_baslik_basa",
+      "desc": "Ürün: başlık önsözün başına eklenir",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "metin=o.metin + b.metin",
+      "replace": "metin=b.metin + o.metin "
+    },
+    {
+      "id": "gkg1_urun_basliksiz",
+      "desc": "Ürün: önsöze başlık eklenmez (bağlama kopuk)",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "{k: pcode_basligi_ekle(B.birim_onsozu(girdi.birimler[k], evren), i128)[0]",
+      "replace": "{k: B.birim_onsozu(girdi.birimler[k], evren)"
+    },
+    {
+      "id": "gkg1_urun_sayac_baslikli",
+      "desc": "Kayıt: başlıklı birim sayacı her birimi sayar",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "baslikli += bool(b.metin)",
+      "replace": "baslikli += 1"
+    },
+    {
+      "id": "gkg1_kol_basliksiz",
+      "desc": "Ölçüm kolu K4P: önsöze başlık eklenmez (ürün ≠ kol)",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "onsozler={k: BR.pcode_basligi_ekle(o, i128)[0] for k, o in u.onsozler.items()}",
+      "replace": "onsozler=dict(u.onsozler)"
+    },
+    {
+      "id": "gkg1_kol_k5p_tabani",
+      "desc": "K5P'nin taban kaydı K4'ten (başlıksız) okunur",
+      "module": "scripts/arge/gerikurma/urun_onsoz_olc.py",
+      "test": "tests/test_gk_g1_pcode_baslik.py",
+      "find": "PCODE_DONUSUM_TABAN_KOLU = \"K4P\"",
+      "replace": "PCODE_DONUSUM_TABAN_KOLU = \"K4\""
+    }
+  ]
+}
