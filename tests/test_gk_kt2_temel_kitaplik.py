@@ -257,6 +257,16 @@ def test_guard_sinifi(olc):
     assert olc.guard_sinifi("x = ___stack_chk_guard;", {"sinif": "yeniden_tanim", "kalip": ""}) == "baska"
 
 
+def test_capraz_sinifi(olc):
+    T = I.TABLO
+    assert olc.capraz_sinifi(T["memcpy"], 3, False, False) == "esit"
+    assert olc.capraz_sinifi(T["memcpy"], 2, False, False) == "parametre_sayisi_farkli"
+    assert olc.capraz_sinifi(T["bzero"], 2, False, False) == "void_donus_farkli"
+    assert olc.capraz_sinifi(T["bzero"], 2, True, False) == "esit"
+    assert olc.capraz_sinifi(T["open"], 2, False, False) == "degisken_farkli"
+    assert olc.capraz_sinifi(T["open"], 2, False, True) == "esit"
+
+
 def test_katalog(olc):
     assert olc.katalog("memcpy") == "iso_string"
     assert olc.katalog("malloc") == "iso_stdlib"

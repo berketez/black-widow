@@ -20,6 +20,8 @@ Alt komutlar (girdi kökleri salt okunur; çıktı ``--cikti`` altında):
   düşen dosyaların ilk yeni hatasının sınıfı (hüküm 3: "yanlış çağrıyı derleyici yakaladı" mı).
 * ``arite --s8-taban <T> --cikti <C>``: tablo imzalı adların çağrı yerlerinde argüman sayısı ↔ belgeli
   sayı (uyumlu / eksik / fazla / değişken argümanlıda sabit parametreden az); bildirimin kaynağına göre.
+* ``capraz --s8-taban <T> --cikti <C>``: tablo kaydı ↔ Ghidra'nın tip arşivinden gelen taslak imzası (parametre
+  sayısı, ``void`` dönüş, taslak tanımında ``...``); bağımsız kaynakla olgu denetimi.
 * ``urun --s8-taban <T> --k4 <K4 kökü> --cikti <C>``: ürünün geri kurma adımı (``birim.yaz``; bayrak
   ``analysis.geri_kurma=onsoz``'un yazdığı ağaç) tabanın APFS klonunda Ghidra'sız yeniden oynatılır;
   ürünün ``compile_commands.json`` komutları ``-fsyntax-only`` ile koşulur; geçen küme K4'le dosya dosya
@@ -489,6 +491,58 @@ def komut_arite(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Ghidra çaprazı: tablo kaydı ↔ Ghidra'nın tip arşivinden gelen taslak imzası (bağımsız kaynak)
+# ---------------------------------------------------------------------------
+def capraz_sinifi(kayit: I.Kayit, n_ghidra: int, void_ghidra: bool, degisken_tanim: bool) -> str:
+    if n_ghidra != kayit.parametre_sayisi:
+        return "parametre_sayisi_farkli"
+    if void_ghidra != (kayit.donus == "void"):
+        return "void_donus_farkli"
+    if degisken_tanim != kayit.degisken:
+        return "degisken_farkli"
+    return "esit"
+
+
+def komut_capraz(args) -> int:
+    sayac: dict[str, collections.Counter] = {"kt2": collections.Counter(), "eski": collections.Counter()}
+    farklar = []
+    adlar: dict[str, set] = {"kt2": set(), "eski": set()}
+    for g in U.girdiler(Path("/yok"), args.yalniz, args.s8_taban.expanduser().resolve()):
+        islevler, _ = U._dokumler(g)
+        bicim_ = U.bicim(g)
+        birimler = U.OO.birimleri_oku(g.proje)
+        tanim: dict[str, set] = collections.defaultdict(set)
+        for k, m in birimler.items():
+            if k.startswith(TASLAK_DIZINI):
+                for t in B.birim_tanimlari(m, k):
+                    tanim[t.ad].add(t.imza)
+        gorulen = set()
+        for f in islevler:
+            if not isinstance(f, dict) or not f.get("is_thunk") or not B.ghidra_imzasi_bilgili(f):
+                continue
+            ad = str(f.get("name", ""))
+            c = I.c_adi(ad, bicim_)
+            if c is None or c not in I.TABLO or c in gorulen:
+                continue
+            gorulen.add(c)
+            kayit = I.TABLO[c]
+            gi = B.ghidra_imzasi(f)
+            degisken = any("..." in s for s in tanim.get(ad, ()))
+            s = capraz_sinifi(kayit, len(gi.parametreler), gi.donus == "void", degisken)
+            kume = "kt2" if kayit.aile in I.KT2_AILELERI else "eski"
+            sayac[kume][s] += 1
+            adlar[kume].add(c)
+            if s != "esit":
+                farklar.append({"etiket": g.etiket, "ad": c, "sinif": s, "ghidra": [gi.donus, list(gi.parametreler)],
+                                "tanim_degisken": degisken, "tablo": I.bildirim_metni(kayit)})
+    sonuc = {"kunye": kunye(), "sayac (ikili × ad)": {k: dict(v) for k, v in sayac.items()},
+             "ayri_ad": {k: len(v) for k, v in adlar.items()}, "farklar": farklar}
+    _yaz(args.cikti.expanduser().resolve(), f"capraz_{args.ad}.json", sonuc)
+    print(json.dumps(sonuc["sayac (ikili × ad)"], ensure_ascii=False), sonuc["ayri_ad"], len(farklar))
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # ürün adımı = ölçüm kolu (GK-M1'in yolu; Ghidra'sız yeniden oynatma)
 # ---------------------------------------------------------------------------
 def komut_urun(args) -> int:
@@ -555,7 +609,7 @@ def komut_urun(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
-    for ad in ("envanter", "kiyas", "arite", "urun"):
+    for ad in ("envanter", "kiyas", "arite", "capraz", "urun"):
         p = alt.add_parser(ad)
         p.add_argument("--s8-taban", type=Path, required=True)
         p.add_argument("--cikti", type=Path, required=True)
@@ -572,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if getattr(args, "kol", "x") is None:
         args.kol = ["K4", "K5"]
-    return {"envanter": komut_envanter, "kiyas": komut_kiyas, "arite": komut_arite,
+    return {"envanter": komut_envanter, "kiyas": komut_kiyas, "arite": komut_arite, "capraz": komut_capraz,
             "urun": komut_urun}[args.komut](args)
 
 
