@@ -1,0 +1,109 @@
+{
+ "_comment": "PK-2 (2026-12-03): kimlik hattının ürün modülü (olgu, esleyici, ad_ailesi). Plan m1–m6 + 7 ek. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk2.json",
+ "mutants": [
+  {
+   "id": "pk2_m1_marj_kalkar",
+   "desc": "m1: sorgu tarafında marj kapısı kalkar → iki eşit aday eşlenir (sınama c)",
+   "module": "karadul/reconstruction/kimlik/esleyici.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "            if puan < p.T or m < p.kutle or puan - ikinci < p.marj:",
+   "replace": "            if puan < p.T or m < p.kutle:"
+  },
+  {
+   "id": "pk2_m2_karsiliklilik_kalkar",
+   "desc": "m2: karşılıklı en iyi şartı kalkar (sınama d)",
+   "module": "karadul/reconstruction/kimlik/esleyici.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "            if geri[0][1] != a:",
+   "replace": "            if geri[0][1] is None:"
+  },
+  {
+   "id": "pk2_m3_df_butun_fonksiyonlardan",
+   "desc": "m3: sorgu df'i eşlenmiş fonksiyonları da sayar → df eşlenenler düştükçe azalmaz (sınama e)",
+   "module": "karadul/reconstruction/kimlik/esleyici.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "        df_q = _df_say(kq.values())",
+   "replace": "        df_q = _df_say(list(kq.values()) + [sk_q[a] for a in esler])"
+  },
+  {
+   "id": "pk2_m4_imp_oynak_etkisiz",
+   "desc": "m4: IMP_OYNAK etkisiz (boş küme gibi) → snprintf kanıt olur (sınama f)",
+   "module": "karadul/reconstruction/kimlik/esleyici.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "    if not a or a in IMP_GURULTU or a in IMP_OYNAK:",
+   "replace": "    if not a or a in IMP_GURULTU:"
+  },
+  {
+   "id": "pk2_m5_pencere_denetimi_kalkar",
+   "desc": "m5: tablo komşusu (k) kanıtında pencere denetimi kalkar (sınama g)",
+   "module": "karadul/reconstruction/kimlik/esleyici.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "                if tur_ == \"f\" and abs(fark) <= p.yuva_pencere and hedef in eslenen and hedef != a:",
+   "replace": "                if tur_ == \"f\" and hedef in eslenen and hedef != a:"
+  },
+  {
+   "id": "pk2_m6_en_cok_kalkar",
+   "desc": "m6: ad ailesinde en_cok denetimi kalkar → 9 üyeli küme aile olur (sınama h)",
+   "module": "karadul/reconstruction/kimlik/ad_ailesi.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "        if len(uyeler) > ap.en_cok or len(uyeler) < 1:",
+   "replace": "        if len(uyeler) < 1:"
+  },
+  {
+   "id": "pk2_m7_entry_jenerik_degil",
+   "desc": "m7 (ek): bilinen ad ölçütünden 'entry' deseni düşer → ölçüm tanımından ayrılır",
+   "module": "karadul/reconstruction/kimlik/olgu.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "    re.compile(r\"^entry$\"),",
+   "replace": "    re.compile(r\"^entry_never$\"),"
+  },
+  {
+   "id": "pk2_m8_ad_capasi_tekillik_kalkar",
+   "desc": "m8 (ek): ad çapası başvuruda birden çok fonksiyonun adı olsa da çapa olur",
+   "module": "karadul/reconstruction/kimlik/esleyici.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "        if len(c) == 1 and c[0] not in alinan:",
+   "replace": "        if len(c) > 0 and c[0] not in alinan:"
+  },
+  {
+   "id": "pk2_m9_macho_alt_cizgi_soyulmaz",
+   "desc": "m9 (ek): Mach-O simgesinin baştaki tek _'ı soyulmaz",
+   "module": "karadul/reconstruction/kimlik/olgu.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "    if platform == MACHO and ad.startswith(\"_\"):",
+   "replace": "    if platform == MACHO and ad.startswith(\"__\"):"
+  },
+  {
+   "id": "pk2_m10_load_store_uzay_girdisi",
+   "desc": "m10 (ek): LOAD / STORE'un ilk girdisi (uzay kimliği) sabit sayılır",
+   "module": "karadul/reconstruction/kimlik/olgu.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "                        girdiler = girdiler[1:]      # ilk girdi uzay kimliği",
+   "replace": "                        girdiler = list(girdiler)"
+  },
+  {
+   "id": "pk2_m11_eski_kusak_dizgi_kaynagi_yok",
+   "desc": "m11 (ek): ghidra_xrefs.json strings_used kaynağı birleştirilmez",
+   "module": "karadul/reconstruction/kimlik/olgu.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "            for d in x.get(\"strings_used\") or []:",
+   "replace": "            for d in x.get(\"strings_used_yok\") or []:"
+  },
+  {
+   "id": "pk2_m12_kesik_tablo_denetimi_kalkar",
+   "desc": "m12 (ek): yuva komşuluğunda tablo kesilme (üst pencere) denetimi kalkar",
+   "module": "karadul/reconstruction/kimlik/olgu.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "            while 0 <= j < len(tur) and abs(tur[j][0] - yuva) <= ust:",
+   "replace": "            while 0 <= j < len(tur):"
+  },
+  {
+   "id": "pk2_m13_jenerik_thunk_dis_ad",
+   "desc": "m13 (ek): jenerik thunk zincirinin sonundaki içe aktarım adı alınmaz",
+   "module": "karadul/reconstruction/kimlik/olgu.py",
+   "test": "tests/test_pk2_kimlik_esleyici.py",
+   "find": "                if dis_adlar and jenerik_ad(ad, [a]):",
+   "replace": "                if dis_adlar and not jenerik_ad(ad, [a]):"
+  }
+ ]
+}
