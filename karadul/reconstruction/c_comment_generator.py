@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from karadul.config import CPU_PERF_CORES, Config
+from karadul.core import yerel_ad_olcumu as _yerel_ad
 from karadul.reconstruction.c_algorithm_id import (
     CRYPTO_APIS,
     FUNC_NAME_PATTERN,
@@ -1157,6 +1158,7 @@ def _init_comment_worker(
     cfg_index: dict[str, Any] | None,
     formula_index: dict[str, Any] | None,
     output_dir_str: str,
+    oneriler: dict[str, list[dict[str, Any]]] | None = None,
 ) -> None:
     """ProcessPoolExecutor initializer -- her worker process'te bir kez calisir.
 
@@ -1173,6 +1175,8 @@ def _init_comment_worker(
         "cfg_index": cfg_index,
         "formula_index": formula_index,
         "output_dir": output_dir_str,
+        # GK-AD4: dosya adı (uzantısız) → yerel ad önerileri (yalnız bayrak a14; yoksa boş)
+        "oneriler": oneriler or {},
     }
 
 
@@ -1203,6 +1207,7 @@ def _annotate_file_worker(c_file_path: str) -> tuple[str | None, dict[str, int] 
         filename=c_file.name,
         cfg_index=shared["cfg_index"],
         formula_index=shared["formula_index"],
+        oneriler=shared.get("oneriler", {}).get(c_file.stem),
     )
 
     output_path = Path(shared["output_dir"]) / c_file.name
@@ -1305,6 +1310,12 @@ class CCommentGenerator:
         cfg_index = self._index_cfg_matches(cfg_matches or [])
         formula_index = self._index_formulas(formulas_extracted or [])
 
+        # GK-AD4: bayrak a14'te öneriye inen yerel / parametre adları (c_namer + R1 öneri
+        # dosyaları; ``reconstructed`` = girdi dizininin üstü). Bayrak kapalıyken okunmaz.
+        oneriler: dict[str, list[dict[str, Any]]] = {}
+        if _yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14:
+            oneriler = _yerel_ad.onerileri_topla(decompiled_dir.parent)
+
         # C dosyalarini topla
         c_files = self._collect_c_files(decompiled_dir, errors)
         if not c_files:
@@ -1336,6 +1347,7 @@ class CCommentGenerator:
             cfg_index,
             formula_index,
             str(output_dir),
+            oneriler,
         )
         for fp in file_paths:
             try:
@@ -1395,8 +1407,13 @@ class CCommentGenerator:
         filename: str,
         cfg_index: dict[str, list[dict]] | None = None,
         formula_index: dict[str, list[dict]] | None = None,
+        oneriler: list[dict[str, Any]] | None = None,
     ) -> tuple[str, dict[str, int]]:
         """Tek bir C dosyasini isle ve yorumlar ekle.
+
+        ``oneriler`` (GK-AD4; yalnız bayrak a14): bu dosyanın yerel / parametre ad önerileri;
+        dosyanın ilk işlevinin belge bloğuna ``@oneri`` satırları olarak yazılır (Ghidra her
+        işlevi ayrı dosyaya yazar; öneri dosya adıyla, yani Ghidra işlev adıyla anahtarlıdır).
 
         Returns:
             (yorumlanmis_icerik, sayac_dict)
@@ -1404,7 +1421,7 @@ class CCommentGenerator:
         lines = content.split("\n")
         insertions: list[tuple[int, str]] = []
         counters = {"headers": 0, "syscalls": 0, "vulns": 0, "algos": 0, "control": 0,
-                     "logic": 0, "computation": 0}
+                     "logic": 0, "computation": 0, "oneri": 0}
 
         # Fonksiyon baslangiclari bul
         # Ghidra formati: "{" genellikle AYRI satirda olur (bos satirdan sonra bile).
@@ -1460,10 +1477,18 @@ class CCommentGenerator:
         # çok tanım varsa hangisinin olduğu bilinemez: ada göre aramada kullanılmaz.
         own_filename = filename if len(func_starts) == 1 else ""
 
+        # GK-AD4: öneri satırları dosyanın ilk işlevine (bayrak kapalıyken liste boş)
+        oneri_alanlari = _yerel_ad.oneri_satirlari(oneriler) if oneriler else []
+
         # Her fonksiyon icin header block ekle
-        for line_no, func_name, params in func_starts:
+        for sira, (line_no, func_name, params) in enumerate(func_starts):
+            bu_oneriler = oneri_alanlari if sira == 0 else []
             # Onceki satir zaten yorum mu?
             if line_no > 0 and lines[line_no - 1].strip().endswith("*/"):
+                if bu_oneriler:
+                    # Başlık yazılmıyor: öneriler kaybolmasın, ayrı belge bloğu
+                    insertions.append((line_no, _doc_block(bu_oneriler)))
+                    counters["oneri"] += len(bu_oneriler)
                 continue
 
             header = self._build_function_header(
@@ -1475,10 +1500,12 @@ class CCommentGenerator:
                 algo_index=algo_index,
                 filename=own_filename,
                 address=own_address[line_no],
+                oneri_alanlari=bu_oneriler,
             )
             if header:
                 insertions.append((line_no, header))
                 counters["headers"] += 1
+                counters["oneri"] += len(bu_oneriler)
 
         # Satirlik yorumlar: syscall, vuln, logic, control flow
         # Her satirda en fazla BIR yorum eklenir (oncelik: vuln > syscall > logic > control)
@@ -1632,8 +1659,12 @@ class CCommentGenerator:
         algo_index: dict[str, list[AlgorithmMatch]],
         filename: str = "",
         address: str = "",
+        oneri_alanlari: list[str] | None = None,
     ) -> str:
         """Doxygen-benzeri fonksiyon baslik yorumu olustur.
+
+        ``oneri_alanlari`` (GK-AD4): ``@oneri`` satırları; varsa bloğun sonuna eklenir ve kısa
+        başlık atlanmaz (öneri kaybolmasın).
 
         ``address``: fonksiyonun KENDİ adresi (dosya başlığındaki
         ``// Address:`` satırı). Verilirse üst veri bu adresle aranır. Ada
@@ -1769,6 +1800,10 @@ class CCommentGenerator:
             fields.append(f"@security {security_note}")
             if security_evidence:
                 fields.append(f"@security_evidence {security_evidence}")
+
+        # GK-AD4: yerel ad önerileri (bayrak kapalıyken boş)
+        if oneri_alanlari:
+            fields.extend(oneri_alanlari)
 
         # Cok kisa header'lari atla (sadece brief varsa ve generic ise)
         if len(fields) <= 2 and "FUN_" in func_name:
