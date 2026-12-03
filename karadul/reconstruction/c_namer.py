@@ -55,6 +55,7 @@ from karadul.core.naming_labels import (
     measured_channel_confidence,
     provenance_channel,
 )
+from karadul.core import yerel_ad_olcumu as _yerel_ad
 from karadul.reconstruction import name_validity as _name_validity
 from karadul.reconstruction.aho_replacer import AhoFinder, AhoReplacer
 from karadul.reconstruction.tarif import alt_kanal as _alt_kanal
@@ -382,6 +383,8 @@ class _ProvenanceRecorder:
         # None iken bölüm yazılmaz (bayrak kapalı koşunun kaydı aynı kalır).
         self.imza_param_kanit: dict[str, list[dict[str, Any]]] | None = None
         self.imza_param_kanit_ana_surec = 0
+        # GK-AD4: bayrak ``a14``'te kip adı (bölüm yazılır); None iken bölüm yazılmaz.
+        self.yerel_ad_esigi: str | None = None
         # P12b / AD-01: kebap dizgisinin fonksiyondaki rolü (ad değil): anahtar -> [{string, role,
         # api, arg_index, api_distinct_strings, emitters, function_kebab_strings}]
         self.string_roles: dict[str, list[dict[str, Any]]] = {}
@@ -455,11 +458,14 @@ class _ProvenanceRecorder:
         self, key: str, func_name: str, old_name: str, new_name: str,
         candidates: list[Any],
         label: str | None = None, sub_channel: str | None = None,
+        yazim: dict[str, Any] | None = None,
     ) -> None:
         """Aday listesinden secilen ad. candidates guvene gore sirali olmali.
 
         ``label`` ve ``sub_channel`` yalnız genel adlarda verilir (yerel adlar
-        etiket taşımaz).
+        etiket taşımaz). ``yazim`` (GK-AD4; yalnız bayrak ``a14``'te, yerel adda):
+        ``yerel_ad_olcumu.yazim_karari`` sonucu; kayda ``yazim`` (``kod`` | ``oneri``) ve
+        ``yazim_olcum_satiri`` alanları girer. Bayrak kapalıyken verilmez: kayıt aynı kalır.
         """
         try:
             best = candidates[0]
@@ -476,6 +482,9 @@ class _ProvenanceRecorder:
                 self._candidate_entry(c)
                 for c in candidates[1:1 + NAMING_PROVENANCE_MAX_RUNNERS_UP]
             ]
+            if yazim is not None:
+                rec[_yerel_ad.YAZIM_ALANI] = str(yazim["yazim"])
+                rec["yazim_olcum_satiri"] = yazim.get("olcum_satiri")
             if func_name:
                 self.per_function.setdefault(func_name, {})[old_name] = rec
             else:
@@ -577,6 +586,14 @@ class _ProvenanceRecorder:
         for r in self.global_records.values():
             if r.get("label"):
                 labels_global[r["label"]] = labels_global.get(r["label"], 0) + 1
+        # GK-AD4: bayrak a14'te yerel kayıtların bir kısmı koda değil öneriye iner; "renamed_local"
+        # yalnız koda yazılanları sayar. Bayrak kapalıyken hiçbir kayıtta ``yazim`` yok: sayı aynı.
+        yazim_sayac: dict[str, int] = {}
+        for m in self.per_function.values():
+            for r in m.values():
+                y = r.get(_yerel_ad.YAZIM_ALANI)
+                if y is not None:
+                    yazim_sayac[y] = yazim_sayac.get(y, 0) + 1
         out: dict[str, Any] = {
             "schema": NAMING_PROVENANCE_SCHEMA,
             "schema_version": NAMING_PROVENANCE_SCHEMA_VERSION,
@@ -595,7 +612,8 @@ class _ProvenanceRecorder:
             "summary": {
                 "candidate_keys": self.candidate_keys,
                 "renamed_global": renamed_global,
-                "renamed_local": sum(len(m) for m in self.per_function.values()),
+                "renamed_local": sum(len(m) for m in self.per_function.values())
+                - yazim_sayac.get(_yerel_ad.YAZIM_ONERI, 0),
                 "pre_names_given": self.pre_names_given,
                 "pre_names_applied": self.pre_names_applied,
                 "pre_names_dropped_duplicate": self.pre_names_dropped_duplicate,
@@ -612,6 +630,11 @@ class _ProvenanceRecorder:
         if self.imza_param_kanit is not None:
             out["imza_param_kanit"] = self.imza_param_kanit
             out["imza_param_kanit_ana_surec"] = self.imza_param_kanit_ana_surec
+        if self.yerel_ad_esigi is not None:
+            out["yerel_ad_esigi"] = {
+                "kip": self.yerel_ad_esigi, "kaynak": _yerel_ad.YEREL_AD_OLCUM_KAYNAGI,
+                "yazim": dict(sorted(yazim_sayac.items())),
+            }
         return out
 
 
@@ -2170,6 +2193,8 @@ class CVariableNamer:
         if unknown:
             raise ValueError(f"bilinmeyen alt kanal: {sorted(unknown)}")
         self._global_min_confidence = global_min_confidence
+        # GK-AD4: yerel / parametre adı kapısı (``analysis.yerel_ad_esigi``; öntanım kapalı).
+        self._yerel_ad_kipi = _yerel_ad.yerel_ad_esigi_kipi(config)
 
         # Dahili state -- analyze_and_rename sirasinda doldurulan
         self._functions: dict[str, _FunctionInfo] = {}     # address -> info
@@ -2232,6 +2257,25 @@ class CVariableNamer:
                 prov.count_eliminated("all_candidates_silenced", key, ordered)
             self._candidates[key] = kept
         return dropped
+
+    @staticmethod
+    def _yerel_ad_yazimi(old_name: str, candidates: list[_NamingCandidate]) -> dict[str, Any]:
+        """GK-AD4: yerel adın kararı (``yerel_ad_olcumu.yazim_karari``) ve öneri kaydı.
+
+        ``candidates`` güvene göre sıralı (kazanan önce). Sınıf strateji başına en güvenli
+        adaylardan (GK-AD2 ile aynı); çelişkide rakip, kazanandan farklı ad veren ilk stratejidir.
+        """
+        kanallar = _yerel_ad.aday_kanallari((c.strategy, c.new_name) for c in candidates)
+        sinif, uzlasan = _yerel_ad.uzlasma_sinifi(kanallar)
+        best = candidates[0]
+        tur = _yerel_ad.ad_turu(old_name)
+        karar = _yerel_ad.yazim_karari(tur, str(best.strategy), sinif, uzlasan)
+        rakip = None
+        if sinif == _yerel_ad.SINIF_CELISKI:
+            rakip = next(((s, a) for s, a in kanallar[1:] if a != str(best.new_name)), None)
+        karar["oneri"] = _yerel_ad.oneri_kaydi(
+            old_name, str(best.new_name), str(best.strategy), karar, rakip, sinif)
+        return karar
 
     @staticmethod
     def _is_local_name_key(key: str) -> bool:
@@ -2737,6 +2781,11 @@ class CVariableNamer:
         # sonra; yerel adın kullanılmış kümesi = kendi fonksiyonunun yerel adları ∪ bu koşuda
         # verilen genel adlar (yerel ad bir genel adı gölgelemesin).
         local_used: dict[str, set[str]] = {}
+        # GK-AD4: bayrak a14'te öneriye inen yerel adlar (işlev → öneri kayıtları).
+        yerel_a14 = self._yerel_ad_kipi == _yerel_ad.YEREL_AD_ESIGI_A14
+        yerel_oneriler: dict[str, list[dict[str, Any]]] = {}
+        if yerel_a14 and prov is not None:
+            prov.yerel_ad_esigi = self._yerel_ad_kipi
         ordered_keys = [k for k in self._candidates if not self._is_local_name_key(k)]
         # GK-AD1: yerel anahtarlar işlev içinde depolama kimliği sırasıyla (ek, Ghidra adının
         # sırasını değil değişkeni izlesin); kimliği kurulamayan bugünkü sırayla sonra.
@@ -2797,6 +2846,18 @@ class CVariableNamer:
                     prov.count_eliminated("below_global_min_confidence", key, candidates)
                 continue
 
+            # GK-AD4 (A-14, A-50): bayrak a14'te yerel / parametre adı ölçülmüş satırı eşiği
+            # sağlamıyorsa koda yazılmaz, öneriye iner. Kod adı almaz, çakışma eki tüketmez.
+            yazim: dict[str, Any] | None = None
+            if yerel_a14 and self._is_local_name_key(key):
+                yazim = self._yerel_ad_yazimi(old_name, candidates)
+                if yazim["yazim"] == _yerel_ad.YAZIM_ONERI:
+                    yerel_oneriler.setdefault(func_name, []).append(yazim["oneri"])
+                    if prov is not None:
+                        prov.add_rename(key, func_name, old_name, str(best.new_name),
+                                        candidates, yazim=yazim)
+                    continue
+
             # Cakisma kontrolu: ayni yeni isim birden fazla eski isme verilmesin.
             # Adı ilk isteyen anahtar eksiz alır, sonraki _2, _3 ... ekini (anahtar sırası
             # belirlenimli: G9). İkili kapsamlı adda ek, var olan fonksiyon adlarını da atlar.
@@ -2845,7 +2906,7 @@ class CVariableNamer:
 
             if prov is not None:
                 prov.add_rename(key, func_name, old_name, new_name, candidates,
-                                label=best_label, sub_channel=best_sub)
+                                label=best_label, sub_channel=best_sub, yazim=yazim)
 
         if prov is not None:
             prov.attach_pre_name_alternatives(self._candidates)
@@ -2920,6 +2981,15 @@ class CVariableNamer:
             )
         except OSError as e:
             logger.debug("naming_map.json yazilamadi (%s): %s", map_file, e, exc_info=True)
+
+        # GK-AD4: öneriye inen yerel adlar belge bloğu için dosyaya (yalnız bayrak a14).
+        if yerel_a14:
+            try:
+                _yerel_ad.oneri_dosyasi_yaz(
+                    output_dir / _yerel_ad.ONERI_DOSYASI, "c_namer", yerel_oneriler,
+                    (c.stem for c in c_files))
+            except OSError as e:
+                errors.append(f"{_yerel_ad.ONERI_DOSYASI} yazilamadi: {e}")
 
         # Isim kokeni kaydini naming_map.json'un yanina yaz. naming_map.json
         # gibi: yazilamazsa sessizce devam edilir (debug log). Kayit ad
