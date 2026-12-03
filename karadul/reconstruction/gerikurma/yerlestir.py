@@ -48,6 +48,10 @@ DONUS_ADRESI = 0x7E00_0000                   # x30: birimin dönüşü bu adrese
 
 HIZA = 16
 
+# GK-E5 (b): ürün yolunda ELF'te `_X` → içe aktarılan veri `X` eşlemesi (``UrunCozucu.veri_adi_esle``)
+VERI_ADI_ESLEME = True
+VERI_ADI_YOLU = "içe aktarılan veri adı (_X → X)"
+
 
 class HedefCozucu(Protocol):
     """Başvuru hedefini yapay adrese çözen arayüz (iki tarafta ortak)."""
@@ -362,7 +366,31 @@ class UrunCozucu:
                 self.cagrilan_girisleri.add(s)
                 return s
             return self._yapay[ad]
+        veri = self.veri_adi_esle(ad)
+        if veri is not None:                     # GK-E5 (b): ELF'te `_X` → içe aktarılan veri `X`
+            self._say(VERI_ADI_YOLU)
+            return self._yapay[veri]
         raise _Hata("içe aktarılan ad eşlenemedi")
+
+    def veri_adi_esle(self, ad: str) -> str | None:
+        """GK-E5 (b) — ürünün ELF'te `_` önekiyle yazdığı içe aktarılan VERİ adının özgündeki karşılığı.
+
+        `_X` → `X` yalnız şu koşulların hepsi tutuyorsa (ön kayıt §2); biri tutmazsa ``None`` (çift
+        ``hükümsüz`` kalır): özgün ELF; `X` özgünde tanımsız ``STT_OBJECT`` simge ve yeniden yerleştirmeyle
+        bağlı (yapay adresi var); özgünde `_X` adında hiçbir simge yok; `X`'in işlev saplaması yok. Tek
+        alt çizgi soyulur; işlev adlarına dokunulmaz. Geçici: ürün adı C adıyla yazınca (PLAN E-2) hiç
+        ateşlemez; o zaman bu dal, anahtar ve ``Goruntu.ice_veri_adlari`` / ``simge_adlari`` silinir."""
+        if not VERI_ADI_ESLEME or self.onek or not ad.startswith("_"):
+            return None
+        g = self.goruntu
+        if getattr(getattr(g, "nesne", None), "bicim", None) != "elf":
+            return None
+        x = ad[1:]
+        if x not in getattr(g, "ice_veri_adlari", ()) or x not in self._yapay:
+            return None
+        if ad in getattr(g, "simge_adlari", ()) or x in g.saplama_adres:
+            return None
+        return x
 
     def yerel_veri_adresi(self, ad: str) -> int | None:
         if ad not in self._yerel:

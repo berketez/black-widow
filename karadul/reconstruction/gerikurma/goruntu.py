@@ -172,6 +172,30 @@ def elf_rela_coz(kayitlar: list[tuple[int, int, int]], simgeler: list[tuple[str,
     return duz, cozulemeyen
 
 
+STT_OBJECT = 1
+
+
+def elf_simge_adlari(v: bytes, basliklar: list[tuple]) -> tuple[frozenset[str], frozenset[str]]:
+    """GK-E5 (b): ELF simge tablolarından (``.symtab`` + ``.dynsym``) iki ad kümesi (saf):
+    (içe aktarılan VERİ adları: tanımsız ve türü ``STT_OBJECT``; ikilideki bütün simge adları)."""
+    veri: set[str] = set()
+    hepsi: set[str] = set()
+    for h in basliklar:
+        if h[1] not in (2, 11) or h[6] >= len(basliklar):
+            continue
+        dizgi = basliklar[h[6]][4]
+        for j in range(h[5] // 24):
+            ad, bilgi, _, shndx, _, _ = struct.unpack_from("<IBBHQQ", v, h[4] + 24 * j)
+            son = v.find(b"\0", dizgi + ad)
+            adi = v[dizgi + ad:son].decode("utf-8", "replace")
+            if not adi:
+                continue
+            hepsi.add(adi)
+            if shndx == 0 and bilgi & 0xF == STT_OBJECT:
+                veri.add(adi)
+    return frozenset(veri), frozenset(hepsi)
+
+
 # ---------------------------------------------------------------- görüntü
 class Goruntu:
     """Bağlı ikilinin bölümleri, düzeltmeleri, saplamaları ve GOT yuvaları (öykünücü adresinde)."""
@@ -193,6 +217,10 @@ class Goruntu:
         self.cozulemeyen_sayfa: set[int] = set()        # çözülemeyen sayfalar (adres >> 12)
         self.yol = ""                                   # seçilen çözüm yolunun adı
         self.not_ = ""
+        # GK-E5 (b): ELF'te içe aktarılan VERİ adları (tanımsız + STT_OBJECT) ve ikilideki bütün simge adları
+        # (``yerlestir.UrunCozucu``'nun `_X` → `X` eşlemesinin koşulları; Mach-O'da boş)
+        self.ice_veri_adlari: frozenset[str] = frozenset()
+        self.simge_adlari: frozenset[str] = frozenset()
         if nesne.bicim == "elf":
             self._elf()
         else:
@@ -263,6 +291,7 @@ class Goruntu:
         bas = [struct.unpack_from("<IIQQQQIIQQ", v, shoff + i * shentsize) for i in range(shnum)]
         simge_onbellek: dict[int, list[tuple[str, int, int]]] = {}
         kayitlar: list[tuple[int, int, int, int]] = []
+        self.ice_veri_adlari, self.simge_adlari = elf_simge_adlari(v, bas)
         for h in bas:
             if h[1] in kk.OKUNMAYAN_BASVURU_TURLERI:
                 self.not_ = "okunmayan yeniden yerleştirme bölümü (REL / RELR / CREL)"

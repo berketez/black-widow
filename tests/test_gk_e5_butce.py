@@ -238,10 +238,15 @@ def test_k2_aday_olc_e5_anahtari(monkeypatch):
     mod = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, mod)
     monkeypatch.delenv("KARADUL_K2_E5", raising=False)
+    for modul, alan in ((O, "ADIM_BUTCELI"), (Y, "VERI_ADI_ESLEME")):       # test bitince öntanıma döner
+        monkeypatch.setattr(modul, alan, True)
     spec.loader.exec_module(mod)
-    assert mod.E5_ANAHTARLARI["a"] == (O, "ADIM_BUTCELI")
-    assert mod.e5_ayarla("kapali")["ADIM_BUTCELI"] is False and O.ADIM_BUTCELI is False
-    assert mod.e5_ayarla("a")["ADIM_BUTCELI"] is True and O.ADIM_BUTCELI is True
+    assert mod.E5_ANAHTARLARI == {"a": (O, "ADIM_BUTCELI"), "b": (Y, "VERI_ADI_ESLEME")}
+    assert mod.e5_ayarla("kapali") == {"ADIM_BUTCELI": False, "VERI_ADI_ESLEME": False}
+    assert (O.ADIM_BUTCELI, Y.VERI_ADI_ESLEME) == (False, False)
+    assert mod.e5_ayarla("b") == {"ADIM_BUTCELI": False, "VERI_ADI_ESLEME": True} and Y.VERI_ADI_ESLEME is True
+    assert mod.e5_ayarla("a, b") == {"ADIM_BUTCELI": True, "VERI_ADI_ESLEME": True}
+    assert mod.e5_ayarla("a")["ADIM_BUTCELI"] is True and O.ADIM_BUTCELI is True and Y.VERI_ADI_ESLEME is False
     with pytest.raises(SystemExit):
         mod.e5_ayarla("a,zz")
     mod._kural_ayarla("e5a", False)

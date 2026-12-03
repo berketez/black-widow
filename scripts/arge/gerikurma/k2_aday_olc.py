@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from karadul.reconstruction.gerikurma import goruntu as G  # noqa: E402
 from karadul.reconstruction.gerikurma import karsilastir_komut as kk  # noqa: E402
 from karadul.reconstruction.gerikurma import oykun as O  # noqa: E402
+from karadul.reconstruction.gerikurma import yerlestir as Y  # noqa: E402
 
 KOSU = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23"
 S8 = KOSU / "ANA/s8_taban_534e252b"
@@ -66,7 +67,7 @@ def kurallari_ayarla(durum: str) -> None:
 # GK-E5: kural başına anahtar (ana oturumun tek tek doğrulaması için). ``--e5 a`` gibi virgüllü liste;
 # ``kapali`` hepsini kapatır. Ortam değişkeni ``KARADUL_K2_E5`` bu betiği içe aktaran öbür ölçüm
 # betiklerinde (``donusum_olc.py k2``) aynı anahtarları ayarlar (öntanım: hepsi açık).
-E5_ANAHTARLARI = {"a": (O, "ADIM_BUTCELI")}
+E5_ANAHTARLARI = {"a": (O, "ADIM_BUTCELI"), "b": (Y, "VERI_ADI_ESLEME")}
 E5_ORTAM = "KARADUL_K2_E5"
 
 
