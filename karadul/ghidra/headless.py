@@ -421,6 +421,13 @@ def _ensure_pyghidra_started(ghidra_install: Path, heap_mb: int | None = None) -
         f"-XX:ActiveProcessorCount={gc_threads}",
         f"-Xmx{int(heap_mb) if heap_mb else GHIDRA_HEAP_MB}m",
     )
+    # P0: pyghidra ``_setup_java`` JVM'den sonra ``sys.path.remove(os.getcwd())`` yapar. Ürün cwd =
+    # kaynak ağacıyla başlatıldıysa ve ağacı gösteren tek kayıt oysa, sonradan ``spawn`` ile açılan
+    # işçiler ``karadul``'u başka kökten yükler. Paketin kökü silindiyse aynı konuma geri konur.
+    import sys
+
+    from karadul.core.paket_koku import paket_koku, sys_path_onar
+    sys_path_once, cwd_once = list(sys.path), os.getcwd()
     try:
         launcher.start()
     except Exception as exc:
@@ -436,6 +443,11 @@ def _ensure_pyghidra_started(ghidra_install: Path, heap_mb: int | None = None) -
             f"Karadul'u yeniden calistirin (JVM ayni process'te tekrar baslatilamaz)."
         ) from exc
     _PYGHIDRA_STARTED = True
+    onarim = sys_path_onar(sys_path_once, list(sys.path), paket_koku(), cwd_once)
+    if onarim is not None:
+        sys.path.insert(*onarim)
+        logger.info("PyGhidra sys.path'ten paket kökünü sildi; geri kondu: %s (konum %d)",
+                    onarim[1], onarim[0])
     _release_jvm_creator_thread()
     logger.info("PyGhidra JVM baslatildi (Ghidra: %s)", ghidra_install)
 

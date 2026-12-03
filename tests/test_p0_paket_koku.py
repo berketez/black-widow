@@ -244,3 +244,66 @@ def test_duzenek_onarim_ve_denetim_birlikte(duzenek):
     sonuc, stderr = kos(onar=True, denetim=True)
     assert "hata" not in sonuc, stderr
     assert _kokler(sonuc["isci"]) == {k["A"]}
+
+
+# --- onarım (a): _ensure_pyghidra_started (sahte pyghidra; JVM yok) -----------------------------
+
+class _CwdSilenLauncher:
+    """pyghidra ``launcher._setup_java``'nın ``sys.path.remove(os.getcwd())`` davranışı."""
+
+    def __init__(self, install_dir=None, **_kw):
+        self.install_dir = install_dir
+
+    def add_vmargs(self, *args):
+        pass
+
+    def start(self):
+        try:
+            sys.path.remove(os.getcwd())
+        except ValueError:
+            pass
+
+
+@pytest.fixture
+def sahte_pyghidra(monkeypatch):
+    import types
+
+    from karadul.ghidra import headless
+
+    pyghidra_mod = types.ModuleType("pyghidra")
+    pyghidra_mod.started = lambda: False
+    launcher_mod = types.ModuleType("pyghidra.launcher")
+    launcher_mod.HeadlessPyGhidraLauncher = _CwdSilenLauncher
+    pyghidra_mod.launcher = launcher_mod
+    monkeypatch.setitem(sys.modules, "pyghidra", pyghidra_mod)
+    monkeypatch.setitem(sys.modules, "pyghidra.launcher", launcher_mod)
+    monkeypatch.setattr(headless, "_PYGHIDRA_STARTED", False)
+    monkeypatch.setattr(headless, "_release_jvm_creator_thread", lambda: None)
+    return headless
+
+
+def test_a_betik_baslaticisi_kok_geri_konur(sahte_pyghidra, monkeypatch, tmp_path):
+    kok = str(DEPO)
+    monkeypatch.chdir(kok)
+    monkeypatch.setattr(sys, "path", ["/betik/dizini", kok, *[p for p in sys.path if p != kok]])
+    once = list(sys.path)
+    sahte_pyghidra._ensure_pyghidra_started(tmp_path)
+    assert sys.path == once  # silinen kök aynı konuma döndü, başka kayıt değişmedi
+
+
+def test_a_m_karadul_iki_kayitta_dokunmaz(sahte_pyghidra, monkeypatch, tmp_path):
+    kok = str(DEPO)
+    monkeypatch.chdir(kok)
+    monkeypatch.setattr(sys, "path", [kok, kok, *[p for p in sys.path if p != kok]])
+    once = list(sys.path)
+    sahte_pyghidra._ensure_pyghidra_started(tmp_path)
+    assert sys.path == once[1:]  # pyghidra birini sildi; kök hâlâ var, onarım eklemez
+
+
+def test_a_cwd_kok_degilse_dokunmaz(sahte_pyghidra, monkeypatch, tmp_path):
+    kok = str(DEPO)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "path", [str(tmp_path), kok, *[p for p in sys.path if p != kok]])
+    once = list(sys.path)
+    sahte_pyghidra._ensure_pyghidra_started(tmp_path)
+    assert sys.path == once[1:]  # pyghidra'nın amacı korunur: silinen cwd geri gelmez
