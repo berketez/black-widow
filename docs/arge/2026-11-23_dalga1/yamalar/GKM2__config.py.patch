@@ -1,0 +1,23 @@
+--- a/karadul/config.py
++++ b/karadul/config.py
+@@ -337,6 +337,9 @@
+     lipo: Path = field(default_factory=lambda: Path("lipo"))
+     codesign: Path = field(default_factory=lambda: Path("codesign"))
+     frida: Path = field(default_factory=lambda: Path("frida"))
++    # GK-M2: ``analysis.geri_kurma="donusum"`` adımının derleyicisi (ad ya da yol; ``shutil.which`` ile
++    # çözülür; adı ``clang`` / ``clang-<sürüm>`` olmayan program hata). Okuyan: pipeline/steps/geri_kurma.py.
++    clang: Path = field(default_factory=lambda: Path("clang"))
+ 
+ 
+ @dataclass
+@@ -422,6 +425,10 @@
+     # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
+     # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
+     # özet kayıt; ``reconstruction/gerikurma/birim.py``). Derleyici çalıştırılmaz.
++    # GK-M2 (A-50 madde 1, K-5): "donusum" = "onsoz" + tamsayı ↔ işaretçi açık dönüşümü: birimler
++    # ürünün komutuyla ``clang -fsyntax-only`` ile tanı için derlenir (yalnız ürünün yazdığı birimler;
++    # kabuk yok, süre ve çıktı sınırı); dönüşümlü metin ``geri_kurma/birim/``'e yazılır, ``src/`` değişmez.
++    # Derleyici ``tools.clang``; bulunamazsa dönüşüm "atlandı: derleyici yok" (önsöz yine yazılır).
+     # Okuyan: stages.py Faz 3 adım listesi → pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
+     geri_kurma: str = "kapali"
+ 
