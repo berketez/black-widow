@@ -415,8 +415,13 @@ def alt_hata(gruplar: list[str], a: argparse.Namespace) -> dict[str, Any]:
         ic_y = sum(s["tavan_ici"]["yanlis"] for s in satirlar)
         o_tum, o_ic = ks1.oran(d, d + y), ks1.oran(d, d + ic_y)
         # tek taraflı çiftlerin karşılıklılığı: A → B yönündeki (x, y) ile B → A yönündeki (y, x) birlikte mi
-        karsilikli = toplam_tt = 0
-        if g not in KC.TEK_YONLU:
+        # tek yönlü grupta karşı yön yok: tekil çift yön başına sayılır, karşılıklılık tanımsız ("—")
+        karsilikli: int | None = 0
+        toplam_tt = 0
+        if g in KC.TEK_YONLU:
+            karsilikli = None
+            toplam_tt = sum(len(set(tt)) for _, tt in sonuclar)
+        else:
             for i in range(0, len(sonuclar) - 1, 2):
                 ileri = set(sonuclar[i][1])
                 geri = {(c[1], c[0]) for c in sonuclar[i + 1][1]}
@@ -429,7 +434,8 @@ def alt_hata(gruplar: list[str], a: argparse.Namespace) -> dict[str, Any]:
         o_a = ks1.oran(ai, ai + ak)
         print(f"{g:14s} {nokta}: doğru {d} yanlış {y} → {top} (aşama: {top_asama})")
         print(f"{'':14s} kesinlik {_kn(o_tum)}; tavan içi kesinlik {_kn(o_ic)}")
-        print(f"{'':14s} tek taraflı tekil çift {toplam_tt}; iki yönde de aynı {karsilikli}; tek taraflılar hüküm "
+        kars_m = "—" if karsilikli is None else karsilikli
+        print(f"{'':14s} tek taraflı tekil çift {toplam_tt}; iki yönde de aynı {kars_m}; tek taraflılar hüküm "
               f"dışı (YÖN GÖSTERİCİ) {_kn(o_tt)}; aile tavan içi {_kn(o_a)}, tavan dışı {ad_}", flush=True)
         out[g] = {"yonler": satirlar, "siniflar": top, "asama": top_asama, "kesinlik": o_tum,
                   "tavan_ici_kesinlik": o_ic, "aile_tavan_ici": o_a, "aile_tavan_disi": ad_,
