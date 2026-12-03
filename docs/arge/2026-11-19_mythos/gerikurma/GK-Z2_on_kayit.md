@@ -41,6 +41,15 @@ Tanık üretiminden ve K2 koşusundan ÖNCE commit'lenir. Tutmayan beklenti sili
 | R8 | Koşu kökünün tepe boyutu < 5 GB (kota 4 GB betikte); **TAHMİN 0,2–1,0 GB** |
 | R9 | 299 hükümlü tanık için süre TAHMİNİ ve evrenin yetip yetmediği: **beklenti evren yetmez** (330 işlev × R5 verimi ≪ 299; işlev başına birden çok mutantla bile bağımsızlık bozulur); süre mutant başına ölçülen maliyetten hesaplanır |
 
+## Ön kayıt eki 1 (08:35; ana örneklemin K2'si koştuktan sonra, evrenin kalanı üretilmeden ÖNCE)
+
+Ana örneklem (ilk 160) 08:31'de bitti ve iki kümenin K2'si koştu (sonuçları ilerleme dosyasında). Bütçe artınca evrenin kalanı da koşulur; ana sayılar DEĞİŞMEZ, bu ek ayrı satırda raporlanır:
+
+- **Kalan örneklem:** tohumlu sıranın 161–330'u (`tanik --etiket kalan --bas 160 --adet 170`), evrenin tamamı böylece bir kez. Sabitler, sınıflama, ana / ek küme tanımı, K2 ve K1 aynen (adım `kapi`, aynı motor). Çökme kümesi `cokme-kumesi --etiket kalan` → `kalan_cokme`.
+- **Raporlama:** ana örneklem (160) ana sayıdır; "evrenin tamamı (330)" satırı ana + kalan olarak ayrıca verilir; ana küme ile ek küme yine toplanmaz.
+- **Beklenti (ana örneklemi gördükten sonra yazıldı, bu yüzden yalnız tutarlılık sınaması):** kalan örneklemde öldü payı %0–%6, çökme payı %45–%70; ek kümede `fark_yok` 0–2; ana kümede hükümlü tanık 0–5.
+- R7 (iki üretim, iki K2) yalnız ana örneklemde ölçülür; kalan örneklemde ölçülmez.
+
 ## 3. Sayının okunuşu
 
 - Oran testin öldürebildiği (ve redis'te: assert dışı yoldan bildirebildiği) mutantlar üstündedir; seçim yanlılığı GK-Z1'deki gibi. Ek küme, assert'in yerine geçen çökmeyi kapsar ama bellek çökmesini de içerir: "takımın kendi bildirdiği başarısızlık" değildir, ayrı okunur.
