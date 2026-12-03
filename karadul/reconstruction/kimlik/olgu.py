@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -320,7 +321,7 @@ def isaretci_yuvalari(olgu: IkiliOlgusu) -> list[tuple[int, int]]:
         return []
     try:
         g = gr.Goruntu(kk.Nesne.oku(olgu.ikili_yolu))
-    except (kk.BicimHatasi, ValueError, IndexError, OSError) as e:      # bağlı olmayan / tanınmayan biçim
+    except (kk.BicimHatasi, struct.error, ValueError, IndexError, OSError) as e:   # bağlı olmayan / tanınmayan / kesik
         olgu.yuva_durumu = f"{YUVA_DESTEKLENMIYOR}: {type(e).__name__}"
         return []
     olgu.yuva_durumu = YUVA_TAMAM

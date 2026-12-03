@@ -5,3 +5,5 @@ Modüller (``docs/arge/2026-11-19_mythos/kimlik/PLAN.md`` §2):
   yöntemlerinden hangisinin ad yazabileceği — ölçülmüş kesinliğin Wilson alt sınırı ≥ ``AD_ESIGI``.
 - PK-2 bu pakete ``olgu.py``, ``esleyici.py``, ``ad_ailesi.py`` ekler; PK-4 ``kanal.py``.
 """
+
+__all__ = ["ad_ailesi", "esleyici", "olgu", "yontem_kapisi"]  # PK-2: alt modüller (içe aktarılmaz; ürüne bağlı değil)
