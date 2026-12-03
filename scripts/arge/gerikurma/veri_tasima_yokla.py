@@ -411,7 +411,10 @@ def veri_birimi_uret(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int,
         if b.sinif == S_SIFIR:
             bas.append(f"extern kv_bayt {s}[{b.boy}];")
         else:
+            # ileri bildirim: bir bölümün yuvası daha sonra tanımlanan bölümü gösterebilir
+            sabit = "const " if b.sinif == S_SALT_OKUNUR else ""
             bas.append(f"struct {s}_t;")
+            bas.append(f"extern {sabit}struct {s}_t {s};")
     for b in tasinan.values():
         s = bolum_simgesi(b)
         if b.sinif == S_SIFIR:
@@ -439,7 +442,6 @@ def veri_birimi_uret(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int,
                 n_yuva += 1
         sabit = "const " if b.sinif == S_SALT_OKUNUR else ""
         govde.append(f"struct {s}_t {{\n" + "\n".join(alanlar) + "\n} __attribute__((packed));")
-        govde.append(f"extern {sabit}struct {s}_t {s};")
         govde.append(f"__attribute__((aligned({b.hiza}))) {sabit}struct {s}_t {s} = {{\n"
                      + ",\n".join(ilk) + "\n};")
         kayit["bolum"].append({"sinif": b.sinif, "boy": b.boy, "yuva": n_yuva, "bayt": n_bayt})
@@ -546,6 +548,7 @@ def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]
     n = elf_nesne_oku(nesne)
     tasinan = {b.ad: b for b in ik.bolumler if b.sinif in TASINAN_SINIFLAR}
     islev_adi_adres = {v: k for k, v in islevler.items()}
+    ithal_adlari = {y.simge for y in ik.yuvalar.values() if y.simge is not None}
     # nesnedeki yeniden yerleştirmeler: (bölüm adı, ofset) → kayıt
     yer = {(r["bolum"], r["ofset"]): r for r in n["yer"]}
     blob = {}  # simge → (shndx, değer, Bolum)
@@ -564,6 +567,10 @@ def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]
             return None
         if ad in blob:
             return ("adres", blob[ad][2].adres + r["ek"])
+        # İçe aktarılan ad önce: çıktıda içe aktarım taslağı (PLT saplaması) içe aktarılan işlevle AYNI
+        # adı taşır (``function_index.json``); ad özgün ikilide içe aktarılan simgeyse hedef odur.
+        if ad in ithal_adlari:
+            return ("ithal", ad, r["ek"])
         if ad in islev_adi_adres:
             return ("adres", islev_adi_adres[ad] + r["ek"])
         if ad in n["simge"]:
