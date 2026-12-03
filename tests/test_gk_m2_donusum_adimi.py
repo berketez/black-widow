@@ -284,6 +284,22 @@ def test_donusum_belirlenimci_is_sayisindan_bagimsiz(tmp_path):
     assert _agac(proje / "geri_kurma") == ilk
 
 
+def test_is_parcacigi_havuzu_en_cok_dort(tmp_path, monkeypatch):
+    goruldu = []
+    gercek = BR.concurrent.futures.ThreadPoolExecutor
+
+    def havuz(max_workers):
+        goruldu.append(max_workers)
+        return gercek(max_workers=max_workers)
+
+    monkeypatch.setattr(BR.concurrent.futures, "ThreadPoolExecutor", havuz)
+    proje, statik = _yapay(tmp_path)
+    sessiz = _sahte_clang(tmp_path, "exit 0")
+    _yaz(proje, statik, BR.DonusumAyari(sessiz, is_sayisi=99))
+    _yaz(proje, statik, BR.DonusumAyari(sessiz, is_sayisi=0))
+    assert goruldu[0] == min(4, BR.os.cpu_count() or 1) and goruldu[1] == 1
+
+
 @clang_gerek
 def test_donusum_ozeti_olcum_koluyla_ayni(tmp_path):
     """Birim kaydı K5 kolunun ``donusum_ozeti``'yle aynı (aynı ``Sonuc`` üstünde)."""

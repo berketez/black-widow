@@ -86,24 +86,24 @@
       "desc": "Komutta önsöz types.h'den önce verilir (önsöz types.h tiplerini anar)",
       "module": "karadul/reconstruction/gerikurma/birim.py",
       "test": "tests/test_gk_m1_birim.py",
-      "find": "            \"-include\", TYPES_H, \"-include\", onsoz_yolu(birim), DERLE_BAYRAGI, birim]\n",
-      "replace": "            \"-include\", onsoz_yolu(birim), \"-include\", TYPES_H, DERLE_BAYRAGI, birim]\n"
+      "find": "            \"-include\", TYPES_H, \"-include\", onsoz_yolu(birim), DERLE_BAYRAGI, dosya or birim]\n",
+      "replace": "            \"-include\", onsoz_yolu(birim),  \"-include\", TYPES_H, DERLE_BAYRAGI, dosya or birim]\n"
     },
     {
       "id": "gkm1_komut_uclu_yok",
       "desc": "Hedef üçlüsü komuta yazılmaz",
       "module": "karadul/reconstruction/gerikurma/birim.py",
       "test": "tests/test_gk_m1_birim.py",
-      "find": "    hedef = [f\"--target={uclu}\"] if uclu else []\n",
-      "replace": "    hedef = []\n"
+      "find": "    return [f\"--target={uclu}\"] if uclu else []\n",
+      "replace": "    return []\n"
     },
     {
       "id": "gkm1_komut_dil_yok",
       "desc": "Dil bayrağı (-std=c11) komuttan düşer",
       "module": "karadul/reconstruction/gerikurma/birim.py",
       "test": "tests/test_gk_m1_birim.py",
-      "find": "    return [DERLEYICI, *hedef, DIL_BAYRAGI, f\"-I{BASLIK_DIZINI}\",\n",
-      "replace": "    return [DERLEYICI, *hedef, f\"-I{BASLIK_DIZINI}\",\n"
+      "find": "    return [DERLEYICI, *hedef_bayraklari(uclu), DIL_BAYRAGI, f\"-I{BASLIK_DIZINI}\",\n",
+      "replace": "    return [DERLEYICI, *hedef_bayraklari(uclu), f\"-I{BASLIK_DIZINI}\",\n"
     },
     {
       "id": "gkm1_sayac_yazilmadi_yok",
@@ -134,7 +134,7 @@
       "desc": "Önceki geri_kurma/ ağacı silinmez (eski birimin önsözü kalır)",
       "module": "karadul/reconstruction/gerikurma/birim.py",
       "test": "tests/test_gk_m1_birim.py",
-      "find": "    if kok.exists():\n        import shutil\n        shutil.rmtree(kok)\n",
+      "find": "    if kok.exists():\n        shutil.rmtree(kok)\n",
       "replace": "    if False:\n        pass\n"
     },
     {
