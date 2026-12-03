@@ -1,0 +1,239 @@
+{
+ "_comment": "GK-E5 — K2: (a) belirlenimci çift adım bütçesi ve emniyet kesicisi, (b) ELF'te içe aktarılan veri adı eşlemesi. Saf testlerle ölür (öykünücü gerekmez; b'nin bir mutantı S8 debian/cat ikilisini okur).",
+ "mutants": [
+  {
+   "id": "gke5a_butce_degeri",
+   "desc": "çift adım bütçesi ön kayıttaki değerden sapar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_butce_sabitleri_on_kayittaki_gibi",
+   "find": "CIFT_ADIM_BUTCESI = 300_000 ",
+   "replace": "CIFT_ADIM_BUTCESI = 3_000_000_000 ",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_emniyet_degeri",
+   "desc": "emniyet süresi ön kayıttaki değerden sapar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_butce_sabitleri_on_kayittaki_gibi",
+   "find": "SURE_BUTCESI_SN = 600.0 ",
+   "replace": "SURE_BUTCESI_SN = 60000.0 ",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_butce_siniri_esitlik",
+   "desc": "sayaç bütçeye eşitken yeni ek girdi başlar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_butce_dolunca_yeni_girdi_baslamaz",
+   "find": "                if ek[\"ek_adim\"] >= CIFT_ADIM_BUTCESI:",
+   "replace": "                if ek[\"ek_adim\"] > CIFT_ADIM_BUTCESI:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_sayac_tek_taraf",
+   "desc": "sayaç yalnız a tarafının adımını toplar",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_butce_dolunca_yeni_girdi_baslamaz",
+   "find": "            ek[\"ek_adim\"] += ga.adim + gb.adim",
+   "replace": "            ek[\"ek_adim\"] += ga.adim",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_sayac_atlananlari_saymaz",
+   "desc": "sayaç hükümsüz olup atlanan girdinin adımını saymaz (satır hükümsüz dalının arkasına taşınmış gibi)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_atlanan_girdinin_adimi_butceye_sayilir",
+   "find": "            ek[\"ek_adim\"] += ga.adim + gb.adim",
+   "replace": "            ek[\"ek_adim\"] += 0 if HUKUMSUZ in (ga.son, gb.son) else ga.adim + gb.adim",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_butce_isareti",
+   "desc": "bütçe dolduğu kayda geçmez",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_butce_dolunca_yeni_girdi_baslamaz",
+   "find": "                    ek[\"butce_doldu\"] = True",
+   "replace": "                    ek[\"butce_doldu\"] = None",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_emniyet_sessiz_keser",
+   "desc": "emniyet döngü başında tetiklenince hükümsüz yerine kısaltılmış hüküm döner",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_emniyet_tetiklenince_hukumsuz_sure",
+   "find": "                    sure_asimi = True",
+   "replace": "                    sure_asimi = None",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_sure_gozlemi_sessiz_keser",
+   "desc": "ek girdide süre nedenli hükümsüz gözlem döngüyü sessizce keser (GK-E4a'nın davranışı)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_ek_girdide_sure_nedenli_gozlem_hukumsuz_yapar",
+   "find": "                    sure_asimi = ADIM_BUTCELI",
+   "replace": "                    sure_asimi = False",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_emniyet_arayuzu_birakir",
+   "desc": "emniyet yalnız fark_yok'u hükümsüz yapar; kısaltılmış arayüz hükmü kalır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_emniyet_arayuz_hukmunu_de_hukumsuz_yapar",
+   "find": "    if sure_asimi and h.hukum != FARK_VAR:",
+   "replace": "    if sure_asimi and h.hukum == FARK_YOK:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_emniyet_hukmu",
+   "desc": "emniyetin hükmü hükümsüz değil fark_yok",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_emniyet_tetiklenince_hukumsuz_sure",
+   "find": "        kesik = CiftHukmu(HUKUMSUZ, f\"{SURE_NEDENI} (emniyet kesicisi;",
+   "replace": "        kesik = CiftHukmu(FARK_YOK, f\"{SURE_NEDENI} (emniyet kesicisi;",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_emniyet_suresi_eski",
+   "desc": "anahtar açıkken de emniyet GK-E4a'nın 60 sn'si",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_emniyet_suresi_anahtara_gore",
+   "find": "    bitis = t0 + (SURE_BUTCESI_SN if ADIM_BUTCELI else ESKI_SURE_BUTCESI_SN)",
+   "replace": "    bitis = t0 + ESKI_SURE_BUTCESI_SN",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_eski_yol_kayboldu",
+   "desc": "anahtar kapalıyken süre payı uygulanmaz (önce kolu eski motoru vermez)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_eski_sure_payi_yuke_bagliydi",
+   "find": "            elif time.monotonic() >= yonlu_bitis:",
+   "replace": "            elif False:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5a_anahtar_yok_sayilir",
+   "desc": "anahtar kapalıyken de adım bütçesi uygulanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5_butce.py::test_eski_sure_payi_yuke_bagliydi",
+   "find": "            if ADIM_BUTCELI:\n                # GK-E5 (a)",
+   "replace": "            if True:\n                # GK-E5 (a)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_anahtar_yok_sayilir",
+   "desc": "anahtar kapalıyken de eşleme yapılır",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_onekli_cozucude_ve_anahtar_kapaliyken_yok",
+   "find": "        if not VERI_ADI_ESLEME or self.onek or not ad.startswith(\"_\"):",
+   "replace": "        if self.onek or not ad.startswith(\"_\"):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_onekli_cozucude_esler",
+   "desc": "önekli (Mach-O düzeni) çözücüde de eşleme yapılır",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_onekli_cozucude_ve_anahtar_kapaliyken_yok",
+   "find": "        if not VERI_ADI_ESLEME or self.onek or not ad.startswith(\"_\"):",
+   "replace": "        if not VERI_ADI_ESLEME or not ad.startswith(\"_\"):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_macho_esler",
+   "desc": "Mach-O özgünde de eşleme yapılır",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_eslenmez",
+   "find": "        if getattr(getattr(g, \"nesne\", None), \"bicim\", None) != \"elf\":",
+   "replace": "        if getattr(getattr(g, \"nesne\", None), \"bicim\", None) not in (\"elf\", \"macho\"):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_butun_alt_cizgiler",
+   "desc": "tek alt çizgi yerine bütün baştaki alt çizgiler soyulur",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_eslenmez",
+   "find": "        x = ad[1:]",
+   "replace": "        x = ad.lstrip(\"_\")",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_islev_adi_eslenir",
+   "desc": "X'in VERİ simgesi olması aranmaz (içe aktarılan işlev de eşlenir)",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_eslenmez",
+   "find": "        if x not in getattr(g, \"ice_veri_adlari\", ()) or x not in self._yapay:",
+   "replace": "        if x not in self._yapay:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_bagsiz_veri_eslenir",
+   "desc": "yapay adresi olmayan (yeniden yerleştirmeyle bağlanmamış) veri de eşlenir",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_eslenmez",
+   "find": "        if x not in getattr(g, \"ice_veri_adlari\", ()) or x not in self._yapay:",
+   "replace": "        if x not in getattr(g, \"ice_veri_adlari\", ()):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_belirsizlikte_esler",
+   "desc": "özgünde `_X` adında simge varken de eşleme yapılır",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_eslenmez",
+   "find": "        if ad in getattr(g, \"simge_adlari\", ()) or x in g.saplama_adres:",
+   "replace": "        if x in g.saplama_adres:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_saplamali_esler",
+   "desc": "işlev saplaması olan X de eşlenir",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_eslenmez",
+   "find": "        if ad in getattr(g, \"simge_adlari\", ()) or x in g.saplama_adres:",
+   "replace": "        if ad in getattr(g, \"simge_adlari\", ()):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_eslenen_adres",
+   "desc": "eşleme X'in değil başka bir adın adresini verir",
+   "module": "karadul/reconstruction/gerikurma/yerlestir.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_veri_adi_eslenir_ve_ayni_adrese_cozulur",
+   "find": "            return self._yapay[veri]",
+   "replace": "            return self._yapay[sorted(self._yapay)[0]]",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_tanimli_veri_sayilir",
+   "desc": "tanımlı (içe aktarılmamış) veri simgesi de içe aktarılan veri sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_elf_simge_adlari_tanimsiz_veri_ve_butun_adlar",
+   "find": "            if shndx == 0 and bilgi & 0xF == STT_OBJECT:",
+   "replace": "            if bilgi & 0xF == STT_OBJECT:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_tur_bakilmaz",
+   "desc": "tanımsız her simge (işlev dahil) içe aktarılan veri sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_elf_simge_adlari_tanimsiz_veri_ve_butun_adlar",
+   "find": "            if shndx == 0 and bilgi & 0xF == STT_OBJECT:",
+   "replace": "            if shndx == 0:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_symtab_okunmaz",
+   "desc": "yalnız dinamik simge tablosu okunur (.symtab'daki `_X` görülmez)",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_elf_simge_adlari_tanimsiz_veri_ve_butun_adlar",
+   "find": "        if h[1] not in (2, 11) or h[6] >= len(basliklar):",
+   "replace": "        if h[1] not in (11,) or h[6] >= len(basliklar):",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_goruntu_bagi",
+   "desc": "görüntü içe aktarılan veri adlarını boş bırakır (kural hiç ateşlemez)",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5_veri_adi.py::test_cat_ice_aktarilan_veri_adlari",
+   "find": "        self.ice_veri_adlari, self.simge_adlari = elf_simge_adlari(v, bas)",
+   "replace": "        self.ice_veri_adlari, self.simge_adlari = frozenset(), elf_simge_adlari(v, bas)[1]",
+   "expect": "killed"
+  }
+ ]
+}

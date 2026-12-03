@@ -81,6 +81,7 @@ def test_veri_adi_eslenir_ve_ayni_adrese_cozulur():
     ("_stderr", dict(adlar=("stderr", "_stderr", "puts")), "özgünde `_X` adında simge var (belirsiz)"),
     ("_puts", dict(veri=("stderr", "puts")), "X'in işlev saplaması var"),
     ("_puts", {}, "X içe aktarılan İŞLEV (veri değil)"),
+    ("_puts", dict(saplama=()), "X içe aktarılan işlev, saplaması yok (yalnız GOT üstünden): türü veri değil"),
     ("_environ", dict(adlar=("stderr", "environ")), "X özgünde tanımlı veri (içe aktarılmamış)"),
     ("_optarg", {}, "X özgünde yok"),
     ("__stderr", {}, "iki alt çizgi: yalnız tek alt çizgi soyulur"),
