@@ -689,3 +689,16 @@ Berke (07:5x): "kaldığımız yerden devam edebiliriz … aynı anda 4 ajan ça
 - **Silinenler (Berke: "oturumun çöplüklerini sil"; disk 689,4 → 675,6 GB):** bugünün 15 ajan worktree'si (5'i oturum kilidinde, duruyor) ve 18 `urun-*` ağacı; `dogrulama/*` ara ürünleri (günlükler, betikler, özet JSON'ları duruyor); `GKAS2/s8_{E,EV,EV2}` ve `ANA/s8_taban_82595172` (yerlerini bugünkü kökler aldı; GK-AS3 / GK-C3 / GK-DÖ1'in bu köklerdeki "önce" sayıları artık yalnız özetlerden okunur); `GKZ1/zstd`. **Yanlışlıkla silinen:** iz sürücü kayıtları (`dogrulama/gkad1/isci_izi*`) ve iz sürücünün kendisi; bulgu çağrı yığınıyla yukarıda yazılı, yöntemi: ürün ağacının köküne `sitecustomize.py` (her süreçte `sys.path`'i, `karadul`'u bulan bulucuyu ve `sys.path`'ten eleman çıkaran çağrının yığınını bir dosyaya yazar), `KARADUL_IZ_DOSYASI` ortam değişkeniyle EV `cat` koşusu (≈ 1 dk).
 - **Berke'den bekleyen kararlar (hiçbiri yarının ilk dalgasını durdurmaz):** `geri_kurma` ve `imza_isleme` bayraklarının öntanımda açılması (ölçümler tamamlanınca); eşik altı yerel ad kanallarının öntanımı (B-1 … B-3'ten sonra); "sınandı" damgası (GK-E4b'den sonra).
 - **Push:** bu commit'ten sonra yapılır (A-50).
+
+## 3 Aralık (uygulama oturumu 9; 07:59 – )
+
+Berke (07:59): "kaldığımız yerden devam edelim … aynı anda maks 4 ajan olacak şekilde gidelim." Ana oturum Fable 5.2; uygulama paketleri Opus `xhigh`. İlan edilen toplam ajan üst sınırı 10, aynı anda en çok 4. Fable / Mythos ajanı (PLAN'da Mythos'a ayrılan paketler: D-1, D-2, G-1, F-1, B-4, E-4, H-3) Berke'ye soruldu; cevap gelene kadar yalnız Opus sınıfı paketler gider.
+
+- **Taban:** main `716ae688` = origin/main; depo temiz. Disk 08:00: dolu 676,3 GB, boş 290,0 GB.
+- **S8 tabanı bugünkü ürünle yenileniyor:** sabit ürün ağacı `~/karadul_olcum/urun-716ae688`, kök `ANA/s8_taban_716ae688/` (bayrak kapalı; 08:04'te başladı). İlk deneme 3 sn'de düştü (yeni ağaçta imza verisi bağları yoktu; eklendi). P0'dan etkilenmez: ürün ağacının kodu = ana deponun kodu.
+- **Sıra kararı (P0 ↔ öbür paketler):** P0 main'e girene kadar (a) işçide koşan kodu değiştiren ya da ürün koşusuyla ad ölçen paket gönderilmez (B-1, I-1, H-1, C-2 P0'dan sonra), (b) uçuşta ürün koşusu varken main'e işçide koşan kod alınmaz. İlk dalga P0 + ondan bağımsız üç paket (ölçümleri durağan: S8 tabanı üstünde `clang`, ya da kendi derlediğimiz programın test takımı).
+- **İlk dört paket (gönderim metinleri `gonderim/{P0,GKG1,GKKT2,GKZ2}.md`; dosya kümeleri ayrık, ORTAK_D1 §12):**
+  - **P0:** pyghidra `sys.path` deliğinin onarımı, üçü birden: `_ensure_pyghidra_started` paketin kökünü geri koyar; işçi başlatıcısı kökü ana süreçle karşılaştırır (uyuşmazlıkta hata); `urun_kos.py` ürünü `cwd ≠ ağaç` ile başlatır ve künyeye işçi kökünü yazar. Önce yeniden üretim (`cat`), süreç havuzu envanteri.
+  - **GK-G1 (PLAN F-5):** P-code işleçleri için başlık (anlam kaynağı kurulu Ghidra; her işleç ailesi sınır değerli sınamayla; ürün adımına bağlı; K2 örneklemi).
+  - **GK-KT2 (PLAN E-3):** imza tablosunun ikinci dilimi (temel kitaplık işlevleri) + `__stack_chk_guard` satırlarının sınıflaması; tablo çağrıya uydurulmaz, düşen dosyalar sınıflanır.
+  - **GK-Z2 (PLAN D-3):** üçüncü program redis'in süreç içi birim testleri (yoklama: zemin, tanık verimi, K2 hükmü; A-49'un altı koşulu).
