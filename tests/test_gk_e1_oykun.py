@@ -371,7 +371,10 @@ def test_donmeyen_cagri_izde_biter(oyk, tmp_path):
 
 @oykunucu_gerek
 @clang_gerek
-def test_a46_4_butce_adim(oyk, tmp_path):
+def test_a46_4_butce_adim(oyk, tmp_path, monkeypatch):
+    # GK-E5: emniyet süresi 600 sn oldu; adım bütçesi bozulursa (mutant) sonsuz döngüyü yalnız emniyet keser.
+    # Test o durumda 10 dakika beklemesin diye emniyet burada 20 sn (adım bütçesi sağlamken hiç devreye girmez).
+    monkeypatch.setattr(O, "SURE_BUTCESI_SN", 20.0)
     n = _derle(tmp_path, "void l(volatile int *p){ for(;;) *p += 1; }", "l")
     h = O.nesne_cifti(oyk, n, "_l", n, "_l")
     assert h.hukum == O.HUKUMSUZ and h.neden == "bütçe: adım"

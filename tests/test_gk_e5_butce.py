@@ -278,25 +278,37 @@ def _derle(tmp: Path, kaynak: str, ad: str, profil: str) -> kk.Nesne:
 @clang_gerek
 @oykunucu_gerek
 def test_oykunucuyle_iki_hizda_ayni_hukum_ve_girdi_sayisi(tmp_path, monkeypatch):
-    """Gerçek çift (döngülü, eşdeğer iki yazım): gerçek saat ↔ 5 000 kat hızlı akan saat. Anahtar açıkken
-    hüküm, girdi sayısı ve ek adım birebir aynı; hızlı saat eski 30 sn'lik payı çoktan aşar."""
+    """Gerçek çift (döngülü, eşdeğer iki yazım): gerçek saat ↔ hızlı akan saat ("yavaş makine"). Hız, ilk
+    koşunun süresine göre seçilir: ikinci koşuda saat ≈ 90 sn gösterir (eski 30 sn'lik pay aşılır, 600 sn'lik
+    emniyet aşılmaz). Anahtar açıkken hüküm, girdi sayısı ve ek adım birebir aynı; kapalıyken (GK-E4a'nın
+    yolu) hızlı saatte girdi sayısı AZALIR (onarılan kusur gerçek öykünücüyle)."""
     import time as gercek
     na, nb = _derle(tmp_path, _DONGU_A, "a", "-O1"), _derle(tmp_path, _DONGU_B, "b", "-O2")
     oyk = O.Oykunucu()
 
     class _Hizli:
-        def __init__(self):
-            self.t0 = gercek.monotonic()
+        def __init__(self, kat: float):
+            self.t0, self.kat = gercek.monotonic(), kat
 
         def monotonic(self):
-            return self.t0 + (gercek.monotonic() - self.t0) * 5_000
-    sonuc = []
-    for saat in (gercek, _Hizli()):
-        monkeypatch.setattr(O, "time", saat)
+            return self.t0 + (gercek.monotonic() - self.t0) * self.kat
+
+    def kos():
         h = O.nesne_cifti(oyk, na, "_f", nb, "_f")
-        sonuc.append((h.hukum, h.neden, h.kanal, h.girdi, h.girdi_sayisi, h.kapsam["uretec"]["ek_adim"]))
+        return (h.hukum, h.neden, h.kanal, h.girdi, h.girdi_sayisi, h.kapsam["uretec"]["ek_adim"]), h.sure_sn
+
+    ilk, sure = kos()
+    assert ilk[0] != O.FARK_VAR and ilk[4] > O.N_GIRDI + O.N_YAPILI               # eşdeğer iki yazım; yönlendirilmiş girdi koştu
+    kat = 90.0 / max(sure, 0.01)
+    monkeypatch.setattr(O, "time", _Hizli(kat))
+    ikinci, saat_suresi = kos()
+    if ikinci[0] == O.HUKUMSUZ and ikinci[1].startswith(O.SURE_NEDENI):
+        monkeypatch.setattr(O, "time", gercek)
+        pytest.skip("hızlı saat emniyeti (600 sn) aştı: makinenin yükü iki koşu arasında 10 kat değişti")
+    assert saat_suresi > O.ESKI_SURE_BUTCESI_SN * O.YONLU_SURE_PAYI              # eski pay bu koşuda aşılmıştı
+    assert ilk == ikinci
+    monkeypatch.setattr(O, "ADIM_BUTCELI", False)                                # eski yol: aynı hızlı saatte kısalır
+    monkeypatch.setattr(O, "time", _Hizli(kat))
+    eski, _ = kos()
     monkeypatch.setattr(O, "time", gercek)
-    if sonuc[1][0] == O.HUKUMSUZ and sonuc[1][1].startswith(O.SURE_NEDENI):
-        pytest.skip("hızlı saat emniyeti (600 sn) aştı: makine bu test için fazla yüklü")
-    assert sonuc[0] == sonuc[1]
-    assert sonuc[0][0] != O.FARK_VAR                                            # eşdeğer iki yazım: kesin fark yok
+    assert eski[4] < ilk[4] or eski[1].startswith(O.SURE_NEDENI)
