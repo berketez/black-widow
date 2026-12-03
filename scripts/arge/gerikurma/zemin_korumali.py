@@ -72,22 +72,32 @@ def _sbpl(metin: str) -> str:
     return '"' + metin.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def profil(kok: Path) -> str:
-    """``cift_kumesi.korumali``'nin profili + sıkılaştırma (sonraki kural öncekini geçer)."""
+# denetim kipi (GK-Z2): kabuğun reddi sessiz kalmasın; reddedilen girişimde süreç bu işaretle öldürülür.
+# sandbox-exec'te yalnız SIGKILL'in iletildiği görüldü (2026-12-03 08:2x; SIGSYS reddi sessiz geçti).
+RET_ISARETI = "SIGKILL"
+
+
+def profil(kok: Path, denetim: bool = False) -> str:
+    """``cift_kumesi.korumali``'nin profili + sıkılaştırma (sonraki kural öncekini geçer).
+
+    ``denetim`` (GK-Z2): ağ, kök dışı yazma ve gizli dizin okuma reddine ``(with send-signal SIGKILL)``
+    eklenir: girişim olursa süreç ölür ve sonuçta görünür (ret kaydının yerine). Öntanım kapalı: profil
+    GK-Z1 / GK-E4a'dakiyle bayt bayt aynı."""
     kok = Path(os.path.realpath(kok))
     temel = cift_kumesi.korumali(kok)
     assert temel[0] == SANDBOX_EXEC and temel[1] == "-p"
+    ek = f" (with send-signal {RET_ISARETI})" if denetim else ""
     return (temel[2]
-            + "(deny network*)"
-            + "(deny file-write*)"
+            + f"(deny network*{ek})"
+            + f"(deny file-write*{ek})"
             + f"(allow file-write* (subpath {_sbpl(str(kok))})"
             + "".join(f" (literal {_sbpl(a)})" for a in AYGIT_LITERAL)
             + ' (regex #"^/dev/fd/") (regex #"^/dev/ttys"))'
-            + "(deny file-read* " + " ".join(f"(subpath {_sbpl(y)})" for y in GIZLI_YOLLAR) + ")")
+            + "(deny file-read* " + " ".join(f"(subpath {_sbpl(y)})" for y in GIZLI_YOLLAR) + f"{ek})")
 
 
-def komut_dizisi(kok: Path, komut: list[str]) -> list[str]:
-    return [SANDBOX_EXEC, "-p", profil(kok), *komut]
+def komut_dizisi(kok: Path, komut: list[str], denetim: bool = False) -> list[str]:
+    return [SANDBOX_EXEC, "-p", profil(kok, denetim), *komut]
 
 
 # ------------------------------------------------------------- süreç ağacı (libproc; süreç başlatmaz)
@@ -291,13 +301,15 @@ def _sinirlar(dosya_mb: int):
 def calistir(kok: Path, komut: list[str], cwd: Path, *, sure_sn: float = OLAGAN_SURE_SN,
              bellek_mb: int = OLAGAN_BELLEK_MB, ortam: dict[str, str] | None = None,
              cikti_oneki: Path | None = None, dosya_mb: int = DOSYA_BOYU_SINIRI_MB,
-             kota_mb: int | None = KOK_KOTASI_MB, yazma_mb: int | None = CAGRI_YAZMA_KOTASI_MB) -> Sonuc:
+             kota_mb: int | None = KOK_KOTASI_MB, yazma_mb: int | None = CAGRI_YAZMA_KOTASI_MB,
+             denetim: bool = False) -> Sonuc:
     """``komut``'u korumalı kabukta çalıştırır. Yazma yalnız ``kok`` altına; ``cwd`` kökün içinde olmalı.
 
     stdout / stderr ``cikti_oneki``.{out,err} dosyalarına (kökün içinde) yazılır; verilmezse
     kökteki ``.kabuk/`` altına. Dönüş: çıkış kodu (öldürüldüyse None), süre, sınır aşımları.
     Yazma kotası: kökün toplam boyu ``kota_mb``'yi ya da bu çağrının süreç ağacının yazdığı bayt
     ``yazma_mb``'yi geçerse ağaç öldürülür (``kota_asimi``); kök baştan kotanın üstündeyse süreç başlatılmaz.
+    ``denetim``: profilin denetim kipi (``profil``); reddedilen girişim süreci SIGKILL ile öldürür (çıkış -9).
     """
     kok = Path(os.path.realpath(kok))
     cwd = Path(os.path.realpath(cwd))
@@ -332,7 +344,7 @@ def calistir(kok: Path, komut: list[str], cwd: Path, *, sure_sn: float = OLAGAN_
         return Sonuc(None, 0.0, False, False, 0.0, [], [], str(out_yol), str(err_yol), kota, 0.0,
                      round(kok_bayt / 2**20, 1))
     with open(out_yol, "wb") as out, open(err_yol, "wb") as err:
-        p = subprocess.Popen(komut_dizisi(kok, komut), cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+        p = subprocess.Popen(komut_dizisi(kok, komut, denetim), cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
                              stdout=out, stderr=err, start_new_session=True, preexec_fn=_sinirlar(dosya_mb))
         pgid = p.pid
         bitis = t0 + sure_sn

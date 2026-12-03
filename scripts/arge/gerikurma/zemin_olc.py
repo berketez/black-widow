@@ -69,6 +69,9 @@ SQLITE_ERKEN_KES = 3                 # ilk bu kadar test dosyasının hepsi zama
                                      # (GK-Z1'de tek mutant 15 dosyada 933 sn tuttu; sınıfı değişmez)
 TEST_PROFILI = "-O2"                 # test takımının koştuğu derleme = K2'nin -O2 nesnesi
 K2_PROFILLERI = ("-O1", "-O2")       # = k2_kucuk_olc.N1_PROFILLERI (GK-E1'in N1 hücreleri)
+# k2 / incele / ozet alt komutlarının programları (GK-Z2: redis; tanıkları ve nesneleri zemin_redis.py yazar,
+# özgün nesne adı sqlite3 kuralıyla: dosya adı + .o)
+PROGRAMLAR = ("zstd", "sqlite3", "redis")
 DENEME = 4                           # işlev başına denenen aday mutasyon (cift_kumesi'nin öntanımı)
 
 # ------------------------------------------------------------- zstd derleme tanımı (tests/Makefile'dan)
@@ -1251,7 +1254,7 @@ def main() -> None:
     k = alt.add_parser("k2")
     k.add_argument("--etiket", required=True)
     k.add_argument("--kosu", default="k1")
-    k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
+    k.add_argument("--program", default="zstd", choices=PROGRAMLAR)
     k.add_argument("--adim", default="kapi", choices=("once", "yapili", "kiyas", "tuzak", "kapi"),
                    help="üretecin adım adım katkısı: once = GK-E3 motoru … kapi = hepsi (oykun.URETEC_ADIMLARI)")
     k.add_argument("--inceleme", action="store_true", help="fark_yok hücrelerinde değişen komutların yürütülmesi")
@@ -1261,11 +1264,11 @@ def main() -> None:
     k.add_argument("--adim", nargs="+", default=["once", "yapili", "kiyas", "tuzak", "kapi"])
     k.set_defaults(islem=rapor)
     k = alt.add_parser("incele")
-    k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
+    k.add_argument("--program", default="zstd", choices=PROGRAMLAR)
     k.add_argument("--etiket", required=True)
     k.set_defaults(islem=incele)
     k = alt.add_parser("ozet")
-    k.add_argument("--program", default="zstd", choices=("zstd", "sqlite3"))
+    k.add_argument("--program", default="zstd", choices=PROGRAMLAR)
     k.add_argument("--etiket", required=True)
     k.add_argument("--kosu", default="k1")
     k.add_argument("--ilk", type=int, default=160)
