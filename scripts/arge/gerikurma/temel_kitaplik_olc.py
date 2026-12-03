@@ -208,6 +208,13 @@ def birim_metni(birimler: dict, kol_dizini: Path, anahtar: str) -> str:
     return birimler[anahtar]
 
 
+def ilk_hata_sinifi(kayit: dict) -> str | None:
+    """Derlenemeyen dosyanın ilk hatasının sınıfı; geçen ya da kaydı eksik dosyada None."""
+    if kayit.get("durum") != "tamam" or not kayit.get("hata_K") or not kayit.get("hatalar"):
+        return None
+    return kayit["hatalar"][0].get("sinif")
+
+
 def gecen(kayitlar: list[dict]) -> set[str]:
     return {r["dosya"] for r in kayitlar if r.get("durum") == "tamam" and r.get("hata_K") == 0}
 
@@ -370,12 +377,14 @@ def komut_kiyas(args) -> int:
     once, sonra = args.once.expanduser().resolve(), args.sonra.expanduser().resolve()
     sonuc: dict = {"kunye": kunye(), "once": str(once), "sonra": str(sonra), "kollar": {}}
     taban = args.s8_taban.expanduser().resolve()
+    ana = args.ana.expanduser().resolve() if args.ana else None
     for kol in args.kol:
         toplam = collections.Counter()
         dusen_sinif = collections.Counter()
         dusen_ayrinti = []
         yeni_gecen_ayrinti = []
-        for g in U.girdiler(Path("/yok"), args.yalniz, taban):
+        kaynak = U.girdiler(ana, args.yalniz) if ana else U.girdiler(Path("/yok"), args.yalniz, taban)
+        for g in kaynak:
             k1, o1, _ = kol_kaydi(once, kol, g.etiket)
             k2, o2, kd2 = kol_kaydi(sonra, kol, g.etiket)
             g1, g2 = gecen(k1), gecen(k2)
@@ -386,11 +395,13 @@ def komut_kiyas(args) -> int:
             toplam["dusen"] += len(g1 - g2)
             toplam["hata_once"] += sum(r.get("hata_K", 0) for r in k1 if r.get("durum") == "tamam")
             toplam["hata_sonra"] += sum(r.get("hata_K", 0) for r in k2 if r.get("durum") == "tamam")
+            toplam["ilk_cagri_tip_once"] += sum(1 for r in k1 if ilk_hata_sinifi(r) == "cagri_tip")
+            toplam["ilk_cagri_tip_sonra"] += sum(1 for r in k2 if ilk_hata_sinifi(r) == "cagri_tip")
             toplam["onsoz_degisen"] += sum(1 for a, b in zip(sorted(k1, key=lambda r: r["dosya"]),
                                                              sorted(k2, key=lambda r: r["dosya"]))
                                            if (a.get("onsoz") or {}).get("sha256") != (b.get("onsoz") or {}).get("sha256"))
             birimler = U.OO.birimleri_oku(g.proje)
-            u = U.uret("K4", g, birimler)
+            u = U.uret("K3" if kol == "K3" else "K4", g, birimler)
             ithal = ithal_adlar(g, u.evren)
             r2 = {r["dosya"]: r for r in k2}
             for d in sorted(g1 - g2):
@@ -427,8 +438,13 @@ def komut_kiyas(args) -> int:
 # ---------------------------------------------------------------------------
 # çağrı yeri arite sınıfları (hüküm 3; F-1'in girdisi)
 # ---------------------------------------------------------------------------
-def arguman_sayisi(metin: str, ac: int) -> int | None:
-    """``metin[ac] == '('`` için üst düzey argüman sayısı; kapanmıyorsa None."""
+def arguman_sayisi(metin: str, ac: int, ozgun: str | None = None) -> int | None:
+    """``metin[ac] == '('`` için üst düzey argüman sayısı; kapanmıyorsa None.
+
+    ``metin`` ``bildirim.kod_metni`` çıktısıysa (dizgi / yorum aynı uzunlukta boşlukla değişmiş) ``ozgun`` özgün
+    metindir: virgül ve parantez ``metin``'den, "liste boş mu" ``ozgun``'dan okunur (``getenv("TERM")`` 0 değil 1).
+    """
+    bak = ozgun if ozgun is not None else metin
     derinlik, i, n = 0, ac, len(metin)
     virgul, bos = 0, True
     while i < n:
@@ -443,7 +459,7 @@ def arguman_sayisi(metin: str, ac: int) -> int | None:
                 return 0 if bos else virgul + 1
         elif c == "," and derinlik == 1:
             virgul += 1
-        elif not c.isspace() and derinlik >= 1:
+        elif not bak[i].isspace() and derinlik >= 1:
             bos = False
         i += 1
     return None
@@ -474,7 +490,7 @@ def komut_arite(args) -> int:
                 if a not in ithal or ithal[a] not in I.TABLO:
                     continue
                 kayit = I.TABLO[ithal[a]]
-                n = arguman_sayisi(metin, m.end() - 1)
+                n = arguman_sayisi(metin, m.end() - 1, metin0)
                 if n is None:
                     continue
                 k = u.evren.islevler[a]
@@ -621,6 +637,8 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--once", type=Path, required=True)
             p.add_argument("--sonra", type=Path, required=True)
             p.add_argument("--kol", action="append", default=None)
+            p.add_argument("--ana", type=Path, default=None,
+                           help="ANA kökü: S8 tabanı yerine ANA'daki girdiler (ör. --yalniz mac/Ollama --kol K3)")
         if ad == "urun":
             p.add_argument("--k4", type=Path, required=True)
     args = ap.parse_args(argv)

@@ -227,6 +227,12 @@ def test_arguman_sayisi(olc):
     assert olc.arguman_sayisi(m, m.index("x(") + 1) == 0
     assert olc.arguman_sayisi(m, m.index("y(") + 1) == 0
     assert olc.arguman_sayisi("h(a", 1) is None
+    # kod_metni dizgiyi boşlukla değiştirir: liste boşluğu özgün metinden okunur
+    ozgun = 'getenv("TERM")'
+    kod = B.kod_metni(ozgun)
+    assert kod == "getenv(      )"
+    assert olc.arguman_sayisi(kod, 6, ozgun) == 1
+    assert olc.arguman_sayisi(B.kod_metni('f("a,b", x)'), 1, 'f("a,b", x)') == 2
 
 
 def test_arite_sinifi(olc):
@@ -235,6 +241,7 @@ def test_arite_sinifi(olc):
     assert olc.arite_sinifi(T["memcpy"], 2) == "eksik_arguman"
     assert olc.arite_sinifi(T["memcpy"], 4) == "fazla_arguman"
     assert olc.arite_sinifi(T["fprintf"], 5) == "uyumlu"
+    assert olc.arite_sinifi(T["fprintf"], 2) == "uyumlu"   # yalnız sabit parametreler
     assert olc.arite_sinifi(T["fprintf"], 1) == "degisken_sabitten_az"
 
 
@@ -243,6 +250,8 @@ def test_satir_adlari(olc):
     assert olc.satir_adlari("  x = memcpy(a, b, strlen(s));", adlar) == ["memcpy", "strlen"]
     assert olc.satir_adlari("  p = free;", adlar) == ["free"]
     assert olc.satir_adlari("  q = 1;", adlar) == []
+    # çağrı biçimi önce: satırda çağrı varsa yalnız çağrılan adlar
+    assert olc.satir_adlari("  free(p); q = memcpy;", adlar) == ["free"]
 
 
 def test_guard_sinifi(olc):
@@ -255,6 +264,13 @@ def test_guard_sinifi(olc):
     assert olc.guard_sinifi("x = ___stack_chk_guard; f();", {"sinif": "eksik_bildirim_islev", "kalip": ""}) == \
         "bildirimsiz_cagri"
     assert olc.guard_sinifi("x = ___stack_chk_guard;", {"sinif": "yeniden_tanim", "kalip": ""}) == "baska"
+
+
+def test_ilk_hata_sinifi(olc):
+    h = [{"sinif": "cagri_tip"}, {"sinif": "eksik_bildirim_islev"}]
+    assert olc.ilk_hata_sinifi({"durum": "tamam", "hata_K": 2, "hatalar": h}) == "cagri_tip"
+    assert olc.ilk_hata_sinifi({"durum": "tamam", "hata_K": 0, "hatalar": []}) is None
+    assert olc.ilk_hata_sinifi({"durum": "zaman_asimi", "hata_K": 2, "hatalar": h}) is None
 
 
 def test_capraz_sinifi(olc):
