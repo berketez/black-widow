@@ -9,12 +9,14 @@
 | 1 | Zemin (Debian 7 + hedef / ek program) | bitti: hedef setinde gerçek **0 / 5**; ek program redis (kendi derlememiz, DWARF) |
 | 2 | Adayların görünürlüğü | bitti: köken kaydı yetiyor (kesik 7 / 45 490 R2 kaydı: Debian 4 / 24 918, redis 3 / 20 572); yeniden oynatma gerekmedi |
 | 3 | Ön kayıt | bitti, `13acc8cf` |
-| 4 | Betik + testler | bitti: `ad_uzlasma_olc.py` (`5e5a5765`, onarımlar `23748a97`), 21 test |
+| 4 | Betik + testler | bitti: `ad_uzlasma_olc.py` (`5e5a5765`, onarımlar `23748a97`, (k2t) `c3f2f695`), 22 test |
 | 5 | Debian ölçümü (A-42: önce `cat`) | bitti; U1 birebir |
 | 6 | redis ürün koşusu | bitti: `urun-4432fcae`, 09:05:57–09:13:17 (438 sn, yük altında: 3,45 → 8,60) |
 | 7 | Uzlaşma, ek koşul, sınıflar, hüküm | bitti (aşağıda) |
-| 8 | Mutasyon | bitti: **22 / 22** öldü (ilk koşuda 21 / 22; bir test eklendi) |
-| 9 | Testler | kendi 21 + `tests/test_gk_ad1_kanallar.py` 17 = **38 geçti**. Tam takım koşulmadı: dal yalnız yeni dosya ekliyor (gönderimin hükmü) |
+| 8 | Mutasyon | bitti: **24 / 24** öldü (ilk koşuda 21 / 22; bir test eklendi; (k2t) için +2) |
+| 9 | Testler | kendi 22 + `tests/test_gk_ad1_kanallar.py` 17 = **39 geçti**. Tam takım koşulmadı: dal yalnız yeni dosya ekliyor (gönderimin hükmü) |
+| 10 | Ürünün ikinci koşusu (belirlenimcilik) | bitti: ad dosyaları ve sayım bayt eşit (§10) |
+| 11 | Temizlik | bitti: `ozet/` dışı silindi (≈ 1,36 GiB); `ozet/` 560 KB |
 
 ## 1. Zemin
 
@@ -103,16 +105,21 @@ Sınıf toplamları (birleşik): aynı ad **20** değişken (%0,14), aynı rol 3
 | | k1 + k3 (tablo parametre tipi ↔ değişken tipi, işaretçilik) | tabloda + uyumlu | 120 / 682 (14,9) |
 | | k2 çağrı yeri sayısı (tam argüman) | ≥ 2 | 70 / 423 (13,3) |
 | | | 1 | 86 / 409 (17,4) |
+| | **k2t api_param adının çağrı yerleri arasında tutarlılığı** | ≥ 2 yerde aynı ad | **27 / 97 (19,9)** |
+| | | ≥ 2 yerde farklı ad | 4 / 76 (2,1) |
+| | | tek çağrı yeri | 125 / 659 (16,2) |
 | | k4 atama | 0 / 1 / ≥ 2 | 138 / 731 (16,2) · 13 / 62 (12,7) · 5 / 39 (5,6) |
 | `api_param` yerel | k1 | tabloda / değil | 5 / 84 (2,6) · 26 / 106 (17,3) |
+| | k2t | tutarlı / tutarsız / tek | 22 / 62 (24,7) · 1 / 16 (1,1) · 8 / 112 (3,7) |
 | | k4 | 1 atama | 15 / 51 (18,7) (0: 11 / 96; ≥ 2: 5 / 43) |
 | `passthrough` param | k1 | tabloda | 0 / 2 (çağrılan iç işlev; uygulanamaz) |
 | | k2 | ≥ 2 / 1 | 27 / 187 (10,1) · 58 / 350 (13,0) |
 | | k4 | 0 / 1 | 79 / 510 (12,6) · 6 / 19 (15,4) |
 | `api_param` param | (§4) rakip aday yok | tek | **74 / 147 (42,4)**; geliştirme 37,3 / sınama 40,3 |
 
-- Tanımlar ön kayıt §3'te; çağrılan = Ghidra'nın ham decompile gövdesinde (imza satırı atılarak) anahtarın tam argüman olduğu ilk çağrı; tablo `imza_tablosu.ara`. **(k2)'nin "tutarlı ad" kısmı ölçülmedi:** köken kaydı `api_param`'ın çağrı yeri başına önerdiği adı tutmuyor (yalnız "API parameter propagation (forward)" gerekçesi); ölçülen yalnız çağrı yeri sayısı. Belgeli imza tablosunda parametre ADI yok (yalnız tip), yani "tablodaki parametre adı" diye bir koşul bugün kurulamaz.
-- **Sonuç:** gönderimin dört koşulunun hiçbiri isabeti yükseltmiyor; tablo koşulu düşürüyor bile (17,9 → 15,0). Sınır çağrılanın kimliğinde değil, API parametre adının çağıranın değişken adı olmamasında.
+- Tanımlar ön kayıt §3'te; çağrılan = Ghidra'nın ham decompile gövdesinde (imza satırı atılarak) anahtarın tam argüman olduğu ilk çağrı; tablo `imza_tablosu.ara`. Belgeli imza tablosunda parametre ADI yok (yalnız tip), yani "tablodaki parametre adı" diye bir koşul bugün kurulamaz.
+- **(k2t) nasıl ölçüldü:** köken kaydı `api_param`'ın çağrı yeri başına önerdiği adı tutmuyor (yalnız "API parameter propagation (forward)" gerekçesi; ürün yalnız İLK çağrı yerinin adını yazar). Ölçüm tarafında ürünün kendi veritabanı (`APIParamDB`) ve ayrıştırmasıyla (aynı desen, basit virgül bölmesi) yeniden üretildi; **birebirlik: ilk çağrı yerinin adı = köken kaydındaki `api_param` adı, 1 022 / 1 022 eşlenen bağda** (`api_param_ilk_ad_esit`; farklı 0).
+- **Sonuç:** k1, k3, k4 isabeti yükseltmiyor (tablo koşulu düşürüyor bile: 17,9 → 15,0). Tek işe yarayan gözlenebilir koşullar: **(k2t) tutarsızlık güçlü olumsuz işaret** (çağrı yerleri farklı ad veriyorsa 4 / 76, %5) ve tutarlılık hafif olumlu (27 / 97, %28); ve §4'teki **rakip adayın yokluğu** (74 / 147, %50). Hiçbiri eşiğe yaklaşmıyor. Sınır çağrılanın kimliğinde değil, API parametre adının çağıranın değişken adı olmamasında.
 
 ## 6. Yanlış adların sınıfı (hepsi; `ad_kanal_olc.yanlis_sinif`)
 
@@ -150,28 +157,31 @@ Yakın rol payı yalnız `api_param`'da kayda değer (%13); ölçütün kaçırd
 | U2 | redis: `api_param` 12,0, `body_param` 5,6, `local_var` 1,2 (aralıklarda); sıra: `passthrough` 12,8 ≥ `api_param` 12,0 (Debian'da tersi); düzey ±%50: `api_param`, `passthrough`, `body_param`, `local_var` içinde, `dataflow` yerel (4,1 → 1,2) ve R1 yayılım (8,0 → 1,6) dışında | aynı sıra, ±%50 | **KISMEN** (aralıklar tuttu; sıra ve iki kanalın düzeyi tutmadı) |
 | U3 | {`dataflow`, `local_var`} aynı ad 4 / 2 193 eşlenen (%0,2), isabet 0 / 4; aynı rol 351 (1 doğru). {`api_param`, `body_param`} aynı ad 9 / 685 (%1,3), isabet 9 / 9. Çelişkide kazananın isabeti (`api_param` %10,3) tek kanalınkinden (%18,8) düşük | %15–50 / %1–10; %10–40 / %25–55; çelişkide düşük | **TUTMADI** (kapsama tahmininin çok altında; `api_param` + `body_param` isabeti üstünde); çelişki kısmı **TUTTU** |
 | U4 | geçen yok; en yakını {`api_param`, `body_param`} aynı ad; fark 0,208 (Debian 0,263) | hayır; o bileşim; fark ≥ 0,4 | **TUTTU** (fark tahmini tutmadı: 0,2 – 0,26) |
-| U5 | (k1) tabloda: Wilson 15,0, kapsama 692 / 832 = %83; (k2) çağrı yeri sayısı ölçüldü, "tutarlı ad" ölçülmedi; (k3), (k4) ölçüldü, kazanç yok; `passthrough`'ta k1 uygulanamaz (2 / 537) | %20–40, kapsama %30–80 | **TUTMADI** (`passthrough` kısmı tuttu) |
-| U6 | ölçüm iki kez: `uzlasma_tam{1,2}.json` bayt eşit (sha256 `ca7e8c15…`); ürünün ikinci koşusu: aşağıda | bayt eşit | **TUTTU** |
-| U7 | 21 birim testi; 22 mutant, 22 öldü | ≥ 12; ≥ 8 hepsi ölür | **TUTTU** |
+| U5 | (k1) tabloda: Wilson 15,0, kapsama 692 / 832 = %83; (k2) çağrı yeri sayısı kazanç yok, (k2t) tutarlı ad 19,9 (kapsama 97 / 832), tutarsız 2,1; (k3), (k4) kazanç yok; `passthrough`'ta k1 uygulanamaz (2 / 537). Ön kayıttaki "köken kaydında veri yoksa ölçülmedi" yerine (k2t) yeniden üretimle ölçüldü (birebirlik 1 022 / 1 022) | %20–40, kapsama %30–80 | **TUTMADI** (`passthrough` kısmı tuttu) |
+| U6 | ölçüm iki kez: `uzlasma_tam{1,2}.json` bayt eşit (sha256 `20c9e8b1…`); ek olarak ürünün ikinci redis koşusu: ad dosyaları ve sayım bayt eşit (§10) | bayt eşit | **TUTTU** |
+| U7 | 22 birim testi; 24 mutant, 24 öldü | ≥ 12; ≥ 8 hepsi ölür | **TUTTU** |
 
 ## 9. B-2 / B-4 için öneriler (ölçümden; karar ana oturumun / Berke'nin)
 
-1. **B-2 (`api_param`):** tek gözlenebilir güçlendirme "rakip aday yok" (Wilson 0,42; iki yarıda aynı). `api_param` ile `body_param` çelişiyorsa ikisi de ≈ %10: o değişkende hiçbir ad koda girmemeli. Gönderimin önerdiği tablo / çağrı yeri / tip / tek atama koşulları kazanç getirmiyor; "belgeli imza tablosundaki parametre adı" için tabloda ad yok — ad kaynağı gerekiyorsa ayrı veri (ör. başlık dosyalarından parametre adları) ve kendi ölçümü.
+1. **B-2 (`api_param`):** gözlenebilir güçlendirmeler "rakip aday yok" (Wilson 0,42; iki yarıda aynı) ve "çağrı yerleri farklı ad vermiyor" (tutarsızda %5). `api_param` ile `body_param` çelişiyorsa ikisi de ≈ %10: o değişkende hiçbir ad koda girmemeli. İkisinin birleşimi (rakipsiz + tutarsız değil) bu pakette ölçülmedi: veriden çıkan bileşik kural olduğu için GK-AD3'te ayrı ön kayıtla, programların yarısında kurulup öbür yarısında ölçülmeli. Gönderimin önerdiği tablo / çağrı yeri / tip / tek atama koşulları kazanç getirmiyor; "belgeli imza tablosundaki parametre adı" için tabloda ad yok — ad kaynağı gerekiyorsa ayrı veri (ör. başlık dosyalarından parametre adları) ve kendi ölçümü.
 2. **B-2 (`body_param`'da yalnız uzlaşmalı ad):** isabet yüksek (9 / 9) ama kapsama 9 / 8 425; bugünkü aday üretimiyle bu kural `body_param`'ı fiilen kapatır. {`dataflow`, `local_var`} uzlaşması kanıt değil (bağımlı kanallar).
 3. **B-3:** hiçbir bileşim A-14'ü geçmediği için bayrak açıkken yerel / parametre adlarının hepsi öneri satırına iner (Debian 25 789 bağ). Eşiğe en yakın bileşim için bile ≥ 39 örnek gerekir; hedef setinde DWARF'lı program olmadığı için A-14'ün "≥ 3 program"ı yerel adlarda bugün yalnız Debian + kendi derlediğimiz programlarla sağlanabiliyor.
-4. **Köken kaydı (ürün; B-2'nin ön işi, bu paket yazmadı):** `api_param` adayının çağrılanını, argüman sırasını ve önerilen adın kaynağını (`evidence` / `rule` alanları bugün boş) yazmak; böylece (k2) "tutarlı ad" ve çağrılana göre isabet ölçülebilir. R1 (`semantic_namer`) yalnız kazananı yazıyor.
+4. **Köken kaydı (ürün; B-2'nin ön işi, bu paket yazmadı):** `api_param` adayının çağrılanını, argüman sırasını ve bütün çağrı yerlerinin önerdiği adları (`evidence` / `rule` alanları bugün boş) yazmak; bu paket (k2t)'yi ölçüm tarafında yeniden üretmek zorunda kaldı. R1 (`semantic_namer`) yalnız kazananı yazıyor.
 5. **B-4 (depolama kimliği):** yargılanamayan bağ payı Debian %67 (25 789 − 8 431), redis %68: ölçümün de darboğazı. Kimlik kapsaması artınca bu tablo yeniden koşulmalı (betik hazır).
 6. **R1 yayılım** redis'te %2,7 (Debian %10,2): B-2 listesine eklenmeli.
 7. **Program sürüklemesi:** `body_param` / `dataflow` / `passthrough`'un Debian doğrularının çoğu zstd'den, `api_param` yerelin çoğu sqlite3'ten; kanal kuralı tek programda ayarlanırsa genellemez.
 
 ## 10. Belirlenimcilik (ürünün ikinci koşusu)
 
-(ölçüm sürüyor; aşağıdaki "Kalan / ek" bölümüne bakın)
+- Ürün redis'i ikinci kez koştu (`kos2`, 09:20:00–09:26:56, 417 sn; aynı ürün ağacı ve imza veritabanı; `isci_koku.isci` = `~/karadul_olcum/urun-4432fcae/karadul/__init__.py`, `silinen: null`).
+- `naming_map.json`, `naming_provenance.json`, `param_naming_map.json`, `pcode.jsonl`: iki koşuda **bayt eşit** (`ozet/redis_iki_kosu_sha.txt`).
+- Uzlaşma sayımı: `uzlasma_redis.json` ↔ `uzlasma_redis_k2.json` bayt eşit (sha256 `a32130d2…`).
+- Ölçümün iki kez koşusu (bütün 8 ikili): `uzlasma_tam{1,2}.json` bayt eşit (sha256 `20c9e8b1…`; (k2t) eklenmeden önceki sürümde `ca7e8c15…`, o da eşitti).
 
 ## Mutasyon ve testler
 
-- `scripts/measurement/mutation_specs_gk_ad2.json`: **22 / 22 öldü** (`ozet/mutasyon_gkad2.txt`). İlk koşuda `gkad2_imza_govdede` hayatta kaldı (sol taraf denetimi imzadaki `long param_1`'i zaten eliyordu); gövdenin imzasız başladığını sınayan satır eklendi.
-- `tests/test_gk_ad2_uzlasma.py` 21 + `tests/test_gk_ad1_kanallar.py` 17 = 38 geçti. Tam takım koşulmadı (dal yalnız yeni dosya ekliyor; ana oturum birleşik main'de koşar).
+- `scripts/measurement/mutation_specs_gk_ad2.json`: **24 / 24 öldü** (`ozet/mutasyon_gkad2.txt`). İlk koşuda (22 mutant) `gkad2_imza_govdede` hayatta kaldı (sol taraf denetimi imzadaki `long param_1`'i zaten eliyordu); gövdenin imzasız başladığını sınayan satır eklendi. (k2t) için iki mutant eklendi (tutarlılık kümesi, argüman eşitliği).
+- `tests/test_gk_ad2_uzlasma.py` 22 + `tests/test_gk_ad1_kanallar.py` 17 = **39 geçti**. Tam takım koşulmadı (dal yalnız yeni dosya ekliyor; ana oturum birleşik main'de koşar).
 
 ## Commit'ler
 
@@ -179,8 +189,17 @@ Yakın rol payı yalnız `api_param`'da kayda değer (%13); ölçütün kaçırd
 - `5e5a5765` Ölçüm: `ad_uzlasma_olc.py`
 - `23748a97` Test: birim testleri + betikte üç onarım (imza satırı, DWARF 5 adresi, DIE toplamı)
 - `9bd199b5` Test: mutasyon tanımı (22 / 22)
-- (bu commit) Belge: ölçüm, hüküm, öneriler
+- `31f35c27` Belge: ölçüm, hüküm, öneriler
+- `c3f2f695` Ölçüm: (k2) tutarlı ad (`api_param`'ın çağrı yeri başına adı), +1 test, +2 mutant
+- (bu commit) Belge: (k2t), ürünün ikinci koşusu, temizlik, kapanış
 
-## Koşu kökü
+## Koşu kökü ve temizlik
 
-`~/karadul_olcum/runs/dalga1-2026-11-23/GKAD2/`: `ozet/` (betikler: `redis_insa.sh`, `redis_kos.sh`, `redis_kos2.sh`, `olc_tam.sh`, `olc_zemin.sh`, `tablo.py`, `matris.py`, `celiski_bak.py`, `ngram_bak.py`; sayım JSON'ları `tam1/ tam2/ debian/ redis/ redis_kayma0/`; künyeler `redis_kosu_kunyesi.json`, `redis_sha256.txt`, `redis_derleme.txt`; günlükler). Ara ürünler paket bitişinde silinir (aşağıda).
+- `~/karadul_olcum/runs/dalga1-2026-11-23/GKAD2/ozet/` (**560 KB**): betikler (`redis_insa.sh`, `redis_kos.sh`, `redis_kos2.sh`, `olc_tam.sh`, `olc_zemin.sh`, `olc_redis2.sh`, `tablo.py`, `matris.py`, `celiski_bak.py`, `ngram_bak.py`); yalnız sayı içeren sayım JSON'ları (`tam1/ tam2/ debian/ redis/ redis_k2/ redis_kayma0/`); künyeler (`redis_kosu_kunyesi.json`, `redis_kosu2_kunyesi.json`, `redis_sha256.txt`, `redis_derleme.txt`, `redis_iki_kosu_sha.txt`); günlükler; `matris_tam1.md`, `celiski_tam1.txt`, `ngram_bak.txt`, `mutasyon_gkad2.txt`.
+- **Silinen ara ürün (09:28): 1 421 748 KB ≈ 1,36 GiB** (`du -sk`): `kos` 683 944, `kos2` 684 084 (ürün çalışma alanları), `redis` 43 988 (kaynak kopyası, derleme, ikililer, dSYM), `olc` 7 560 (adlı dökümler), `girdi` 2 140, `deneme` 32. Koşu kökünde yalnız `ozet/` kaldı. redis ikilisi `ozet/redis_insa.sh` ile yeniden üretilir (sha256'lar `redis_sha256.txt`'te).
+
+## Kalan
+
+- Yok (gönderimin bütün kalemleri bitti). Sonraki paket için öneri: "rakipsiz + çağrı yerlerinde tutarsız değil" bileşik kuralı ayrı ön kayıt ve program yarılarıyla (§9.1).
+
+## PAKET BİTTİ
