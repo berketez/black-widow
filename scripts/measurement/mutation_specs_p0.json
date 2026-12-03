@@ -1,0 +1,141 @@
+{
+  "_comment": "P0: işçi kök denetimi ve pyghidra sys.path onarımı (karadul/core/paket_koku.py, headless._ensure_pyghidra_started, havuz çağrı yerleri, urun_kos.py cwd ve işçi yoklaması). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_p0.json",
+  "mutants": [
+    {
+      "id": "p0_onar_sonrayi_denetlemez",
+      "desc": "kök hâlâ varken de (once'a bakarak) hiçbir şey önermez: silinen kök geri gelmez",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "if any(_gosterdigi(k, cwd) == hedef for k in sonra):",
+      "replace": "if any(_gosterdigi(k, cwd) == hedef for k in once):"
+    },
+    {
+      "id": "p0_onar_konum_sifir",
+      "desc": "silinen kök hep başa konur (aynı konum kuralı bozulur)",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "return min(konum, len(sonra)), kayit",
+      "replace": "return 0, kayit"
+    },
+    {
+      "id": "p0_onar_konum_sayaci",
+      "desc": "önceki kayıt sayacı iki artar",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "konum += 1",
+      "replace": "konum += 22"
+    },
+    {
+      "id": "p0_goreli_kayit_cwdsiz",
+      "desc": "göreli kayıt cwd'ye göre çözülmez",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "return os.path.realpath(os.path.join(cwd, kayit) if kayit else cwd)",
+      "replace": "return os.path.realpath(kayit)"
+    },
+    {
+      "id": "p0_denetim_kok_karsilastirmaz",
+      "desc": "işçi kökü ana süreçle karşılaştırılmaz (yalnız None yakalanır)",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "if yuklenen is None or os.path.realpath(yuklenen) != os.path.realpath(beklenen):",
+      "replace": "if yuklenen is None:"
+    },
+    {
+      "id": "p0_denetim_beklenen_none",
+      "desc": "ana süreç kökü bilinmiyorken de karşılaştırılır",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "    if beklenen is None:\n        return\n",
+      "replace": "    if beklenen is None:\n        pass\n"
+    },
+    {
+      "id": "p0_isci_denetimsiz",
+      "desc": "işçi başlatıcısı kök denetimini atlar",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "kok_denetle(beklenen_kok, paket_koku(paket), paket)",
+      "replace": "kok_denetle(None, paket_koku(paket), paket)"
+    },
+    {
+      "id": "p0_asil_argumansiz",
+      "desc": "sarılan asıl başlatıcı argümansız çağrılır",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "        asil(*asil_arg)\n",
+      "replace": "        asil()\n"
+    },
+    {
+      "id": "p0_initargs_kok_yok",
+      "desc": "ana sürecin kökü işçiye gitmez",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "\"initargs\": (paket_koku(paket), asil, tuple(asil_arg), paket)}",
+      "replace": "\"initargs\": (None, asil, tuple(asil_arg), paket)}"
+    },
+    {
+      "id": "p0_paket_koku_paket_dizini",
+      "desc": "kök yerine paket dizini döner",
+      "module": "karadul/core/paket_koku.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "os.path.dirname(os.path.dirname(os.path.abspath(dosya)))",
+      "replace": "os.path.dirname(os.path.abspath(dosya))"
+    },
+    {
+      "id": "p0_headless_onarim_yok",
+      "desc": "_ensure_pyghidra_started sys.path'i onarmaz",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "onarim = sys_path_onar(sys_path_once, list(sys.path), paket_koku(), cwd_once)",
+      "replace": "onarim = None"
+    },
+    {
+      "id": "p0_headless_sona_ekler",
+      "desc": "silinen kök aynı konuma değil sona eklenir",
+      "module": "karadul/ghidra/headless.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "        sys.path.insert(*onarim)\n",
+      "replace": "        sys.path.append(onarim[1])\n"
+    },
+    {
+      "id": "p0_c_namer_denetimsiz_havuz",
+      "desc": "c_namer havuzu kök denetimi olmadan açılır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "**havuz_baslatici(_init_heuristic_worker, initargs),",
+      "replace": "initializer=_init_heuristic_worker, initargs=initargs,"
+    },
+    {
+      "id": "p0_binary_intelligence_denetimsiz_havuz",
+      "desc": "binary_intelligence havuzu kök denetimi olmadan açılır",
+      "module": "karadul/analyzers/binary_intelligence.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "with ProcessPoolExecutor(max_workers=max_workers, **havuz_baslatici()) as executor:",
+      "replace": "with ProcessPoolExecutor(max_workers=max_workers) as executor:"
+    },
+    {
+      "id": "p0_urun_kos_cwd_agac",
+      "desc": "urun_kos ürünü yine cwd = ağaç ile başlatır",
+      "module": "scripts/measurement/urun_kos.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "surec = subprocess.Popen(komut, cwd=hedef, env=ortam, stdout=gunluk,",
+      "replace": "surec = subprocess.Popen(komut, cwd=agac, env=ortam, stdout=gunluk,"
+    },
+    {
+      "id": "p0_urun_kos_isci_denetimi_yok",
+      "desc": "işçi kökü ağaçla eşit değilken koşu yine başlar",
+      "module": "scripts/measurement/urun_kos.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "if not _agacta(isci.get(\"isci\"), agac):",
+      "replace": "if False:"
+    },
+    {
+      "id": "p0_urun_kos_yoklama_silmez",
+      "desc": "işçi yoklaması pyghidra'nın cwd silmesini uygulamaz",
+      "module": "scripts/measurement/urun_kos.py",
+      "test": "tests/test_p0_paket_koku.py",
+      "find": "    sys.path.remove(os.getcwd())  # pyghidra launcher._setup_java (satır 435) ile aynı\n",
+      "replace": "    pass\n"
+    }
+  ]
+}
