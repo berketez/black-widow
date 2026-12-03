@@ -708,3 +708,28 @@ Berke (07:59): "kaldığımız yerden devam edelim … aynı anda maks 4 ajan ol
 - **Berke (08:1x), genel durum sorusu ve A-51:** "asıl motor ne zaman biter … genel durum nedir" → ana oturum üç katmanı ayrı anlattı (analiz aracı / geri kurma / KaradulLM; takvim TAHMİNİ: geri kurmanın C tarafı 4–6 oturum, KaradulLM'in doldurma görevi ondan sonra 2–3 oturum, her şey Ocak ortası gerçekçi). Berke: "[geri kurmayı] dememin sebebi zaten ad ve analizi doğru vermesi idi." Ana oturum: varsayım yarı yarıya tutuyor (yerel ad isabeti %7; soyulmuş C'de işlev adı kapsamı %5,7 ve kimlik hattı bekliyor; derleyici analizin yanlışlarını gösterdi). **Karar A-51 (Berke: "katılıyorum sana, devam"): dört yuvanın biri ad / analiz doğruluğuna, biri kimlik hattına, ikisi geri kurmaya.** Berke ana oturumun modelini Mythos 5.2 yaptı: Mythos sınıfı paketler (GK-E5, GK-V0, F-1) Mythos ajanına gider.
 - **Kimlik hattı yeniden sırada:** ilk paket PK-2 (eşleyicinin ürün modülüne taşınması; yalnız yeni dosya; `gonderim/PK2.md`). Not: araştırma turunun çıktı kökü `runs/arge-2026-11-19/kimlik` 30 Kasım'da silindi; PK-2 önce girdi envanteri çıkarır, ucuzsa yeniden üretir. İlk boşalan yuvaya girer.
 - **Açık iş (ana oturum; Berke'ye söz verildi):** eski iş listesinin (23 Kasım: ≈ 81 paket) yeniden sayımı ve kalan paket sayısı.
+
+### Kalan iş sayımı (3 Aralık 08:3x; ana oturum; 23 Kasım sayımının yenilenmesi)
+
+Kaynak: 23 Kasım "kalan iş sayımı" tablosu (≈ 81 paket) eksi o günden beri main'e girenler (kapanış bölümlerindeki listeler) artı 24 Kasım'dan sonra açılan hatlar (`GERI_KURMA_TASARIM.md` paket tablosu, `PLAN_KOTU_HABERLER.md`, ÇA paketleri). Sayım paket başlıklarından; süreler TAHMİN.
+
+| Hat | 23 Kasım | O günden beri biten | Kalan |
+|---|---|---|---|
+| Üst veri | 4 | PUV5, P-ÜV6b (+ 6c) | 2 (açılış ölçümü, P-ÜV8 kalem 4) |
+| Kimlik | 9 | PK-1 | 8 (PK-2 sırada; PK-3, 4, 5, 7, 8, 9, 10) |
+| Öz kod | 4 | OK1 (P12d + ÖK-1) | 4 (ÖK-2, ÖK-4a, ÖK-7 + A-37'nin ÖK-1b'si) |
+| Ölçü | 6 | — | 6 |
+| Ölçek | 23 | ÖL-2, ÖL-4, OL10-A | 20 (ÖL-10'un B … J'si dahil) |
+| Hız | 13 | HZ-2, HZ-4a, HZ-7a | 11 (+ HZ-4c) |
+| Küçükler ve onarım | 16 | BA-1 (+ plan dışı BA-2, GS-1) | 15 |
+| Kapanış | 6 | — | 6 (119 + hedef seti ölçümü, bayrak kararları, Y8 derle + kur, Y7, Y6, sürüm) |
+| **Eski liste toplamı** | **81** | **11** | **≈ 72** |
+| Geri kurma: `PLAN_KOTU_HABERLER.md` (P0, A-2/3, B-1…4, C-2/3, D-1…4, E-2…4 + VA2, F-1…6, G-1 + dilimleri, H-1…3, I-1/3) | — | (2 Aralık'a kadar 37 GK / ÇA / KR paketi main'de) | ≈ 36 (4'ü çalışıyor) |
+| Geri kurma: tasarımın kalan temaları (GK-F SMT, GK-H bağlama, GK-I şema, **GK-J KaradulLM `onar`**, **GK-K modelli ölçüm**, GK-L diller, GK-M'in CLI / arayüz / MCP görünümü, GK-N kapanış) | — | — | ≈ 9–12 |
+| Çıktı ağacı (ÇA-E … ÇA-H) | — | ÇA-0, A, B, C, D | 4 |
+| **Toplam** | | | **≈ 120–125 paket** |
+
+- **Okuma:** 24 Kasım'dan beri biten ≈ 45 paketin 37'si yeni hatta (geri kurma, çıktı ağacı, kripto); eski listeden yalnız 11 paket düştü. A-51 bu dengeyi düzeltir (kimlik hattı + ad doğruluğu birer yuva).
+- **Hız:** 4 ajanla oturum başına 10–12 paket (2 Aralık'ta 7 ajanla 20). İlk seferde tutarsa 10–12 oturum; plan dışı iş oranıyla (23 Kasım'da ölçülen: 18 pakete 7 ek iş) 14–17 oturum. İki günde bir oturumla: Aralık sonu iyimser, Ocak ortası gerçekçi (TAHMİN).
+- **KaradulLM'in durumu (kod; `git log` ve `2026-11-19_yayin/denetim_B.md`):** çekirdek (`karadul/lm/`: ajan, bekçi, araçlar, oturum) ve arayüz paneli (P22c: panel, olay akışı, örümcek; `/api/lm/*`) 19 Kasım'dan beri main'de; gerçek modelle kısa koşu geçti (Qwen 27B). Kalan: duman listelerinin tamamı (Y7), `onar` görevi (GK-J; denetçiye bağlı), modelli ölçüm (GK-K), MCP (P24), geri kurma sonuçlarının arayüz görünümü (GK-M).
+- **Düzeltme:** ana oturum Berke'ye "KaradulLM'in arayüz paneli kalan işte" demişti; yanlış — panel main'de. Kalan arayüz işi: geri kurma görünümü ve uygulamanın yeniden derlenip kurulması (son derleme Temmuz).
