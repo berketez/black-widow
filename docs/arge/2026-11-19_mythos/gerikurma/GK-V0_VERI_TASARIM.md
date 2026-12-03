@@ -1,6 +1,6 @@
 # GK-V0 — veri bölümlerinin taşınması: tasarım (PLAN G-1; A-41, A-42, A-46, A-50)
 
-**Durum (2026-12-03 09:5x): bütün bölümler yazıldı.** Bu belge bir plandır; ürün kodu yazılmadı. Sayıların hepsi bugünkü S8 ürün tabanında (`ANA/s8_taban_716ae688`, main `716ae688`) ölçüldü; ölçülmeyen her şey "ölçülmedi", tahminler "TAHMİN" etiketli. Ölçüm aracı `scripts/arge/gerikurma/veri_tasima_yokla.py` (ürün dışı), ön kayıt `GK-V0_on_kayit.md` (`0f23e160`, ek `2437c768`), ilerleme `GK-V0.md`, ham özetler `~/karadul_olcum/runs/dalga1-2026-11-23/GKV0/ozet/`.
+**Durum (2026-12-03 09:3x): bütün bölümler yazıldı.** Bu belge bir plandır; ürün kodu yazılmadı. Sayıların hepsi bugünkü S8 ürün tabanında (`ANA/s8_taban_716ae688`, main `716ae688`) ölçüldü; ölçülmeyen her şey "ölçülmedi", tahminler "TAHMİN" etiketli. Ölçüm aracı `scripts/arge/gerikurma/veri_tasima_yokla.py` (ürün dışı), ön kayıt `GK-V0_on_kayit.md` (`0f23e160`, ek `2437c768`), ilerleme `GK-V0.md`, ham özetler `~/karadul_olcum/runs/dalga1-2026-11-23/GKV0/ozet/`.
 
 ## 0. Özet
 
