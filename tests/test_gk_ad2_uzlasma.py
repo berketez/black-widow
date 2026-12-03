@@ -159,6 +159,7 @@ def test_tum_cagrilar_sol_taraf_ve_tip_donusumu(U):
 def test_govde_kes_imza_cagri_sayilmaz(U):
     metin = "void FUN_00101000(long param_1,char *param_2)\n\n{\n  strlen(param_2);\n  return;\n}\n"
     g = U.govde_kes(metin)
+    assert "FUN_00101000" not in g and g.lstrip().startswith("strlen(")
     assert U.tum_cagrilar(g, "param_1") == []
     assert U.tum_cagrilar(g, "param_2") == [("strlen", 0)]
     assert U.govde_kes(None) is None
@@ -190,10 +191,11 @@ def test_sayac_die_ve_program(U):
     s = U.Sayac()
     s.ekle(("param", "k"), "coreutils", "debian/coreutils/cat", 10, False)
     s.ekle(("param", "k"), "coreutils", "debian/coreutils/cat", 10, True)
+    s.ekle(("param", "k"), "coreutils", "debian/coreutils/cat", 10, False)   # doğru DIE sonradan yanlışa dönmez
     s.ekle(("param", "k"), "coreutils", "debian/coreutils/sort", 10, False)
     s.ekle(("param", "k"), "tree", "debian/tree/tree", 11, True, kesik=1)
     r = s.satirlar(("tur", "kanal"))[0]
-    assert (r["n"], r["dogru"], r["die"], r["die_dogru"], r["kesik"]) == (4, 2, 3, 2, 1)
+    assert (r["n"], r["dogru"], r["die"], r["die_dogru"], r["kesik"]) == (5, 2, 3, 2, 1)
     assert r["program"] == ["coreutils", "tree"]
 
 
