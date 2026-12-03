@@ -54,3 +54,16 @@ Tutmazsa Mach-O için takma ad düzeneği tasarımda "açık soru, şu dilimde" 
 - Bağlı programın çalışması: ELF bağlayıcısı makinede yok; hedef ikili ve ondan üretilen program çalıştırılmaz.
 - Kodun veriyi doğru okuması (K2'nin adayın kendi verisiyle koşması): tasarımda doğrulayıcı (c), bu pakette yok.
 - Dizgi sabitlerinin kod tarafındaki kopyaları, yerleşim sadakati, iş parçacığı yerel verisi, kurucu dizileri: tasarımda karar olarak yazılır, burada ölçülmez.
+
+## 5. Ek ön kayıt — S8'in tamamı (2026-12-03 09:1x; `cat` ve `mac/tmux` ölçüldükten SONRA, öbür altı ikili ölçülmeden ÖNCE)
+
+`cat` sınaması tuttu (B1–B5; sonuçlar ilerleme dosyasında), bu yüzden A-42 gereği aynı ölçüm S8'in tamamında koşulur. Bu bölüm yazılırken bilinen: `cat` (ELF) ve `mac/tmux` (Mach-O) sonuçları; öbür altı ikilide (`sort`, `tree`, `sqlite3`, `htop`, `tmux`, `zstd`) `uret` / `dogrula` hiç koşulmadı. Temsilde ön kayıttan sonra iki değişiklik var (ilerleme dosyasında gerekçeli): sıfır bölüm nesnesi açık ilk değerle; yuva bölümü yalnız başvuruluyorsa taşınır (`--yuva basvurulan`).
+
+| | Ölçüt (8 ikili, `--yuva basvurulan`) | Beklenti |
+|---|---|---|
+| E1 | Veri birimi derlenir | 8 / 8 |
+| E2 | Yuva dışı bayt eşitliği | her ikilide %100 |
+| E3 | İşaretçi sözcüğü eşitliği (taşınan yuvalarda) | her ikilide %100; taşınmayan hedefli yuva S8 toplamı TAHMİN 0–20 (envanterde hedefi kod içi / bölüm dışı olan yuva görülmedi; risk: işlev adı C belirteci değilse hedef "işlev" sayılmaz) |
+| E4 | Takma ad ofseti eşit | taşınan bölümdeki adların %100'ü; taşınan bölüm dışında kalan ad S8 toplamı 3 (envanter: kod 2, bölüm dışı 1) |
+| E5 | Bağlama (b): derlenen birimlerde çözülmeyen adresli veri adı, S8 toplamı (ikili başına ayrı ad) | önce TAHMİN 180–260 (GK-H0 eski tabanda 183); sonra ≤ 3 |
+| E6 | Veri nesnelerinin getirdiği yeni tanımsız simge, S8 toplamı | TAHMİN 1 000–2 200 (çoğu henüz derlenmeyen işlevin adresi; S8'de işlev başını gösteren yuva 1 705) |
