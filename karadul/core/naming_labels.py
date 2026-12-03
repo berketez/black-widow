@@ -143,6 +143,10 @@ ELF önyükü, ``main``) set dışı ölçümler gelene kadar ad yazmayı sürd�
 susturma yok.
 """
 
+A14_EN_AZ_PROGRAM: int = 3
+"""A-14: kanal en az bu kadar bağımsız programda ölçülmüş olmalı (GK-AD4: yerel / parametre adı
+kararı ``karadul.core.yerel_ad_olcumu`` bu sabiti ``AD_ESIGI`` ile birlikte okur)."""
+
 
 # P-ÜV6a (KARARLAR A-10, A-13, A-27, A-28; 2026-11-23): üst veri ad kanalları.
 # Kaynak adları ``stats["naming_channels"]`` ve birleştiricinin köken kaydında aynı yazılır.
