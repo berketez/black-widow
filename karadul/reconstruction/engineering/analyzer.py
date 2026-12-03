@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from karadul.config import CPU_PERF_CORES
+from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 from karadul.reconstruction.c_algorithm_id import (
     STRUCT_MIN_DISTINCT_KINDS,
     AlgorithmMatch,
@@ -464,7 +465,7 @@ class EngineeringAlgorithmAnalyzer:
         try:
             with ProcessPoolExecutor(
                 max_workers=n_workers,
-                initializer=_worker_init,
+                **havuz_baslatici(_worker_init),
             ) as pool:
                 args_list = [(f, func_meta, has_domain) for f in c_files]
                 for file_matches in pool.map(

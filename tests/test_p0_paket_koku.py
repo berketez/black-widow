@@ -307,3 +307,33 @@ def test_a_cwd_kok_degilse_dokunmaz(sahte_pyghidra, monkeypatch, tmp_path):
     once = list(sys.path)
     sahte_pyghidra._ensure_pyghidra_started(tmp_path)
     assert sys.path == once[1:]  # pyghidra'nın amacı korunur: silinen cwd geri gelmez
+
+
+# --- onarım (b): bütün süreç havuzları kök denetiminden geçer (envanter kilidi) -------------------
+
+def _havuz_cagrilari():
+    import ast
+
+    for yol in sorted((DEPO / "karadul").rglob("*.py")):
+        agac = ast.parse(yol.read_text(encoding="utf-8"))
+        for dugum in ast.walk(agac):
+            if (isinstance(dugum, ast.Call)
+                    and getattr(dugum.func, "id", getattr(dugum.func, "attr", None))
+                    in ("ProcessPoolExecutor", "Process", "Pool")):
+                yield yol.relative_to(DEPO).as_posix(), dugum
+
+
+def test_b_her_havuz_havuz_baslaticisindan_gecer():
+    cagrilar = list(_havuz_cagrilari())
+    yerler = sorted({y for y, _ in cagrilar})
+    # envanter (P0, 3 Aralık): yedi modülde dokuz ProcessPoolExecutor; başka süreç havuzu yok
+    assert yerler == ["karadul/analyzers/binary_intelligence.py", "karadul/batch.py",
+                      "karadul/computation/struct_recovery/solver.py",
+                      "karadul/reconstruction/c_namer.py", "karadul/reconstruction/c_type_recoverer.py",
+                      "karadul/reconstruction/engineering/analyzer.py",
+                      "karadul/reconstruction/engineering/semantic_namer.py"]
+    assert len(cagrilar) == 9
+    for yol, cagri in cagrilar:
+        assert not any(k.arg in ("initializer", "initargs") for k in cagri.keywords), yol
+        yildizli = [k.value for k in cagri.keywords if k.arg is None]
+        assert len(yildizli) == 1 and getattr(yildizli[0].func, "id", None) == "havuz_baslatici", yol

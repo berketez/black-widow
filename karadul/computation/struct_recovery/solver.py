@@ -60,6 +60,7 @@ _MAX_Z3_ACCESSES = 10_000
 _MAX_COMPONENT_VARIABLES = 500
 
 from karadul.computation.config import ComputationConfig
+from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 from karadul.computation.struct_recovery.aliasing import AliasingAnalyzer
 from karadul.computation.struct_recovery.candidate_synthesizer import (
     CandidateSynthesizer,
@@ -692,6 +693,7 @@ class StructLayoutSolver:
             with ProcessPoolExecutor(
                 max_workers=max_workers,
                 mp_context=mp_ctx,
+                **havuz_baslatici(),
             ) as executor:
                 future_to_idx = {
                     executor.submit(

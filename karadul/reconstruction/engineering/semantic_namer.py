@@ -47,6 +47,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 
 from karadul.config import CPU_PERF_CORES, Config, MinConfidencePresets
 from karadul.reconstruction import name_validity as _name_validity
@@ -2792,8 +2793,7 @@ class SemanticParameterNamer:
                 )
                 with ProcessPoolExecutor(
                     max_workers=n_workers,
-                    initializer=_worker_init,
-                    initargs=(
+                    **havuz_baslatici(_worker_init, (
                         self._func_codes,
                         self._functions,
                         self._func_algorithms,
@@ -2803,7 +2803,7 @@ class SemanticParameterNamer:
                         self._reverse_graph,
                         _sp_enabled,
                         _sp_weight,
-                    ),
+                    )),
                 ) as pool:
                     for chunk_result in pool.map(_worker_process_chunk, chunks):
                         phase1_candidates.extend(chunk_result)

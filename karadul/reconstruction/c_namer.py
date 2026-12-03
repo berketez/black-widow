@@ -44,6 +44,7 @@ from concurrent.futures import (
 )
 from dataclasses import dataclass, field
 from pathlib import Path
+from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 from typing import Any
 
 from karadul.config import CPU_PERF_CORES, Config
@@ -2496,8 +2497,7 @@ class CVariableNamer:
 
         with ProcessPoolExecutor(
             max_workers=num_workers,
-            initializer=_init_heuristic_worker,
-            initargs=initargs,
+            **havuz_baslatici(_init_heuristic_worker, initargs),
         ) as proc_pool:
             futs = {
                 proc_pool.submit(_run_heuristics_worker, fi): idx

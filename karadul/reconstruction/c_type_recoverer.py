@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from karadul.config import CPU_PERF_CORES, Config
+from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 
 # ---------------------------------------------------------------------------
 # ProcessPoolExecutor worker'lari -- top-level (pickle edilebilir)
@@ -2066,7 +2067,7 @@ class CTypeRecoverer:
         # birleştirilince types.h koşudan koşuya değişiyordu (Debian tree, aynı girdi: üç koşu
         # üç farklı types.h).
         parsed: dict[str, dict[str, Any]] = {}
-        with ProcessPoolExecutor(max_workers=num_workers) as pool:
+        with ProcessPoolExecutor(max_workers=num_workers, **havuz_baslatici()) as pool:
             futs = {
                 pool.submit(_parse_c_file_worker, fp): fp
                 for fp in file_paths
@@ -2195,7 +2196,7 @@ class CTypeRecoverer:
         ]
         output_files: list[Path] = []
         reverted_files: list[Path] = []
-        with ProcessPoolExecutor(max_workers=num_workers) as pool:
+        with ProcessPoolExecutor(max_workers=num_workers, **havuz_baslatici()) as pool:
             futs_apply = [pool.submit(_apply_types_worker, *args) for args in apply_args]
             for i, apply_fut in enumerate(futs_apply):
                 try:

@@ -34,6 +34,7 @@ import logging
 import re
 from bisect import bisect_right
 from concurrent.futures import ProcessPoolExecutor
+from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 from re import _constants as _sre_c  # Python >= 3.11 (pyproject)
 from re import _parser as _sre_parser
 from dataclasses import dataclass, field, asdict
@@ -2184,7 +2185,7 @@ class BinaryIntelligence:
         import time as _time
         t0 = _time.monotonic()
 
-        with ProcessPoolExecutor(max_workers=max_workers) as executor:
+        with ProcessPoolExecutor(max_workers=max_workers, **havuz_baslatici()) as executor:
             for result_dict in executor.map(
                 _analyze_single_file, work_items, chunksize=chunksize,
             ):

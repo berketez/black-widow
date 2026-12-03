@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 # Apple Silicon: 10 performance core kullan (E-core haric)
 from karadul.config import CPU_PERF_CORES
+from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 PARALLEL_WORKERS = CPU_PERF_CORES
 
 # ============================================================================
@@ -401,7 +402,7 @@ def analyze_parallel(
         if callback:
             callback(result)
 
-    with ProcessPoolExecutor(max_workers=workers) as executor:
+    with ProcessPoolExecutor(max_workers=workers, **havuz_baslatici()) as executor:
         future_to_args = {
             executor.submit(run_one, args): args
             for args in args_list
@@ -431,7 +432,7 @@ def analyze_parallel(
     order = {name: i for i, name in enumerate(targets)}
     for args in sorted(broken, key=lambda a: order.get(a[0], 0)):
         name = args[0]
-        with ProcessPoolExecutor(max_workers=1) as solo:
+        with ProcessPoolExecutor(max_workers=1, **havuz_baslatici()) as solo:
             try:
                 result = solo.submit(run_one, args).result()
             except BrokenProcessPool:
