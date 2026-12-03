@@ -171,3 +171,161 @@ def test_tablo_her_aileyi_ve_sinirlari_kapsar():
     aileler = {r[0] for r in t}
     assert aileler == {"CONCAT", "SUB", "ZEXT", "SEXT", "CARRY", "SCARRY", "SBORROW", "LZCOUNT"}
     assert len(t) > 1000
+
+
+# ---------------------------------------------------------------------------
+# Başlık: çözümleme, metin, belirlenimcilik
+# ---------------------------------------------------------------------------
+from karadul.reconstruction.gerikurma import pcode_baslik as P  # noqa: E402
+
+
+def test_cozumle_genislik_ve_nedenler():
+    assert P.cozumle("CONCAT44")[0] == P.Islec("CONCAT44", "CONCAT", 4, 4)
+    assert P.cozumle("CONCAT19")[0] == P.Islec("CONCAT19", "CONCAT", 1, 9)
+    assert P.cozumle("CONCAT112") == (None, P.NEDEN_BELIRSIZ_EK)       # 1+12 ya da 11+2
+    assert P.cozumle("CONCAT816") == (None, P.NEDEN_GENISLIK)          # 24 bayt
+    assert P.cozumle("SUB168")[0] == P.Islec("SUB168", "SUB", 16, 8)
+    assert P.cozumle("SUB48") == (None, P.NEDEN_GENISLIK)              # çıktı girdiden büyük olamaz
+    assert P.cozumle("ZEXT216")[0] == P.Islec("ZEXT216", "ZEXT", 2, 16)
+    assert P.cozumle("ZEXT1632") == (None, P.NEDEN_GENISLIK)
+    assert P.cozumle("SEXT84") == (None, P.NEDEN_GENISLIK)
+    assert P.cozumle("CARRY8")[0] == P.Islec("CARRY8", "CARRY", 8)
+    assert P.cozumle("CARRY32") == (None, P.NEDEN_GENISLIK)
+    assert P.cozumle("CONCAT") == (None, P.NEDEN_EK_YOK)
+    assert P.cozumle("LZCOUNT")[0] == P.Islec("LZCOUNT", "LZCOUNT")
+    assert P.cozumle("LZCOUNT4") == (None, P.NEDEN_DESEN_DISI)
+    assert P.cozumle("POPCOUNT") == (None, P.NEDEN_AILE)
+    assert P.cozumle("NAN") == (None, P.NEDEN_AILE)
+    assert P.cozumle("CONCAT044") == (None, P.NEDEN_GENISLIK)
+    assert P.cozumle("FUN_1234") == (None, P.NEDEN_DESEN_DISI)
+    # int128'siz hedef: 8 baytı aşan genişlik yazılmaz
+    assert P.cozumle("SUB168", P.INT128_SIZ_EN_BUYUK_BOY) == (None, P.NEDEN_GENISLIK)
+    assert P.cozumle("CONCAT44", P.INT128_SIZ_EN_BUYUK_BOY)[0] is not None
+
+
+def test_baslik_yalniz_verilen_adlar_sirali_ve_belirlenimci():
+    b1 = P.baslik(["SUB84", "CONCAT44", "NAN", "CONCAT44", "ZEXT1632"])
+    b2 = P.baslik(["ZEXT1632", "NAN", "CONCAT44", "SUB84"])
+    assert b1 == b2
+    assert b1.yazilan == ("CONCAT44", "SUB84")
+    assert b1.yazilmayan == (("NAN", P.NEDEN_AILE), ("ZEXT1632", P.NEDEN_GENISLIK))
+    assert b1.metin.startswith(P.BASLIK_BASI + "\n")
+    assert "#define CONCAT44(a, b)" in b1.metin and "#define SUB84(v, c)" in b1.metin
+    assert "ZEXT1632" not in b1.metin and "NAN" not in b1.metin
+    assert P.baslik(["NAN"]).metin == ""
+    assert P.baslik([]).metin == ""
+
+
+def test_birim_basligi_yalniz_pcode_nedenini_alir():
+    b = P.birim_basligi([("CONCAT44", "pcode_isleci"), ("foo", "tanimsiz"), ("SUB84", "baska")], "pcode_isleci")
+    assert b.yazilan == ("CONCAT44",)
+
+
+def test_int128_var():
+    assert P.int128_var({"address_size": 64})
+    assert not P.int128_var({"address_size": 32})
+    assert not P.int128_var({"address_size": True})
+    assert not P.int128_var(None)
+
+
+# ---------------------------------------------------------------------------
+# Anlam sınaması: başlık kendi C programımıza girer, clang ile derlenir ve çalıştırılır
+# ---------------------------------------------------------------------------
+_CLANG = shutil.which("clang") or ("/usr/bin/clang" if os.path.exists("/usr/bin/clang") else None)
+_BAYRAKLAR = ("-std=c11", "-O1", "-Wall", "-Werror=int-conversion", "-Werror=implicit-function-declaration",
+              "-fsanitize=undefined", "-fno-sanitize-recover=all")
+
+
+def _lit(v: int, tip: str) -> str:
+    if v < 0:
+        return f"(({tip})({v}LL))"
+    v &= _m(16)     # 2^128 sınır değeri: C'de 128 bitte 0 (başvuru da tipin genişliğinde keser)
+    if v >> 64:
+        return f"(({tip})((((unsigned __int128)0x{v >> 64:X}ULL) << 64) | 0x{v & _m(8):X}ULL))"
+    return f"(({tip})0x{v:X}ULL)"
+
+
+def _program(satirlar: list[tuple], baslik: str) -> str:
+    govde = []
+    for i, (_aile, ad, argumanlar, *_r) in enumerate(satirlar):
+        ifade = f"{ad}({', '.join(_lit(v, t) for v, t in argumanlar)})"
+        govde.append(f"  P({i}, {ifade});")
+    return (
+        "#include <stdio.h>\n" + baslik
+        + "static void p(int i, unsigned __int128 v, int sz, int sg) {\n"
+        '  printf("%d %d %d %016llx%016llx\\n", i, sz, sg, (unsigned long long)(v >> 64), (unsigned long long)v);\n'
+        "}\n"
+        "#define P(i, e) p(i, (unsigned __int128)(e), (int)sizeof(e), (int)((__typeof__(e))-1 < (__typeof__(e))0))\n"
+        "int main(void) {\n" + "\n".join(govde) + "\n  return 0;\n}\n")
+
+
+def _derle_calistir(kaynak: str, dizin) -> tuple[int, str, str]:
+    c = dizin / "s.c"
+    c.write_text(kaynak, encoding="utf-8")
+    exe = dizin / "s"
+    d = subprocess.run([_CLANG, *_BAYRAKLAR, str(c), "-o", str(exe)], capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL, timeout=300)
+    if d.returncode != 0:
+        return d.returncode, "", d.stderr
+    r = subprocess.run([str(exe)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+    return r.returncode, r.stdout, r.stderr
+
+
+def anlam_sinamasi(baslik_metni: str, dizin) -> tuple[dict, dict]:
+    """(aile → geçen, aile → kalan örnekleri). Mutasyon ölçümü de bunu kullanır."""
+    t = tablo()
+    kod, cikti, hata = _derle_calistir(_program(t, baslik_metni), dizin)
+    if kod != 0:
+        return {}, {"derleme_ya_da_calisma": [hata[-2000:]]}
+    satirlar = cikti.splitlines()
+    gecen: dict[str, int] = {}
+    kalan: dict[str, list] = {}
+    for s, (aile, ad, argumanlar, beklenen, boy, isaretli) in zip(satirlar, t):
+        _i, sz, sg, hx = s.split()
+        ok = (int(hx, 16) == beklenen % (1 << 128) and int(sz) == boy and int(sg) == int(isaretli))
+        if ok:
+            gecen[aile] = gecen.get(aile, 0) + 1
+        else:
+            kalan.setdefault(aile, []).append((ad, argumanlar, hex(beklenen % (1 << 128)), s))
+    if len(satirlar) != len(t):
+        kalan.setdefault("satir_sayisi", []).append((len(satirlar), len(t)))
+    return gecen, kalan
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+def test_anlam_sinamasi_clang_ile_calistirilir(tmp_path):
+    t = tablo()
+    b = P.baslik({r[1] for r in t})
+    assert not b.yazilmayan, b.yazilmayan
+    gecen, kalan = anlam_sinamasi(b.metin, tmp_path)
+    assert not kalan, {k: v[:3] for k, v in kalan.items()}
+    assert sum(gecen.values()) == len(t)
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+@pytest.mark.parametrize("ifade", [
+    "CONCAT44(1.5, 2)",                 # kayan nokta argüman: derleme hatası (sessiz kesme yok)
+    "SUB84(2.0f, 4)",
+    "ZEXT816((long double)1)",
+    "CARRY8((int *)0, 1)",              # işaretçi argüman
+    "LZCOUNT((unsigned short)3)",       # LZCOUNT girdi boyu 4 / 8 değil
+    "LZCOUNT((char)3)",
+])
+def test_tamsayi_olmayan_argumanda_derleme_hatasi(tmp_path, ifade):
+    b = P.baslik(["CONCAT44", "SUB84", "ZEXT816", "CARRY8", "LZCOUNT"])
+    kaynak = b.metin + f"long long f(void) {{ return (long long)({ifade}); }}\n"
+    c = tmp_path / "h.c"
+    c.write_text(kaynak, encoding="utf-8")
+    d = subprocess.run([_CLANG, "-fsyntax-only", "-std=c11", str(c)], capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL, timeout=60)
+    assert d.returncode != 0
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+def test_baslik_temel_bayraklarla_uyarisiz_derlenir(tmp_path):
+    b = P.baslik(sorted({r[1] for r in tablo()}))
+    c = tmp_path / "w.c"
+    c.write_text(b.metin + "int g;\n", encoding="utf-8")
+    d = subprocess.run([_CLANG, "-fsyntax-only", "-std=c11", "-Wall", "-Wextra", "--target=aarch64-unknown-linux-gnu",
+                        str(c)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert d.returncode == 0 and "warning" not in d.stderr, d.stderr
