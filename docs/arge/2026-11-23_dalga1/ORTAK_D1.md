@@ -304,3 +304,19 @@ Kimsenin değiştirmediği ortak dosyalar: `karadul/reconstruction/gerikurma/{__
 | GK-Z2 | `scripts/arge/gerikurma/{zemin_olc,zemin_korumali}.py`, yeni `scripts/arge/gerikurma/zemin_redis.py`, `tests/test_gk_z1_zemin.py`, yeni `tests/test_gk_z2_redis.py`, `docs/arge/2026-11-19_mythos/gerikurma/GK-Z2*.md`. Ghidra kuyruğuna girer (öykünme); A-49 istisnasını kullanır (yalnız redis'in süreç içi birim testleri, korumalı kabukta) |
 
 Dört paketin dosya kümeleri kesişmiyor. GK-G1 ve GK-KT2 `urun_onsoz_olc.py` üstünden aynı ölçüm kollarını KULLANIR ama yalnız GK-G1 dosyaya yazar (yeni kol); GK-KT2 kol eklemez, önce → sonra kıyasını kod sürümüyle yapar (taban worktree'si ↔ kendi dalı).
+
+**09:1x güncellemesi (§12 "taban" ve "ana depoya dokunan koşu yasağı" satırlarının yerine):**
+
+- **Bugün main'e girenler:** GK-G1 (P-code işleç başlığı; önsözde, bayrak `onsoz`; ölçüm kolları K4P / K5P; ana oturumca doğrulandı: K4 1 914 → K4P 1 946, K5 2 826 → K5P 2 870), GK-Z2 (redis zemini: `zemin_redis.py`, kabuğun denetim kipi), **P0** (aşağıda), GK-KT2 (imza tablosuna 191 temel kitaplık kaydı; S8'de önsöz değişmiyor, Ollama'da +9 dosya). Ajanların ayrı ayrı tam takımları: GK-G1 12 985 / 69 / 0, GK-Z2 12 979 / 69 / 0, P0 12 996 / 69 / 0; beklenen birleşik (main'de bir P0 testi kendini atlar): 12 966 + 19 + 13 + 29 + 19 = 13 046 geçti / 70 atlandı / 0 kaldı (henüz koşulmadı).
+- **P0 main'de: ölçüm bütünlüğü deliği onarıldı.** Düzenek daraldı: delik yalnız ürünü BETİK yoluyla başlatan koşuda açılıyordu (`imza_isleme_olc.py kos`; `python -m karadul` ile başlatan `urun_kos.py` etkilenmiyordu). Üç onarım: `_ensure_pyghidra_started` paket kökünü `sys.path`'e geri koyar; dokuz süreç havuzunun işçisi kökünü ana süreçle karşılaştırır (`karadul/core/paket_koku.py`; uyuşmazlık açık hata); `urun_kos.py` ve `imza_isleme_olc.py` ürünü `cwd = koşu dizini` ile başlatır, `urun_kos` künyesi `isci_koku` taşır ve uyuşmazlıkta koşuyu başlatmaz. **Artık kendi worktree'nden ürün koşusu yapabilirsin** (künyedeki `isci_koku`'nun worktree'ni gösterdiğini dönüş mesajında yaz); "ön sayı" etiketi kalktı. Süreç havuzu açan yeni kod `**havuz_baslatici(...)` kullanır.
+- **Sabit ürün ağacı (P0 dahil):** `~/karadul_olcum/urun-4432fcae`. Bayrak kapalı ürün çıktısı `716ae688` ile aynı (P0: rapor dışı her dosya bayt eşit; GK-G1 / GK-KT2 yalnız `geri_kurma` adımını etkiler), yani S8 tabanı `ANA/s8_taban_716ae688` geçerli.
+- **Bilinen ölçüm farkı:** ölçüm kolları (`urun_onsoz_olc.py`) ELF birimlerini konak hedefiyle derliyor, ürünün komutları `--target=<üçlü>` ile: S8'de 1 dosya (zstd, `qsort`). GK-M2 `--hedef urun` seçeneğini ekliyor.
+
+| Paket (3 Aralık, 08:5x'ten sonra) | Yazabileceği dosyalar (tam liste gönderim metninde) |
+|---|---|
+| PK-2 | yeni `karadul/reconstruction/kimlik/{olgu,esleyici,ad_ailesi}.py`, `kimlik/__init__.py` (yalnız dışa aktarım), yeni `tests/test_pk2_kimlik_esleyici.py`, `scripts/measurement/mutation_specs_pk2.json`, `scripts/arge/kimlik/esdegerlik.py`, `docs/arge/2026-11-19_mythos/kimlik/PK-2*.md` |
+| GK-V0 (**Mythos**; tasarım) | yalnız yeni dosyalar: `gerikurma/GK-V0*.md`, `scripts/arge/gerikurma/veri_tasima_yokla.py`, `tests/test_gk_v0_veri_yokla.py`, `gonderim/taslak_GKV{1,2}.md` |
+| GK-AD2 (ölçüm) | yalnız yeni dosyalar: `scripts/arge/gerikurma/{ad_uzlasma_olc,ad_aday_dok}.py`, `tests/test_gk_ad2_uzlasma.py`, `scripts/measurement/mutation_specs_gk_ad2.json`, `gerikurma/GK-AD2*.md`. Ghidra kuyruğuna girer (hedef / ek programların ürün koşusu) |
+| GK-M2 | `karadul/pipeline/steps/geri_kurma.py`, `karadul/reconstruction/gerikurma/{birim,donusum}.py`, `scripts/arge/gerikurma/{urun_onsoz_olc,baglama_olc}.py` (yalnız `--hedef` / dönüşümlü birim yolu), `tests/test_gk_m1_*.py`, yeni `tests/test_gk_m2_donusum_adimi.py`, `scripts/measurement/mutation_specs_gk_{m1,g1,do1,m2}.json`, `gerikurma/GK-M2*.md`, yama `yamalar/GKM2__*.patch`. Ghidra kuyruğuna girer (`cat`, `sort` ürün koşusu) |
+
+Dört paketin dosya kümeleri kesişmiyor.
