@@ -411,9 +411,10 @@ def test_donusum_modulu_saf():
     metin = (DEPO / "karadul" / "reconstruction" / "gerikurma" / "donusum.py").read_text(encoding="utf-8")
     for yasak in ("open(", "read_text", "write_text", "subprocess", "os.system", "Path(", "import os", "pathlib"):
         assert yasak not in metin
-    urun = [p for p in (DEPO / "karadul").rglob("*.py")
+    urun = [p.relative_to(DEPO).as_posix() for p in (DEPO / "karadul").rglob("*.py")
             if p.name != "donusum.py" and "gerikurma import donusum" in p.read_text(encoding="utf-8", errors="replace")]
-    assert urun == []       # ürünün hiçbir yerinden çağrılmaz (bağlama GK-M'in işi)
+    # GK-M2 bağladı: ürünün yalnız ``birim.py``'si çağırır (bayrak ``analysis.geri_kurma=donusum``)
+    assert urun == ["karadul/reconstruction/gerikurma/birim.py"]
 
 
 # ---------------------------------------------------------------------------
