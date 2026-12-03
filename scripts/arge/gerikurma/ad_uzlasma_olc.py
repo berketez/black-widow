@@ -137,6 +137,15 @@ def cerceve_tabani(deger: str | None) -> str | None:
     return None
 
 
+_DWARF5_ADRES = re.compile(r"\(indexed \([0-9a-fA-F]+\) address = (0x[0-9a-fA-F]+)\)")
+
+
+def dwarf5_adres_duzelt(metin: str) -> str:
+    """DWARF 5 ``DW_FORM_addrx`` biçimi (``(indexed (00000000) address = 0x…)``) → ``(0x…)``:
+    ``ad_bagi_olc.dwarf_islevleri`` low_pc'yi ilk sözcükten okuyor (Debian dbgsym'de DWARF 4 / ``addr``)."""
+    return _DWARF5_ADRES.sub(r"(\1)", metin)
+
+
 def _yigin_donustur(yer, taban: str | None, kayma: int):
     if yer is None or yer[0] != "stack":
         return yer
@@ -166,6 +175,7 @@ def tum_cagrilar(govde: str, belirtec: str) -> list[tuple[str, int]]:
     sonuc = []
     for m in re.finditer(r"\b" + re.escape(belirtec) + r"\b", govde):
         derinlik = virgul = 0
+        sinir = None            # belirtecin argümanının sol sınırı (en yakın derinlik-0 ``,`` ya da ``(``)
         i = m.start() - 1
         while i >= 0:
             ch = govde[i]
@@ -177,13 +187,18 @@ def tum_cagrilar(govde: str, belirtec: str) -> list[tuple[str, int]]:
                 derinlik -= 1
             elif ch == "," and derinlik == 0:
                 virgul += 1
+                if sinir is None:
+                    sinir = i
             elif ch in ";{}" and derinlik == 0:
                 i = -1
                 break
             i -= 1
         if i < 0 or govde[i] != "(":
             continue
-        # belirteç argümanın tamamı mı (sağında derinlik 0'da ``,`` ya da ``)``)
+        # belirteç argümanın tamamı mı: solunda (tip dönüşümü parantezleri dışında) boşluk, sağında ``,`` / ``)``
+        sol = govde[(i if sinir is None else sinir) + 1:m.start()]
+        if re.sub(r"\([^()]*\)", "", sol).strip():
+            continue
         j = m.end()
         while j < len(govde) and govde[j] in " \t\n":
             j += 1
@@ -263,10 +278,19 @@ class Sayac:
         return out
 
 
+def govde_kes(metin: str | None) -> str | None:
+    """Decompile dosyası → işlev gövdesi (ilk ``{``'dan sonrası): imzadaki ``long param_1`` çağrı
+    sanılmasın."""
+    if metin is None:
+        return None
+    i = metin.find("{")
+    return metin[i + 1:] if i >= 0 else metin
+
+
 def _govde_oku(ws: Path, f: str, onbellek: dict) -> str | None:
     if f not in onbellek:
         p = Path(ws) / "static" / "ghidra_output" / "decompiled" / f"{f}.c"
-        onbellek[f] = p.read_text(encoding="utf-8", errors="replace") if p.is_file() else None
+        onbellek[f] = govde_kes(p.read_text(encoding="utf-8", errors="replace")) if p.is_file() else None
     return onbellek[f]
 
 
@@ -379,7 +403,7 @@ def hukum_tablosu(kanal_satirlari: list[dict], uzlasma_satirlari: list[dict], b3
 # ---------------------------------------------------------------------------
 def macho_dwarf_yukle(dwarf_dosyasi: Path, kayma: int = MACHO_X29_KAYMA) -> tuple[dict, dict]:
     """dSYM içindeki DWARF → (low_pc → işlev kaydı, yığın dönüşümlü), çerçeve tabanı sayımı."""
-    ana = AB.dwarf_metin_ayristir(AB._dwarfdump("--debug-info", "-v", str(dwarf_dosyasi)))
+    ana = AB.dwarf_metin_ayristir(dwarf5_adres_duzelt(AB._dwarfdump("--debug-info", "-v", str(dwarf_dosyasi))))
     islevler = AB.dwarf_islevleri(ana, None, {})
     tabanlar: dict[int, str | None] = {}
     for _off, d in ana.items():
@@ -432,12 +456,17 @@ def olc(debian_kok: Path | None, yalniz: list[str] | None, machos: list[tuple[st
         kunyeler[anahtar].update({"ofset": hex(ofset), "cerceve_tabani": tabanlar, "yigin_kayma": kayma,
                                   "dwarf_islev": len(dwarf)})
     yargi = s.pop("yargi")
+    # DIE başına doğru / yanlış (GK-AD1 / GK-AS3'ün "doğru adlandırılan değişken" sayısı; U1)
+    die_toplam = {o: dict(sorted(collections.Counter(
+        x["durum"] for a in sorted(yargi) for x in AB.die_durumlari(yargi[a]["K"], o).values()).items()))
+        for o in ("gevsek", "tam")}
     kanal_program = {a: _topla_kanal({a: y}) for a, y in sorted(yargi.items())}
     kanal_birlesik = _topla_kanal(yargi)
     uz = s["uzlasma"].satirlar(("tur", "sinif", "bilesim"))
     b3 = [dict(r, tablo=r.pop("tablo_tur")) for r in s["b3"].satirlar(("tur", "tablo_tur", "bilesim"))]
     sonuc = {
         "kunye": kunyeler,
+        "die_toplam": die_toplam,
         "kanal_birlesik": kanal_birlesik,
         "kanal_program": kanal_program,
         "uzlasma": uz,
