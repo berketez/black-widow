@@ -69,6 +69,29 @@ def sinama_cu_ic(taban: Path = TABAN) -> list[tuple[str, str]]:
 
 
 # ------------------------------------------------------------------------------------------------
+# PK-3 ekleri (2026-12-03; ölçümden önce PK-3_on_kayit.md'de yazıldı)
+
+TAZE_BASLANGIC = 5    # ``ayni_derleyici.py``: taze sorgular 5, 15, …, 95. indis (``sinama_cu_ic``'in 0, 10, …'u değil)
+
+
+def taze_cu_ic(taban: Path = TABAN) -> list[tuple[str, str]]:
+    """``ayni_derleyici.py``'nin taze çiftleri: ada göre sıralı listede 5, 15, … indisli sorgu, bir sonraki başvuru."""
+    adlar = coreutils_adlari(taban)
+    return [(f"debian/coreutils/{adlar[i]}", f"debian/coreutils/{adlar[i + 1]}")
+            for i in range(TAZE_BASLANGIC, len(adlar) - 1, 10)]
+
+
+# PK-4 ön işi (PK-3 gönderim hüküm 6): bugünkü S8 tabanının (``s8/…``; ``kimlik_veri.KOKLER["s8"]``) soyulmuş
+# Debian ikilileri sorgu, aynı programın Mac / başka derleyici derlemesi başvuru. Yalnız ileri yön.
+CIFT_PK4_ON_S8 = [("s8/debian/tmux", "macsym/tmux"), ("s8/debian/tmux", "mac/tmux"),
+                  ("s8/debian/tmux", "macgcc/tmux"),
+                  ("s8/debian/htop", "mac/htop"), ("s8/debian/htop", "macgcc/htop"),
+                  ("s8/debian/coreutils/cat", "macgnu/gcat"), ("s8/debian/coreutils/sort", "macgnu/gsort")]
+# S8'in ortak girdide başvurusu olmayan ikilileri (aynı programın başka derlemesi yok)
+S8_BASVURUSUZ = ("s8/debian/tree", "s8/debian/sqlite3", "s8/debian/zstd")
+
+
+# ------------------------------------------------------------------------------------------------
 # PK-6 (Dalga 0): seçim kuralları PK-6_on_kayit.md §2'de; sayılara bakılmadan yazıldı.
 
 CU_ADIM = 10    # coreutils: ada göre sıralı 106 ikiliden her 10.'su (tur 1 ``sinama_cu_ic`` sorgu kümesi)
@@ -118,7 +141,7 @@ VERI_YOK = {
     "iyilestirme": "tabaka C (ÖLÇÜ P-Ö6, clang iyileştirme merdiveni) yok; Dalga 2'de üretilecek",
 }
 # Yalnız sorgu → başvuru yönü anlamlı gruplar (PLAN PK-11 adım 3)
-TEK_YONLU = frozenset({"gomulu_kitaplik"})
+TEK_YONLU = frozenset({"gomulu_kitaplik", "pk4_on_s8"})
 
 _SABIT_GRUPLAR: dict[str, list[tuple[str, str]]] = {
     "kesif_htop": CIFT_KESIF_HTOP, "sinama_tmux": CIFT_SINAMA_TMUX, "sinama_cu_mac": CIFT_SINAMA_CU_MAC,
@@ -127,9 +150,11 @@ _SABIT_GRUPLAR: dict[str, list[tuple[str, str]]] = {
     "sembollu": CIFT_SEMBOLLU, "sembollu_esli": CIFT_SEMBOLLU_ESLI, "sembollu_farkli": CIFT_SEMBOLLU_FARKLI,
     "iyilestirme_o0": CIFT_IYILESTIRME_O0, "iyilestirme_o3": CIFT_IYILESTIRME_O3,
     "gomulu_kitaplik": CIFT_GOMULU_KITAPLIK,
+    "pk4_on_s8": CIFT_PK4_ON_S8,
 }
 _HESAPLI_GRUPLAR: dict[str, Callable[[], list[tuple[str, str]]]] = {
     "sinama_cu_ic": sinama_cu_ic,
+    "taze_cu_ic": taze_cu_ic,
     "mimari": lambda: _tabaka_grubu("tabA"),
     "derleyici_surumu_d12": lambda: _tabaka_grubu("tabB12"),
     "derleyici_surumu_u24": lambda: _tabaka_grubu("tabB24"),
@@ -147,6 +172,8 @@ GRUP_ADLARI = tuple(sorted(set(_SABIT_GRUPLAR) | set(_HESAPLI_GRUPLAR) | set(VER
 def program_adi(kimlik: str) -> str:
     """Kimliğin kaynak programı: redis-tools ve V1 ``redis-*`` ikilileri ``redis``; libzstd ``zstd``."""
     p = kimlik.split("/")
+    if p[0] == "s8":        # PK-3: S8 tabanı öneki (``s8/debian/…``)
+        return program_adi("/".join(p[1:]))
     if p[0] in ("v1gcc", "v1clang"):
         for prog, ikili, _ in V1_IKILILERI:
             if ikili == p[1]:
@@ -184,6 +211,8 @@ def grup_adlari_kumesi(ciftler: Iterable[tuple[str, str]]) -> set[str]:
     for c in ciftler:
         for k in c:
             p = k.split("/")
+            if p[0] == "s8":    # PK-3: kök öneki ad değildir (``s8/debian/<program>/…``)
+                p = p[1:]
             adlar.update(x for x in p[1:] if x)
             adlar.add(program_adi(k))
     return adlar
