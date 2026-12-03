@@ -950,6 +950,21 @@ def envanter_tek(g: Girdi) -> dict:
         1 for k in dokum.get("kayitlar", [])
         if str(k.get("ghidra_adi") or k.get("ad")).startswith(("switchdataD_", "switchD_")))
     out["dokum_kume"] = dokum.get("kume_sayilari")
+    # 7b) dizgi kimliği riski: hem koddan başvurulan (kodda dizgi sabiti olarak yazılır) hem de bir
+    # veri yuvasının gösterdiği dizgi kaydı → taşınınca iki ayrı kopya (işaretçi eşitliği bozulabilir)
+    yuva_hedefleri = collections.Counter(y.hedef for y in ik.yuvalar.values() if y.hedef is not None)
+    dizgi_kod = {a for a, k in idx.items() if k["tur"] == "dizgi" and k.get("basvuru_sayisi")}
+    out["dizgi_koddan_basvurulan"] = len(dizgi_kod)
+    out["dizgi_hem_kod_hem_yuva"] = sum(1 for a in dizgi_kod if a in yuva_hedefleri)
+    out["dizgi_yuva_hedefi"] = sum(1 for a, k in idx.items() if k["tur"] == "dizgi" and a in yuva_hedefleri)
+    # 7c) bitişik bölüm sınırı: önceki taşınan bölümün sonuyla aynı adreste başlayan bölümün başındaki ad
+    # (özgünde "öncekinin bir-sonrası" ile "sonrakinin başı" aynı adres; taşınınca ayrışır)
+    sonlar = {b.son for b in ik.bolumler if b.sinif in TASINAN_SINIFLAR}
+    out["adres_bitisik_bolum_basinda"] = sum(
+        1 for a in adresler
+        if (bb := ik.bolum(a)) is not None and bb.adres == a and a in sonlar)
+    out["bitisik_tasinan_bolum_cifti"] = sum(
+        1 for b in ik.bolumler if b.sinif in TASINAN_SINIFLAR and b.adres in sonlar)
     # 8) doğrudan adres sabiti adayı: onaltılık sabit, taşınan bir bölümün içinde (yorumlar hariç)
     def say(c: collections.Counter) -> dict:
         ayri = gecis = 0
