@@ -707,6 +707,8 @@ def dogrula_elf(ik: Ikili, adlar: Mapping[str, int], islevler: Mapping[int, str]
                 # bayt olarak taşındı: özgün baytla eşit mi (yeniden yerleştirme beklenmez)
                 ayni = r is None and aday[p.ofset:p.ofset + 8] == b.icerik[p.ofset:p.ofset + 8]
                 sonuc["yuva_farki"]["tasinmayan_hedef"] += 1
+                if not ayni:
+                    sonuc["yuva_farki"]["tasinmayan_hedef_bayti_farkli"] += 1
                 continue
             if r is None:
                 sonuc["yuva_farki"]["nesnede_kayit_yok"] += 1

@@ -8,7 +8,6 @@ from __future__ import annotations
 import collections
 import importlib.util
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -310,6 +309,27 @@ def test_butunlesik_macho_takma_ad_sifir_bolumde_tanimli(tmp_path):
     s = V.dogrula_elf(ik, GKV0_ADLAR, GKV0_ISLEVLER, tmp_path / "kv.o")
     assert (s["yuva"], s["yuva_esit"]) == (5, 5)
     assert s["bayt"] == s["bayt_esit"] == 64
+
+
+@pytest.mark.skipif(shutil.which(V.BY.CLANG) is None and not Path(V.BY.CLANG).exists(), reason="clang yok")
+def test_butunlesik_tasinmayan_hedefli_yuva_bayt_olarak_dogrulanir(tmp_path):
+    ik = _ikili()
+    b = ik.bolumler[1]
+    icerik = bytearray(b.icerik)
+    icerik[40:48] = (0x9000).to_bytes(8, "little")          # dosyadaki sözcük: taşınmayan hedefin adresi
+    ik.bolumler[1] = V.Bolum(b.ad, b.adres, b.boy, b.sinif, b.hiza, bytes(icerik))
+    ik.yuvalar[0x2028] = V.Yuva(0x2028, "t", 0x9000, None)
+    kaynak, _r = V.veri_birimi_uret(ik, GKV0_ADLAR, GKV0_ISLEVLER)
+    (tmp_path / "kv.c").write_text(kaynak, encoding="utf-8")
+    assert V.derle(tmp_path / "kv.c", tmp_path / "kv.o", "elf").returncode == 0
+    s = V.dogrula_elf(ik, GKV0_ADLAR, GKV0_ISLEVLER, tmp_path / "kv.o")
+    assert s["yuva_farki"] == {"tasinmayan_hedef": 1}       # bayt eşit: "bayti_farkli" yok
+    assert s["yuva_esit"] == s["yuva"] - 1
+    # özgün tarafta o sözcük başka olsaydı doğrulayıcı görmeliydi
+    icerik[40] ^= 0xFF
+    ik.bolumler[1] = V.Bolum(b.ad, b.adres, b.boy, b.sinif, b.hiza, bytes(icerik))
+    s = V.dogrula_elf(ik, GKV0_ADLAR, GKV0_ISLEVLER, tmp_path / "kv.o")
+    assert s["yuva_farki"] == {"tasinmayan_hedef": 1, "tasinmayan_hedef_bayti_farkli": 1}
 
 
 def test_betik_surec_baslatan_cagrilar_sinirli():

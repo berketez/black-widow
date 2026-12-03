@@ -17,7 +17,7 @@
 | 4 | Küçük sınamanın ön kaydı | bitti: `0f23e160`; S8 eki `2437c768` |
 | 5 | Yoklama betiği + `cat` sınaması; sonra `mac/tmux` ve S8'in tamamı | bitti (tasarım §2) |
 | 6 | Tasarım, doğrulayıcı, dilim planı, iki gönderim taslağı | bitti |
-| 7 | Testler | bitti: 22 geçti |
+| 7 | Testler | bitti: 23 geçti |
 
 ## Kalem 1 — okuma (özet)
 
@@ -51,9 +51,9 @@ Hükümler tasarım §2.1 (B0–B7, M1–M2) ve §2.3'te (E1–E6). Kronoloji ve
 
 Bilerek yapılmayan: `cat` için Ghidra koşusu (dökümde olmayan bir bilgiyi doğrulamak gerekmedi); mutasyon tanımı (gönderimin dosya listesinde yok; doğrulayıcının bozuk baytı ve bozuk yuvayı yakaladığı testle gösterildi).
 
-## Kalem 7 — testler (09:13, 09:27)
+## Kalem 7 — testler (09:13, 09:27, 09:30)
 
-`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests/test_gk_v0_veri_yokla.py` → **22 geçti** (1,2 sn). Saf kısımlar (sınıflama, ad ayrıştırma, yorum atma, parçalama, hedef çözme, yuva kipi, üretim, bayt karşılaştırma, `nm` / `otool` ayrıştırma, bağlama sayımı) + üç bütünleşik test (yapay ikili → üret → `clang -c` → doğrula; ELF ve Mach-O; doğrulayıcının bozuk bayt ve bozuk yuvayı yakalaması) + süreç başlatan çağrıların durağan sınaması.
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests/test_gk_v0_veri_yokla.py` → **23 geçti** (0,9 sn). Saf kısımlar (sınıflama, ad ayrıştırma, yorum atma, parçalama, hedef çözme, yuva kipi, üretim, bayt karşılaştırma, `nm` / `otool` ayrıştırma, bağlama sayımı) + dört bütünleşik test (yapay ikili → üret → `clang -c` → doğrula; ELF ve Mach-O; doğrulayıcının bozuk baytı, bozuk yuvayı ve taşınmayan hedefli yuvanın bozuk baytını yakalaması) + süreç başlatan çağrıların durağan sınaması.
 
 **Tam takım koşulmadı:** bu paket ürün koduna ve var olan hiçbir dosyaya dokunmadı (yalnız yeni dosyalar); gönderim sıra 7 "yalnız yeni test dosyan koşsa yeter" diyor.
 
@@ -78,6 +78,7 @@ Bilerek yapılmayan: `cat` için Ghidra koşusu (dökümde olmayan bir bilgiyi d
 - `2cb21bae` Araç: envantere dizgi kimliği ve bitişik bölüm sayımları (S8 sınamasından sonra commit'lendi; sınamanın kolları değişmedi)
 - `57c58cb5` Belge: tasarım
 - `46864a63` Belge: GK-V1 ve GK-V2 gönderim taslakları
-- (bu commit) Belge: kapanış
+- `0bee1a68` Belge: kapanış
+- (bu commit) Araç: doğrulayıcı taşınmayan hedefli yuvanın baytını da karşılaştırır (kullanılmayan değişken bunu gizliyordu; S8'de böyle yuva 0, sayılar değişmedi) + 1 test
 
 ## PAKET BİTTİ
