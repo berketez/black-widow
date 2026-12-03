@@ -335,3 +335,42 @@ def test_lm_araci_yeni_alanla_ayni_cikti(proot):
     pf.write_text(json.dumps(data), encoding="utf-8")
     sonra = {a: lm_prov(T.Workspace(proot), a).data for a in (X(1), X(2), X(3), X(4))}
     assert sonra == once
+
+
+# --- R1 rename() bütünü ------------------------------------------------------------------------
+def _r1_kos(tmp: Path, kip: str | None, monkeypatch) -> tuple[str, dict, Path]:
+    dec = tmp / "rec" / "dec"
+    dec.mkdir(parents=True)
+    govde = "void FUN_00102000(long param_1)\n{\n  FUN_00103000(param_1);\n  return;\n}\n"
+    (dec / "FUN_00102000.c").write_text(govde, encoding="utf-8")
+    fj = tmp / "f.json"
+    fj.write_text(json.dumps({"functions": []}), encoding="utf-8")
+    cg = tmp / "cg.json"
+    cg.write_text(json.dumps({"nodes": {}}), encoding="utf-8")
+    namer = sem.SemanticParameterNamer(_cfg(kip))
+    ad = _sn("FUN_00102000", "param_1", "count", "call_graph_propagation")
+
+    def _cozumle(adaylar):
+        namer._gate_accepted.append({"function": "FUN_00102000", "param": "param_1", "name": "count"})
+        return [ad]
+    monkeypatch.setattr(namer, "_phase1_sequential", lambda *a, **k: [ad])
+    monkeypatch.setattr(namer, "_get_function_params", lambda f: [])
+    monkeypatch.setattr(namer, "_resolve_conflicts", _cozumle)
+    out = tmp / "rec" / "semantic_named"
+    res = namer.rename(dec, fj, cg, out)
+    pm = json.loads((tmp / "rec" / "param_naming_map.json").read_text(encoding="utf-8"))
+    return (out / "FUN_00102000.c").read_text(encoding="utf-8"), {"res": res, "pm": pm}, tmp / "rec"
+
+
+def test_r1_rename_kapali_koda_a14_oneriye(tmp_path, monkeypatch):
+    kod, d, rec = _r1_kos(tmp_path / "k", None, monkeypatch)
+    assert "count" in kod and d["res"].total_renamed == 1
+    assert not (rec / Y.ONERI_DOSYASI_R1).exists()
+    kod, d, rec = _r1_kos(tmp_path / "a", "a14", monkeypatch)
+    assert "count" not in kod and "param_1" in kod
+    assert d["res"].total_renamed == 0 and d["pm"]["functions"] == {}
+    oneri = json.loads((rec / Y.ONERI_DOSYASI_R1).read_text(encoding="utf-8"))
+    assert oneri["islevler"] == {"FUN_00102000": [{
+        "ghidra_adi": "param_1", "ad": "count", "kanal": "call_graph_propagation", "sinif": "tek",
+        "olcum_satiri": "kanal:call_graph_propagation", "dogru": 74, "n": 1135, "wilson_alt": 0.0523}]}
+    assert d["res"].provenance["accepted"][0][Y.YAZIM_ALANI] == Y.YAZIM_ONERI

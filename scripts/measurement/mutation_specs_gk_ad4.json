@@ -1,0 +1,229 @@
+{
+ "_comment": "GK-AD4: yerel / parametre adı kapısı (bayrak a14), ölçülmüş tablo ve karar kuralı, öneri satırı biçimi ve üst sınırı, kapsam sınırı (işlev adına sızma), R1 kapısı, belge bloğu. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_ad4.json",
+ "mutants": [
+  {
+   "id": "gkad4_bayrak_kapisi_ters",
+   "desc": "c_namer: kapı bayrak kapalıyken çalışır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "yerel_a14 = self._yerel_ad_kipi == _yerel_ad.YEREL_AD_ESIGI_A14",
+   "replace": "yerel_a14 = self._yerel_ad_kipi != _yerel_ad.YEREL_AD_ESIGI_A14 "
+  },
+  {
+   "id": "gkad4_kapsam_islev_adina_sizar",
+   "desc": "c_namer: kapı yerel olmayan (işlev / genel) anahtara uygulanır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "if yerel_a14 and self._is_local_name_key(key):",
+   "replace": "if yerel_a14 and (\"::\" in key or True):"
+  },
+  {
+   "id": "gkad4_oneri_karari_ters",
+   "desc": "c_namer: öneri kararı alan ad koda yazılır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "                if yazim[\"yazim\"] == _yerel_ad.YAZIM_ONERI:",
+   "replace": "                if yazim[\"yazim\"] != _yerel_ad.YAZIM_ONERI :"
+  },
+  {
+   "id": "gkad4_ozet_renamed_local",
+   "desc": "c_namer: özet renamed_local öneriyi düşmez",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "- yazim_sayac.get(_yerel_ad.YAZIM_ONERI, 0),",
+   "replace": "- yazim_sayac.get(_yerel_ad.YAZIM_KOD, 0),"
+  },
+  {
+   "id": "gkad4_koken_yazim_alani",
+   "desc": "c_namer: köken kaydına hep yazim=kod",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "rec[_yerel_ad.YAZIM_ALANI] = str(yazim[\"yazim\"])",
+   "replace": "rec[_yerel_ad.YAZIM_ALANI] = _yerel_ad.YAZIM_KOD "
+  },
+  {
+   "id": "gkad4_rakip_secimi",
+   "desc": "c_namer: çelişkide rakip kazananla aynı adlı aday",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "if a != str(best.new_name)), None)",
+   "replace": "if a == str(best.new_name)), None) "
+  },
+  {
+   "id": "gkad4_esik_karsilastirma",
+   "desc": "tablo: eşik karşılaştırması gevşer (her satır geçer)",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "return alt is not None and alt >= AD_ESIGI and program",
+   "replace": "return alt is not None and alt >= AD_ESIGI - 0.9 and program"
+  },
+  {
+   "id": "gkad4_program_siniri",
+   "desc": "tablo: program sınırı bir eksik",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "and program >= A14_EN_AZ_PROGRAM",
+   "replace": "and program >= A14_EN_AZ_PROGRAM - 1"
+  },
+  {
+   "id": "gkad4_wilson_ust",
+   "desc": "tablo: Wilson üst sınırı alınır",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "return wilson(dogru, n)[0]",
+   "replace": "return wilson(dogru, n)[-1]"
+  },
+  {
+   "id": "gkad4_bilesim_once",
+   "desc": "tablo okuma: bileşim satırı atlanır",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "    if kanallar:\n        anahtar = f\"{sinif}",
+   "replace": "    if not kanallar:\n        anahtar = f\"{sinif}"
+  },
+  {
+   "id": "gkad4_kanal_satiri",
+   "desc": "tablo okuma: kanal satırı anahtarı türle kurulur",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "anahtar = f\"kanal:{kanal}\"",
+   "replace": "anahtar = f\"kanal:{tur}_\""
+  },
+  {
+   "id": "gkad4_ayni_ad",
+   "desc": "uzlaşma: farklı ad aynı ad sayılır",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "if j != i and a == a0]",
+   "replace": "if j != i and a != a0 ]"
+  },
+  {
+   "id": "gkad4_tur",
+   "desc": "tür: param_N yerel sayılır",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "return TUR_PARAM if _PARAM_ADI.match(ghidra_adi or \"\") else TUR_YEREL",
+   "replace": "return TUR_YEREL if _PARAM_ADI.match(ghidra_adi or \"\") else TUR_PARAM "
+  },
+  {
+   "id": "gkad4_bilinmeyen_kip",
+   "desc": "bayrak: bilinmeyen değer kabul edilir",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "    if kip not in YEREL_AD_ESIGI_KIPLERI:",
+   "replace": "    if kip not in YEREL_AD_ESIGI_KIPLERI + (\"acik\",):"
+  },
+  {
+   "id": "gkad4_sira_isabet",
+   "desc": "öneri satırı: isabet artan sıralanır",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "return (-oran, _dogal_anahtar(",
+   "replace": "return (oran, _dogal_anahtar("
+  },
+  {
+   "id": "gkad4_sira_dogal",
+   "desc": "öneri satırı: Ghidra adı sözlük sırasıyla (param_10 < param_2)",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "return tuple(int(p) if p.isdigit() else p for p in _DOGAL.split(ad or \"\"))",
+   "replace": "return (ad or \"\",)"
+  },
+  {
+   "id": "gkad4_ust_sinir",
+   "desc": "öneri satırı: üst sınır bir fazla",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "for kayit in sirali[:max(0, ust_sinir)]:",
+   "replace": "for kayit in sirali[:max(0, ust_sinir + 1)]:"
+  },
+  {
+   "id": "gkad4_kalan_satiri",
+   "desc": "öneri satırı: tek kalan öneri sayılmaz",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "    if kalan > 0:",
+   "replace": "    if kalan > 1 :"
+  },
+  {
+   "id": "gkad4_celiskili_isareti",
+   "desc": "öneri satırı: çelişki işareti yazılmaz",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "        if kayit.get(\"rakip_ad\"):",
+   "replace": "        if kayit.get(\"rakip_ad_yok\"):"
+  },
+  {
+   "id": "gkad4_isabet_metni",
+   "desc": "öneri satırı: isabet n + 1'e bölünür",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "yuzde = f\"{100.0 * dogru / n:.1f}\"",
+   "replace": "yuzde = f\"{100.0 * dogru / (n + 1):.1f}\""
+  },
+  {
+   "id": "gkad4_yineleme_yerine_gecer",
+   "desc": "öneri toplama: sonraki yineleme listesi öncekinin yerine geçmez",
+   "module": "karadul/core/yerel_ad_olcumu.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "            sonuc[kok] = list(islevler.get(kok) or [])",
+   "replace": "            sonuc.setdefault(kok, list(islevler.get(kok) or []))"
+  },
+  {
+   "id": "gkad4_belge_bayragi",
+   "desc": "belge bloğu: öneriler bayrak kapalıyken okunur",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "if _yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14:",
+   "replace": "if _yerel_ad.yerel_ad_esigi_kipi(self.config) != _yerel_ad.YEREL_AD_ESIGI_A14 :"
+  },
+  {
+   "id": "gkad4_belge_alanlari",
+   "desc": "belge bloğu: yalnız ilk öneri satırı",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "            fields.extend(oneri_alanlari)",
+   "replace": "            fields.extend(oneri_alanlari[:1])"
+  },
+  {
+   "id": "gkad4_belge_baslik_yok",
+   "desc": "belge bloğu: başlık yazılmayınca öneri kaybolur",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "                if bu_oneriler:\n                    # Başlık yazılmıyor",
+   "replace": "                if not bu_oneriler:\n                    # Başlık yazılmıyor"
+  },
+  {
+   "id": "gkad4_r1_bayrak",
+   "desc": "R1: kapı bayrak kapalıyken çalışır",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "        if not yerel_a14:\n            return resolved",
+   "replace": "        if yerel_a14 is None:\n            return resolved"
+  },
+  {
+   "id": "gkad4_r1_karar_ters",
+   "desc": "R1: öneri kararı alan ad koda yazılır",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "if karar[\"yazim\"] == _yerel_ad.YAZIM_KOD:",
+   "replace": "if karar[\"yazim\"] != _yerel_ad.YAZIM_KOD :"
+  },
+  {
+   "id": "gkad4_r1_koda_suzgec",
+   "desc": "R1: öneriye inen ad kod uygulamasından süzülmez",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "all_names = [sn for sn in all_names if id(sn) not in oneri_ids]",
+   "replace": "all_names = [sn for sn in all_names if id(sn) not in oneri_ids or True]"
+  },
+  {
+   "id": "gkad4_r1_koken_alani",
+   "desc": "R1: köken kaydına hep yazim=kod",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_gk_ad4_oneri_satiri.py",
+   "find": "kayitlar[i][_yerel_ad.YAZIM_ALANI] = karar[\"yazim\"]",
+   "replace": "kayitlar[i][_yerel_ad.YAZIM_ALANI] = _yerel_ad.YAZIM_KOD"
+  }
+ ]
+}
