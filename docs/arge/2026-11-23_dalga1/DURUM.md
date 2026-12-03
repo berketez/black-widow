@@ -702,3 +702,5 @@ Berke (07:59): "kaldığımız yerden devam edelim … aynı anda maks 4 ajan ol
   - **GK-G1 (PLAN F-5):** P-code işleçleri için başlık (anlam kaynağı kurulu Ghidra; her işleç ailesi sınır değerli sınamayla; ürün adımına bağlı; K2 örneklemi).
   - **GK-KT2 (PLAN E-3):** imza tablosunun ikinci dilimi (temel kitaplık işlevleri) + `__stack_chk_guard` satırlarının sınıflaması; tablo çağrıya uydurulmaz, düşen dosyalar sınıflanır.
   - **GK-Z2 (PLAN D-3):** üçüncü program redis'in süreç içi birim testleri (yoklama: zemin, tanık verimi, K2 hükmü; A-49'un altı koşulu).
+- **08:07:** dört ajan gönderildi (P0, GK-G1, GK-KT2, GK-Z2; hepsi `developer` + Opus `xhigh`, kayıtta `opus`; taban `2c6b9f57`; sert son P0 09:30, GK-G1 ve GK-KT2 09:45, GK-Z2 10:15); bekçi kurulu. Kullanılan ajan 4 / 10.
+- **Sıradaki (P0 main'e girince):** GK-AD2 (PLAN B-1; gönderim metni hazır: `gonderim/GKAD2.md`; yalnız ölçüm, yalnız yeni dosya), I-1 (`oz_ad` kanalı; `c_namer.py`), KR-3 (H-1). GK-G1 main'e girince: GK-M2 (A-2; `birim.py` / `geri_kurma.py`). Berke'nin cevabına bağlı (Mythos sınıfı): GK-E5 (D-1), GK-V0 (G-1), F-1.
