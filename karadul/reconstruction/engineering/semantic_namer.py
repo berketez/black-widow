@@ -50,6 +50,7 @@ from typing import Any
 from karadul.core.paket_koku import havuz_baslatici  # P0: işçi kök denetimi
 
 from karadul.config import CPU_PERF_CORES, Config, MinConfidencePresets
+from karadul.core import yerel_ad_olcumu as _yerel_ad
 from karadul.reconstruction import name_validity as _name_validity
 
 logger = logging.getLogger(__name__)
@@ -2637,6 +2638,35 @@ class SemanticParameterNamer:
                     out.append(args)
         return out
 
+    def _yerel_ad_kapisi(
+        self, resolved: list[SemanticName], yerel_a14: bool, oneri_ids: set[int],
+        oneriler: dict[str, list[dict[str, Any]]], func_stem: dict[str, str],
+    ) -> list[SemanticName]:
+        """GK-AD4: koda yazılacak adlar. Bayrak kapalıyken ``resolved`` aynen döner.
+
+        Bayrak a14'te her ad ``yerel_ad_olcumu.yazim_karari``'ndan geçer (tür Ghidra adından,
+        satır R1 kanalınınki); ``oneri`` kararı alan ad koda girmez: öneri kaydı işlevin dosya
+        adına (uzantısız) yazılır, köken kaydının ``accepted`` girdisine ``yazim`` alanı eklenir
+        (``_resolve_conflicts`` her kazanan için bir girdi ekler; son ``len(resolved)`` girdi bunlar).
+        """
+        if not yerel_a14:
+            return resolved
+        kayitlar = self._gate_accepted[-len(resolved):] if resolved else []
+        kod: list[SemanticName] = []
+        for i, sn in enumerate(resolved):
+            karar = _yerel_ad.yazim_karari(_yerel_ad.ad_turu(sn.original_name), sn.source)
+            if i < len(kayitlar):
+                kayitlar[i][_yerel_ad.YAZIM_ALANI] = karar["yazim"]
+                kayitlar[i]["yazim_olcum_satiri"] = karar.get("olcum_satiri")
+            if karar["yazim"] == _yerel_ad.YAZIM_KOD:
+                kod.append(sn)
+                continue
+            oneri_ids.add(id(sn))
+            kok = func_stem.get(sn.function_name, sn.function_name)
+            oneriler.setdefault(kok, []).append(_yerel_ad.oneri_kaydi(
+                sn.original_name, sn.semantic_name, sn.source, karar))
+        return kod
+
     def provenance_section(self) -> dict[str, Any]:
         """Son ``rename`` koşusunun köken kaydı bölümü (``naming_provenance.json``'a girer).
 
@@ -2694,6 +2724,14 @@ class SemanticParameterNamer:
         all_names: list[SemanticName] = []
         naming_map: dict[str, dict[str, str]] = {}
         self._reset_gate()
+        # GK-AD4 (A-14, A-50): bayrak a14'te eşiği sağlamayan parametre adı koda yazılmaz,
+        # öneriye iner. Öneriye inen ad yayılımın girdisinde (``all_names``) kalır: R1'in kendi
+        # karar mantığı değişmez, yalnız adın yazıldığı yer değişir.
+        yerel_a14 = (_yerel_ad.yerel_ad_esigi_kipi(self._config)
+                     == _yerel_ad.YEREL_AD_ESIGI_A14)
+        oneri_ids: set[int] = set()
+        r1_oneriler: dict[str, list[dict[str, Any]]] = {}
+        func_stem: dict[str, str] = {}
 
         # 1. Veri yukle
         try:
@@ -2749,7 +2787,11 @@ class SemanticParameterNamer:
         for c_file in c_files:
             try:
                 code = c_file.read_text(encoding="utf-8", errors="replace")
+                onceki = set(self._func_codes) if yerel_a14 else None
                 self._extract_functions_from_code(code)
+                if onceki is not None:
+                    for fn in self._func_codes.keys() - onceki:
+                        func_stem.setdefault(fn, c_file.stem)
             except Exception as exc:
                 errors.append(f"{c_file.name} okunamadi: {exc}")
 
@@ -2836,8 +2878,10 @@ class SemanticParameterNamer:
                     resolved = self._resolve_conflicts(faz1)
                     if resolved:
                         all_names.extend(resolved)
+                        kod_ = self._yerel_ad_kapisi(
+                            resolved, yerel_a14, oneri_ids, r1_oneriler, func_stem)
                         func_map_: dict[str, str] = {}
-                        for sn in resolved:
+                        for sn in kod_:
                             func_map_[sn.original_name] = sn.semantic_name
                         if func_map_:
                             naming_map[func_name] = func_map_
@@ -2856,11 +2900,24 @@ class SemanticParameterNamer:
             resolved = self._resolve_conflicts(candidates)
             if resolved:
                 all_names.extend(resolved)
+                kod = self._yerel_ad_kapisi(
+                    resolved, yerel_a14, oneri_ids, r1_oneriler, func_stem)
                 func_map: dict[str, str] = {}
-                for sn in resolved:
+                for sn in kod:
                     func_map[sn.original_name] = sn.semantic_name
                 if func_map:
                     naming_map[func_name] = func_map
+
+        # GK-AD4: koda yalnız kapıdan geçen adlar yazılır (bayrak kapalıyken hepsi).
+        if oneri_ids:
+            all_names = [sn for sn in all_names if id(sn) not in oneri_ids]
+        if yerel_a14:
+            try:
+                _yerel_ad.oneri_dosyasi_yaz(
+                    output_dir.parent / _yerel_ad.ONERI_DOSYASI_R1, "semantic_namer",
+                    r1_oneriler, (c.stem for c in c_files))
+            except OSError as exc:
+                errors.append(f"{_yerel_ad.ONERI_DOSYASI_R1} yazilamadi: {exc}")
 
         # 6. Isimleri C dosyalarina uygula ve kaydet
         output_dir.mkdir(parents=True, exist_ok=True)
