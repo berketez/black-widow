@@ -127,6 +127,19 @@ def test_got_erisimi_ozgunun_yuvasina():
     assert Y.GOT_TABANI <= y < Y.GOT_SINIRI
 
 
+def test_nesne_nesne_kipinde_kural_yok(monkeypatch):
+    """N1 (b), yapım gereği: nesne ↔ nesne çözücüsü (`NesneCozucu`; GK-E1 / GK-E2 N1 kümeleri ve tanıklar bu
+    kiple ölçülür) eşleme dalını taşımaz: `_stderr` ve `stderr` anahtar ne olursa olsun AYRI adlardır."""
+    assert not hasattr(Y.NesneCozucu, "veri_adi_esle")
+    adresler = []
+    for acik in (True, False):
+        monkeypatch.setattr(Y, "VERI_ADI_ESLEME", acik)
+        c = Y.NesneCozucu()
+        adresler.append((c.dis_adres("_stderr"), c.dis_adres("stderr")))
+        assert adresler[-1][0] != adresler[-1][1]
+    assert adresler[0] == adresler[1]
+
+
 # ---------------------------------------------------------------- gerçek görüntü (debian/cat; yalnız okunur)
 @cat_gerek
 def test_cat_ice_aktarilan_veri_adlari():
