@@ -431,6 +431,12 @@ class AnalysisConfig:
     # Derleyici ``tools.clang``; bulunamazsa dönüşüm "atlandı: derleyici yok" (önsöz yine yazılır).
     # Okuyan: stages.py Faz 3 adım listesi → pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
     geri_kurma: str = "kapali"
+    # GK-AD4 (A-14, A-50 madde 3): yerel değişken / parametre adı kapısı. "kapali" (öntanım): çıktı
+    # bugünküyle bayt eşit. "a14": ölçülmüş satırı (core/yerel_ad_olcumu.py; GK-AD2 tablosu) A-14'ü
+    # sağlamayan yerel / parametre adı koda yazılmaz, işlevin belge bloğuna öneri satırı olarak iner.
+    # Okuyan: reconstruction/c_namer.py, engineering/semantic_namer.py, c_comment_generator.py;
+    # bilinmeyen değer hata. Öntanımda açma kararı Berke'nin (PLAN B-5).
+    yerel_ad_esigi: str = "kapali"
 
 
 @dataclass
