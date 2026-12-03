@@ -1,0 +1,109 @@
+{
+ "_comment": "PK-3 (2026-12-03): ortak ölçüm aracı kimlik_olc.py / kimlik_veri.py / kimlik_ciftler.py. Plandaki m1–m4 (hüküm ve GT normalleştirmesi, nüfus süzgeci, ayar koruması, tek taraflı ↔ satır içi) ve ekler. Her mutantın find/replace uzunluğu farklıdır; find dosyada tekildir. Koşum (aynı worktree'de eşzamanlı mutasyon yok): PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk3.json",
+ "mutants": [
+  {
+   "id": "pk3_m1_klon_tabani_soyulmaz",
+   "desc": "m1: GT normalleştirmesi derleyici klonunu tabana indirmiyor (f.isra.0 ≠ f)",
+   "module": "scripts/measurement/kimlik_veri.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_hukum_klon_tabani_soyulur",
+   "find": "out.append(t if t is not None else a)",
+   "replace": "out.append(a)"
+  },
+  {
+   "id": "pk3_m1b_macho_alt_cizgi_soyulmaz",
+   "desc": "m1 eki: Mach-O baştaki _ soyulmuyor",
+   "module": "scripts/measurement/kimlik_veri.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_norm_gt",
+   "find": "a = ks1.platform_adi(a, platform)",
+   "replace": "a = a"
+  },
+  {
+   "id": "pk3_m2_nufus_suzgeci_yok",
+   "desc": "m2: olc() nüfus dışı eşlemeyi de kesinliğe sayıyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_nufus_disi_esleme_kesinlige_girmez",
+   "find": "        if q not in Q.nufus_k:\n            continue\n        if asamalar is not None",
+   "replace": "        if asamalar is not None"
+  },
+  {
+   "id": "pk3_m3_ayar_korumasi_yok",
+   "desc": "m3: ayar sınama grubunu da kabul ediyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_ayar_kesif_disi_grubu_reddeder",
+   "find": "if not g.startswith(AYAR_GRUP_ONEKI):",
+   "replace": "if not g.startswith(\"\"):"
+  },
+  {
+   "id": "pk3_m4_tek_tarafli_satir_ici_ters",
+   "desc": "m4: tavan dışı yanlışta tek taraflı ile satır içi yer değiştiriyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_hata_sinifi_sirasi",
+   "find": "return \"tavan_disi_satir_ici\" if set(gr) & q_ad else",
+   "replace": "return \"tavan_disi_satir_ici\" if not set(gr) & q_ad else"
+  },
+  {
+   "id": "pk3_e1_komsu_sinifi_yok",
+   "desc": "ek: komşu sınıfı hiç seçilmiyor (aile önce geliyor)",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_hata_sinifi_komsu_aileden_once",
+   "find": "    if r in komsular:\n        return \"komsu\"",
+   "replace": "    if r in komsular and False:\n        return \"komsu\""
+  },
+  {
+   "id": "pk3_e2_tavan_nufus_disini_sayar",
+   "desc": "ek: tavan nüfus yerine bütün fonksiyonlardan sayılıyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_tavan_sayimi",
+   "find": "tavan = sum(1 for a in Q.nufus_k if set(Q.ad(a)) & r_adlar)",
+   "replace": "tavan = sum(1 for a in Q.fonk if set(Q.ad(a)) & r_adlar)"
+  },
+  {
+   "id": "pk3_e3_bicim_satiri_her_yanlis",
+   "desc": "ek: P-Ö1 tam + biçim satırı her yanlışı biçim doğrusu sayıyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_bicim_satiri_p_o1",
+   "find": "if h == \"yanlis\" and bicim_dogru(Q, R, q, e.r):",
+   "replace": "if h == \"yanlis\":"
+  },
+  {
+   "id": "pk3_e4_tanik_seyreklik_yok",
+   "desc": "ek: tanıkta kmax seyreklik süzgeci kalkıyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_tanik_kmax_yaygin_yardimciyi_saymaz",
+   "find": "return len(R.fonk[z].cagiran) <= kmax and len(Q.fonk[Minv[z]].cagiran) <= kmax",
+   "replace": "return True"
+  },
+  {
+   "id": "pk3_e5_cfg_tekillik_yok",
+   "desc": "ek: CFG eşlemesi Q tarafında tekillik aramıyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_cfg_tekil_yalniz_iki_tarafta_tekil",
+   "find": "if len(qa) == 1 and len(ar.get(k, [])) == 1}",
+   "replace": "if len(ar.get(k, [])) == 1}"
+  },
+  {
+   "id": "pk3_e6_cfg_alt_sinir",
+   "desc": "ek: CFG alt sınırı 3 bloktan 2 bloğa iniyor",
+   "module": "scripts/measurement/kimlik_olc.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_cfg_tekil_yalniz_iki_tarafta_tekil",
+   "find": "CFG_EN_AZ_BLOK = 3 ",
+   "replace": "CFG_EN_AZ_BLOK = 1 + 1 "
+  },
+  {
+   "id": "pk3_e7_onarim18_girdiyi_izlemez",
+   "desc": "ek: girdi kökü ezilince onarim18 eski kökte kalıyor",
+   "module": "scripts/measurement/kimlik_veri.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_kok_ezme_girdi_onarim18_izler",
+   "find": "if \"girdi\" in ezme and \"onarim18\" not in ezme:",
+   "replace": "if False:"
+  },
+  {
+   "id": "pk3_e8_s8_oneki_ad_sayilir",
+   "desc": "ek: s8 kök öneki soyulmuyor (debian kilitli ad olarak denetime giriyor)",
+   "module": "scripts/measurement/kimlik_ciftler.py",
+   "test": "tests/test_pk3_kimlik_olc.py::test_taze_cu_ic_ve_pk4_on_s8",
+   "find": "            if p[0] == \"s8\":    # PK-3",
+   "replace": "            if p[0] == \"s8-yok\":    # PK-3"
+  }
+ ]
+}
