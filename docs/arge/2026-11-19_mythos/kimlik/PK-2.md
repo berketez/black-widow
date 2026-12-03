@@ -17,7 +17,7 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK2/` (özetler `ozet/`; y
 | 6 `esdegerlik.py` + eşdeğerlik ölçümü | bitti: **12 / 12 grup × 4 nokta, fark 0** | `9e4d0e33` |
 | 7 birim testleri, belirlenimcilik | bitti: 227 sınama; tohum 0 / 1 aynı | `597af22d` |
 | 8 mutasyon | bitti: **13 / 13 öldü** | `d8f7c56b` |
-| 9 tam takım | sürüyor (09:12'de başladı; TAHMİN bitiş 09:25, yük altında) | — |
+| 9 tam takım | bitti: **13 212 geçti / 69 atlandı / 0 kaldı** (taban 12 985 + 227) | — |
 
 ## 1. Girdi envanteri (gönderim hüküm 1–2)
 
@@ -166,3 +166,22 @@ hata türüne `struct.error` eklendi ve `__init__.py`'ye `__all__` satırı) ba�
    `OUTLINED_FUNCTION` → yok). Araştırma başvuru adını GT'den aldı (sembollü başvuruda bile); PK-4 sembollü başvurunun
    Ghidra adlarının GT ile aynı kümeyi verdiğini ölçmeli (BULGULAR §3.7: `macsym/tmux` 2 579 fonksiyonun 2 562'si adlı).
 7. **ÖK-4a:** yuva okuyucusu `gerikurma.goruntu`; `tarif/veri_sozcukleri.py` gelirse birleştirilecek (§4).
+
+## 10. Tam takım
+
+`PYTHONDONTWRITEBYTECODE=1 /opt/anaconda3/bin/python -m pytest -q -p no:cacheprovider`, worktree `d8f7c56b` (+ bu dosya),
+ana depoya geçici bağlar (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew*.json`, `sigs_macos_system.json`,
+`scripts/node_modules`; koşudan sonra kaldırıldı, commit'lenmedi). Künye: 09:11:51 başladı, yük 11,20 / 8,31 / 7,53
+(başka paketlerin koşuları sürüyordu); 690,99 sn.
+
+- **13 212 geçti / 69 atlandı / 0 kaldı** (152 seçim dışı, `pyproject` öntanımı). Taban 12 985 / 69 / 0; fark +227 =
+  `tests/test_pk2_kimlik_esleyici.py`. Ağ isteyen `test_source_matcher_core.py` bu koşuda geçti.
+- Günlük: `ozet/tam_takim.log`.
+
+## 11. Disk
+
+Koşu kökünde `ozet/` dışı silindi: `K/` 758 MB (yeniden derlenen GCC kaynak / ikilileri, Homebrew kopyaları, sembollü
+kopya, 8 Ghidra çalışma alanı ve önbelleği). Silmeden önce künye `ozet/kunye/` altına alındı (manifestler, GT sayıları,
+ikili ve analiz edilen dosya sha256'ları, koşu günlükleri, derleme günlükleri). Kalan `ozet/` 2,4 MB.
+
+## PAKET BİTTİ
