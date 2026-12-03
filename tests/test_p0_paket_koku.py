@@ -337,3 +337,66 @@ def test_b_her_havuz_havuz_baslaticisindan_gecer():
         assert not any(k.arg in ("initializer", "initargs") for k in cagri.keywords), yol
         yildizli = [k.value for k in cagri.keywords if k.arg is None]
         assert len(yildizli) == 1 and getattr(yildizli[0].func, "id", None) == "havuz_baslatici", yol
+
+
+# --- onarım (c): urun_kos.py ürünü cwd = koşu dizini ile başlatır; işçi kökü künyede ------------
+
+def _urun_kos():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("urun_kos_p0_under_test",
+                                                  DEPO / "scripts" / "measurement" / "urun_kos.py")
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul
+
+
+def test_c_calistir_cwd_kosu_dizini(tmp_path, monkeypatch):
+    uk = _urun_kos()
+    girdi = tmp_path / "girdi"
+    girdi.write_bytes(b"\x7fELF")
+    agac, kok = tmp_path / "agac", tmp_path / "kok"
+    goruldu = {}
+
+    class _Surec:
+        pid = 0
+
+        def __init__(self, komut, **kw):
+            goruldu.update(kw)
+
+        def wait(self, timeout=None):
+            return 0
+
+    monkeypatch.setattr(uk.subprocess, "Popen", _Surec)
+    is_ = {"anahtar": "debian/x/y", "girdi": girdi, "sha256": uk._sha(girdi)}
+    assert uk.calistir(is_, agac, kok, 10)["durum"] == "tamam"
+    assert goruldu["cwd"] == kok / "debian/x/y"
+    assert goruldu["env"]["PYTHONPATH"] == str(agac)
+
+
+def test_c_isci_yoklamasi_kosu_kokunde_agaci_gorur(tmp_path):
+    k = _urun_kos().isci_koku_kunyesi(DEPO, tmp_path)
+    assert k["hata"] is None and k["silinen"] is None
+    assert os.path.realpath(k["isci"]).startswith(os.path.realpath(DEPO) + os.sep)
+
+
+def test_c_isci_yoklamasi_cwd_agacsa_agac_kaydi_duser():
+    uk = _urun_kos()
+    k = uk.isci_koku_kunyesi(DEPO, DEPO)
+    assert k["silinen"] == str(DEPO)
+    kurulu = subprocess.run([sys.executable, "-I", "-c",
+                             "import karadul, os; print(os.path.realpath(karadul.__file__))"],
+                            cwd="/", capture_output=True, text=True)
+    if kurulu.returncode == 0 and kurulu.stdout.strip().startswith(os.path.realpath(DEPO) + os.sep):
+        pytest.skip("kurulu karadul bu ağaç (ana depo = ağaç): kayıt düşse de işçi aynı kökü bulur")
+    assert not uk._agacta(k["isci"], DEPO)
+
+
+def test_c_agac_kunyesi_isci_uyusmazliginda_kosu_baslamaz(tmp_path, monkeypatch):
+    uk = _urun_kos()
+    monkeypatch.setattr(uk, "isci_koku_kunyesi", lambda agac, cwd=None: {
+        "cwd": str(cwd), "ana": None, "silinen": str(agac), "isci": "/baska/kok/karadul/__init__.py",
+        "hata": None})
+    with pytest.raises(SystemExit) as e:
+        uk.agac_kunyesi(DEPO, tmp_path)
+    assert "/baska/kok" in str(e.value) and "P0" in str(e.value)

@@ -26,6 +26,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -117,15 +118,24 @@ print(json.dumps(o, ensure_ascii=False))
 """
 
 
-def imza_vt_kunyesi(agac: Path) -> dict:
+def _yoklama_cwd(cwd: Path | None) -> Path:
+    # P0: yoklamalar ürünle aynı ortamda, cwd ağaç DEĞİL (öntanım: geçici dizin; main koşu kökünü verir)
+    return Path(cwd) if cwd is not None else Path(tempfile.gettempdir())
+
+
+def _agacta(dosya: str | None, agac: Path) -> bool:
+    return bool(dosya) and str(Path(dosya).resolve()).startswith(str(agac.resolve()) + os.sep)
+
+
+def imza_vt_kunyesi(agac: Path, cwd: Path | None = None) -> dict:
     """Ağacın ürününün açacağı imza veritabanı: yol, yolun kaynağı ve şema künyesi (``meta``).
 
-    Ürünün koşu ortamıyla aynı ortamda (``PYTHONPATH`` = ağaç, cwd = ağaç) ayrı süreçte okunur.
+    Ürünün koşu ortamıyla aynı ortamda (``PYTHONPATH`` = ağaç, cwd = koşu kökü; P0) ayrı süreçte okunur.
     Hiçbir durumda hata fırlatmaz; okunamazsa alanlar None, neden ``hata``'da.
     """
     ortam = dict(os.environ, PYTHONPATH=str(agac))
     try:
-        r = subprocess.run([sys.executable, "-c", _IMZA_VT_YOKLAMA], cwd=agac, env=ortam,
+        r = subprocess.run([sys.executable, "-c", _IMZA_VT_YOKLAMA], cwd=_yoklama_cwd(cwd), env=ortam,
                            capture_output=True, text=True, timeout=120)
         satir = (r.stdout.strip().splitlines() or [""])[-1]
         return json.loads(satir)
@@ -134,18 +144,71 @@ def imza_vt_kunyesi(agac: Path) -> dict:
                 "hata": f"yoklama çalışmadı: {type(e).__name__}: {e}"}
 
 
-def agac_kunyesi(agac: Path) -> dict:
+# P0: Ghidra'dan sonra ``spawn`` ile açılan işçinin göreceği ``karadul`` kökü. pyghidra
+# (``launcher._setup_java``) JVM'den sonra ``sys.path.remove(os.getcwd())`` yapar; yoklama bunu aynen
+# uygular, en kötü durumu varsayarak (ürün betik yoluyla başlatılmış gibi: ``sys.path``'te cwd kaydı
+# yalnız ``PYTHONPATH``'ten gelir; ``python -c``'nin '' kaydı atılır), sonra ``spawn`` işçisine
+# ``karadul.__file__``'ı sorar. cwd = ağaç ise ağaç kaydı düşer ve işçi başka kökten yükler.
+_ISCI_YOKLAMA = r"""
+import concurrent.futures as cf
+import json
+import multiprocessing as mp
+import os
+import pkgutil
+import sys
+o = {"cwd": os.getcwd(), "ana": None, "silinen": None, "isci": None, "hata": None}
+try:
+    import karadul
+    o["ana"] = os.path.realpath(karadul.__file__)
+    sys.path[:] = [p for p in sys.path if p != ""]
+    try:
+        sys.path.remove(os.getcwd())  # pyghidra launcher._setup_java (satır 435) ile aynı
+        o["silinen"] = os.getcwd()
+    except ValueError:
+        pass
+    with cf.ProcessPoolExecutor(1, mp_context=mp.get_context("spawn")) as h:
+        o["isci"] = os.path.realpath(h.submit(pkgutil.resolve_name, "karadul:__file__").result(timeout=120))
+except Exception as e:
+    o["hata"] = f"{type(e).__name__}: {e}"
+print(json.dumps(o, ensure_ascii=False))
+"""
+
+
+def isci_koku_kunyesi(agac: Path, cwd: Path | None = None) -> dict:
+    """P0: ürünün ortamında (``PYTHONPATH`` = ağaç, verilen cwd) ``spawn`` işçisinin yüklediği ``karadul``.
+
+    Alanlar: ``cwd``, ``ana`` (yoklama sürecinin ``karadul.__file__``'ı), ``silinen`` (pyghidra gibi
+    silinen kayıt; yoksa None), ``isci`` (işçinin ``karadul.__file__``'ı), ``hata``. Hata fırlatmaz.
+    """
+    ortam = dict(os.environ, PYTHONPATH=str(agac))
+    try:
+        r = subprocess.run([sys.executable, "-c", _ISCI_YOKLAMA], cwd=_yoklama_cwd(cwd), env=ortam,
+                           capture_output=True, text=True, timeout=300)
+        return json.loads((r.stdout.strip().splitlines() or [""])[-1])
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        return {"cwd": str(_yoklama_cwd(cwd)), "ana": None, "silinen": None, "isci": None,
+                "hata": f"yoklama çalışmadı: {type(e).__name__}: {e}"}
+
+
+def agac_kunyesi(agac: Path, cwd: Path | None = None) -> dict:
     """Ağacın commit'i, kirli dosyaları ve ``karadul``'un gerçekten oradan yüklendiği.
 
-    OLCUM kalem 6: ``imza_vt`` alanı eklendi (``imza_vt_kunyesi``); var olan alanlar ve imza aynı.
+    OLCUM kalem 6: ``imza_vt`` alanı eklendi (``imza_vt_kunyesi``). P0: yoklamalar ürünle aynı
+    ortamda (cwd = koşu kökü; verilmezse geçici dizin, ağaç DEĞİL); yeni alan ``isci_koku``
+    (``isci_koku_kunyesi``): işçinin yüklediği ``karadul`` ağaçta değilse koşu başlamaz.
     """
     ortam = dict(os.environ, PYTHONPATH=str(agac))
     yoklama = subprocess.run(
         [sys.executable, "-c", "import karadul; print(karadul.__file__); print(karadul.__version__)"],
-        cwd=agac, env=ortam, capture_output=True, text=True, check=True).stdout.split()
+        cwd=_yoklama_cwd(cwd), env=ortam, capture_output=True, text=True, check=True).stdout.split()
     paket = Path(yoklama[0]).resolve()
     if not str(paket).startswith(str(agac.resolve()) + os.sep):
         raise SystemExit(f"karadul {paket} yükleniyor, {agac} DEĞİL: koşu yanlış ağacı ölçerdi")
+    isci = isci_koku_kunyesi(agac, cwd)
+    if not _agacta(isci.get("isci"), agac):
+        raise SystemExit(f"spawn işçisi karadul'u {isci.get('isci')!r} kökünden yüklüyor, {agac} DEĞİL "
+                         f"(cwd {isci.get('cwd')}, silinen {isci.get('silinen')}, hata {isci.get('hata')}): "
+                         f"işçiler yanlış ağacı ölçerdi (P0)")
     eksik = [n for n in CALISMA_VERISI if not (agac / n).exists()]
     if eksik:
         raise SystemExit(f"{agac}: çalışma zamanı verisi yok: {eksik} (ana depodakilere bağ verin)")
@@ -153,7 +216,7 @@ def agac_kunyesi(agac: Path) -> dict:
     return {"agac": str(agac), "commit": _git(agac, "rev-parse", "HEAD"),
             "kirli": kirli.splitlines() if kirli else [],
             "karadul_dosyasi": str(paket), "karadul_surumu": yoklama[1],
-            "imza_vt": imza_vt_kunyesi(agac)}
+            "imza_vt": imza_vt_kunyesi(agac, cwd), "isci_koku": isci}
 
 
 def calistir(is_: dict, agac: Path, kok: Path, zaman_asimi: int) -> dict:
@@ -166,8 +229,9 @@ def calistir(is_: dict, agac: Path, kok: Path, zaman_asimi: int) -> dict:
     komut = [sys.executable, "-m", "karadul", "analyze", str(is_["girdi"]), "--skip-dynamic",
              "--output-dir", str(hedef / "ws"), "--output", str(hedef / "out")]
     t0 = time.monotonic()
+    # P0: cwd = koşu dizini (ağaç yalnız PYTHONPATH'te): pyghidra'nın sildiği cwd kaydı ağaç olamaz.
     with open(hedef / "kosu.log", "w", encoding="utf-8") as gunluk:
-        surec = subprocess.Popen(komut, cwd=agac, env=ortam, stdout=gunluk,
+        surec = subprocess.Popen(komut, cwd=hedef, env=ortam, stdout=gunluk,
                                  stderr=subprocess.STDOUT, start_new_session=True)
         try:
             kod = surec.wait(timeout=zaman_asimi)
@@ -206,7 +270,7 @@ def main(argv=None) -> int:
 
     kok.mkdir(parents=True, exist_ok=True)
     kunye = {"amac": "ürün ölçümü, yeni kol; GT kullanılmadan üretilen Karadul çıktıları",
-             "agac": agac_kunyesi(agac), "ghidra": str(GHIDRA), "python": sys.version.split()[0],
+             "agac": agac_kunyesi(agac, kok), "ghidra": str(GHIDRA), "python": sys.version.split()[0],
              "komut": "python -m karadul analyze <girdi> --skip-dynamic --output-dir <d>/ws --output <d>/out",
              "taban_debian": str(a.taban_debian), "taban_mac": str(a.taban_mac),
              "paralel": a.paralel, "zaman_asimi_sn": a.zaman_asimi,
@@ -231,7 +295,7 @@ def main(argv=None) -> int:
 
     sonuclar.sort(key=lambda s: s["anahtar"])
     bitmeyen = [s for s in sonuclar if s["durum"] != "tamam"]
-    son = agac_kunyesi(agac)
+    son = agac_kunyesi(agac, kok)
     kunye.update({"bitis": _simdi(), "sonuclar": sonuclar, "bitmeyen": bitmeyen,
                   "agac_bitiste": son,
                   "agac_degisti": (son["commit"], son["kirli"]) != (kunye["agac"]["commit"],

@@ -322,10 +322,15 @@ def test_imza_vt_kunyesi_urun_cozucusuyle(tmp_path):
 
 
 def test_agac_kunyesi_imzasi_ve_alanlari(tmp_path):
-    """``agac_kunyesi(agac)`` imzası ve var olan alanlar aynı; yalnız ``imza_vt`` eklendi."""
+    """``agac_kunyesi(agac)`` var olan alanlar aynı; ``imza_vt`` ve (P0) ``isci_koku`` eklendi.
+
+    P0: isteğe bağlı ``cwd`` (yoklamaların cwd'si; öntanım geçici dizin) eklendi; ``agac_kunyesi(agac)``
+    çağrısı geriye uyumlu.
+    """
     import inspect
     import subprocess
-    assert list(inspect.signature(uk.agac_kunyesi).parameters) == ["agac"]
+    assert list(inspect.signature(uk.agac_kunyesi).parameters) == ["agac", "cwd"]
+    assert inspect.signature(uk.agac_kunyesi).parameters["cwd"].default is None
     agac = _sahte_agac(tmp_path / "agac", {"schema_version": "2"})
     for ad in uk.CALISMA_VERISI:
         if not (agac / ad).exists():
@@ -335,14 +340,16 @@ def test_agac_kunyesi_imzasi_ve_alanlari(tmp_path):
     subprocess.run(git + ["add", "karadul"], check=True)
     subprocess.run(git + ["commit", "-q", "-m", "t"], check=True)
     k = uk.agac_kunyesi(agac)
-    assert set(k) == {"agac", "commit", "kirli", "karadul_dosyasi", "karadul_surumu", "imza_vt"}
+    assert set(k) == {"agac", "commit", "kirli", "karadul_dosyasi", "karadul_surumu", "imza_vt",
+                      "isci_koku"}
     assert k["karadul_surumu"] == "9.9.9" and k["kirli"] == [] and k["imza_vt"]["schema_version"] == "2"
+    assert k["isci_koku"]["isci"] == str((agac / "karadul" / "__init__.py").resolve())
 
 
 def test_kosu_kunyesi_onbellek_ve_imza_vt_degisimi(tmp_path, monkeypatch):
     cagri = []
 
-    def sahte_kunye(agac):
+    def sahte_kunye(agac, cwd=None):  # P0: main koşu kökünü cwd olarak verir
         cagri.append(agac)
         return {"agac": str(agac), "commit": "c", "kirli": [], "karadul_dosyasi": "k", "karadul_surumu": "s",
                 "imza_vt": {"schema_version": "2" if len(cagri) == 1 else "1"}}
@@ -360,7 +367,7 @@ def test_kosu_kunyesi_onbellek_ve_imza_vt_degisimi(tmp_path, monkeypatch):
     # ortamda yoksa None (uydurulmaz); değişmeyen veritabanı → False
     cagri.clear()
     monkeypatch.delenv("KARADUL_CACHE_DIR")
-    monkeypatch.setattr(uk, "agac_kunyesi", lambda agac: {"commit": "c", "kirli": [], "karadul_dosyasi": "k",
+    monkeypatch.setattr(uk, "agac_kunyesi", lambda agac, cwd=None: {"commit": "c", "kirli": [], "karadul_dosyasi": "k",
                                                           "imza_vt": {"x": 1}})
     assert uk.main(["--agac", str(tmp_path), "--kok", str(kok)]) == 0
     k = json.loads((kok / "kosu_kunyesi.json").read_text(encoding="utf-8"))
