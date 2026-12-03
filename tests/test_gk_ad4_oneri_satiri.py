@@ -233,6 +233,25 @@ def test_a14_islev_adi_degismez(iki_kol):
     assert nm["global"] == nm0["global"]
 
 
+def test_a14_kapsam_genel_ad_kapiya_girmez(tmp_path, monkeypatch):
+    """Kapı yalnız yerel anahtarda: genel (işlev / veri) adayı a14'te de koda yazılır."""
+    asil = cn.CVariableNamer._propagate_passthrough_params
+
+    def _genel_aday_ekle(self):
+        asil(self)
+        self._add_candidate(cn._NamingCandidate(
+            old_name="FUN_00101000", new_name="tablo_kopyala", confidence=0.95,
+            strategy="symbol", reason="sınama: genel aday"), func_name="")
+    monkeypatch.setattr(cn.CVariableNamer, "_propagate_passthrough_params", _genel_aday_ekle)
+    _r0, prov0, nm0, _k0, _o0 = _kos(tmp_path / "k", None)
+    _r, prov, nm, _k, out = _kos(tmp_path / "a", "a14")
+    assert nm0["global"].get("FUN_00101000") == "tablo_kopyala"
+    assert nm["global"] == nm0["global"]
+    oneri = json.loads((out / Y.ONERI_DOSYASI).read_text(encoding="utf-8"))
+    assert all(r["ghidra_adi"] != "FUN_00101000" for v in oneri["islevler"].values() for r in v)
+    assert prov["yerel_ad_esigi"]["yazim"].get(Y.YAZIM_KOD, 0) == 0
+
+
 def test_yerel_ad_yazimi_celiski_rakibi():
     C = cn._NamingCandidate
     adaylar = [C("param_1", "buf", 0.7, "api_param", "r"), C("param_1", "ptr", 0.5, "body_param", "r"),
