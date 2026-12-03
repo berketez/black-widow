@@ -4,6 +4,39 @@ Berke'nin isteği (13:1x): "kötü çıkan haberleri önlemek için planı sen y
 
 Özet sıra (yarının ilk dalgası, aynı anda en çok 7 ajan): **B-1, C-1, E-1, D-1** hemen; **A-2, F-1, G-1** onların ardından. Her paketin gönderim metni ayrıca yazılır.
 
+## 3 Aralık güncellemesi (uygulama oturumu 9'un kapanışı; ayrıntı `DURUM.md` "3 Aralık")
+
+Bu planın paketlerinden bugün kapananlar ve sırası değişenler. Aşağıdaki bölümlerin metni 2 Aralık'taki hâliyle duruyor; çelişkide bu blok geçerli.
+
+| Plan maddesi | Durum (3 Aralık) |
+|---|---|
+| **P0** | KAPANDI. Delik yalnız betik başlatıcısındaydı (`imza_isleme_olc.py`); `urun_kos.py` etkilenmemiş; geçmişte yeniden ölçüm gerekmedi. |
+| **A-2** (GK-M2) | KAPANDI. Ürünün kendi çıktısı: bayrak kapalı 906, `onsoz` 1 945, `donusum` 2 869 (= ölçüm kolu, ürün hedefiyle). A-3 (imza işleme açık kolda aynı eşitlik) ve A-4 (öntanım) duruyor. |
+| **B-1** (GK-AD2) | KAPANDI. Hiçbir kanal / bileşim A-14 eşiğini geçmiyor (en iyi: aynı ad 9 / 9 ama 9 değişken; rakipsiz `api_param` %42). |
+| **B-2** (GK-AD3) | KÜÇÜLDÜ. Plandaki dört güçlendirme koşulu kazanç getirmedi. Kalan: çelişkili / çağrı yerleri tutarsız değişkene ad yazmama; köken kaydına `api_param`'ın çağrılanı ve çağrı yeri adları. Yerel adlarda asıl kazanç yeni kaynak ister (ayrı tasarım sorusu). |
+| **B-3** (GK-AD4) | KOD MAIN'DE, bayrak `yerel_ad_esigi=a14` AÇILAMAZ: (i) R1 yayılımı kaynağını koddan okuyor (doğru adların %10'u öneride de kayboluyor); (ii) **tip adımı jenerik adlı değişkenleri yanlış yeniden tipliyor: `a14` ile derlenen dosya K4P 1 946 → 1 604.** |
+| **B-4** | duruyor (Mythos tasarım turu): yargılanamayan bağ payı %67–68. |
+| **D-1** (GK-E5) | YARI: (a) belirlenimcilik ve (b) veri adı eşlemesi main'de; (c-i), (c-ii), (d) → **GK-E5b** (sayım ve taslak hazır; (c-ii)'de gerçek fark var). |
+| **D-3** (GK-Z2) | KAPANDI, kötü haberle: redis'in takımı ana tanık tanımıyla zayıf (öldürme %2); çökme tanığı ayrı sınıf. Üçüncü program sorusu AÇIK (redis tek başına yetmiyor). |
+| **E-3** (GK-KT2) | KAPANDI, S8'de etkisiz (Ghidra bu imzaları biliyor); Ollama'da +9 dosya. |
+| **F-5** (GK-G1) | KAPANDI. K4 1 914 → 1 946, K5 2 826 → 2 870; kalan `NAN` / `ABS` (kayan nokta aileleri). |
+| **G-1** (GK-V0) | KAPANDI: tasarım + sınama (bayt 724 879 / 724 879, işaretçi 13 481 / 13 481). **G-2 = GK-V1** de KAPANDI (saf modül main'de). Sıradaki G-3 = GK-V2 (ürüne bağlama + saplama birimi; taslak `gonderim/taslak_GKV2.md`). |
+| Kimlik hattı (A-51; bu planın dışındaydı) | PK-2 ve PK-3 KAPANDI. Sıradaki **PK-4** (metni hazır: `gonderim/PK4.md`): beklenti soyulmuş S8'de kapsam %60–68, kesinlik 0,94. |
+
+**Bugün ortaya çıkan yeni işler (öncelik sırasıyla; hiçbiri 2 Aralık planında yoktu):**
+
+| Yeni paket | İş | Neden önemli | Model |
+|---|---|---|---|
+| **T-1: tip adımının jenerik ad kapısı** | c_namer'dan sonraki tip adımı (`xtride_typer`'ın jenerik ad kapısı) adı jenerik kalan değişkeni yeniden tipliyor; önce isabetini ölç (Debian dbgsym tipleri), sonra onar (Ghidra tipi somutsa dokunma ya da eşik) | `a14`'ün önkoşulu; ayrıca bugün de adsız kalan her değişken bu adımdan geçiyor: bayraktan bağımsız derlenebilirlik sorusu | Opus (ölçüm) → Opus |
+| **V-İ: önsözde işaret kaybı** | `dokum_boylu` veri bildirimi `undefined4` (işaretsiz) yazılıyor; özgün işaretli karşılaştırıyor (GK-E5: 27 yeni `fark_var`'ın 23'ü) | derlenen ama yanlış davranan kod; K2 yakalıyor | Opus (GK-VT2'nin sahası) |
+| **S-1: `__stack_chk_fail` çağrısındaki artık argümanlar** | decompile'dan önce Ghidra'da dönmez `void (void)` imzası (`imza_isleme` yolu) | ELF'te 1 131 hata satırı; üst sınır K4 +45, K5 +129 dosya (ölçülmedi) | Opus |
+| **K-E: Ghidra'nın kısmi erişim yazımı** (`x._14_2_`) | kaydırma + maske ifadesine mekanik çeviri (tasarım §1 F satırı) | GK-G1 görünür kıldı: zstd'de +5 903 hata; ZEXT taşıyan 17 dosya | Mythos (decompile metnine dokunur; ad hattı kapısı) |
+| R1 yayılımının kaynağı | yayılım öneri adlarını da kaynak olarak okusun (yalnız öneriye) | `a14`'ün ikinci önkoşulu | Opus |
+| Ölçüm kolu hedef öntanımı `urun` | `urun_onsoz_olc.py --hedef` öntanımı | kol ↔ ürün farkı 0 (karar verildi; kod sıradaki pakette) | — |
+| `BinaryDiffer` / `ReferenceDiffer` tohum bağımlılığı | küme / sözlük sırasına bağlı yöntemler | belirlenimcilik kusuru (PK-3 buldu) | Opus, küçük |
+
+**Sonraki oturumun önerilen ilk dalgası (aynı anda 4; A-51 paylaşımı):** PK-4 (kimlik) · T-1 ölçümü (ad / analiz doğruluğu) · GK-V2 ve S-1 (geri kurma). Ardından V-İ, GK-E5b, K-E. Ondan önce ana oturumun ertelenen işleri: birleşik main'in tam takımı ve yük kısıtı yüzünden yapılmayan bağımsız doğrulamalar (`DURUM.md` "3 Aralık kapanışı").
+
 ## 0. Süreç dersi (bütün paketleri bağlar)
 
 **Ölçüm kolundaki kazanç ürünün kazancı değildir.** Üç oturum boyunca "derlenen dosya" sayısı ölçüm aracının dışarıdan verdiği önsözle raporlandı; ürünün kendi çıktısı 877'de kaldı ve bu ancak 2 Aralık öğlen fark edildi.
