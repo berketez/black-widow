@@ -22,6 +22,16 @@ yazılı** olan işlevler için o bildirimin kaynağıdır. Tablo bir OLGU tablo
 İmzasından emin olunmayan ad tabloya girmez. Kitaplığa özel API'ler (sqlite3, libevent,
 ncurses, zlib …) bu dilimin kapsamı dışındadır.
 
+GK-KT2 (ikinci dilim; gönderim ``docs/arge/2026-11-23_dalga1/gonderim/GKKT2.md``, ön kayıt
+``docs/arge/2026-11-19_mythos/gerikurma/GK-KT2_on_kayit.md``): temel kitaplık işlevleri, aileler
+(f) ``iso_string``, (g) ``iso_stdlib``, (h) ``iso_stdio``, (i) ``posix_sistem``, (j) ``bsd_bellek``
+(``KT2_AILELERI``). Hepsi ``sdk`` doğrulamalıdır; dönmez kayıt yoktur (``DONMEYEN_ADLAR`` değişmez).
+Belgeli imzası yazılamayan ya da platformlar arası çelişen adlar girmez: ``signal`` (işlev işaretçisi
+döndüren bildirim bu kayıt biçimiyle yazılamaz), ``ioctl`` (POSIX ``int`` ↔ BSD / glibc ``unsigned long``
+istek), ``strerror_r`` (POSIX ``int`` ↔ GNU ``char *``), ``usleep`` (POSIX.1-2008'de kaldırıldı), GNU
+``*_unlocked`` ekleri (belge yalnız glibc kılavuzu). Bağlanma noktası değişmedi: tablo yalnız Ghidra'nın
+imzayı bilmediği taslakta sorulur.
+
 Yazım kuralları
 ---------------
 * Parametre tipleri adsız yazılır; üst düzey niteleyiciler (``restrict``) yazılmaz: işlev
@@ -58,9 +68,18 @@ AILE_GLIBC_ISOC = "glibc_isoc"           # (b) C99 / C23 takma adları (`__isoc9
 AILE_ISO_POSIX = "iso_posix"             # (c) ISO C ve POSIX (yoklama listesi + dönmez işlevler)
 AILE_BSD = "bsd"                         # (d) BSD ekleri
 AILE_GETTEXT = "gettext"                 # (e) ileti çevirisi
+# GK-KT2 (ikinci dilim): temel kitaplık işlevleri
+AILE_ISO_STRING = "iso_string"           # (f) ISO C §7.24 <string.h> + POSIX dize ekleri
+AILE_ISO_STDLIB = "iso_stdlib"           # (g) ISO C §7.22 <stdlib.h> + POSIX ekleri
+AILE_ISO_STDIO = "iso_stdio"             # (h) ISO C §7.21 <stdio.h> + POSIX ekleri
+AILE_POSIX_SISTEM = "posix_sistem"       # (i) POSIX.1-2017 sistem arayüzleri (unistd, fcntl, sys/stat …)
+AILE_BSD_BELLEK = "bsd_bellek"           # (j) BSD bellek / dize ekleri (bzero ailesi)
 
 TABLO_AILELERI = (AILE_CALISMA_ZAMANI, AILE_GLIBC_CHK, AILE_GLIBC_ISOC, AILE_ISO_POSIX, AILE_BSD,
-                  AILE_GETTEXT)
+                  AILE_GETTEXT, AILE_ISO_STRING, AILE_ISO_STDLIB, AILE_ISO_STDIO, AILE_POSIX_SISTEM,
+                  AILE_BSD_BELLEK)
+#: İkinci dilimin (GK-KT2) aileleri: ölçümde "önce" kolunun tablosu = bunlar düşülmüş tablo.
+KT2_AILELERI = (AILE_ISO_STRING, AILE_ISO_STDLIB, AILE_ISO_STDIO, AILE_POSIX_SISTEM, AILE_BSD_BELLEK)
 
 DOGRULAMA_SDK = "sdk"
 DOGRULAMA_BELGE = "belge"
@@ -254,6 +273,40 @@ _KAYITLAR: tuple[Kayit, ...] = (
     _k("gettext", "char *", ("const char *",), AILE_GETTEXT, _GETTEXT, _B),
     _k("dgettext", "char *", ("const char *", "const char *"), AILE_GETTEXT, _GETTEXT, _B),
     _k("dcgettext", "char *", ("const char *", "const char *", "int"), AILE_GETTEXT, _GETTEXT, _B),
+
+    # (f) GK-KT2: ISO C §7.24 <string.h>
+    _k("memcpy", "void *", ("void *", "const void *", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.2.1: memcpy", _S),
+    _k("memmove", "void *", ("void *", "const void *", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.2.2: memmove", _S),
+    _k("strcpy", "char *", ("char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.2.3: strcpy", _S),
+    _k("strncpy", "char *", ("char *", "const char *", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.2.4: strncpy", _S),
+    _k("strcat", "char *", ("char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.3.1: strcat", _S),
+    _k("strncat", "char *", ("char *", "const char *", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.3.2: strncat", _S),
+    _k("memcmp", "int", ("const void *", "const void *", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.4.1: memcmp", _S),
+    _k("strcmp", "int", ("const char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.4.2: strcmp", _S),
+    _k("strcoll", "int", ("const char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.4.3: strcoll", _S),
+    _k("strncmp", "int", ("const char *", "const char *", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.4.4: strncmp", _S),
+    _k("strxfrm", "size_t", ("char *", "const char *", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.4.5: strxfrm", _S),
+    _k("memchr", "void *", ("const void *", "int", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.5.1: memchr", _S),
+    _k("strchr", "char *", ("const char *", "int"), AILE_ISO_STRING, _ISO + " §7.24.5.2: strchr", _S),
+    _k("strcspn", "size_t", ("const char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.5.3: strcspn", _S),
+    _k("strpbrk", "char *", ("const char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.5.4: strpbrk", _S),
+    _k("strrchr", "char *", ("const char *", "int"), AILE_ISO_STRING, _ISO + " §7.24.5.5: strrchr", _S),
+    _k("strspn", "size_t", ("const char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.5.6: strspn", _S),
+    _k("strstr", "char *", ("const char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.5.7: strstr", _S),
+    _k("strtok", "char *", ("char *", "const char *"), AILE_ISO_STRING, _ISO + " §7.24.5.8: strtok", _S),
+    _k("memset", "void *", ("void *", "int", "size_t"), AILE_ISO_STRING, _ISO + " §7.24.6.1: memset", _S),
+    _k("strerror", "char *", ("int",), AILE_ISO_STRING, _ISO + " §7.24.6.2: strerror", _S),
+    _k("strlen", "size_t", ("const char *",), AILE_ISO_STRING, _ISO + " §7.24.6.3: strlen", _S),
+    _k("strdup", "char *", ("const char *",), AILE_ISO_STRING, _POSIX + ": strdup", _S),
+    _k("strndup", "char *", ("const char *", "size_t"), AILE_ISO_STRING, _POSIX + ": strndup", _S),
+    _k("strnlen", "size_t", ("const char *", "size_t"), AILE_ISO_STRING, _POSIX + ": strlen / strnlen", _S),
+    _k("stpcpy", "char *", ("char *", "const char *"), AILE_ISO_STRING, _POSIX + ": stpcpy", _S),
+    _k("strtok_r", "char *", ("char *", "const char *", "char **"), AILE_ISO_STRING, _POSIX + ": strtok / strtok_r", _S),
+    _k("strsignal", "char *", ("int",), AILE_ISO_STRING, _POSIX + ": strsignal", _S),
+    _k("strcasecmp", "int", ("const char *", "const char *"), AILE_ISO_STRING,
+       _POSIX + ": strcasecmp (<strings.h>)", _S),
+    _k("strncasecmp", "int", ("const char *", "const char *", "size_t"), AILE_ISO_STRING,
+       _POSIX + ": strcasecmp / strncasecmp (<strings.h>)", _S),
 )
 
 #: C adı → kayıt (salt okunur).
