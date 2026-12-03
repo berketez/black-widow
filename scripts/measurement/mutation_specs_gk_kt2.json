@@ -1,0 +1,194 @@
+{
+  "_comment": "GK-KT2 imza tablosu ikinci dilimi (karadul/reconstruction/gerikurma/imza_tablosu.py: iso_string / iso_stdlib / iso_stdio / posix_sistem / bsd_bellek) ve ölçüm betiğinin (scripts/arge/gerikurma/temel_kitaplik_olc.py) saf yardımcıları için mutasyon koruması. Her mutant bir belge olgusunu ya da bir sınıflama kuralını bozar; ilgili test KIRMIZI olmalı (killed). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_kt2.json",
+  "mutants": [
+    {
+      "id": "gkkt2_memcpy_parametre_duser",
+      "desc": "memcpy'nin üçüncü parametresi (size_t) düşer: belge olgusu bozulur",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "    _k(\"memcpy\", \"void *\", (\"void *\", \"const void *\", \"size_t\"), AILE_ISO_STRING,",
+      "replace": "    _k(\"memcpy\", \"void *\", (\"void *\", \"const void *\"), AILE_ISO_STRING,",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_imza_olgulari_temel_islevler",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_bzero_donus_int",
+      "desc": "bzero int döndürür sayılır: SDK yeniden bildirimi çakışan tip verir",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "    _k(\"bzero\", \"void\", (\"void *\", \"size_t\"), AILE_BSD_BELLEK,",
+      "replace": "    _k(\"bzero\", \"int\", (\"void *\", \"size_t\"), AILE_BSD_BELLEK,",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_sdk_yeniden_bildirim_gecer",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_strlen_donus_int",
+      "desc": "strlen int döndürür sayılır: SDK yeniden bildirimi çakışan tip verir",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "    _k(\"strlen\", \"size_t\", (\"const char *\",), AILE_ISO_STRING,",
+      "replace": "    _k(\"strlen\", \"int\", (\"const char *\",), AILE_ISO_STRING,",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_sdk_yeniden_bildirim_gecer",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_open_degisken_duser",
+      "desc": "open'ın ... kısmı düşer: SDK yeniden bildirimi çakışan tip verir",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "_POSIX + \": open (`int open(const char *, int, ...)`)\", _S,\n       degisken=True),",
+      "replace": "_POSIX + \": open (`int open(const char *, int, ...)`)\", _S,\n       degisken=False),",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_sdk_yeniden_bildirim_gecer",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_qsort_karsilastirici_bozuk",
+      "desc": "qsort karşılaştırıcısının parametreleri const kaybeder",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "\"size_t\", \"size_t\", \"int (*)(const void *, const void *)\"), AILE_ISO_STDLIB,",
+      "replace": "\"size_t\", \"size_t\", \"int (*)(void *, void *)\"), AILE_ISO_STDLIB,",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_bildirim_metinleri",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_free_donmez",
+      "desc": "free dönmez işaretlenir: K1 / K2'nin dönmez ad kümesi değişir",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "    _k(\"free\", \"void\", (\"void *\",), AILE_ISO_STDLIB, _ISO + \" §7.22.3.3: free\", _S),",
+      "replace": "    _k(\"free\", \"void\", (\"void *\",), AILE_ISO_STDLIB, _ISO + \" §7.22.3.3: free\", _S, donmez=True),",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_donmeyen_adlar_degismedi",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_read_ssize_t_long",
+      "desc": "read'in dönüşü ssize_t yerine long yazılır (Apple arm64'te SDK eşdeğer sayar; tip eksiği kuralı yakalar)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "    _k(\"read\", \"ssize_t\", (\"int\", \"void *\", \"size_t\"), AILE_POSIX_SISTEM,",
+      "replace": "    _k(\"read\", \"long\", (\"int\", \"void *\", \"size_t\"), AILE_POSIX_SISTEM,",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_tip_eksik_ve_etiket",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_fstat_yapi_duser",
+      "desc": "fstat'ın struct stat * parametresi void * olur",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "    _k(\"fstat\", \"int\", (\"int\", \"struct stat *\"), AILE_POSIX_SISTEM,",
+      "replace": "    _k(\"fstat\", \"int\", (\"int\", \"void *\"), AILE_POSIX_SISTEM,",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_tip_eksik_ve_etiket",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_kapsam_disi_ad_girer",
+      "desc": "POSIX.1-2008'de kaldırılan usleep tabloya girer",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "    _k(\"sleep\", \"unsigned int\", (\"unsigned int\",), AILE_POSIX_SISTEM, _POSIX + \": sleep\", _S),",
+      "replace": "    _k(\"usleep\", \"unsigned int\", (\"unsigned int\",), AILE_POSIX_SISTEM, _POSIX + \": sleep\", _S),",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_kapsam_disi_adlar_tabloda_yok",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_dogrulama_belge",
+      "desc": "strsep'in doğrulaması sdk yerine belge yazılır",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "\"BSD libc kılavuzu strsep(3) (4.4BSD)\", _S),",
+      "replace": "\"BSD libc kılavuzu strsep(3) (4.4BSD)\", DOGRULAMA_BELGE),",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_yeni_aileler_dolu_ve_kaynakli",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_kaynak_bos",
+      "desc": "memcpy kaydının kaynak alanı boşalır",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "_ISO + \" §7.24.2.1: memcpy\", _S),",
+      "replace": "\" \", _S),",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_yeni_aileler_dolu_ve_kaynakli",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_aile_kumede_yok",
+      "desc": "bsd_bellek ailesi TABLO_AILELERI'nden düşer",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "                  AILE_GETTEXT, AILE_ISO_STRING, AILE_ISO_STDLIB, AILE_ISO_STDIO, AILE_POSIX_SISTEM,\n                  AILE_BSD_BELLEK)",
+      "replace": "                  AILE_GETTEXT, AILE_ISO_STRING, AILE_ISO_STDLIB, AILE_ISO_STDIO, AILE_POSIX_SISTEM)",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_yeni_aileler_dolu_ve_kaynakli",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_stack_chk_fail_gevser",
+      "desc": "__stack_chk_fail değişken argümanlı yazılır (hüküm 4: bildirimi gevşetmek yasak)",
+      "module": "karadul/reconstruction/gerikurma/imza_tablosu.py",
+      "find": "\": __stack_chk_fail (yığın taşması bildirimi; dönmez)\", _B, donmez=True),",
+      "replace": "\": __stack_chk_fail (yığın taşması bildirimi; dönmez)\", _B, donmez=True, degisken=True),",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_stack_chk_fail_gevsetilmedi",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_bos_parantez_bir",
+      "desc": "boş argüman listesi bir argüman sayılır",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "                return 0 if bos else virgul + 1",
+      "replace": "                return virgul + 1",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_arguman_sayisi",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_degisken_sinir",
+      "desc": "değişken argümanlıda yalnız sabit parametrelerle çağrı uyumsuz sayılır",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "        return \"uyumlu\" if n >= m else \"degisken_sabitten_az\"",
+      "replace": "        return \"uyumlu\" if n > m else \"degisken_sabitten_az\"",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_arite_sinifi",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_eksik_fazla_ters",
+      "desc": "eksik ve fazla argüman sınıfları yer değiştirir",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "    return \"eksik_arguman\" if n < m else \"fazla_arguman\"",
+      "replace": "    return \"eksik_arguman\" if n > m else \"fazla_arguman\"  ",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_arite_sinifi",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_cagri_once_degil",
+      "desc": "satır → ad bağında çağrı biçimi öncelik taşımaz",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "    if cagri:\n        return sorted(set(cagri))",
+      "replace": "    if cagri and False:\n        return sorted(set(cagri))",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_satir_adlari",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_guard_fazla_kalibi",
+      "desc": "__stack_chk_fail argüman fazlası kalıbı tanınmaz",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "        if fail and kalip.startswith(\"too many arguments\"):",
+      "replace": "        if fail and kalip.startswith(\"too few arguments\"):",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_guard_sinifi",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_guard_baska_cagri",
+      "desc": "koruma değerini argüman alan başka çağrının hatası __stack_chk_fail'e yazılır",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "        return \"fail_cagri_diger\" if fail else \"baska_cagrida_arite\"",
+      "replace": "        return \"fail_cagri_diger\"",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_guard_sinifi",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_katalog_bsd",
+      "desc": "BSD kataloğundaki ad POSIX sayılır",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "        return \"bsd\"",
+      "replace": "        return \"posix\"",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_katalog",
+      "expect": "killed"
+    },
+    {
+      "id": "gkkt2_olc_capraz_void_bakmaz",
+      "desc": "Ghidra çaprazı void dönüş farkını görmez",
+      "module": "scripts/arge/gerikurma/temel_kitaplik_olc.py",
+      "find": "    if void_ghidra != (kayit.donus == \"void\"):",
+      "replace": "    if False:",
+      "test": "tests/test_gk_kt2_temel_kitaplik.py::test_capraz_sinifi",
+      "expect": "killed"
+    }
+  ]
+}
