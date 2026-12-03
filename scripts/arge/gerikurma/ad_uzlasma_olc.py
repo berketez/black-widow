@@ -219,11 +219,43 @@ def isaretci_mi(tip: str | None) -> bool | None:
     return None if not tip else "*" in tip
 
 
-def ek_kosullar(govde: str | None, belirtec: str, var_tipi: str | None, bicim: str | None) -> dict:
-    """Ön kayıt §3 ek koşulları: k1 (çağrılan belgeli tabloda), k2 (çoklu çağrı yeri), k3 (tip
-    uyumu, k1'in çağrılanında), k4 (atama sayısı)."""
+_API_DESEN: dict[int, re.Pattern] = {}
+
+
+def api_param_adlari(govde: str, belirtec: str, db) -> list[str]:
+    """``api_param``'ın (``APIParamDB.propagate_params``) çağrı yeri başına önerdiği adlar.
+
+    Ürünün ayrıştırmasıyla aynı (``ad(argümanlar)`` deseni, basit virgül bölmesi; ürün yalnız İLK
+    çağrı yerinin adını yazar): belirtecin argüman olduğu her bilinen API çağrısında veritabanındaki
+    parametre adı, gövdedeki sırayla. ``db``: API adı → parametre adları."""
+    desen = _API_DESEN.get(id(db))
+    if desen is None:
+        desen = _API_DESEN[id(db)] = re.compile(
+            r"\b(" + "|".join(re.escape(n) for n in sorted(db, key=len, reverse=True)) + r")\s*\(([^)]*)\)")
+    adlar = []
+    for m in desen.finditer(govde):
+        for arg, pad in zip((a.strip() for a in m.group(2).split(",")), db.get(m.group(1)) or ()):
+            if arg == belirtec:
+                adlar.append(pad)
+    return adlar
+
+
+def tutarlilik(adlar: list[str]) -> str:
+    """(k2) çağrı yerleri arasında adın tutarlılığı: ``yok`` / ``tekil`` / ``coklu_tutarli`` /
+    ``coklu_tutarsiz``."""
+    if not adlar:
+        return "yok"
+    if len(adlar) == 1:
+        return "tekil"
+    return "coklu_tutarli" if len(set(adlar)) == 1 else "coklu_tutarsiz"
+
+
+def ek_kosullar(govde: str | None, belirtec: str, var_tipi: str | None, bicim: str | None,
+                api_db=None) -> dict:
+    """Ön kayıt §3 ek koşulları: k1 (çağrılan belgeli tabloda), k2 (çoklu çağrı yeri; ``k2t``: api_param
+    adının çağrı yerleri arasında tutarlılığı), k3 (tip uyumu, k1'in çağrılanında), k4 (atama sayısı)."""
     if govde is None:
-        return {"k1": "govde_yok", "k2": "govde_yok", "k3": "govde_yok", "k4": "govde_yok"}
+        return {"k1": "govde_yok", "k2": "govde_yok", "k2t": "govde_yok", "k3": "govde_yok", "k4": "govde_yok"}
     cagrilar = tum_cagrilar(govde, belirtec)
     k1, k3 = "cagri_yok", "bilinmiyor"
     if cagrilar:
@@ -237,7 +269,8 @@ def ek_kosullar(govde: str | None, belirtec: str, var_tipi: str | None, bicim: s
     bilinen = [c for c in cagrilar if IT.ara(c[0], bicim) is not None]
     k2 = "coklu" if len(cagrilar) >= 2 else ("tekil" if cagrilar else "yok")
     n = atama_sayisi(govde, belirtec)
-    return {"k1": k1, "k2": k2, "k2_tabloda": len(bilinen), "k3": k3,
+    k2t = tutarlilik(api_param_adlari(govde, belirtec, api_db)) if api_db is not None else "olculmedi"
+    return {"k1": k1, "k2": k2, "k2t": k2t, "k2_tabloda": len(bilinen), "k3": k3,
             "k4": "atama_0" if n == 0 else ("atama_1" if n == 1 else "atama_2+")}
 
 
@@ -352,8 +385,13 @@ def program_olc(anahtar: str, veri: dict, dwarf: dict, ofset: int, uretim: set, 
             s["aday_toplam"].ekle((y["tur"], st), prog, anahtar, y["die"], bool(gevsek(a, [kaynak])))
         if b["kanal"] in EK_KOSUL_KANALLARI:
             govde = _govde_oku(Path(veri["ws"]), b["f"], govdeler)
-            ek = ek_kosullar(govde, b["g"], _var_tipi(vars_adres, b["f"], b["adres"], b["g"]), bicim)
-            for k in ("k1", "k2", "k3", "k4"):
+            ek = ek_kosullar(govde, b["g"], _var_tipi(vars_adres, b["f"], b["adres"], b["g"]), bicim,
+                             s.get("api_db"))
+            if b["kanal"] == "api_param" and govde is not None and s.get("api_db") is not None:
+                # yeniden üretimin birebirliği: ilk çağrı yerinin adı = köken kaydındaki api_param adı
+                ilk = api_param_adlari(govde, b["g"], s["api_db"])[:1]
+                kunye["api_param_ilk_ad_esit" if ilk == [adaylar[0][1]] else "api_param_ilk_ad_farkli"] += 1
+            for k in ("k1", "k2", "k2t", "k3", "k4"):
                 s["ek"].ekle((b["kanal"], y["tur"], k, ek[k]), prog, anahtar, y["die"], kazanan_dogru)
             s["ek"].ekle((b["kanal"], y["tur"], "k1+k3", f"{ek['k1']}+{ek['k3']}"), prog, anahtar, y["die"],
                          kazanan_dogru)
@@ -430,7 +468,9 @@ def _topla_kanal(yargi: dict) -> list[dict]:
 def olc(debian_kok: Path | None, yalniz: list[str] | None, machos: list[tuple[str, Path, Path]],
         kayma: int, dokum_kok: Path | None) -> dict:
     gevsek, tam = AB.ad_olcutleri()
+    from karadul.reconstruction.api_param_db import APIParamDB
     s = {k: Sayac() for k in ("uzlasma", "uzlasma_sinif", "aday", "aday_toplam", "ek", "b3")}
+    s["api_db"] = APIParamDB()._db      # api_param'ın kendi veritabanı (k2t; salt okunur)
     s["yargi"] = {}
     kunyeler = {}
     dokum: list | None = [] if dokum_kok is not None else None

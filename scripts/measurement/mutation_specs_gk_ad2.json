@@ -66,6 +66,12 @@
      "find": "and r[\"program_sayisi\"] >= en_az)", "replace": "and r[\"program_sayisi\"] >= 0)"},
     {"id": "gkad2_esik_gevsek", "desc": "eşik 0,909 yerine 0,5",
      "module": "scripts/arge/gerikurma/ad_uzlasma_olc.py", "test": "tests/test_gk_ad2_uzlasma.py",
-     "find": "r[\"wilson_alt\"] >= esik", "replace": "r[\"wilson_alt\"] > 0.5"}
+     "find": "r[\"wilson_alt\"] >= esik", "replace": "r[\"wilson_alt\"] > 0.5"},
+    {"id": "gkad2_tutarlilik_kume", "desc": "farklı adlar da tutarlı sayılır",
+     "module": "scripts/arge/gerikurma/ad_uzlasma_olc.py", "test": "tests/test_gk_ad2_uzlasma.py",
+     "find": "return \"coklu_tutarli\" if len(set(adlar)) == 1 else \"coklu_tutarsiz\"", "replace": "return \"coklu_tutarli\" if len(adlar) >= 1 else \"coklu_tutarsiz\""},
+    {"id": "gkad2_api_arguman_icerir", "desc": "argüman belirteci içeriyorsa eşleşir (param_10 ~ param_1)",
+     "module": "scripts/arge/gerikurma/ad_uzlasma_olc.py", "test": "tests/test_gk_ad2_uzlasma.py",
+     "find": "            if arg == belirtec:", "replace": "            if belirtec in arg:"}
   ]
 }

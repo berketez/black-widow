@@ -165,6 +165,21 @@ def test_govde_kes_imza_cagri_sayilmaz(U):
     assert U.govde_kes(None) is None
 
 
+def test_api_param_adlari_ve_tutarlilik(U):
+    db = {"read": ["fd", "buf", "count"], "write": ["fd", "buf", "count"], "close": ["fd"]}
+    g = "read(param_1, local_10, 8);\nwrite(param_2, param_1, 8);\nclose(param_1);\nxread(param_1);\nclose(param_10);\n"
+    assert U.api_param_adlari(g, "param_1", db) == ["fd", "buf", "fd"]
+    assert U.api_param_adlari(g, "param_2", db) == ["fd"]
+    assert U.tutarlilik([]) == "yok"
+    assert U.tutarlilik(["fd"]) == "tekil"
+    assert U.tutarlilik(["fd", "fd"]) == "coklu_tutarli"
+    assert U.tutarlilik(["fd", "buf", "fd"]) == "coklu_tutarsiz"
+    e = U.ek_kosullar(g, "param_2", None, U.IT.BICIM_ELF, db)
+    assert e["k2t"] == "tekil"
+    assert U.ek_kosullar(g, "param_1", None, U.IT.BICIM_ELF, db)["k2t"] == "coklu_tutarsiz"
+    assert U.ek_kosullar(g, "param_1", None, U.IT.BICIM_ELF)["k2t"] == "olculmedi"
+
+
 def test_atama_sayisi(U):
     g = "param_1 = 3;\nif (param_1 == 2) { param_1 += 1; }\nparam_10 = 4;\nparam_1 = f();"
     assert U.atama_sayisi(g, "param_1") == 2
