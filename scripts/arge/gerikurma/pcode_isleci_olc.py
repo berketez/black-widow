@@ -312,9 +312,118 @@ def komut_kiyas(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# K2 örneklemi (GK-DÖ1'in yöntemi: korumalı derleme, K2 profili; öykünme ``donusum_olc.py k2``)
+# ---------------------------------------------------------------------------
+G1_ORNEK_TOHUM = 20261203
+K2_ORNEK_EN_AZ = 30
+AILE_ORNEK_EN_AZ = 2
+KUME_K4P = "k4p_yeni"      # K4 → K4P yeni geçen dosyalar (özgün metin, K4P önsözü)
+KUME_K5P = "k5p_yeni"      # K5 → K5P yeni geçen, K4P'de geçmeyen (dönüşümlü gölge metni, K4P önsözü)
+
+
+def _do1():
+    import importlib.util
+    ad = "gk_g1_donusum_olc"
+    if ad not in sys.modules:
+        spec = importlib.util.spec_from_file_location(ad, DEPO / "scripts" / "arge" / "gerikurma" / "donusum_olc.py")
+        m = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        sys.modules[ad] = m
+        spec.loader.exec_module(m)
+    return sys.modules[ad]
+
+
+def cagrilan_islecler(metin: str) -> list[str]:
+    kod = B.kod_metni(metin)
+    return sorted({m.group(0) for m in _GENIS_RE.finditer(kod) if _sonraki(kod, m.end()) == "("})
+
+
+def _aile(ad: str) -> str:
+    m = _GENIS_RE.fullmatch(ad)
+    return m.group(1) if m else ad
+
+
+def orneklem(havuz: list[dict], en_az: int, aile_en_az: int, tohum: int) -> list[dict]:
+    """Havuz en az ``en_az`` ise hepsi değil: önce her aileden ``aile_en_az`` (varsa), sonra kalan rastgele."""
+    import random
+    sirali = sorted(havuz, key=lambda k: (k["cikti"], k["dosya"], k["islev"], k["adres"]))
+    if len(sirali) <= en_az:
+        return sirali
+    rnd = random.Random(tohum)
+    secilen: list[dict] = []
+    aileler = sorted({_aile(a) for k in sirali for a in k["islecler"]})
+    for f in aileler:
+        aday = [k for k in sirali if f in {_aile(a) for a in k["islecler"]} and k not in secilen]
+        var = sum(1 for k in secilen if f in {_aile(a) for a in k["islecler"]})
+        secilen += rnd.sample(aday, min(max(0, aile_en_az - var), len(aday)))
+    kalan = [k for k in sirali if k not in secilen]
+    secilen += rnd.sample(kalan, max(0, min(en_az - len(secilen), len(kalan))))
+    return sorted(secilen, key=lambda k: (k["cikti"], k["dosya"], k["islev"], k["adres"]))
+
+
+def komut_aday(a: argparse.Namespace) -> int:
+    """K4P / K5P'de yeni geçen dosyalardaki işlevler: örneklem + K2 profiliyle korumalı derleme."""
+    import concurrent.futures
+    DO = _do1()
+    UO = DO.UO
+    K2, CK = DO._k2_betigi(), DO._betik("cift_kumesi")
+    olcum, kok = a.olcum.expanduser().resolve(), a.kok.expanduser().resolve()
+    (kok / "tmp").mkdir(parents=True, exist_ok=True)
+    yuk0 = DO._uptime()
+    ciktilar = {}
+    havuz: list[dict] = []
+    for e in UO.S8_ETIKETLERI:
+        c = DO.Cikti(e, a.s8_taban.expanduser().resolve(), K2)
+        ciktilar[e] = c
+        ad = e.replace("/", "__")
+        y4 = DO._gecen(DO._kol(olcum, "K4P", e)) - DO._gecen(DO._kol(olcum, "K4", e))
+        y5 = DO._gecen(DO._kol(olcum, "K5P", e)) - DO._gecen(DO._kol(olcum, "K5", e)) - y4
+        for kume, dosyalar in ((KUME_K4P, y4), (KUME_K5P, y5)):
+            for d in sorted(dosyalar):
+                golge = olcum / "K5P" / ad / UO.GOLGE_DIZINI / d
+                kaynak = golge if kume == KUME_K5P and golge.is_file() else c.proje / d
+                islecler = cagrilan_islecler(kaynak.read_text(encoding="utf-8", errors="replace"))
+                for islev, adres, boyut in c.basliklar.get(d, []):
+                    havuz.append({"kume": kume, "cikti": e, "dosya": d, "islev": islev, "adres": f"{adres:x}",
+                                  "boyut": boyut, "kaynak": str(kaynak), "islecler": islecler,
+                                  "golge": kaynak == golge})
+    secilen = orneklem(havuz, a.n, AILE_ORNEK_EN_AZ, G1_ORNEK_TOHUM)
+    birimler = sorted({(k["kume"], k["cikti"], k["dosya"], k["kaynak"]) for k in secilen})
+
+    def derle(b):
+        kume, e, d, kaynak = b
+        onsoz = UO._onsoz_yolu(olcum / "K4P" / e.replace("/", "__") / "onsoz", d)
+        return b, DO.birimi_derle(CK, K2, ciktilar[e], kok, kume, d, Path(kaynak), onsoz, ("k2",))
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=a.is_sayisi) as h:
+        derleme = dict(h.map(derle, birimler))
+    for k in secilen:
+        d = derleme[(k["kume"], k["cikti"], k["dosya"], k["kaynak"])]
+        k["nesne_k2"] = d["nesne"].get("k2")
+        k["derleme_hatasi"] = d["hata"]
+    aile_islev = collections.Counter(f for k in secilen for f in {_aile(x) for x in k["islecler"]})
+    ozet = {"tohum": G1_ORNEK_TOHUM, "en_az": a.n, "aile_en_az": AILE_ORNEK_EN_AZ,
+            "havuz_islev": len(havuz), "havuz_dosya": len({(k["cikti"], k["dosya"]) for k in havuz}),
+            "havuz_aile": dict(collections.Counter(f for k in havuz for f in {_aile(x) for x in k["islecler"]})),
+            "secilen": len(secilen), "secilen_aile": dict(aile_islev), "birim": len(birimler),
+            "derlenen": sum(1 for k in secilen if k["nesne_k2"]), "k2_profili": list(K2.K2_PROFILI),
+            "uptime_bas": yuk0, "uptime_son": DO._uptime(), "kayitlar": secilen}
+    DO._yaz(a.cikti, ozet)
+    print({k: v for k, v in ozet.items() if k != "kayitlar"})
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     alt = ap.add_subparsers(dest="komut", required=True)
+    ad_ = alt.add_parser("aday", help="K2 örneklemi: K4P / K5P'de yeni geçen işlevler, K2 profiliyle derlenir")
+    ad_.add_argument("--s8-taban", required=True, type=Path)
+    ad_.add_argument("--olcum", required=True, type=Path, help="K4, K4P, K5, K5P'nin --cikti kökü")
+    ad_.add_argument("--kok", required=True, type=Path, help="aday nesnelerinin yazılacağı kök (koşu kökü)")
+    ad_.add_argument("--n", type=int, default=K2_ORNEK_EN_AZ)
+    ad_.add_argument("--is", dest="is_sayisi", type=int, default=2)
+    ad_.add_argument("--cikti", required=True, type=Path)
     e = alt.add_parser("envanter")
     e.add_argument("--s8-taban", type=Path, default=None)
     e.add_argument("--ek", action="append", help="etiket=kök (kökte out/src ve ws/)")
@@ -324,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--sonra", required=True, type=Path)
     k.add_argument("--cikti", required=True, type=Path)
     args = ap.parse_args(argv)
-    return {"envanter": komut_envanter, "kiyas": komut_kiyas}[args.komut](args)
+    return {"envanter": komut_envanter, "kiyas": komut_kiyas, "aday": komut_aday}[args.komut](args)
 
 
 if __name__ == "__main__":
