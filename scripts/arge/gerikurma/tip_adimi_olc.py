@@ -826,6 +826,7 @@ def komut_derle(args) -> int:
     b_ad, b_kok = args.b.split("=", 1)
     ozet: dict = {"a": args.a, "b": args.b, "kol": {}}
     yargilar = json.loads(Path(args.yargi).read_text(encoding="utf-8")) if args.yargi else []
+    kayitlar = json.loads(Path(args.kayit).read_text(encoding="utf-8")) if args.kayit else []
     for kol in args.kol:
         k = derle_kiyas(derle_oku(Path(a_kok), kol), derle_oku(Path(b_kok), kol))
         t = {x: sum(v[x] for v in k.values()) for x in ("gecen_a", "gecen_b", "dusen", "kazanilan")}
@@ -839,6 +840,8 @@ def komut_derle(args) -> int:
         # (a → b yönünde "kazanılan" = adım kapalıyken derlenen). Yalnız işlev başına dosya (ad = işlev).
         kir = collections.Counter()
         for r in yargilar:
+            if r.get("adim") != args.adim:
+                continue
             et = etiket_anahtari(r["ikili"])
             kaz = {Path(f).stem for f in (k.get(et) or {}).get("kazanilan_dosyalar", [])}
             if r["dosya"] not in kaz:
@@ -849,11 +852,23 @@ def komut_derle(args) -> int:
                 kir["dogru_ama_kiriyor"] += 1
             else:
                 kir["yanlis_ve_kiriyor"] += 1
+        # kazanılan / düşen dosyada hangi adımın değişikliği var (dosya adı = işlev adı olanlar)
+        dosya_adim = collections.defaultdict(set)
+        for x in kayitlar:
+            dosya_adim[(etiket_anahtari(x["ikili"]), x["dosya"])].add(x["adim"])
+        icerik = collections.Counter()
+        for et, v in k.items():
+            for yon in ("kazanilan", "dusen"):
+                for f in v[f"{yon}_dosyalar"]:
+                    a = dosya_adim.get((et, Path(f).stem))
+                    icerik[f"{yon}:" + ("+".join(sorted(a)) if a else "degisiklik_yok_ya_da_eslenemedi")] += 1
         ozet["kol"][kol] = {"toplam": t, "dusen_ilk_hata": dict(hata.most_common()),
                             "kazanilan_a_ilk_hata": dict(kaz_hata.most_common()), "kiriyor": dict(kir),
+                            "dosyadaki_adim": dict(icerik),
                             "etiket": {e: {x: v[x] for x in v if not x.endswith("_dosyalar")} for e, v in k.items()}}
         print(kol, a_ad, "->", b_ad, json.dumps(t, ensure_ascii=False), "düşen hata", dict(hata.most_common(4)),
-              "kırıyor", dict(kir))
+              "kazanılanın a'daki hatası", dict(kaz_hata.most_common(4)), "kırıyor", dict(kir),
+              "dosyadaki adım", dict(icerik))
     _yaz(Path(args.cikti) / f"derle_{args.ad}.json", ozet)
     return 0
 
@@ -866,6 +881,9 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--b", required=True, help="ad=<derleme ölçümü kökü>")
     q.add_argument("--kol", action="append", default=None, required=True)
     q.add_argument("--yargi", type=Path, default=None, help="isabet_<ad>_yargi.json (doğru ama kırıyor)")
+    q.add_argument("--kayit", type=Path, default=None, help="degisim_<ad>_kayit.json (dosyadaki adım)")
+    q.add_argument("--adim", default=ADIM_XTRIDE, choices=(ADIM_XTRIDE, ADIM_RECOVERER, ADIM_IKISI),
+                   help="'doğru ama kırıyor' sayımının adımı")
     q.set_defaults(fn=komut_derle)
     q = alt.add_parser("isaretci")
     q.add_argument("--kayit", required=True, type=Path, help="degisim_<ad>_kayit.json")
