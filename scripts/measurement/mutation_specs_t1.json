@@ -1,0 +1,117 @@
+{
+ "_comment": "T-1: XTRIDE tip adımının ölçülmüş kapısı (bayrak binary_reconstruction.tip_kapisi), sınıf eşiği, genişlik koruması, öneri kaydı. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_t1.json",
+ "mutants": [
+  {
+   "id": "t1_eski_kip_kapiya_girer",
+   "desc": "dosya adımı: eski kipte de tablo kapısı uygulanır (eski davranış bozulur)",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "        if kip == TIP_KAPISI_OLCULMUS:\n            karar = xtride_tip_karari(",
+   "replace": "        if True or kip == TIP_KAPISI_OLCULMUS:\n            karar = xtride_tip_karari("
+  },
+  {
+   "id": "t1_olculmus_kapi_yok",
+   "desc": "dosya adımı: olculmus kipte karar yok sayılır (her değişiklik koda)",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "            if not karar[\"gecer\"]:",
+   "replace": "            if False and not karar[\"gecer\"]:"
+  },
+  {
+   "id": "t1_esik_yerine_n_pozitif",
+   "desc": "karar: A-14 (satir_gecer) yerine 'ölçülmüşse geçer'",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "\"gecer\": satir_gecer(olcum)}",
+   "replace": "\"gecer\": bool(olcum and olcum[1] > 0)}"
+  },
+  {
+   "id": "t1_satir_anahtari_eski_tipsiz",
+   "desc": "tablo anahtarı eski Ghidra tipini taşımaz",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "return f\"{(eski_tip or '').strip()}->{xtride_yeni_sinif(yeni_tip)}\"",
+   "replace": "return f\"*->{xtride_yeni_sinif(yeni_tip)}\""
+  },
+  {
+   "id": "t1_yeni_sinif_isaretci_tamsayi",
+   "desc": "yeni tipin sınıfı: işaretçi tamsayı sayılır",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "        return \"isaretci\"",
+   "replace": "        return \"tamsayi\""
+  },
+  {
+   "id": "t1_oneri_kaydi_yazilmaz",
+   "desc": "adım: öneriler köken kaydına taşınmaz",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "if sonuc.oneriler:",
+   "replace": "if sonuc.oneriler and False:"
+  },
+  {
+   "id": "t1_oneri_olcum_alani_yanlis",
+   "desc": "öneri kaydında ölçülen satır yerine satır adı",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "\"olcum\": karar[\"olcum\"],",
+   "replace": "\"olcum\": karar[\"satir\"],"
+  },
+  {
+   "id": "t1_bilinmeyen_kip_sessiz",
+   "desc": "bilinmeyen kip açık hata yerine sessizce eski",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "        raise ValueError(\n            f\"binary_reconstruction.tip_kapisi: bilinmeyen",
+   "replace": "        return TIP_KAPISI_ESKI\n        raise ValueError(\n            f\"binary_reconstruction.tip_kapisi: bilinmeyen"
+  },
+  {
+   "id": "t1_long_isaretci_kosulu_kalkar",
+   "desc": "genişlik koruması: long / ulong her tiple değişir",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "        return new.endswith(\"*\")",
+   "replace": "        return True"
+  },
+  {
+   "id": "t1_undefined_genislik_kalkar",
+   "desc": "genişlik koruması: undefinedN genişlik denetimi kalkar",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "    return _same_width(old_type, new)",
+   "replace": "    return True or _same_width(old_type, new)"
+  },
+  {
+   "id": "t1_guven_esigi",
+   "desc": "güven eşiği 0,50 → 0,9 (cast çıkarımı düşer)",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "_XTRIDE_MIN_GUVEN = 0.50",
+   "replace": "_XTRIDE_MIN_GUVEN = 0.9"
+  },
+  {
+   "id": "t1_ilk_metin_gecisi",
+   "desc": "bildirim kendi konumunda değil ilk metin geçişinde değişir",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "new_code = new_code[:m.start()] + new + new_code[m.end():]",
+   "replace": "new_code = new_code.replace(m.group(0), new, 1)"
+  },
+  {
+   "id": "t1_oneri_dosyasi_soneki",
+   "desc": "öneri dosyasının yineleme soneki ilk yinelemeden sonra kayar",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "sonek = f\"_iter{iter_index}\" if iter_index > 0 else \"\"",
+   "replace": "sonek = f\"_iter{iter_index}\" if iter_index > 1 else \"\""
+  },
+  {
+   "id": "t1_eski_kip_oneri_dosyasi_yazar",
+   "desc": "adım: eski kipte de öneri dosyası ve sayaç yazılır (bayt eşitliği bozulur)",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t1_tip_kapisi.py",
+   "find": "        if kip == TIP_KAPISI_OLCULMUS:\n            # T-1: eşik altı",
+   "replace": "        if kip != \"yok\":\n            # T-1: eşik altı"
+  }
+ ]
+}

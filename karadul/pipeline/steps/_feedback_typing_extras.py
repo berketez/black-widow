@@ -6,6 +6,7 @@ stages.py L3035-3219. Her biri bagimsiz, ayni arayuz: decompiled_dir'deki
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -35,6 +36,92 @@ def xtride_replacement_ok(old_type: str, new_type: str) -> bool:
     return _same_width(old_type, new)
 
 
+#: XTRIDE çıkarımının koda yazılması için en düşük güven (bugünkü değer).
+_XTRIDE_MIN_GUVEN = 0.50
+#: T-1: ``olculmus`` kipte eşik altı çıkarımların köken kaydı (``reconstructed/`` altında; ``.c`` /
+#: ``.h`` değil: sonraki adımlar tip dizinini ``*.c`` diye tarıyor). Yineleme soneki ``_iterN``.
+XTRIDE_ONERI_DOSYASI = "xtride_tip_onerileri"
+XTRIDE_ONERI_SEMASI = "t1_xtride_tip_onerisi/1"
+
+
+class XtrideDosyaSonucu:
+    """``xtride_dosya_uygula``'nın sonucu: yeni metin, koda yazılan değişiklikler, öneriler, sayaçlar."""
+
+    __slots__ = ("metin", "degisiklikler", "oneriler", "reddedilen", "cikarim")
+
+    def __init__(self, metin: str, degisiklikler: list[dict[str, Any]],
+                 oneriler: list[dict[str, Any]], reddedilen: int, cikarim: int) -> None:
+        self.metin = metin
+        self.degisiklikler = degisiklikler
+        self.oneriler = oneriler
+        self.reddedilen = reddedilen
+        self.cikarim = cikarim
+
+
+def xtride_dosya_uygula(
+    metin: str,
+    typer: Any,
+    kip: str = "eski",
+    dosya_adi: str = "",
+    pat_cache: dict[str, re.Pattern[str]] | None = None,
+) -> XtrideDosyaSonucu:
+    """Bir işlev dosyasına XTRIDE tip değişikliklerini uygula (``run_xtride_typing``'in dosya adımı).
+
+    ``kip="eski"``: bugünkü davranış (bayt eşit). ``kip="olculmus"`` (T-1): genişlik kapısından geçen
+    değişiklik ayrıca ölçülmüş tablonun kararından geçer (``xtride_typer.xtride_tip_karari``); geçmeyen
+    koda yazılmaz, ``oneriler``'e iner.
+    """
+    from karadul.reconstruction.xtride_typer import (
+        TIP_KAPISI_KIPLERI, TIP_KAPISI_OLCULMUS, xtride_tip_karari)
+    if kip not in TIP_KAPISI_KIPLERI:
+        raise ValueError(f"tip_kapisi: bilinmeyen kip {kip!r}")
+    cache = {} if pat_cache is None else pat_cache
+    xresult = typer.infer_types(metin, dosya_adi)
+    degisiklikler: list[dict[str, Any]] = []
+    oneriler: list[dict[str, Any]] = []
+    reddedilen = 0
+    new_code = metin
+    for xvar, xinf in xresult.inferences.items():
+        if xinf.confidence < _XTRIDE_MIN_GUVEN:
+            continue
+        if xvar not in cache:
+            cache[xvar] = re.compile(
+                r"^(\s*)(?P<old>undefined[1248]?|long|ulong)\s+"
+                + re.escape(xvar)
+                + r"(\s*[;=])",
+                re.MULTILINE,
+            )
+        m = cache[xvar].search(new_code)
+        if not m:
+            continue
+        # TIP-11: Ghidra'nın tipi yalnız aynı genişlikte ve daha bilgili tiple değişir.
+        # ``long``/``ulong`` Ghidra'nın veri akışıyla belirlediği somut tamsayıdır: yalnız
+        # işaretçi kanıtıyla (8 bayt) değişir; ``double`` / ``uint32_t``'ye dönmez.
+        # ``undefinedN`` yalnız N baytlık tiple dolar.
+        if not xtride_replacement_ok(m.group("old"), xinf.inferred_type):
+            reddedilen += 1
+            continue
+        kayit = {"ad": xvar, "eski": m.group("old"), "yeni": xinf.inferred_type,
+                 "kaynak": xinf.source, "guven": xinf.confidence, "kanit": xinf.evidence}
+        if kip == TIP_KAPISI_OLCULMUS:
+            karar = xtride_tip_karari(m.group("old"), xinf.inferred_type)
+            if not karar["gecer"]:
+                oneriler.append({**kayit, "satir": karar["satir"], "olcum": karar["olcum"],
+                                 "wilson_alt": karar["wilson_alt"]})
+                continue
+        new = f"{m.group(1)}{xinf.inferred_type} {xvar}{m.group(3)}"
+        # Eşleşmenin kendi konumunda değiştir (ilk metin geçişinde değil).
+        new_code = new_code[:m.start()] + new + new_code[m.end():]
+        degisiklikler.append(kayit)
+    return XtrideDosyaSonucu(new_code, degisiklikler, oneriler, reddedilen, xresult.total_inferred)
+
+
+def xtride_oneri_dosyasi(decompiled_dir: Path, iter_index: int) -> Path:
+    """Yinelemenin öneri kaydı: ``<reconstructed>/xtride_tip_onerileri[_iterN].json``."""
+    sonek = f"_iter{iter_index}" if iter_index > 0 else ""
+    return decompiled_dir.parent / f"{XTRIDE_ONERI_DOSYASI}{sonek}.json"
+
+
 def run_xtride_typing(
     *,
     ctx: Any,
@@ -51,54 +138,31 @@ def run_xtride_typing(
         stats[f"timing_xtride_typing_iter{iter_index}"] = 0.0
         return
 
+    from karadul.reconstruction.xtride_typer import (
+        TIP_KAPISI_OLCULMUS, XTRIDE_TIP_OLCUM_KAYNAGI, XTrideTyper, tip_kapisi_kipi)
+    # T-1: bilinmeyen kip açık hata (adım sessizce eski davranışa düşmez).
+    kip = tip_kapisi_kipi(pc.config)
     try:
-        from karadul.reconstruction.xtride_typer import XTrideTyper
         xtride = XTrideTyper()
         xtride_total = 0
         xtride_improved = 0
         xtride_rejected = 0
+        oneriler: dict[str, list[dict[str, Any]]] = {}
 
         xfiles = _target_files(decompiled_dir, incremental_files, iter_index)
         pat_cache: dict[str, re.Pattern[str]] = {}
         for xf in xfiles:
             try:
                 xcode = xf.read_text(encoding="utf-8", errors="replace")
-                xresult = xtride.infer_types(xcode, xf.stem)
-                xtride_total += xresult.total_inferred
-                if not xresult.inferences:
-                    continue
-                new_code = xcode
-                changed = False
-                for xvar, xinf in xresult.inferences.items():
-                    if xinf.confidence < 0.50:
-                        continue
-                    if xvar not in pat_cache:
-                        pat_cache[xvar] = re.compile(
-                            r"^(\s*)(?P<old>undefined[1248]?|long|ulong)\s+"
-                            + re.escape(xvar)
-                            + r"(\s*[;=])",
-                            re.MULTILINE,
-                        )
-                    decl_pat = pat_cache[xvar]
-                    m = decl_pat.search(new_code)
-                    if m:
-                        # TIP-11: Ghidra'nın tipi yalnız aynı genişlikte ve daha
-                        # bilgili tiple değişir.  ``long``/``ulong`` Ghidra'nın veri
-                        # akışıyla belirlediği somut tamsayıdır: yalnız işaretçi
-                        # kanıtıyla (8 bayt) değişir; ``double`` / ``uint32_t``'ye
-                        # dönmez.  ``undefinedN`` yalnız N baytlık tiple dolar.
-                        if not xtride_replacement_ok(m.group("old"), xinf.inferred_type):
-                            xtride_rejected += 1
-                            continue
-                        new = (
-                            f"{m.group(1)}{xinf.inferred_type} {xvar}{m.group(3)}"
-                        )
-                        # Eşleşmenin kendi konumunda değiştir (ilk metin geçişinde değil).
-                        new_code = new_code[:m.start()] + new + new_code[m.end():]
-                        changed = True
-                        xtride_improved += 1
-                if changed:
-                    xf.write_text(new_code, encoding="utf-8")
+                sonuc = xtride_dosya_uygula(xcode, xtride, kip=kip, dosya_adi=xf.stem,
+                                            pat_cache=pat_cache)
+                xtride_total += sonuc.cikarim
+                xtride_rejected += sonuc.reddedilen
+                xtride_improved += len(sonuc.degisiklikler)
+                if sonuc.oneriler:
+                    oneriler[xf.stem] = sonuc.oneriler
+                if sonuc.degisiklikler:
+                    xf.write_text(sonuc.metin, encoding="utf-8")
             except Exception:
                 logger.debug(
                     "Xtride type inference dosya islemi basarisiz, atlaniyor",
@@ -109,6 +173,17 @@ def run_xtride_typing(
         stats["xtride_type_improvements"] = xtride_improved
         stats["xtride_rejected_width_or_concrete"] = xtride_rejected
         stats["xtride_pattern_count"] = xtride.pattern_count
+        if kip == TIP_KAPISI_OLCULMUS:
+            # T-1: eşik altı çıkarım silinmez; koda değil köken kaydına öneri olarak yazılır.
+            n_oneri = sum(len(v) for v in oneriler.values())
+            stats[f"xtride_tip_onerisi_iter{iter_index}"] = n_oneri
+            stats[f"tip_kapisi_iter{iter_index}"] = kip
+            yol = xtride_oneri_dosyasi(decompiled_dir, iter_index)
+            yol.write_text(json.dumps(
+                {"sema": XTRIDE_ONERI_SEMASI, "kip": kip, "yineleme": iter_index,
+                 "tablo_kaynagi": XTRIDE_TIP_OLCUM_KAYNAGI, "oneri_sayisi": n_oneri,
+                 "dosyalar": {k: oneriler[k] for k in sorted(oneriler)}},
+                ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         logger.info(
             "  XTRIDE typing (iter %d): %d inferences, %d type improvements "
             "(%d files, %d patterns)",

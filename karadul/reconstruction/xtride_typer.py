@@ -1238,3 +1238,76 @@ class XTrideTyper:
         # Sabit regex pattern'ler
         regex_count = 25  # Yukaridaki tum regex pattern sayisi
         return api_count + ret_count + regex_count
+
+
+# =====================================================================
+# T-1: ölçülmüş tip kapısı (bayrak ``binary_reconstruction.tip_kapisi``)
+# =====================================================================
+# ``"eski"`` (öntanım): bugünkü davranış; bu bölümün işlevleri çağrılmaz, çıktı bayt eşit.
+# ``"olculmus"``: XTRIDE bir bildirimi ancak (eski Ghidra tipi → yeni tip sınıfı) satırı ölçülmüş
+# tabloda A-14'ü sağlıyorsa değiştirir (Wilson %95 alt ≥ ``AD_ESIGI`` ve ≥ ``A14_EN_AZ_PROGRAM``
+# bağımsız program; karar ``yerel_ad_olcumu.satir_gecer``, tek tanım). Sağlamayan çıkarım silinmez:
+# köken kaydına öneri olarak iner (``_feedback_typing_extras.run_xtride_typing``). Karar kuralı
+# TABLODAN hesaplanır; elle "şu sınıf kapalı" listesi yoktur. Alan iki tip adımını kapsamak için
+# adlandırıldı; ``c_type_recoverer`` tarafı henüz bağlı değil (küresel ``_UNDEFINED_DEFAULTS``
+# eşlemesi bildirim başına kapıya uymuyor; tasarım sorusu, ``gerikurma/T-1.md`` "kalan").
+TIP_KAPISI_ESKI = "eski"
+TIP_KAPISI_OLCULMUS = "olculmus"
+TIP_KAPISI_KIPLERI: tuple[str, ...] = (TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS)
+
+#: Tablonun kaynağı (ölçüm, sayım tanımı ve ham sayıların yeri).
+XTRIDE_TIP_OLCUM_KAYNAGI = (
+    "docs/arge/2026-11-19_mythos/gerikurma/T-1.md §2 (S8 Debian 7 program, dbgsym; sınıf düzeyi; "
+    "öntanım + a14 kollarının birleşimi; 2026-12-05)")
+
+#: (eski Ghidra tipi → yeni tip sınıfı) → (sınıf düzeyinde doğru, yargılanan, bağımsız program).
+#: Kaynak ``XTRIDE_TIP_OLCUM_KAYNAGI``. Tabloda olmayan satır ölçülmemiştir: tip koda yazılmaz.
+XTRIDE_TIP_OLCUMU: dict[str, tuple[int, int, int]] = {}
+
+_XTRIDE_KAYAN = frozenset({"float", "double"})
+
+
+def tip_kapisi_kipi(config: Any) -> str:
+    """Ayardaki kip (``config.binary_reconstruction.tip_kapisi``); alan yoksa ``eski``.
+
+    Bilinmeyen dizgi açık hata verir (sessizce ``eski``ye düşmez). Dizgi olmayan değer (sınama
+    taklidi ``Mock`` ayarı) alan yokmuş gibi ``eski`` sayılır.
+    """
+    kip = getattr(getattr(config, "binary_reconstruction", None), "tip_kapisi",
+                  TIP_KAPISI_ESKI)
+    if not isinstance(kip, str):
+        return TIP_KAPISI_ESKI
+    if kip not in TIP_KAPISI_KIPLERI:
+        raise ValueError(
+            f"binary_reconstruction.tip_kapisi: bilinmeyen değer {kip!r} "
+            f"(geçerli: {TIP_KAPISI_KIPLERI})")
+    return kip
+
+
+def xtride_yeni_sinif(tip: str) -> str:
+    """XTRIDE'ın önerdiği tipin sınıfı: ``isaretci`` / ``kayan`` / ``yapi`` / ``tamsayi``."""
+    t = (tip or "").strip()
+    if t.endswith("*"):
+        return "isaretci"
+    if t in _XTRIDE_KAYAN:
+        return "kayan"
+    if t.startswith("struct") or t in ("FILE", "DIR"):
+        return "yapi"
+    return "tamsayi"
+
+
+def xtride_tip_satiri(eski_tip: str, yeni_tip: str) -> str:
+    """Tablo anahtarı: ``<eski Ghidra tipi>-><yeni tip sınıfı>`` (ör. ``long->isaretci``)."""
+    return f"{(eski_tip or '').strip()}->{xtride_yeni_sinif(yeni_tip)}"
+
+
+def xtride_tip_karari(eski_tip: str, yeni_tip: str,
+                      tablo: dict[str, tuple[int, int, int]] | None = None) -> dict[str, Any]:
+    """Bir XTRIDE değişikliğinin ``olculmus`` kipteki kararı: {satir, olcum, wilson_alt, gecer}."""
+    from karadul.core.yerel_ad_olcumu import satir_gecer, wilson_alt
+    t = XTRIDE_TIP_OLCUMU if tablo is None else tablo
+    satir = xtride_tip_satiri(eski_tip, yeni_tip)
+    olcum = t.get(satir)
+    alt = wilson_alt(olcum[0], olcum[1]) if olcum else None
+    return {"satir": satir, "olcum": list(olcum) if olcum else None,
+            "wilson_alt": None if alt is None else round(alt, 4), "gecer": satir_gecer(olcum)}
