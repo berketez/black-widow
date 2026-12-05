@@ -16,10 +16,10 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK4/` (özetler ve betikle
 | 4 `kanal.py` | bitti | `bac87ea6` |
 | 5 `_feedback_naming_bindiff.py` bağlantısı + testler + iki yama | bitti; ilk ürün koşusunda bulunan kusur `0935fa1b`'de onarıldı | `1ad10202`, `0935fa1b` |
 | 6 mutasyon | bitti: 15 / 15 öldü | `ca047db4`, `0b7adcb1` |
-| 7 ürün ölçümü (dört hedef, iki kol) | aşağıda | — |
-| 8 bayrak kapalı bayt eşitliği | aşağıda | — |
-| 9 ad hattı kapısı, K4P / K5P | aşağıda | — |
-| 10 tam takım | aşağıda | — |
+| 7 ürün ölçümü (dört hedef, iki kol) | bitti (kod düzeyi; `urun_olc` bu kanalı göremiyor) | `9fdccff7` |
+| 8 bayrak kapalı bayt eşitliği | bitti: S8'in 8 ikilisinde ad haritası 8 / 8 eşit; başvurulu koşu eşit | — |
+| 9 ad hattı kapısı, K4P / K5P | bitti (Debian tmux) | — |
+| 10 tam takım | bitti: 13 491 / 72 / 1 (beklenen tek kırmızı: `test_p15a_etkisiz`, config yaması) | — |
 
 ## Ne yapıldı (kod)
 
@@ -201,6 +201,24 @@ Betik `ozet/betik/ad_hatti_kos.sh`; çıktılar `ozet/ad_hatti/`, `onsoz/{K,A}/`
 - Yorum: yeni işlev adları yerel ad kanallarında doğruyu yanlışa çevirmiyor (gözlenen 0); çağrı grafiği yayılımının
   bir kısmını düşürüyor (5 doğru, 183 yanlış bağ düştü).
 
+## Bayrak kapalı bayt eşitliği (H3, kabul (a))
+
+`ozet/betik/esitlik_olc.py` (ad haritası ve köken kaydı `s8_esitlik.HARIC_ALANLAR` maskesiyle, `out/` dosyaları
+bayt; `report.*` hariç); çıktı `ozet/olcum/esitlik_S8_H.json`, `esitlik_M_K_htop.json`.
+
+- **S8'in sekiz ikilisi**, bayrak kapalı + başvurusuz, ölçüm ağacı `urun-0935fa1b-pk4yama` ↔ `ANA/s8_taban_46847c4f`:
+  `naming_map.json` **8 / 8 eşit**; `naming_provenance.json` 8 / 8 yalnız `ngram_locals.db_dir` (ürün ağacının yolu)
+  farklı; `out/` 7 436 ortak dosyanın farkı: her ikilide `README.md` (zaman, süre) ve `src/compile_commands.json`
+  (koşu dizini yolu) + sqlite3'te 1, zstd'de 2 dosya (`import_thunks_part{5,2}.c`, `analysis/algorithms.md`):
+  algoritma yorumunun (zlib) HANGİ işleve yazıldığı. Aynı sqlite3 dosyası ve zstd `algorithms.md` ana oturumun iki
+  tabanı (`s8_taban_716ae688` ↔ `s8_taban_46847c4f`, ikisi de bayrak kapalı main) arasında da farklı: koşudan koşuya
+  değişen yerleşim (bu paketin dokunmadığı yol). zstd `import_thunks_part2.c` iki tabanda aynı, burada farklı:
+  nedeni incelenmedi (aynı yorumun yer değiştirmesi; ad yolu değil).
+- **Başvurulu koşu**, bayrak kapalı (htop + GCC htop başvurusu): dalın ağacı (`urun-1ad10202-pk4yama`) ↔ main ağacı
+  (`urun-46847c4f`): `naming_map.json` eşit, köken kaydı yalnız `ngram_locals.db_dir` farklı, `out/` 665 dosyadan
+  yalnız `README.md` ve `compile_commands.json` farklı. `BinaryDiffer` sayaçları iki kolda aynı (82 / 22 / 60).
+- 119'luk yeniden oynatma yapılmadı (ana oturumun).
+
 ## Sınamalar, mutasyon, tam takım
 
 - `tests/test_pk4_basvuru_kanali.py` 24 sınama (plan (a)–(f) + jenerik başvuru adı, bilinen sorgu, aile / tek aday,
@@ -234,3 +252,36 @@ Betik `ozet/betik/ad_hatti_kos.sh`; çıktılar `ozet/ad_hatti/`, `onsoz/{K,A}/`
 - Bugünkü başvuru yolu (`BinaryDiffer`, PK-1 kapılı) bayrak kapalıyken ürün çıktısına doğru ad eklemiyor, Mach-O
   başvuruyla ELF hedefe `_` önekli yanlış ad ekliyor (tmux +100, htop +14, sort +5): PK-1'in ölçtüğü `string_refs`
   kesinliği ürün çıktısında geçerli değil (ayrı paket; öneki soymak ya da yolu kanıt satırına indirmek).
+
+## Sapmalar
+
+- **Liste dışı dosya için yama:** `yamalar/PK4__yontem_kapisi.py.patch` (gerekçe "Ne yapıldı"da). Kendi ağacıma
+  uygulanmadı; ürün kolları yamanın uygulandığı ölçüm ağacında koşuldu (`git archive` + `patch -p1`; ana depoda
+  worktree açılmadı). Main'e alınırken iki yama birlikte uygulanmalı.
+- **İlk ürün koşusunda kusur:** bayrak açık kol ilk ağaçta (`1ad10202`) `veri_yok` verdi: ürün koşusunda
+  `functions_json` `deobfuscated/ghidra_functions.json` (yanında xref / CFG yok). Onarım `0935fa1b`
+  (`_target_static_dir`: çalışma alanının `static` aşama dizini), sınaması ve m15 mutantı eklendi; bayrak açık kollar
+  yeni ağaçla baştan koşuldu, eski açık kol çıktısı silindi. Bayrak kapalı kollar eski ağaçta kaldı (bayrak kapalı
+  davranış iki ağaçta aynı; aşağıdaki eşitlik sınamasıyla da görülüyor).
+- **Ölçüm aracı:** `urun_olc` bu kanalı göremediği için asıl sayı kod düzeyi ölçüden (`ozet/betik/kod_adi_olc.py`);
+  `urun_olc` çıktısı da kayıtta (iki kol aynı). `kimlik_olc` / `urun_olc` değiştirilmedi.
+- `urun_kos.py` ayar dosyası / başvuru vermeyi desteklemediği için kendi koşucusu (`ozet/betik/urun_kollari*.sh`; aynı
+  komut biçimi). `isci_koku` künyesi `urun_kos.isci_koku_kunyesi` ile ayrıca alındı (`ozet/isci_koku.json`): iki ölçüm
+  ağacında da ana süreç ve işçi `karadul`'u ölçüm ağacından yüklüyor (`hata: null`); işçi kökü worktree değil, dalın
+  commit'inden açılan ölçüm ağacı (yama gerektiği için).
+- S8 hedefleri bugünkü tabanla (`ANA/s8_taban_46847c4f`; ikililer a62f15e kopyaları); araştırma beklentileri
+  `s8_taban_716ae688` sorgusundan (PK-3: eşleyici girdisi olarak aynı).
+- H4 ürün çıktısında ölçülmedi.
+
+## Disk ve ayak izi
+
+- Koşu kökünde `ozet/` dışı silindi: ≈ 3 271 MB (`kol/` dört kol 13 ürün koşusu + `M` htop, `basvuru/` iki sembollü
+  başvuru analizi, `onsoz/` K4P / K5P derleme çıktısı, `ad_bagi/`, `yama_dogrula/` APFS klonu, `yama_is/`). Silmeden önce
+  künyeler `ozet/`'e alındı (`kollar/<kol>/<alt>/{karadul.yaml,kosu.log,BITTI}`, `basvuru/`, `onsoz/`, `ad_bagi/`).
+  Kalan `ozet/` 10 MB (en büyüğü `ad_bagi/` 8,9 MB).
+- Ölçüm ağaçları silinmedi (ORTAK_D0 §3, ana oturum siler): `~/karadul_olcum/urun-1ad10202-pk4yama` (70 MB),
+  `~/karadul_olcum/urun-0935fa1b-pk4yama` (70 MB). İkisi de `git archive` çıktısı (git deposu değil) + yöntem kapısı yaması
+  + imza verisi bağları.
+- Worktree'deki geçici veri bağları (tam takım için) kaldırıldı; `git status` temiz.
+
+## PAKET BİTTİ
