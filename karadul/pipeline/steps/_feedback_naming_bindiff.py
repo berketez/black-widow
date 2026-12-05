@@ -206,7 +206,7 @@ def run_bindiff(
             bindiff_confidence_map=bindiff_confidence_map,
             bindiff_names=bindiff_names,
             stats=stats,
-            target_static=Path(functions_json).parent,
+            target_static=_target_static_dir(pc, functions_json),
         )
 
         if target_func_data:
@@ -317,6 +317,21 @@ def _config_source(
             )
     except Exception as exc:
         logger.warning("BinDiff(config) hatasi (atlaniyor): %s", exc)
+
+
+def _target_static_dir(pc: Any, functions_json: Path) -> Path:
+    """Hedefin Ghidra çıktı dizini (``static/``): eşleyici çağrı grafiği, xref, CFG ve P-code'u oradan okur.
+
+    ``functions_json`` ürün koşusunda ``deobfuscated/`` kopyasını gösterebilir (yanında xref / CFG yok); önce
+    çalışma alanının ``static`` aşama dizini, olmazsa ``functions_json``'ın dizini.
+    """
+    try:
+        static = Path(pc.workspace.get_stage_dir("static"))
+        if (static / "ghidra_functions.json").is_file():
+            return static
+    except (AttributeError, TypeError, OSError):
+        pass
+    return Path(functions_json).parent
 
 
 def _surum_dizgisi(strings_data: Any) -> str | None:

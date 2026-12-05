@@ -324,6 +324,27 @@ def test_bayrak_acik_basvuru_static_yoksa_veri_yok(tmp_path, iki_alan):
     assert stats["anchored_reference"]["neden"].startswith("static_yok")
 
 
+def test_hedef_static_calisma_alanindan_deobfuscated_kopyasindan_degil(tmp_path, iki_alan):
+    """Ürün koşusunda ``functions_json`` ``deobfuscated/`` kopyasıdır (yanında xref / CFG yok); hedef ``static/``
+    çalışma alanının aşama dizininden alınır (ilk ürün koşusunda kanal bu yüzden ``veri_yok`` vermişti)."""
+    hs, ref = iki_alan
+    deob = tmp_path / "deob"
+    deob.mkdir()
+    (deob / "ghidra_functions.json").write_text((hs / "ghidra_functions.json").read_text())
+    pc = _pc(tmp_path, reference_binary=str(ref), reference_db_path=str(tmp_path / "refdb_yok"),
+             enable_anchored_reference_matching=True)
+    pc.workspace = SimpleNamespace(get_stage_dir=lambda name: hs if name == "static" else tmp_path / "ws" / name)
+    conf_map: dict = {}
+    stats: dict = {}
+    FB.run_bindiff(ctx=SimpleNamespace(pipeline_context=pc, artifacts={}),
+                   func_data=json.loads((deob / "ghidra_functions.json").read_text()), string_data=None,
+                   functions_json=deob / "ghidra_functions.json", strings_json=deob / "s.json",
+                   call_graph_json=deob / "cg.json", bindiff_confidence_map=conf_map, bindiff_names={},
+                   extracted_names={}, stats=stats, errors=[])
+    assert stats["anchored_reference"]["durum"] == KN.DURUM_TAMAM
+    assert conf_map["FUN_00001000"][0] == "parse_alpha"
+
+
 def test_bayrak_acik_eslesici_hatasi_ad_yazdirmaz(tmp_path, iki_alan, monkeypatch):
     hs, ref = iki_alan
 
