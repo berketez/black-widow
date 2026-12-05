@@ -21,7 +21,7 @@ from karadul.reconstruction.gerikurma import veri_birimi as VB
 
 DEPO = Path(__file__).resolve().parents[1]
 CLANG = Path("/usr/bin/clang")
-S8 = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_716ae688"
+S8 = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_46847c4f"
 
 
 def _yoklama():

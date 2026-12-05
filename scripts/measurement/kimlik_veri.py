@@ -54,7 +54,7 @@ def varsayilan_kokler() -> dict[str, Path]:
         "mac_veri": REPO / "workspaces" / "olcum_mac",             # Mac GT (ks1.gt_mac)
         "korpus": olcum / "corpus",                                # korpus GT
         "korpus_kosu": olcum / "runs" / "aday-f893d72",            # korpus koşuları
-        "s8": olcum / "runs" / "dalga1-2026-11-23" / "ANA" / "s8_taban_716ae688",
+        "s8": olcum / "runs" / "dalga1-2026-11-23" / "ANA" / "s8_taban_46847c4f",
         "n2_tabaka": olcum / "n2_tabaka",                          # tabaka verisi (kimlik sözdizimi PK-6'da)
         "olgu": olcum / "runs" / "arge-2026-11-19" / "olgu" / "olgu.jsonl.gz",   # OLGU kaynak sınıfı tablosu
     }
