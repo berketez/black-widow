@@ -59,7 +59,20 @@ MEASURED_PRE_NAME_PRECISION: dict[str, tuple[int, int, float]] = {
     "ks1:func_aktarma": (33, 33, 0.896),
     "ks1:func_kalibi+func_aktarma": (3, 3, 0.438),
     "ks1:assert_ust": (5, 7, 0.359),
+    # PK-4 (KARARLAR A-2, A-13, A-14): çapalı başvuru eşleme kanalının aşama başına ölçülmüş kesinliği
+    # (``karadul.reconstruction.kimlik.kanal``; bayrak ``enable_anchored_reference_matching``). Kaynak
+    # ``MEASURED_REFERENCE_SOURCE``: ``kimlik_olc yayilim sinama_tmux derleyici --nokta tutucu_v2``, aşama
+    # kırılımı, iki yön havuzu, nüfus içi tam eşitlik. ``basvuru:*`` sürüm farklı / bilinmiyor (tmux 3.5a ↔ 3.8),
+    # ``basvuru_esli:*`` sürüm eşli (tmux 3.8 GCC ↔ clang). Tek programdan (tmux): PK-6 havuzlanmış değerle
+    # değiştirir.
+    "basvuru:dizgi": (737, 791, 0.912),
+    "basvuru:yayilim": (1683, 1781, 0.933),
+    "basvuru_esli:dizgi": (1085, 1085, 0.996),
+    "basvuru_esli:yayilim": (3085, 3111, 0.988),
 }
+MEASURED_REFERENCE_SOURCE = "docs/arge/2026-11-19_mythos/kimlik/PK-4_on_kayit.md"
+MEASURED_REFERENCE_CHANNELS: tuple[str, ...] = (
+    "basvuru:dizgi", "basvuru:yayilim", "basvuru_esli:dizgi", "basvuru_esli:yayilim")
 
 
 def measured_channel_confidence(channel: Optional[str]) -> Optional[float]:

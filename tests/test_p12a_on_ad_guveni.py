@@ -39,8 +39,20 @@ def seri(monkeypatch):
     monkeypatch.setattr(c_namer, "_worker_namer", None)
 
 
+# PK-4: çapalı başvuru kanalının aşama satırları (``kimlik/PK-4_on_kayit.md`` "Güven satırları";
+# ``kimlik_olc yayilim sinama_tmux derleyici --nokta tutucu_v2`` çıktısından elle aktarıldı)
+BASVURU_BELGEDEKI = {
+    "basvuru:dizgi": (737, 791), "basvuru:yayilim": (1683, 1781),
+    "basvuru_esli:dizgi": (1085, 1085), "basvuru_esli:yayilim": (3085, 3111),
+}
+
+
+def _binlik(x: int) -> str:
+    return f"{x:,}".replace(",", " ")
+
+
 def test_tablo_olcum_belgesiyle_ve_wilson_alt_sinirla_ayni():
-    assert {k: v[:2] for k, v in nl.MEASURED_PRE_NAME_PRECISION.items()} == BELGEDEKI
+    assert {k: v[:2] for k, v in nl.MEASURED_PRE_NAME_PRECISION.items()} == {**BELGEDEKI, **BASVURU_BELGEDEKI}
     for kanal, (k, n, alt) in nl.MEASURED_PRE_NAME_PRECISION.items():
         assert alt == round(baglama.wilson(k, n)[0], 3), kanal
         assert 0.0 < alt < 1.0, kanal
@@ -48,6 +60,20 @@ def test_tablo_olcum_belgesiyle_ve_wilson_alt_sinirla_ayni():
     metin = belge.read_text(encoding="utf-8")
     for kanal, (k, n) in BELGEDEKI.items():
         assert f"| `{kanal}` | {n} | {k} | {n - k} |" in metin, kanal
+
+
+def test_basvuru_satirlari_on_kayitla_ayni():
+    assert nl.MEASURED_REFERENCE_CHANNELS == tuple(BASVURU_BELGEDEKI)
+    belge = Path(__file__).resolve().parents[1] / nl.MEASURED_REFERENCE_SOURCE
+    satirlar = belge.read_text(encoding="utf-8").splitlines()
+    for kanal, (k, n) in BASVURU_BELGEDEKI.items():
+        bulunan = [s for s in satirlar if s.startswith(f"| `{kanal}` |")]
+        assert len(bulunan) == 1, kanal
+        assert f"| {_binlik(k)} / {_binlik(n)} |" in bulunan[0], kanal
+    # tutucu satırlar (sürüm bilinmiyor) eşiği geçiyor; eşli satırlar tutucudan yüksek
+    for kanal in BASVURU_BELGEDEKI:
+        assert baglama.wilson(*BASVURU_BELGEDEKI[kanal])[0] >= nl.AD_ESIGI, kanal
+    assert nl.measured_channel_confidence("basvuru:dizgi") < nl.measured_channel_confidence("basvuru_esli:dizgi")
 
 
 def test_olculmemis_kanal_guven_tasimaz():
