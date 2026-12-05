@@ -20,6 +20,9 @@ Alt komutlar (girdi kökleri salt okunur; çıktı ``--cikti`` altında; çıkt�
   DÜŞEN dosyalar; düşenin ilk hatası.
 * ``metin --a <S8 kökü> --b <S8 kökü>``: ham decompile işlev işlev: işlev kümesi / boy farkı; metni
   eşit, yalnız ``__stack_chk_fail`` çağrı satırı farklı, başka satır da farklı (sınıf ve örnek adres).
+* ``donus --a <S8 kökü> --b <S8 kökü>``: Debian ikililerinde dönüş tipi değişen işlevler ↔ kaynaktaki
+  dönüş (dbgsym DWARF; ``imza_isleme_olc.dwarf_donusleri``): ``void`` → değer doğru mu, 16 baytlık dönüş
+  kaynakta 16 bayt mı.
 * ``urun --kok <S8 kökü> --kip onsoz|donusum --hedef <dizin>``: ürünün ``geri_kurma`` adımının
   (``birim.yaz``) APFS klonunda Ghidra'sız yeniden oynatması (GK-M2'nin ``yeniden_m2.py`` düzeni) ve
   ürünün ``compile_commands.json`` komutlarıyla (``-c`` → ``-fsyntax-only``) derlenen dosya.
@@ -237,6 +240,70 @@ def komut_donmez(args) -> int:
     sonuc["fazla_toplam"] = sum(v["cagri"].get("fazla", 0) for v in sonuc["adlar"].values())
     print("fazla argümanlı dönmez çağrı (stack_chk dışı):", sonuc["fazla_toplam"], flush=True)
     _yaz(cikti, f"donmez_{args.ad}.json", sonuc, args.uzerine_yaz)
+    return 0
+
+
+def tanim_donusu(c: str) -> str | None:
+    """Ham decompile tanımının dönüş tipi metni (boşluklar tekleştirilmiş); bulunamazsa None."""
+    i = c.find("\n{")
+    bas = c[:i] if i >= 0 else c
+    satirlar = [s for s in bas.splitlines() if s.strip() and not s.startswith(("//", "/*", " ", "\t"))]
+    t = next((s for s in satirlar if "(" in s), None)
+    if t is None:
+        return None
+    on = t[:t.find("(")].strip()
+    return " ".join(on.rsplit(None, 1)[0].split()) if " " in on else None
+
+
+def donus_degisimi_sinifi(once: str | None, sonra: str | None, dw: dict | None) -> str:
+    """K → A dönüş tipi değişiminin DWARF'a göre sınıfı (ölçüt: void mi, boy)."""
+    if dw is None:
+        return "dwarf_yok"
+    if dw.get("void") is None:
+        return "dwarf_kopuk"
+    if sonra and "[16]" in sonra:
+        if dw["void"]:
+            return "16:kaynak_void"
+        return "16:dogru" if dw.get("boy") == 16 else f"16:kaynak_boy_{dw.get('boy')}"
+    if once == "void" and sonra != "void":
+        return "void_to_deger:dogru" if not dw["void"] else "void_to_deger:kaynak_void"
+    if sonra == "void" and once != "void":
+        return "deger_to_void:dogru" if dw["void"] else "deger_to_void:kaynak_deger"
+    return "deger_to_deger"
+
+
+def komut_donus(args) -> int:
+    """Debian ikililerinde K → A dönüş tipi değişen işlevler ↔ kaynaktaki dönüş (dbgsym DWARF)."""
+    io = importlib.util.spec_from_file_location("s1_io", DEPO / "scripts" / "arge" / "gerikurma" / "imza_isleme_olc.py")
+    IO = importlib.util.module_from_spec(io)
+    sys.modules[io.name] = IO
+    io.loader.exec_module(IO)
+    ka, kb = args.a.expanduser().resolve(), args.b.expanduser().resolve()
+    cikti = cikti_denetle(args.cikti, ka, kb)
+    esleme = json.loads(Path(IO.DBGSYM_ESLEME).read_text(encoding="utf-8"))
+    sonuc: dict = {"kunye": kunye(), "a": str(ka), "b": str(kb), "ikili": {}}
+    top = collections.Counter()
+    for a in args.yalniz or [x for x in S8 if x.startswith("debian/")]:
+        sa, sb = statik_dizin(ka, a), statik_dizin(kb, a)
+        if sa is None or sb is None or a not in esleme:
+            continue
+        (ma, _), (mb, _) = _islevler(sa), _islevler(sb)
+        dw_ham = IO.dwarf_donusleri(Path(esleme[a]["debug"]))
+        adresler = {int(x, 16) for x in ma}
+        ofset = max((0, 0x100000), key=lambda o: sum(1 for x in dw_ham if x + o in adresler))
+        dw = {x + ofset: g for x, g in dw_ham.items()}
+        sinif = collections.Counter()
+        for ad in sorted(set(ma) & set(mb)):
+            x, y = tanim_donusu(ma[ad]), tanim_donusu(mb[ad])
+            if x == y:
+                continue
+            sinif[donus_degisimi_sinifi(x, y, dw.get(int(ad, 16)))] += 1
+        sonuc["ikili"][a] = dict(sinif)
+        top.update(sinif)
+        print(a, dict(sinif), flush=True)
+    sonuc["toplam"] = dict(sorted(top.items()))
+    print("TOPLAM", sonuc["toplam"], flush=True)
+    _yaz(cikti, f"donus_{args.ad}.json", sonuc, args.uzerine_yaz)
     return 0
 
 
@@ -549,9 +616,10 @@ def main(argv: list[str] | None = None) -> int:
     p = alt.add_parser("kiyas")
     p.add_argument("--once", type=Path, required=True)
     p.add_argument("--sonra", type=Path, required=True)
-    p = alt.add_parser("metin")
-    p.add_argument("--a", type=Path, required=True)
-    p.add_argument("--b", type=Path, required=True)
+    for ad in ("metin", "donus"):
+        p = alt.add_parser(ad)
+        p.add_argument("--a", type=Path, required=True)
+        p.add_argument("--b", type=Path, required=True)
     p = alt.add_parser("urun")
     p.add_argument("--kok", type=Path, required=True)
     p.add_argument("--kip", choices=("onsoz", "donusum"), required=True)
@@ -562,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
         q.add_argument("--yalniz", action="append", default=None)
         q.add_argument("--uzerine-yaz", action="store_true")
     args = ap.parse_args(argv)
-    return {"kalip": komut_kalip, "donmez": komut_donmez, "tek": komut_tek, "kiyas": komut_kiyas, "metin": komut_metin,
+    return {"kalip": komut_kalip, "donmez": komut_donmez, "tek": komut_tek, "kiyas": komut_kiyas, "metin": komut_metin, "donus": komut_donus,
             "urun": komut_urun}[args.komut](args)
 
 
