@@ -644,6 +644,46 @@ def komut_isabet(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# tablo: ``olculmus`` kipin ölçülmüş tablosu (XTRIDE_TIP_OLCUMU) yargılardan
+# ---------------------------------------------------------------------------
+def olcum_tablosu(yargi_listeleri: list[list[dict]]) -> dict[str, list[int]]:
+    """XTRIDE yargıları (birden çok kol) → satır → [sınıf düzeyinde doğru, yargılanan, program].
+
+    Aynı (ikili, dosya, değişken, eski, yeni) bir kez sayılır (ön kayıt §3: kolların birleşimi).
+    Satır anahtarı ürünün tanımıyla (``xtride_typer.xtride_tip_satiri``).
+    """
+    from karadul.reconstruction.xtride_typer import xtride_tip_satiri
+    gorulen: set = set()
+    say: dict[str, list] = {}
+    for liste in yargi_listeleri:
+        for r in liste:
+            if r.get("adim") != ADIM_XTRIDE or "yargi" not in r:
+                continue
+            k = (r["ikili"], r["dosya"], r["ad"], r["R"], r["X"])
+            if k in gorulen:
+                continue
+            gorulen.add(k)
+            satir = xtride_tip_satiri(r["R"], r["X"])
+            e = say.setdefault(satir, [0, 0, set()])
+            e[0] += 1 if r["yargi"]["yeni"]["sinif"] else 0
+            e[1] += 1
+            e[2].add(r["ikili"])
+    return {s: [d, n, len(p)] for s, (d, n, p) in sorted(say.items())}
+
+
+def komut_tablo(args) -> int:
+    from karadul.core.yerel_ad_olcumu import satir_gecer
+    listeler = [json.loads(Path(p).read_text(encoding="utf-8")) for p in args.yargi]
+    t = olcum_tablosu(listeler)
+    cikti = {s: {"olcum": v, "wilson_alt": None if not v[1] else round(wilson_alt(v[0], v[1]), 4),
+                 "gecer": satir_gecer(tuple(v))} for s, v in t.items()}
+    _yaz(Path(args.cikti) / f"tablo_{args.ad}.json", cikti)
+    for s, v in cikti.items():
+        print(s, v)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # derle: iki derleme ölçümünün (urun_onsoz_olc.py olc çıktısı) dosya dosya kıyası
 # ---------------------------------------------------------------------------
 def etiket_anahtari(anahtar: str) -> str:
@@ -740,6 +780,9 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--kol", action="append", default=None, required=True)
     q.add_argument("--yargi", type=Path, default=None, help="isabet_<ad>_yargi.json (doğru ama kırıyor)")
     q.set_defaults(fn=komut_derle)
+    q = alt.add_parser("tablo")
+    q.add_argument("--yargi", action="append", required=True, type=Path, help="isabet_<ad>_yargi.json")
+    q.set_defaults(fn=komut_tablo)
     q = alt.add_parser("degisim")
     q.add_argument("--a", required=True, help="taban kol: ad=<kök> (src ve typed)")
     q.add_argument("--b", required=True, help="tip adımı kapalı kol: ad=<kök> (typed)")
