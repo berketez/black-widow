@@ -1262,7 +1262,13 @@ XTRIDE_TIP_OLCUM_KAYNAGI = (
 
 #: (eski Ghidra tipi → yeni tip sınıfı) → (sınıf düzeyinde doğru, yargılanan, bağımsız program).
 #: Kaynak ``XTRIDE_TIP_OLCUM_KAYNAGI``. Tabloda olmayan satır ölçülmemiştir: tip koda yazılmaz.
-XTRIDE_TIP_OLCUMU: dict[str, tuple[int, int, int]] = {}
+XTRIDE_TIP_OLCUMU: dict[str, tuple[int, int, int]] = {
+    # T-1 S8 Debian 7, öntanım + a14 birleşimi (tip_adimi_olc.py tablo; 2026-12-05). Sınıf düzeyi.
+    # long → işaretçi A-14'ü geçiyor (Wilson alt 0,919) ama derlemeyi kırıyor ("doğru ama
+    # kırıyor"; T-1.md §3): kapı isabet kapısıdır, derlenebilirlik sorusunu çözmez.
+    "long->isaretci": (438, 464, 6),
+    "ulong->isaretci": (2, 4, 4),
+}
 
 _XTRIDE_KAYAN = frozenset({"float", "double"})
 
