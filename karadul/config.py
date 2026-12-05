@@ -422,6 +422,13 @@ class AnalysisConfig:
     # işlevlere otomatik analizden ÖNCE ``IMPORTED`` kaynağıyla uygulanır (tip yöneticisinde
     # olmayan tipi anan kayıt uygulanmaz). Okuyan: ghidra/headless.py → imza_isleme.tabloyu_uygula.
     imza_tablosu_ghidra: bool = False
+    # S-1: tablo kolunun tek ada daraltılmışı. "kapali" (öntanım): çıktı bugünküyle bayt eşit. "acik":
+    # yalnız ``__stack_chk_fail`` dış işlevine imza tablosundaki belgeli dönmez ``void (void)`` imza
+    # otomatik analizden ÖNCE ``IMPORTED`` kaynağıyla uygulanır (decompile çağrı yerine artık argüman
+    # yazmaz). ``imza_tablosu_ghidra`` açıkken etkisiz (tablo zaten uygular). Rapor
+    # ``ghidra_output/stack_chk_imzasi.json`` (``ghidra_imza_isleme.json``'a yazılmaz: ad kanalları
+    # değişmesin). Okuyan: ghidra/headless.py → imza_isleme.stack_chk_imzasini_uygula.
+    stack_chk_imzasi: str = "kapali"
     # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
     # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
     # özet kayıt; ``reconstruction/gerikurma/birim.py``). Derleyici çalıştırılmaz.
