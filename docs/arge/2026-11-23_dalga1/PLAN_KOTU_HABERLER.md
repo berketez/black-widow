@@ -4,6 +4,28 @@ Berke'nin isteği (13:1x): "kötü çıkan haberleri önlemek için planı sen y
 
 Özet sıra (yarının ilk dalgası, aynı anda en çok 7 ajan): **B-1, C-1, E-1, D-1** hemen; **A-2, F-1, G-1** onların ardından. Her paketin gönderim metni ayrıca yazılır.
 
+## 5 Aralık güncellemesi (uygulama oturumu 10'un kapanışı; ayrıntı `DURUM.md` "5 Aralık")
+
+Çelişkide bu blok, sonra 3 Aralık bloğu geçerli.
+
+| Madde | Durum (5 Aralık) |
+|---|---|
+| Ertelenen ana oturum işleri (3 Aralık kapanışı) | KAPANDI: birleşik tam takım, beş mutasyon takımı, S8 tabanı bayt eşit, GK-E5, merdivenin imza işleme basamağı (3 918; ölçüm kolu). |
+| Kimlik hattı: **PK-4** | KAPANDI (main'de; bayrak kapalı). Başvurulu soyulmuş ikilide ad kapsamı %7 → %64 – 87, kesinlik eşiğin üstünde; sürüm farkında (sort) altında. Açılma önkoşulları: PK-9 (sürüm uzaklığı), güven satırlarının ikinci programı, PK-4b. |
+| **T-1** (tip adımı) | KAPANDI, konusu genişleyerek: tip değiştiren asıl adım `c_type_recoverer` (isabet 0,41; yargılanabilen %11'de); XTRIDE'ın tipleri doğru ama yalnız bildirime yazıldığı için derlemeyi kırıyor (`a14`'ün düşüşünün tek nedeni: 342 / 342). Kapı (`tip_kapisi`) main'de ama derlenebilirliği çözmüyor. |
+| **GK-V2** (G-3) | YARIM: kod, test, mutant dalında (incelenmedi); S8 ölçümü kaldı. Sonraki oturumun ilk işi. |
+| S-1, V-İ, GK-E5b, K-E | gönderilmedi (S-1'in metni hazır). |
+
+**Bugün ortaya çıkan yeni işler:**
+
+| Yeni paket | İş | Neden önemli | Model |
+|---|---|---|---|
+| **T-2: XTRIDE'da kullanım tutarlılığı** | tip yalnız gövdedeki kullanımlar tutarlıysa bildirime; değilse öneriye (ya da tip korunup kullanımlara dönüşüm) | `a14`'ün önkoşulu (T-1'in kapısı çözmedi); öntanımda da + 17 dosya | Mythos (tasarım + ön kayıt) |
+| **T-3: `c_type_recoverer` küresel eşlemesi** | `undefined8` → `uint64_t` isabeti 70 / 574; düz `undefined` → `uint64_t` gösterilen genişliği 1 → 8 yapıyor (206 bildirim; 35'inde aritmetik; zstd'de 4 bellek erişimi) | yanlış tip + davranış riski; K1 / K2 ile | Mythos (tasarım) → Opus |
+| **PK-4b: birleştiricinin adları ölçümde ve çıktıda görünsün** | `urun_olc` koddaki / son yinelemedeki adı okusun; `out/naming_map.json` ve `function_index.json` birleştiricinin adlarını yazsın | bugün başvuru / BinDiff adları ölçümde ve kullanıcının haritasında görünmüyor (dosya adı `FUN_…`, tanım yeni adla) | Opus |
+| Eski `BinaryDiffer` yolunun `_` önekli adları | başvuru verilip bayrak kapalıyken yalnız yanlış ad ekliyor (tmux + 100) | bugünkü öntanımda yanlış ad kaynağı | Opus, küçük |
+| Testlerin veri bağları | testler imza verisini ortam değişkeniyle bulsun; ajanlar worktree'ye bağ açıp silmek zorunda kalmasın | bugün iki ajan silme onayında takıldı | Opus, küçük |
+
 ## 3 Aralık güncellemesi (uygulama oturumu 9'un kapanışı; ayrıntı `DURUM.md` "3 Aralık")
 
 Bu planın paketlerinden bugün kapananlar ve sırası değişenler. Aşağıdaki bölümlerin metni 2 Aralık'taki hâliyle duruyor; çelişkide bu blok geçerli.
