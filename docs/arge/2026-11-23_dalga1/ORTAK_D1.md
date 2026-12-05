@@ -351,3 +351,11 @@ Dört paketin dosya kümeleri kesişmiyor.
 - **Worktree veri bağları SİLİNMEZ (yeni kural; öğleden sonra iki ajan bu silmede izin onayına takılıp 10 – 43 dk bekledi):** testler için worktree'ne açtığın sembolik bağları (`vendor`, `sigs`, `signatures*`, `sigs_macos_system.json`, `scripts/node_modules`) iş bitince `rm` / `unlink` / `git clean` ile TOPLAMA; izlenmeyen dosya olarak bırak, `## Ayak izi`'ne tek satır yaz. Dosyaları adıyla stage et (`git add -A` / `git add .` yok). Koşu kökündeki ara ürün temizliği bir kez denenir; komut 2 dakika içinde sonuç vermezse ya da reddedilirse yeniden deneme, başka yoldan silme: kalan yolları ve boyutu dönüş mesajına yaz ve dön.
 - **Ölçüm betiği yazan paket:** çıktı kökünü silen / üstüne yazan her betik, çıktı kökünün girdi kökünden (S8 tabanı, `ANA/`) farklı ve onun dışında olduğunu denetler (`urun_onsoz_olc.py`'deki "çıktı dizini girdi kökünün içinde olamaz" denetimi gibi).
 - **Disk:** boş alan 22:15'te 284 GB (dolu 682 GB). 5 GB sınırı aynen.
+
+| Paket (5 Aralık akşam) | Yazabileceği dosyalar (tam liste gönderim metninde) |
+|---|---|
+| GK-V2 (sürdürülüyor; kendi dalında) | `karadul/pipeline/steps/geri_kurma.py`, `karadul/reconstruction/gerikurma/{birim,saplama}.py`, `tests/test_gk_v2_urun.py`, `tests/test_gk_m1_birim.py`, `scripts/arge/gerikurma/veri_baglama_olc.py`, `scripts/measurement/mutation_specs_gk_{v2,m1}.json`, `gerikurma/GK-V2*.md`, yama `GKV2__config.py.patch` |
+| S-1 | `karadul/ghidra/imza_isleme.py` (yalnız yeni dar işlev), `karadul/ghidra/headless.py` (yalnız imza bayraklarının okunduğu blok), yeni `tests/test_s1_stack_chk_imzasi.py`, yeni `scripts/arge/gerikurma/stack_chk_olc.py`, `scripts/measurement/mutation_specs_s1.json`, `gerikurma/S-1*.md`, yama `S1__config.py.patch` |
+| PK-4b | `scripts/measurement/urun_olc.py`, yeni `scripts/measurement/kod_adi.py`, `karadul/core/output_formatter.py` (yalnız temiz ad haritası ve dizinin `ad` alanı), yeni `tests/test_pk4b_son_ad.py`, `scripts/measurement/mutation_specs_pk4b.json`, `kimlik/PK-4b*.md`, yamalar `PK4b__*.patch` |
+
+Üç paketin dosya kümeleri kesişmiyor. PK-4b `function_index.json`'ın `ad` alanının DEĞERİNİ değiştirebilir (yalnız birleştiricinin ad uyguladığı koşularda); şema ve `birim` / `dosya` alanları değişmez, GK-V2'nin okuduğu alanlar yerinde kalır.
