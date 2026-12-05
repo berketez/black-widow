@@ -746,28 +746,63 @@ def tip_coz(metin: str, dtm: Any) -> Any:
     return dt
 
 
-def tabloyu_uygula(program: Any, ghidra_install: Path) -> dict[str, Any]:
-    """İçe aktarılan (dış) işlevlere belgeli imzayı ``IMPORTED`` ile uygular (analizden önce)."""
+def _dis_islevler(program: Any) -> dict[str, Any]:
+    """İçe aktarılan (dış) işlevler, ada göre (aynı ad bir kez; ilk görülen)."""
+    adaylar: dict[str, Any] = {}
+    it = program.getFunctionManager().getExternalFunctions()
+    while it.hasNext():
+        f = it.next()
+        adaylar.setdefault(str(f.getName()), f)
+    return adaylar
+
+
+def _kaydi_uygula(program: Any, f: Any, kayit: Any, dtm: Any,
+                  donmez_listesi: frozenset[str]) -> tuple[str, list[str], bool]:
+    """Tek dış işleve tablo kaydını ``IMPORTED`` ile uygular (açık işlemin içinde çağrılır).
+
+    Dönüş ``(sonuç, eksik tipler, dönmez kondu mu)``; sonuç ``kaynak_yuksek`` | ``tip_yok`` |
+    ``hata`` | ``uygulanan``. Dönmez işareti yalnız kayıt dönmez VE Ghidra'nın kendi listesinde
+    varsa ve işlev henüz işaretli değilse konur. ``tabloyu_uygula`` ile S-1'in dar kapısı paylaşır.
+    """
     from ghidra.program.model.listing import Function, ParameterImpl, ReturnParameterImpl
     from ghidra.program.model.symbol import SourceType
 
+    if f.getSignatureSource().isHigherPriorityThan(SourceType.ANALYSIS):
+        return "kaynak_yuksek", [], False
+    tipler = [tip_coz(t, dtm) for t in (kayit.donus, *kayit.parametreler)]
+    eksik = [t for t, dt in zip((kayit.donus, *kayit.parametreler), tipler) if dt is None]
+    if eksik:
+        return "tip_yok", eksik, False
+    try:
+        donus = ReturnParameterImpl(tipler[0], program)
+        params = _java_listesi([ParameterImpl("param_%d" % (i + 1), dt, program)
+                                for i, dt in enumerate(tipler[1:])])
+        f.updateFunction(None, donus, params, Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS,
+                         True, SourceType.IMPORTED)
+        if bool(f.hasVarArgs()) != kayit.degisken:
+            f.setVarArgs(kayit.degisken)
+    except Exception:  # noqa: BLE001
+        logger.debug("imza tablosu: %s uygulanamadı", kayit.ad, exc_info=True)
+        return "hata", [], False
+    if kayit.donmez and kayit.ad.lstrip("_") in donmez_listesi and not f.hasNoReturn():
+        f.setNoReturn(True)
+        return "uygulanan", [], True
+    return "uygulanan", [], False
+
+
+def tabloyu_uygula(program: Any, ghidra_install: Path) -> dict[str, Any]:
+    """İçe aktarılan (dış) işlevlere belgeli imzayı ``IMPORTED`` ile uygular (analizden önce)."""
     from karadul.reconstruction.gerikurma import imza_tablosu as T
 
     t0 = time.monotonic()
     bicim = T.bicim_oku(str(program.getExecutableFormat()))
     donmez_listesi = ghidra_donmez_listesi(ghidra_install, bicim)
-    fm = program.getFunctionManager()
-    adaylar: dict[str, Any] = {}
-    it = fm.getExternalFunctions()
-    while it.hasNext():
-        f = it.next()
-        adaylar.setdefault(str(f.getName()), f)
+    adaylar = _dis_islevler(program)
     sayac = {"dis_islev": len(adaylar), "tablo_disi": 0, "uygulanan": 0, "tip_yok": 0,
              "kaynak_yuksek": 0, "hata": 0, "donmez_konan": 0}
     tip_yok: dict[str, int] = {}
     donmez_adlar: list[str] = []
     dtm = program.getDataTypeManager()
-    FUT = Function.FunctionUpdateType
     tx = program.startTransaction("GK-AS1: imza tablosu")
     try:
         for ad in sorted(adaylar):
@@ -776,31 +811,11 @@ def tabloyu_uygula(program: Any, ghidra_install: Path) -> dict[str, Any]:
             if kayit is None:
                 sayac["tablo_disi"] += 1
                 continue
-            if f.getSignatureSource().isHigherPriorityThan(SourceType.ANALYSIS):
-                sayac["kaynak_yuksek"] += 1
-                continue
-            tipler = [tip_coz(t, dtm) for t in (kayit.donus, *kayit.parametreler)]
-            eksik = [t for t, dt in zip((kayit.donus, *kayit.parametreler), tipler) if dt is None]
-            if eksik:
-                sayac["tip_yok"] += 1
-                for t in eksik:
-                    tip_yok[t] = tip_yok.get(t, 0) + 1
-                continue
-            try:
-                donus = ReturnParameterImpl(tipler[0], program)
-                params = _java_listesi([ParameterImpl("param_%d" % (i + 1), dt, program)
-                                        for i, dt in enumerate(tipler[1:])])
-                f.updateFunction(None, donus, params, FUT.DYNAMIC_STORAGE_ALL_PARAMS, True,
-                                 SourceType.IMPORTED)
-                if bool(f.hasVarArgs()) != kayit.degisken:
-                    f.setVarArgs(kayit.degisken)
-                sayac["uygulanan"] += 1
-            except Exception:  # noqa: BLE001
-                logger.debug("imza tablosu: %s uygulanamadı", ad, exc_info=True)
-                sayac["hata"] += 1
-                continue
-            if kayit.donmez and kayit.ad.lstrip("_") in donmez_listesi and not f.hasNoReturn():
-                f.setNoReturn(True)
+            sonuc, eksik, donmez = _kaydi_uygula(program, f, kayit, dtm, donmez_listesi)
+            sayac[sonuc] += 1
+            for t in eksik:
+                tip_yok[t] = tip_yok.get(t, 0) + 1
+            if donmez:
                 sayac["donmez_konan"] += 1
                 donmez_adlar.append(kayit.ad)
     finally:
@@ -808,3 +823,56 @@ def tabloyu_uygula(program: Any, ghidra_install: Path) -> dict[str, Any]:
     return {"sema": SEMA, "bicim": bicim, "sayac": sayac, "tip_yok": dict(sorted(tip_yok.items())),
             "donmez_konan_adlar": sorted(donmez_adlar),
             "sure_sn": round(time.monotonic() - t0, 3)}
+
+
+# ---------------------------------------------------------------------------
+# S-1: tablo kolunun tek ada daraltılmışı (bayrak ``analysis.stack_chk_imzasi``; öntanım kapalı).
+# ---------------------------------------------------------------------------
+#: Dar kapının tek adı (C adı; tablo anahtarı). İmza tablodan okunur (``imza_tablosu.ara``).
+STACK_CHK_ADI = "__stack_chk_fail"
+#: Dar kapının raporu (``ghidra_output/`` altında). ``ghidra_imza_isleme.json``'a YAZILMAZ: o raporun
+#: varlığı ``c_namer``'da imza işleme kipini açar (GK-AD1); bu kapı ad kanallarını etkilememeli.
+STACK_CHK_RAPORU = "stack_chk_imzasi.json"
+STACK_CHK_SEMA = "karadul-stack-chk-imzasi/1"
+
+
+def stack_chk_imzasini_uygula(program: Any, ghidra_install: Path) -> dict[str, Any]:
+    """S-1: yalnız ``__stack_chk_fail`` dış işlevine belgeli dönmez ``void (void)`` imza (analizden önce).
+
+    ``tabloyu_uygula``'nın tek ada daraltılmışı: aday, tablo araması (biçime göre yazım: Mach-O'da
+    ``___stack_chk_fail``) ``STACK_CHK_ADI`` kaydını veren dış işlevdir; imza ve dönmez bilgisi o
+    kayıttan, uygulama ``_kaydi_uygula`` ile (kaynak önceliği, ``IMPORTED``, Ghidra'nın dönmez listesi).
+    """
+    from karadul.reconstruction.gerikurma import imza_tablosu as T
+
+    t0 = time.monotonic()
+    bicim = T.bicim_oku(str(program.getExecutableFormat()))
+    donmez_listesi = ghidra_donmez_listesi(ghidra_install, bicim)
+    adaylar = _dis_islevler(program)
+    sayac = {"dis_islev": len(adaylar), "eslesen": 0, "uygulanan": 0, "tip_yok": 0,
+             "kaynak_yuksek": 0, "hata": 0, "donmez_konan": 0, "zaten_donmez": 0}
+    islevler: list[dict[str, Any]] = []
+    dtm = program.getDataTypeManager()
+    tx = program.startTransaction("S-1: __stack_chk_fail imzası")
+    try:
+        for ad in sorted(adaylar):
+            kayit = T.ara(ad, bicim)
+            if kayit is None or kayit.ad != STACK_CHK_ADI:
+                continue
+            f = adaylar[ad]
+            sayac["eslesen"] += 1
+            onceki = {"imza": str(f.getSignature().getPrototypeString()),
+                      "kaynak": str(f.getSignatureSource()), "donmez": bool(f.hasNoReturn())}
+            sayac["zaten_donmez"] += onceki["donmez"]
+            sonuc, eksik, donmez = _kaydi_uygula(program, f, kayit, dtm, donmez_listesi)
+            sayac[sonuc] += 1
+            sayac["donmez_konan"] += donmez
+            islevler.append({"ad": ad, "kayit": kayit.ad, "sonuc": sonuc, "eksik_tip": eksik,
+                             "onceki": onceki,
+                             "sonraki": {"imza": str(f.getSignature().getPrototypeString()),
+                                         "kaynak": str(f.getSignatureSource()),
+                                         "donmez": bool(f.hasNoReturn())}})
+    finally:
+        program.endTransaction(tx, True)
+    return {"sema": STACK_CHK_SEMA, "durum": "calisti", "bicim": bicim, "sayac": sayac,
+            "islevler": islevler, "sure_sn": round(time.monotonic() - t0, 3)}

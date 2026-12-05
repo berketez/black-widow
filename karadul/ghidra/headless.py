@@ -1137,6 +1137,8 @@ class GhidraHeadless:
                 _analiz_ayari = getattr(self.config, "analysis", None)
                 imza_isleme_acik = getattr(_analiz_ayari, "imza_isleme", "kapali") == "acik"
                 imza_tablosu_acik = bool(getattr(_analiz_ayari, "imza_tablosu_ghidra", False))
+                # S-1: yalnız __stack_chk_fail'e belgeli dönmez void (void) (öntanım "kapali").
+                stack_chk_acik = getattr(_analiz_ayari, "stack_chk_imzasi", "kapali") == "acik"
                 imza_raporu: dict[str, Any] = {}
                 if imza_tablosu_acik:
                     # Belgeli tablo içe aktarılan işlevlere analizden ÖNCE (IMPORTED).
@@ -1145,6 +1147,20 @@ class GhidraHeadless:
                         imza_raporu["tablo"] = imza_isleme.tabloyu_uygula(program, ghidra_install)
                     except Exception as exc:
                         _step_failed("imza_tablosu", exc)
+                if stack_chk_acik:
+                    # Tablo kolu açıkken etkisiz (tablo bu kaydı zaten uygular). Rapor ayrı dosyada:
+                    # ghidra_imza_isleme.json'ın varlığı c_namer'da imza işleme kipini açar (GK-AD1).
+                    try:
+                        from karadul.ghidra import imza_isleme
+                        if imza_tablosu_acik:
+                            stack_chk_raporu = {"sema": imza_isleme.STACK_CHK_SEMA, "durum": "atlandi",
+                                                "neden": "imza_tablosu_ghidra açık"}
+                        else:
+                            stack_chk_raporu = imza_isleme.stack_chk_imzasini_uygula(
+                                program, ghidra_install)
+                        self._save_output(output_dir, imza_isleme.STACK_CHK_RAPORU, stack_chk_raporu)
+                    except Exception as exc:
+                        _step_failed("stack_chk_imzasi", exc)
 
                 saat.basla(ADIM_OTOMATIK_ANALIZ)
                 try:
