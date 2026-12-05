@@ -14,9 +14,9 @@ Gönderim metni: `docs/arge/2026-11-23_dalga1/gonderim/PK4b.md`. Ajan: Opus 5.5.
 | 3 ön kayıt | bitti | `216afd2e` |
 | 4 `kod_adi.py` + `urun_olc --harita` + testler; S8 eski ↔ yeni | bitti | `3fcf5353` |
 | 5 harita / dizin onarımı (`output_formatter`) + testler | bitti | `2e228481` |
-| 6 başvurulu hedefte önce → sonra; hüküm 4; hüküm 6 | sürüyor | — |
+| 6 başvurulu hedefte önce → sonra; hüküm 4; hüküm 6 | bitti | — |
 | 7 mutasyon | bitti: 15 / 15 öldü | `fdeddefb` |
-| 8 tam takım | bekliyor | — |
+| 8 tam takım | bitti: 13 539 / 75 / 1 (beklenen tek kırmızı) | — |
 
 ## Hüküm 1 — düzenek ve sınıf sayımı (kod değişmeden; keşif, ön kayıt §0)
 
@@ -156,7 +156,15 @@ Debian tmux ← sembollü Mac tmux, `PYTHONHASHSEED=0`, Ghidra kuyruğu (`PK4b`)
 - **Biçimleyici düzeyi (Ghidra'sız; `ozet/betik/bicimleyici_yeniden.py`, `ozet/yeniden/`):** dalın kodu S8 tabanının
   (`ANA/s8_taban_46847c4f`) sekiz çalışma alanından `naming_map.json`'ı ve dizin kopyasını yeniden kurdu: **8 / 8 iki
   dosya da tabanla bayt eşit**, hizalanan kayıt 0. Yöntemin sadakati: main kodu K0 / A0'da tabanla bayt eşit üretti.
-- **Ürün koşusu düzeyi:** dalın ürünüyle S8 yeniden koşusu kuyrukta (`s8_sonra/`); sonuç aşağıda.
+- **Ürün koşusu düzeyi:** dalın ürünüyle (`urun-2e228481`) S8'in sekiz ikilisi yeniden koşuldu (22:52–23:0x, kuyrukta,
+  yük 10–13; `ozet/betik/s8_kos.sh`) ve `ANA/s8_taban_46847c4f` ile karşılaştırıldı (`ozet/betik/esitlik_olc.py`: PK-4'ün
+  aracı; köken kaydı `s8_esitlik.HARIC_ALANLAR` maskesiyle, `out/` bayt, `report.*` hariç; `ozet/olcum/esitlik_s8_*.json`).
+  **`out/naming_map.json` ve `out/src/function_index.json` 8 / 8 bayt eşit**; çalışma alanının ad haritası 8 / 8 eşit,
+  köken kaydı 8 / 8 yalnız `ngram_locals.db_dir` (ürün ağacının yolu) farklı. `out/` ortak dosyaların (cat 142, sort
+  299, tree 149, sqlite3 462, htop 665, Debian tmux 1 959, zstd 1 123, Mac tmux 2 637) farkı: her ikilide `README.md`
+  (zaman / süre) ve `src/compile_commands.json` (koşu dizini yolu) + zstd'de `src/analysis/algorithms.md` (PK-4'ün
+  iki ANA tabanı arasında da gördüğü koşudan koşuya değişen algoritma yorumu yerleşimi; bu paketin dokunmadığı yol).
+  Yalnız bir tarafta olan dosya 0. **Hüküm 4 tuttu** (bilinen koşu bağımlı üç dosya dışında bayt eşit).
 
 ## Hüküm 5 — eski `BinaryDiffer` yolunun `_` önekli adları (onarım kapsamı dışı)
 
@@ -212,3 +220,28 @@ Debian tmux ← sembollü Mac tmux, `PYTHONHASHSEED=0`, Ghidra kuyruğu (`PK4b`)
 - **Dizin kopyası ↔ proje dizini ayrışması:** K'de `out/src/function_index.json` artık çalışma alanının
   `reconstructed/project/function_index.json`'ından farklı (100 kayıt). Kök onarım yama olarak (uygulanmadı).
 - **Ad hattı kapısı** yalnız `islev_adi` ile (decompile metni değişmediği için `yapisal` / `dogruluk` koşulmadı).
+- Başvurulu hedef olarak yalnız Debian tmux koşuldu (htop / sort koşulmadı: ön kayıttaki doğrulama sayıları tmux'taydı ve
+  tek hedef iki kolu da kapsadı).
+
+## Beklentiler (ön kayıt §2) — sonuç
+
+| | Beklenti | Sonuç |
+|---|---|---|
+| B1 | S8'de eski ↔ yeni eşit | **tutmadı** (ad verilen 505 → 492, doğru 399 → 386: `entry` / `_FINI_0` 13); nüfusta doğru 363 = 363 tuttu; TAHMİN aralığı (ikili başına 0–10) içinde |
+| B2 | Debian tmux yeni yöntem K 136, A 1 190 (± 0) | **tuttu** (136 / 1 190; eski yöntem iki kolda 136) |
+| B3 | harita / dizin ↔ kod: birleştirici sınıfı 0; kalan K ≤ 3, A 10 (c_namer) | **tuttu** (K 103 → 3, A 10 → 10) |
+| B4 | S8 öntanımda bayt eşit; başvurulu koşuda fark yalnız harita / dizin / README | **tuttu** (S8 8 / 8; K'de dört dosya, A'da iki koşu bağımlı dosya; kod bayt eşit) |
+| B5 | K4P / K5P düşmez | **tuttu** (447 / 636 iki kolda, önce = sonra) |
+| B6 | `_` önekli 100 ad yeni yöntemde yanlış, yargı doğru | **tuttu** (100 / 0 doğru; biçim satırında 94'ü doğru işlev) |
+
+## Disk ve ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/PK4b/`: `ozet/` dışı silindi (≈ 2 766 MB: dört başvurulu kol, S8
+  yeniden koşusu, biçimleyici yeniden kurma kopyaları, K4P / K5P derleme çıktısı, yama denetim klonları, başvuru bağları).
+  Silmeden önce künyeler `ozet/`'e alındı (`kollar/<kol>/{karadul.yaml,kosu.log,BITTI,agac.txt}`, `s8_sonra/`,
+  `onsoz_ozet/`, `ad_bagi/`). Kalan `ozet/` ≈ 1,6 MB.
+- Ürün ağacı `~/karadul_olcum/urun-2e228481` (≈ 70 MB; `git archive` + altı veri bağı) silinmedi (ORTAK_D0 §3).
+- Worktree'deki veri bağları (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew.json`,
+  `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `scripts/node_modules`) bırakıldı (§14), izlenmeyen dosya.
+
+## PAKET BİTTİ
