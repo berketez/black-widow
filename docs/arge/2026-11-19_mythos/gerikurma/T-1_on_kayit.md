@@ -75,6 +75,29 @@ Yeni alan `binary_reconstruction.xtride_tip_kapisi` (yama `yamalar/T1__config.py
 12. Bildirim deseni bulunduğu konumda değil ilk geçişte değiştirilir.
 13. Yineleme sonekli öneri dosyası adı (`_iterN`) yanlış.
 
+## 13:2x eki (ana oturumun kapsam kararından sonra; 2026-12-05 13:26; yukarıdaki metin silinmedi)
+
+Ana oturum hüküm 1 tablosunu okuyunca (öntanımda 9 037 değişikliğin 8 814'ü `c_type_recoverer`) üç karar verdi; bu ek onları ön kayda bağlar.
+
+**Dürüstlük notu (ekten önce hesaplanan sayı):** `c_type_recoverer`'ın öntanım kolundaki isabeti ekten ÖNCE bir kez hesaplandı (13:22; `isabet --adim c_type_recoverer`): 8 814 değişikliğin 616'sı yargılandı, sınıf düzeyinde 263 doğru. O sayım kusurlu: c_namer'ın adını verdiği değişken (`src`'deki ad) Ghidra'nın `pcode.jsonl` adıyla eşlenmiyordu (`kimlik_anahtar_yok` 2 183). Betik ad eşlemesini (`src/naming_map.json` `per_function`: Ghidra adı → ad) tersine çevirerek onarılır; ölçüm sayısı onarımdan SONRAKİ sayımdır, 616 / 263 keşif olarak yazılır.
+
+**1. Alan adı:** `xtride_tip_kapisi` yerine `binary_reconstruction.tip_kapisi = "eski"` (öntanım) | `"olculmus"`; iki adımı kapsar. `"eski"` bayt eşitliği koşulu aynen (§5).
+
+**2. `c_type_recoverer` için beklentiler (TAHMİN; Debian 7, ad eşlemesi onarılmış):**
+
+| No | Satır (eski → yeni sınıf) | Beklenti |
+|---|---|---|
+| E1 | bilgisiz → tamsayı (`undefinedN` → `uintN_t` / `int32_t`; 6 189) | yargılanan TAHMİN 800 – 3 000; sınıf düzeyi kesinlik TAHMİN 0,45 – 0,80; A-14'ü geçmez |
+| E2 | işaretçi → işaretçi (`undefinedN *` → `uintN_t *`; 1 844) | sınıf düzeyi ≥ 0,95 (Ghidra zaten işaretçi; sınıf değişmiyor); tam tip (gösterilen tip) kesinliği TAHMİN 0,05 – 0,40 |
+| E3 | dizi → dizi (769) | sınıf düzeyi TAHMİN 0,4 – 0,9 (yığın tamponları DWARF'ta dizi ya da yapı); tam tip ölçülemeyebilir |
+| E4 | eski (Ghidra) tip sınıf düzeyinde doğru payı | bilgisiz satırlarda tanım gereği 0 (dört gözde "yanlış → ?") |
+
+**3. `undefined *` → `uint64_t *` ayrı bulgu (177 bildirim; adım 1 → 8):** sayılacaklar: işlev ve ikili sayısı; o değişken üstünde işaretçi aritmetiği / indisleme yapılan yer sayısı (`v + k`, `v - k`, `v[i]`, `v++`, `v += k`; yapılmıyorsa "zararsız" ayrı sınıf); DWARF'a göre gerçek gösterilen genişlik dağılımı. Beklenti: aritmetik / indisleme görülen değişken payı TAHMİN %30 – %70; DWARF'ta gösterilen genişlik 1 (char / uint8_t) olan pay TAHMİN ≥ %50. İşlev listesi yalnız koşu kökünde (`ozet/`), depoya girmez.
+
+**4. Karar tablosunun `c_type_recoverer`'a uygulanışı:** aynı A-14 kuralı (eski tip → yeni sınıf satırı, Wilson alt ≥ 0,909, ≥ 3 program). Ancak `c_type_recoverer`'ın değişikliklerinin çoğu bildirim başına değil, dosyanın bütün kod sözcüklerine uygulanan küresel bir eşlemeden geliyor (`_UNDEFINED_DEFAULTS`, `_replace_type_words`; tip dönüşümleri ve işaretçi tipleri dahil). Satır başına kapı bu küresel eşlemeye tek bir dar kapı olarak bağlanamıyorsa (bildirimi değiştirmeyip aynı sözcüğün dönüşümdeki geçişini değiştirmek tutarsızlık yaratır) bu bir tasarım sorusudur: `c_type_recoverer.py`'ye yazılmaz, ölçüm + sayılı öneri teslim edilir, onarım "kalan"a gider. XTRIDE tarafının kuralı §3'teki gibi.
+
+**5. `a14` kolunda adım başına pay:** değişen bildirim ve düşen dosya S / R / X ayrımıyla adım başına verilir; "GK-AD4'ün teşhisi `a14`'te tuttu / tutmadı" tek cümle (ölçüt §2'deki gibi; ek: düşen dosyaların kaçında yalnız XTRIDE değişikliği, kaçında yalnız `c_type_recoverer` değişikliği var).
+
 ## 5. Önce / sonra eşitliği
 
 `"eski"` ile ürün çıktısı bugünküyle bayt eşit: S8 sekiz ikili, rapor dışı her dosya (`out/`, `reconstructed/typed`); gürültü maskesi GK-AD4 Y1'deki gibi (zaman, süre, yol, zstd'nin bilinen sıra farkı).
