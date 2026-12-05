@@ -390,3 +390,56 @@ def test_urun_komutlariyla_veri_ve_saplama_derlenir(tmp_path, yapay_ikili):
         arg = [str(CLANG), *c["arguments"][1:], "-o", str(tmp_path / (Path(c["file"]).stem + ".o"))]
         r = subprocess.run(arg, cwd=c["directory"], capture_output=True, text=True, check=False)
         assert r.returncode == 0, r.stderr
+
+
+# ---------------------------------------------------------------------------
+# Ölçüm betiği: çıktı kökü girdi tabanını silemez (ORTAK_D1 §14; inceleme bulgusu)
+# ---------------------------------------------------------------------------
+def _olc_betigi():
+    import importlib.util
+    import sys
+    ad = "gkv2_test_veri_baglama_olc"
+    if ad in sys.modules:
+        return sys.modules[ad]
+    yol = Path(__file__).resolve().parents[1] / "scripts/arge/gerikurma/veri_baglama_olc.py"
+    spec = importlib.util.spec_from_file_location(ad, yol)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[ad] = m
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_olcum_cikti_koku_denetimi(tmp_path):
+    O = _olc_betigi()
+    taban = tmp_path / "runs" / "taban"
+    taban.mkdir(parents=True)
+    for kotu, girdi in ((taban, taban), (taban / "alt", taban), (tmp_path / "runs", taban),
+                        (tmp_path / "runs" / "ANA" / "benim", None), (tmp_path / "ANA", taban)):
+        with pytest.raises(SystemExit):
+            O.cikti_denetle(kotu, girdi)
+    assert O.cikti_denetle(tmp_path / "runs" / "kol", taban) == (tmp_path / "runs" / "kol").resolve()
+    # sembolik bağla tabanı gösteren çıktı kökü de reddedilir (yol çözülerek karşılaştırılır)
+    (tmp_path / "bag").symlink_to(taban)
+    with pytest.raises(SystemExit):
+        O.cikti_denetle(tmp_path / "bag", taban)
+
+
+def test_olcum_yeniden_tabani_silmez(tmp_path):
+    """``yeniden --kok <taban>``: rmtree'den ÖNCE açık hata; tabanın çıktısı yerinde kalır."""
+    O = _olc_betigi()
+    taban = tmp_path / "taban"
+    cikti = taban / "debian/coreutils/cat/out/src/a.c"
+    cikti.parent.mkdir(parents=True)
+    cikti.write_text("int a;\n", encoding="utf-8")
+    # çalışma alanı da var: denetim olmasa betik rmtree'ye ulaşırdı (mutasyon gkv2_olcum_yeniden_denetimsiz)
+    (taban / "debian/coreutils/cat/ws/workspaces/x/1").mkdir(parents=True)
+    for kok in (taban, taban / "debian"):
+        with pytest.raises(SystemExit):
+            O.main(["yeniden", "--s8-taban", str(taban), "--kok", str(kok), "--agac", str(tmp_path),
+                    "--kip", "onsoz", "--veri", "kapali", "--yalniz", "debian/coreutils/cat"])
+        assert cikti.read_text(encoding="utf-8") == "int a;\n"
+    for alt in (["say"], ["a"]):
+        with pytest.raises(SystemExit):
+            O.main([*alt, "--s8-taban", str(taban), "--kok", str(tmp_path / "k"),
+                    "--cikti", str(taban / "x.json")])
+    assert not (taban / "x.json").exists()

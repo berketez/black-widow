@@ -224,6 +224,30 @@
       "test": "tests/test_gk_v2_urun.py",
       "find": "    if ek_bolum is not None:\n        kayit[\"veri\"] = dict(ek_bolum)\n",
       "replace": "    if ek_bolum is None:\n        kayit[\"veri\"] = dict(ek_bolum or {})\n"
+    },
+    {
+      "id": "gkv2_olcum_yeniden_denetimsiz",
+      "desc": "Ölçüm betiği: yeniden alt komutu çıktı kökünü denetlemeden rmtree eder (taban silinebilir)",
+      "module": "scripts/arge/gerikurma/veri_baglama_olc.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    a.kok = cikti_denetle(a.kok, a.s8_taban)    # rmtree'den ÖNCE: taban silinmez\n",
+      "replace": "    a.kok = Path(a.kok)\n"
+    },
+    {
+      "id": "gkv2_olcum_denetim_ic_dizin_gecer",
+      "desc": "Ölçüm betiği: girdi kökünün İÇİNDEKİ çıktı kökü kabul edilir",
+      "module": "scripts/arge/gerikurma/veri_baglama_olc.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        if c == g or g in c.parents:\n",
+      "replace": "        if c == g:\n"
+    },
+    {
+      "id": "gkv2_olcum_denetim_ana_gecer",
+      "desc": "Ölçüm betiği: ANA/ altındaki çıktı kökü kabul edilir",
+      "module": "scripts/arge/gerikurma/veri_baglama_olc.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    if SALT_OKUNUR_KOK_ADI in c.parts:\n",
+      "replace": "    if SALT_OKUNUR_KOK_ADI == c.name and False:\n"
     }
   ]
 }

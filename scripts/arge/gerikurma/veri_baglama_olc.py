@@ -74,6 +74,23 @@ def _anahtarlar(yalniz: list[str] | None) -> list[str]:
 
 
 DERLEME_ZAMAN_ASIMI_SN = 120
+#: Ana oturumun salt okunur girdi kökü adı (``runs/<dalga>/ANA/``; ORTAK_D1 §14): çıktı onun altında olamaz.
+SALT_OKUNUR_KOK_ADI = "ANA"
+
+
+def cikti_denetle(cikti: Path, girdi: Path | None = None) -> Path:
+    """Çıktı kökü (silinen / üstüne yazılan) girdi kökünden farklı ve onun DIŞINDA olmalı; ``ANA/`` altında
+    da olamaz (ORTAK_D1 §14). Aynıysa ya da içindeyse açık hata (``SystemExit``); hiçbir şey silinmez."""
+    c = Path(cikti).expanduser().resolve()
+    if girdi is not None:
+        g = Path(girdi).expanduser().resolve()
+        if c == g or g in c.parents:
+            raise SystemExit(f"çıktı kökü girdi kökünün kendisi ya da içinde olamaz: {c} (girdi {g})")
+        if c in g.parents:
+            raise SystemExit(f"çıktı kökü girdi kökünü kapsayamaz: {c} (girdi {g})")
+    if SALT_OKUNUR_KOK_ADI in c.parts:
+        raise SystemExit(f"çıktı kökü salt okunur {SALT_OKUNUR_KOK_ADI}/ altında olamaz: {c}")
+    return c
 
 
 def _alan(taban: Path, anahtar: str) -> Path:
@@ -128,6 +145,7 @@ def komut_tek(a: argparse.Namespace) -> int:
 
 
 def komut_yeniden(a: argparse.Namespace) -> int:
+    a.kok = cikti_denetle(a.kok, a.s8_taban)    # rmtree'den ÖNCE: taban silinmez
     sonuc = {}
     for anahtar in _anahtarlar(a.yalniz):
         alan = _alan(a.s8_taban, anahtar)
@@ -190,6 +208,7 @@ def agac_kiyas(pa: Path, pb: Path) -> dict:
 
 
 def komut_agac(a: argparse.Namespace) -> int:
+    a.cikti = cikti_denetle(a.cikti)
     sonuc = {}
     for anahtar in _anahtarlar(a.yalniz):
         sonuc[anahtar] = agac_kiyas(a.a / anahtar / "out" / "src", a.b / anahtar / "out" / "src")
@@ -234,6 +253,9 @@ def derle_tek(proje: Path, kayit: dict, nesne: Path, kok: Path, korumali: list[s
 
 
 def komut_derle(a: argparse.Namespace) -> int:
+    a.kok = cikti_denetle(a.kok)                # derleme.json / nesneler yazılır: ANA/ altında olamaz
+    if a.onbellek:
+        a.onbellek = cikti_denetle(a.onbellek)
     onbellek = a.onbellek or (a.kok / "nesne_onbellek")
     (a.kok / "tmp").mkdir(parents=True, exist_ok=True)
     korumali = _korumali(onbellek.parent if a.onbellek else a.kok)
@@ -361,6 +383,7 @@ def say_tek(taban: Path, kok: Path, anahtar: str) -> dict:
 
 
 def komut_say(a: argparse.Namespace) -> int:
+    a.cikti = cikti_denetle(a.cikti, a.s8_taban)
     sonuc = {}
     for anahtar in _anahtarlar(a.yalniz):
         sonuc[anahtar] = say_tek(a.s8_taban, a.kok, anahtar)
@@ -419,6 +442,7 @@ def a_tek(taban: Path, kok: Path, anahtar: str, nesne: Path | None = None) -> di
 
 
 def komut_a(a: argparse.Namespace) -> int:
+    a.cikti = cikti_denetle(a.cikti, a.s8_taban)
     _depo_yolu()
     sonuc = {}
     for anahtar in _anahtarlar(a.yalniz):
@@ -438,6 +462,8 @@ def komut_a(a: argparse.Namespace) -> int:
 
 
 def komut_ldr(a: argparse.Namespace) -> int:
+    a.kok = cikti_denetle(a.kok, a.s8_taban)    # ``ldr/`` alt dizini yazılır
+    a.cikti = cikti_denetle(a.cikti, a.s8_taban)
     _depo_yolu()
     from karadul.reconstruction.gerikurma import birim as BR
     anahtar = "mac/tmux"
