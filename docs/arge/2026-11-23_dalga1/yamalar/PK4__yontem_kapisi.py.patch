@@ -1,0 +1,73 @@
+--- a/karadul/reconstruction/kimlik/yontem_kapisi.py	2026-12-05 13:08:53
++++ b/karadul/reconstruction/kimlik/yontem_kapisi.py	2026-12-05 13:09:08
+@@ -16,13 +16,18 @@
+ Yöntem adları iki yolda ayrıktır (``BinaryDiffer``: ``string_refs``, ``cfg_fingerprint``, ``size_params``,
+ ``call_pattern``, ``decompiled_hash``; ``ReferenceDiffer``: ``string_fingerprint``, ``cfg_similarity``,
+ ``size_constant``, ``call_propagation``); tablo tek sözlüktür.
++
++PK-4: çapalı başvuru kanalının yöntemleri (``basvuru_dizgi``, ``basvuru_yayilim``, ``basvuru_esli_*``;
++``kimlik.kanal.YONTEM_KANALI``) bu tabloda değil, ``naming_labels.MEASURED_PRE_NAME_PRECISION``'ın ``basvuru:*``
++satırlarındadır; kapı ikisine de bakar (``_sayim``). Ad veren yöntem listesi (``ad_veren_yontemler``) yalnız
++eski iki yolun yöntemleridir.
+ """
+ 
+ from __future__ import annotations
+ 
+ from typing import Optional
+ 
+-from karadul.core.naming_labels import AD_ESIGI, floor_confidence
++from karadul.core.naming_labels import AD_ESIGI, MEASURED_PRE_NAME_PRECISION, floor_confidence
+ from karadul.reconstruction.tarif.baglama import wilson
+ 
+ OLCUM_KAYNAGI = (
+@@ -58,11 +63,32 @@
+ 
+ NEDEN_YONTEM_KAPISI = "yontem_kapisi"
+ NEDEN_OLCULMEMIS = "olculmemis_yontem"
++BASVURU_ONEKI = "basvuru_"
+ 
+ 
++def _basvuru_satiri(yontem: Optional[str]) -> Optional[tuple[int, int, float]]:
++    """PK-4 kanalının yöntemi için ``naming_labels`` satırı (doğru, ad verilen, alt); değilse ``None``."""
++    if not yontem or not yontem.startswith(BASVURU_ONEKI):
++        return None
++    from karadul.reconstruction.kimlik.kanal import YONTEM_KANALI
++    kanal = YONTEM_KANALI.get(yontem)
++    return MEASURED_PRE_NAME_PRECISION.get(kanal) if kanal else None
++
++
++def _sayim(yontem: Optional[str]) -> Optional[tuple[int, int]]:
++    """Yöntemin ölçülmüş (doğru, ad verilen) sayısı: önce bu tablo, sonra PK-4 satırları."""
++    sayim = OLCULMUS_SAYIM.get(yontem) if yontem else None
++    if sayim is not None:
++        return sayim
++    satir = _basvuru_satiri(yontem)
++    return (satir[0], satir[1]) if satir else None
++
++
+ def olculmus_alt(yontem: Optional[str]) -> Optional[float]:
+     """Yöntemin ölçülmüş kesinliğinin Wilson alt sınırı (4 basamak, aşağı); ölçülmemişse ``None``."""
+     satir = OLCULMUS_YONTEM.get(yontem) if yontem else None
++    if satir is None:
++        satir = _basvuru_satiri(yontem)
+     return satir[2] if satir else None
+ 
+ 
+@@ -71,7 +97,7 @@
+ 
+     Tabloda olmayan (ölçülmemiş) yöntem ``False``.
+     """
+-    sayim = OLCULMUS_SAYIM.get(yontem) if yontem else None
++    sayim = _sayim(yontem)
+     if sayim is None:
+         return False
+     return _ham_alt(*sayim) >= AD_ESIGI
+@@ -79,7 +105,7 @@
+ 
+ def red_nedeni(yontem: Optional[str]) -> str:
+     """Kanıt satırının nedeni: ölçülmemiş yöntem ya da ölçülmüş ama eşiğin altında."""
+-    return NEDEN_YONTEM_KAPISI if yontem in OLCULMUS_SAYIM else NEDEN_OLCULMEMIS
++    return NEDEN_YONTEM_KAPISI if _sayim(yontem) is not None else NEDEN_OLCULMEMIS
+ 
+ 
+ def ad_veren_yontemler() -> tuple[str, ...]:

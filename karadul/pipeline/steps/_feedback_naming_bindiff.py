@@ -9,6 +9,13 @@ PK-1 (yöntem kapısı; KARARLAR A-2, A-13, A-30): eşleşmeler yöntemine göre
 ad yazar; geçmeyen ya da ölçülmemiş yöntemin eşleşmesi ad yazmaz, kanıt satırı olur
 (``stats["bindiff_evidence"]``, sayaç ``stats["bindiff_method_gate"]``, köken kaydında
 ``reference_evidence``; yazıcı ``write_reference_evidence``).
+
+PK-4 (KARARLAR A-13, A-14, A-51): ``binary_reconstruction.enable_anchored_reference_matching`` açıkken
+(öntanım kapalı) kaynak (a)'nın (``reference_binary``) adları ``BinaryDiffer`` yerine çapalı eşleyiciden gelir
+(``karadul.reconstruction.kimlik.kanal``): ``bindiff_confidence_map[anahtar] = (ad, güven, "basvuru_<aşama>")``,
+güven aşamanın ölçülmüş Wilson alt sınırı. Ad kayıtları köken kaydının ``reference_names`` bölümüne,
+aile / tek aday / kapıda kalan ``reference_evidence``'a (kaynak ``basvuru``) yazılır. Kaynak (b) (``ref_db``)
+değişmez. Bayrak kapalıyken davranış aynen.
 """
 
 from __future__ import annotations
@@ -29,6 +36,19 @@ REFERENCE_EVIDENCE_SECTION = "reference_evidence"
 REFERENCE_EVIDENCE_FALLBACK_FILE = "reference_evidence.json"
 KAYNAK_BINDIFF = "bindiff"
 KAYNAK_REFDIFF = "reference_differ"
+# PK-4: çapalı başvuru kanalı
+KAYNAK_BASVURU = "basvuru"
+REFERENCE_NAMES_SECTION = "reference_names"
+ANCHORED_FLAG = "enable_anchored_reference_matching"
+# ``stats`` içinde yalnız yazılana dek tutulan satır listeleri (yazıldıktan sonra çıkarılır)
+_ANCHORED_NAME_ROWS = "_anchored_reference_name_rows"
+_ANCHORED_EVIDENCE_ROWS = "_anchored_reference_evidence_rows"
+
+
+def anchored_enabled(pc: Any) -> bool:
+    """PK-4 bayrağı: yalnız gerçek ``True`` açar (öntanım kapalı)."""
+    br = getattr(getattr(pc, "config", None), "binary_reconstruction", None)
+    return getattr(br, ANCHORED_FLAG, False) is True
 
 
 def gate_counter(stats: dict[str, Any], key: str, method: str | None, outcome: str) -> None:
@@ -71,6 +91,7 @@ def split_by_method_gate(
 
 def write_reference_evidence(
     *, pc: Any, kaynak: str, rows: list[dict[str, Any]], stats: dict[str, Any],
+    section: str = REFERENCE_EVIDENCE_SECTION,
 ) -> None:
     """Kanıt satırlarını köken kaydına yaz (``naming_provenance.json`` → ``reference_evidence``).
 
@@ -78,11 +99,15 @@ def write_reference_evidence(
     ``name_merger`` bölümünü aynı dosyaya, öbür bölümleri koruyarak yazar). Kayıt yoksa (c_namer
     koşmadı) ``reconstructed/reference_evidence.json``. Bölüm bir satır listesidir (P-ÜV6a'nın
     ``ust_veri_kanit`` biçimi); bu ``kaynak``'ın eski satırları değiştirilir, öbür kaynağınkiler kalır.
-    Satır yoksa dosyaya dokunulmaz. Yazılamazsa yalnız istatistiğe not düşülür.
+    Satır yoksa dosyaya dokunulmaz. Yazılamazsa yalnız istatistiğe not düşülür. ``section``: PK-4'ün ad
+    kayıtları aynı yazıcıyla ``reference_names`` bölümüne yazılır (sayaç ``<bölüm>_provenance``).
     """
     if not rows:
         return
     from karadul.core.naming_labels import NAMING_PROVENANCE_FILE
+
+    stat_key = ("reference_evidence_provenance" if section == REFERENCE_EVIDENCE_SECTION
+                else f"{section}_provenance")
 
     try:
         reconstructed = Path(pc.workspace.get_stage_dir("reconstructed"))
@@ -94,19 +119,19 @@ def write_reference_evidence(
             data = json.loads(target.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 raise ValueError("köken kaydı sözlük değil")
-        old = data.get(REFERENCE_EVIDENCE_SECTION)
+        old = data.get(section)
         kept = [r for r in old if isinstance(r, dict) and r.get("kaynak") != kaynak] \
             if isinstance(old, list) else []
-        data[REFERENCE_EVIDENCE_SECTION] = sorted(
+        data[section] = sorted(
             kept + list(rows),
             key=lambda r: (str(r.get("kaynak")), str(r.get("anahtar")), str(r.get("ozgun_ad"))))
         target.parent.mkdir(parents=True, exist_ok=True)
         # c_namer'ın yazım biçimiyle aynı (indent=1, ensure_ascii, sort_keys)
         target.write_text(json.dumps(data, indent=1, ensure_ascii=True, sort_keys=True),
                           encoding="utf-8")
-        stats["reference_evidence_provenance"] = f"yazildi:{target.name}"
+        stats[stat_key] = f"yazildi:{target.name}"
     except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
-        stats["reference_evidence_provenance"] = f"yazilamadi:{type(exc).__name__}"
+        stats[stat_key] = f"yazilamadi:{type(exc).__name__}"
 
 # P13a / AD-11 + B-C6: BinDiff / ReferenceDiffer'ın ezemediği ön ad türleri: elle (analist),
 # ``main`` girişi (yükleyicinin bulduğu), KS-1 kesin çapası. Öncelik ``tarif.baglama``'da
@@ -181,6 +206,7 @@ def run_bindiff(
             bindiff_confidence_map=bindiff_confidence_map,
             bindiff_names=bindiff_names,
             stats=stats,
+            target_static=Path(functions_json).parent,
         )
 
         if target_func_data:
@@ -198,6 +224,16 @@ def run_bindiff(
         write_reference_evidence(
             pc=pc, kaynak=KAYNAK_BINDIFF,
             rows=stats.get("bindiff_evidence") or [], stats=stats,
+        )
+        # PK-4: kanalın kanıt satırları ve ad kayıtları (bayrak kapalıyken liste yok: dosyaya dokunulmaz)
+        write_reference_evidence(
+            pc=pc, kaynak=KAYNAK_BASVURU,
+            rows=stats.pop(_ANCHORED_EVIDENCE_ROWS, None) or [], stats=stats,
+        )
+        write_reference_evidence(
+            pc=pc, kaynak=KAYNAK_BASVURU,
+            rows=stats.pop(_ANCHORED_NAME_ROWS, None) or [], stats=stats,
+            section=REFERENCE_NAMES_SECTION,
         )
 
         if bindiff_names:
@@ -225,12 +261,21 @@ def _config_source(
     bindiff_confidence_map: dict[str, tuple[str, float, str]],
     bindiff_names: dict[str, str],
     stats: dict[str, Any],
+    target_static: Path | None = None,
 ) -> None:
-    """Kaynak (a): reference_binary config."""
+    """Kaynak (a): reference_binary config. PK-4 bayrağı açıksa ``BinaryDiffer`` yerine çapalı kanal."""
     ref_binary = getattr(
         pc.config.binary_reconstruction, "reference_binary", "",
     )
     if not (ref_binary and Path(ref_binary).exists()):
+        return
+    if anchored_enabled(pc):
+        _anchored_source(
+            ref_binary=Path(ref_binary), target_static=target_static,
+            target_str_data=target_str_data,
+            bindiff_confidence_map=bindiff_confidence_map,
+            bindiff_names=bindiff_names, stats=stats,
+        )
         return
     try:
         ref_functions_json = Path(ref_binary).parent / "ghidra_functions.json"
@@ -272,6 +317,90 @@ def _config_source(
             )
     except Exception as exc:
         logger.warning("BinDiff(config) hatasi (atlaniyor): %s", exc)
+
+
+def _surum_dizgisi(strings_data: Any) -> str | None:
+    """``VersionDetector``'ın tespitleri tek dizgide (``kitaplık sürüm; …``, sıralı); tespit yoksa ``None``.
+
+    Kitaplık sürümüdür, programın sürümü değil: yalnız künyeye ve "farklı" etiketine girer, eşliği kanıtlamaz.
+    """
+    if not strings_data:
+        return None
+    try:
+        from karadul.reconstruction.reference_differ import VersionDetector
+        tespitler = VersionDetector().detect_from_strings(strings_data)
+    except Exception:  # tespit kanala engel olmaz; künyede "bilinmiyor"
+        logger.debug("PK-4: sürüm tespiti yapılamadı", exc_info=True)
+        return None
+    parcalar = sorted({f"{d.library} {d.version}" for d in tespitler})
+    return "; ".join(parcalar) if parcalar else None
+
+
+def _anchored_source(
+    *,
+    ref_binary: Path,
+    target_static: Path | None,
+    target_str_data: Any,
+    bindiff_confidence_map: dict[str, tuple[str, float, str]],
+    bindiff_names: dict[str, str],
+    stats: dict[str, Any],
+) -> None:
+    """PK-4: kaynak (a)'yı çapalı eşleyiciyle eşle; adları ``bindiff_confidence_map``'e, kanıtı köken kaydına.
+
+    Sayaçlar ``stats["anchored_reference"]``; başvurunun ``static/``'i bulunamazsa durum ``veri_yok`` ve neden.
+    """
+    from karadul.pipeline.steps._feedback_naming_candidates import _is_unnamed
+    from karadul.reconstruction.kimlik import kanal as _kanal
+
+    st: dict[str, Any] = stats.setdefault("anchored_reference", {})
+    st["basvuru"] = ref_binary.name
+    b_static, b_ikili, neden = _kanal.basvuru_konumu(ref_binary)
+    if b_static is None or target_static is None:
+        st.update(durum=_kanal.DURUM_VERI_YOK, neden=neden or "hedef_static_yok")
+        return
+    b_strings = None
+    try:
+        b_strings = json.loads((b_static / "ghidra_strings.json").read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        b_strings = None
+    try:
+        sonuc = _kanal.basvuru_esle(
+            target_static, None, b_static, b_ikili,
+            hedef_surum=_surum_dizgisi(target_str_data), basvuru_surum=_surum_dizgisi(b_strings),
+        )
+    except Exception as exc:  # eşleyici hatası ad yazdırmaz; sessiz değil
+        logger.warning("PK-4 başvuru kanalı hatası (ad yazılmadı): %s", exc)
+        st.update(durum="hata", neden=f"{type(exc).__name__}: {exc}")
+        return
+    st.update(durum=sonuc.durum, neden=sonuc.neden, sayaclar=sonuc.sayaclar,
+              nokta=sonuc.kunye.get("nokta"), tablo_kaniti=sonuc.kunye.get("tablo_kaniti"),
+              surum=sonuc.kunye.get("surum"))
+    if sonuc.durum != _kanal.DURUM_TAMAM:
+        return
+    farkli_olabilir = bool(sonuc.kunye.get("basvuru_surumu_farkli_olabilir", True))
+    surum = (sonuc.kunye.get("surum") or {}).get("durum")
+    name_rows: list[dict[str, Any]] = []
+    known_diff = 0
+    for a in sonuc.adlar:
+        bindiff_confidence_map[a.anahtar] = (a.ad, a.guven, a.yontem)
+        bindiff_names[a.anahtar] = a.ad
+        # "bilinen ad" iki tanımı (PK-2 notu 5): ölçüm tanımında jenerik, ürünün ``_is_unnamed``'inde adlı
+        if not _is_unnamed(a.anahtar):
+            known_diff += 1
+        name_rows.append({
+            "kaynak": KAYNAK_BASVURU, "anahtar": a.anahtar, "adres": f"0x{a.adres:x}", "ozgun_ad": a.ad,
+            "asama": a.asama, "yontem": a.yontem, "guven": a.guven, "tur": a.tur,
+            "basvuru": ref_binary.name, "surum_durumu": surum,
+            "basvuru_surumu_farkli_olabilir": farkli_olabilir,
+        })
+    st["ad_verilen"] = len(name_rows)
+    st["urun_bilinen_farki"] = known_diff
+    st["kanit_satiri"] = len(sonuc.kanitlar)
+    stats[_ANCHORED_NAME_ROWS] = name_rows
+    stats[_ANCHORED_EVIDENCE_ROWS] = [{**r, "basvuru": ref_binary.name} for r in sonuc.kanitlar]
+    stats["bindiff_config_matches"] = len(name_rows)
+    logger.info("PK-4 başvuru kanalı: %d ad, %d kanıt satırı (%s)",
+                len(name_rows), len(sonuc.kanitlar), ref_binary.name)
 
 
 def _refdb_source(

@@ -1,0 +1,24 @@
+--- a/karadul/config.py	2026-12-05 13:09:24
++++ b/karadul/config.py	2026-12-05 13:09:24
+@@ -779,8 +779,10 @@
+     # gerçek True açar). `capa_scan.json` bayraktan bağımsız her zaman yazılır.
+     enable_capa_code_feed: bool = False
+     # --- Bayrak ön paketi (KARARLAR A-19 a): okunmuyor; bağlayan paket INERT satırını siler ---
+-    # KİMLİK. PK-4: başvuru verilince adlar BinaryDiffer yerine çapalı eşleyiciden gelir.
+-    enable_anchored_reference_matching: bool = False  # ETKİSİZ: PK-4 bağlayacak (INERT_SETTINGS)
++    # KİMLİK. PK-4: başvuru (``reference_binary``) verilince adlar BinaryDiffer yerine çapalı eşleyiciden
++    # gelir (``kimlik/kanal.py``; okuyan ``pipeline/steps/_feedback_naming_bindiff.anchored_enabled``).
++    # Ölçüm: docs/arge/2026-11-19_mythos/kimlik/PK-4.md. Öntanım KAPALI (açılma kararı ana oturumun).
++    enable_anchored_reference_matching: bool = False
+     # PK-5: GNU build-id'si eşleşen ayrık .debug dosyasından fonksiyon adı okunur.
+     enable_separate_debug_naming: bool = False  # ETKİSİZ: PK-5 bağlayacak (INERT_SETTINGS)
+     # PK-5: ayrık hata ayıklama dosyalarının aranacağı dizinler (analistin verdiği).
+@@ -1374,8 +1376,6 @@
+     # PK-5 (Dalga 3)
+     "binary_reconstruction.enable_separate_debug_naming": _pending_binding("PK-5"),
+     "binary_reconstruction.debug_file_dirs": _pending_binding("PK-5"),
+-    # PK-4 (Dalga 3)
+-    "binary_reconstruction.enable_anchored_reference_matching": _pending_binding("PK-4"),
+     # PK-7 (Dalga 3)
+     "binary_reconstruction.anchored_reference_witness_gate": _pending_binding("PK-7"),
+     # ÖK-4b (Dalga 3)
