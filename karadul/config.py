@@ -629,6 +629,12 @@ class BinaryReconstructionConfig:
     enable_semantic_naming: bool = True       # Parametre semantik isimlendirme
     enable_block_annotation: bool = True      # Kod blogu muhendislik annotasyonu
     enable_xtride_typing: bool = True         # v1.8.6: XTRIDE n-gram tabanli degisken tip cikarimi
+    # T-1 (2026-12-05): tip adımlarının ölçülmüş kapısı. "eski" (öntanım): bugünkü davranış, çıktı
+    # bayt eşit. "olculmus": XTRIDE'ın değişikliği yalnız (eski Ghidra tipi → yeni tip sınıfı) satırı
+    # ölçülmüş tabloda A-14'ü sağlıyorsa koda yazılır; sağlamayan reconstructed/xtride_tip_onerileri*.json'a
+    # öneri olarak iner (tablo: xtride_typer.XTRIDE_TIP_OLCUMU; ölçüm gerikurma/T-1.md). c_type_recoverer
+    # tarafı bu kapıya henüz bağlı değil (küresel eşleme; tasarım sorusu, T-1.md "kalan").
+    tip_kapisi: str = "eski"
     enable_ngram_naming: bool = True          # v1.8.7: N-gram degisken isim tahmini (STRIDE/XTRIDE)
     ngram_confidence_threshold: float = 0.55  # v1.8.7: Minimum confidence (0.0-1.0)
     # Varsayılan kapalı (2026-10-17): DynamicNamer süreç genelinde gözlenen API
