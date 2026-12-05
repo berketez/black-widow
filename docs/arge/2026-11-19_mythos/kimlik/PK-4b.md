@@ -158,6 +158,18 @@ Debian tmux ← sembollü Mac tmux, `PYTHONHASHSEED=0`, Ghidra kuyruğu (`PK4b`)
   dosya da tabanla bayt eşit**, hizalanan kayıt 0. Yöntemin sadakati: main kodu K0 / A0'da tabanla bayt eşit üretti.
 - **Ürün koşusu düzeyi:** dalın ürünüyle S8 yeniden koşusu kuyrukta (`s8_sonra/`); sonuç aşağıda.
 
+## Hüküm 5 — eski `BinaryDiffer` yolunun `_` önekli adları (onarım kapsamı dışı)
+
+- Sınıf: K0 / K1'de birleştiricinin uyguladığı 100 `bindiff_string_refs` adının 100'ü kodda Mach-O öneki `_` ile
+  (başvuru Mac ikilisi; ELF hedef). Eski yöntem bunları HİÇ görmüyordu (ikinci yinelemenin c_namer haritasında öneksiz
+  ad, koda gitmemiş). A'da bu yol çalışmaz (bayrak açıkken `BinaryDiffer` çağrılmıyor; PK-4): 0.
+- Yeni yöntemde: 100 ad verilen, **0 doğru** (tam eşitlik; kanal `birlestirici:bindiff_string_refs`). Biçim satırında
+  (P-Ö1, karar dışı: `_` / harf farkı yok sayılır) K1'in doğru sayısı 146 → 240: bu 100 adın **94'ü doğru işleve
+  önekli yazımla** gitmiş, 6'sı harf düzeyinde de yanlış.
+- Yargı doğru mu: evet. Ürün ELF hedefin C koduna `_foo` yazıyor; o ikilinin sembolü `foo`. Kullanıcının gördüğü ad
+  yanlış yazım; tam eşitlik bunu yanlış sayar, biçim satırı "işlev doğru, yazım yanlış" bilgisini ayrıca verir. Önekin
+  soyulması (ya da yolun kanıt satırına indirilmesi) ayrı paket (PK-4 önerisiyle aynı).
+
 ## Hüküm 6 — geri kurma ölçüm kolu K4P / K5P (Debian tmux, `--hedef urun`, `--is 4`)
 
 | Kol | K4P önce → sonra | K5P önce → sonra | gevşek (G) |
@@ -168,3 +180,28 @@ Debian tmux ← sembollü Mac tmux, `PYTHONHASHSEED=0`, Ghidra kuyruğu (`PK4b`)
 - **B5 tuttu** (düşen yok; hata sayıları da aynı: K 11 048 / 6 108, A 11 173 / 6 231). Ölçüm kolu `out/src`'yi okur
   (dizin kopyası K'de değişti) ama sayı değişmedi; ürünün `geri_kurma` adımının girdisi (çalışma alanının proje dizini)
   hiç değişmedi.
+
+## Sınamalar ve mutasyon
+
+- `tests/test_pk4b_son_ad.py` 13 sınama: tanım adı kuralı (2), dizin okuma sayaçları, çıktı dizini / anahtar biçimi,
+  köken seçimi, `olc` `son` ↔ `ilk` uçtan uca (sentetik GT), dizinsiz koşu, CLI öntanımı, fark sınıfları, biçimleyici
+  (kararlar yalnız uygulanan ve üst veri dışı, haritanın kod denetimi, kararsız çıktının değişmemesi, dizin hizalaması).
+- Mutasyon `scripts/measurement/mutation_specs_pk4b.json`: **15 / 15 öldü** (ön kayıttaki m1–m13 + 2 ek). İlk koşuda
+  m2 (imza sınırı) hayatta kaldı: sınama sınırı modülün sabitinden kuruyordu → sınama ön kayıttaki 8 ile sabitlendi,
+  m2 öldü, tanım tümüyle yeniden koşuldu (15 / 15); `git diff` temiz.
+- `urun_olc`'u içe aktaran yedi test dosyası 148 / 148; biçimleyiciye bakan on bir test dosyası 340 / 340.
+
+## Sapmalar
+
+- **Ürün ağacı:** dalın ürünü `git archive 2e228481` ile `~/karadul_olcum/urun-2e228481`'e açıldı (ana depoda worktree
+  açılmadı; altı veri bağı `urun-a2bdba99`'daki gibi). Git deposu olmadığı için `urun_kos.py` ağaç künyesi alamıyor
+  (ilk S8 denemesi `cat`'te bu yüzden 1 sn'de düştü, kalanı durduruldu); S8 ve başvurulu koşular doğrudan
+  `python -m karadul analyze` ile, `urun_kos`'un komut biçimiyle (PK-4 gibi). `isci_koku` künyesi alınmadı; `PYTHONPATH`
+  ürün ağacı, cwd koşu dizini (P0'ın onardığı yol).
+- **Kitaplık öntanımı `ilk`:** CLI öntanımı gönderim metnindeki gibi `son`; `olc()` işlevinin öntanımı `ilk` (içe aktaran
+  öbür betikler sessizce değişmesin). Bu betikler (`taban_dok.py`, `catisma.py`, `olgu_tablosu.py`, `ustveri_*`)
+  `haritayi_oku` ile kör noktayı taşımaya devam ediyor; ayrı küçük iş.
+- **Ön kayıt B1** ad verilen / doğru için tutmadı (13 `entry` / `_FINI_0`); silinmedi, yukarıda sınıfıyla.
+- **Dizin kopyası ↔ proje dizini ayrışması:** K'de `out/src/function_index.json` artık çalışma alanının
+  `reconstructed/project/function_index.json`'ından farklı (100 kayıt). Kök onarım yama olarak (uygulanmadı).
+- **Ad hattı kapısı** yalnız `islev_adi` ile (decompile metni değişmediği için `yapisal` / `dogruluk` koşulmadı).
