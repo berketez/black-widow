@@ -6,4 +6,4 @@ Modüller (``docs/arge/2026-11-19_mythos/kimlik/PLAN.md`` §2):
 - PK-2 bu pakete ``olgu.py``, ``esleyici.py``, ``ad_ailesi.py`` ekler; PK-4 ``kanal.py``.
 """
 
-__all__ = ["ad_ailesi", "esleyici", "olgu", "yontem_kapisi"]  # PK-2: alt modüller (içe aktarılmaz; ürüne bağlı değil)
+__all__ = ["ad_ailesi", "esleyici", "kanal", "olgu", "yontem_kapisi"]  # alt modüller (içe aktarılmaz); PK-4: kanal
