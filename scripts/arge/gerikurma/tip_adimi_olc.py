@@ -297,7 +297,9 @@ def dwarf_sinif(uzaylar: dict, ref: tuple | None, derinlik: int = 0) -> dict:
     if tag in ("DW_TAG_pointer_type", "DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"):
         ic = dwarf_sinif(uzaylar, alt, derinlik + 1)
         return {"sinif": "isaretci", "genislik": _boyut(d) or 8, "isaret": None,
-                "tam": "ptr(" + ic["tam"] + ")", "adlar": [], "gosterilen_adlar": ic["adlar"]}
+                "tam": "ptr(" + ic["tam"] + ")", "adlar": [], "gosterilen_adlar": ic["adlar"],
+                "gosterilen_genislik": ic["genislik"] if ic["sinif"] != "isaretci" else 8,
+                "gosterilen_sinif": ic["sinif"]}
     if tag == "DW_TAG_base_type":
         w = _boyut(d)
         enc = d["attr"].get("DW_AT_encoding", "")
@@ -546,6 +548,19 @@ def dwarf_yukle_tipli(dsym: Path) -> tuple[dict, dict]:
     return AB.dwarf_islevleri(ana, alt, alt_str), {"": ana, "alt": alt or {}}
 
 
+def ters_ad_haritasi(ws: Path) -> dict[str, dict[str, str]]:
+    """``src/naming_map.json`` ``per_function`` (Ghidra adı → ad) → işlev → ad → Ghidra adı (tekse)."""
+    p = ws / "reconstructed" / "src" / "naming_map.json"
+    if not p.is_file():
+        return {}
+    pf = (json.loads(p.read_text(encoding="utf-8")).get("per_function") or {})
+    sonuc: dict[str, dict[str, str]] = {}
+    for f, h in pf.items():
+        say = collections.Counter((h or {}).values())
+        sonuc[f] = {ad: g for g, ad in (h or {}).items() if say[ad] == 1}
+    return sonuc
+
+
 def isabet_ikili(anahtar: str, kayit: list[dict], ws: Path, dsym: Path) -> tuple[dict, list[dict]]:
     dwarf, uzaylar = dwarf_yukle_tipli(dsym)
     pcode_p = ws / "static" / "ghidra_output" / "pcode.jsonl"
@@ -555,6 +570,7 @@ def isabet_ikili(anahtar: str, kayit: list[dict], ws: Path, dsym: Path) -> tuple
     pa = {int(s["a"], 16) for s in pcode if s.get("a")}
     ofset = max((0, 0x100000), key=lambda o: sum(1 for a in dwarf if a + o in pa))
     uretim = AB.IO._derleyici_simgeleri(dsym, ofset)
+    ters = ters_ad_haritasi(ws)
     sonuc = []
     for k in kayit:
         r = dict(k)
@@ -564,22 +580,29 @@ def isabet_ikili(anahtar: str, kayit: list[dict], ws: Path, dsym: Path) -> tuple
         else:
             adr = int(a[0], 16)
             fn = dwarf.get(adr - ofset)
+            vars_ = vars_adres[(k["dosya"], a[0])]
+            # c_namer'ın adını verdiği değişken: koddaki ad → Ghidra adı (``src/naming_map.json``)
+            g_ad = k["ad"]
+            if not any(v.get("name") == g_ad for v in vars_):
+                g_ad = (ters.get(k["dosya"]) or {}).get(g_ad, g_ad)
+            r["ghidra_adi_esleme"] = g_ad != k["ad"]
             if fn is None:
                 r["durum"] = "yargilanamayan:dwarf_islevi_yok"
             elif adr in uretim:
                 r["durum"] = "yargilanamayan:derleyici_klonu"
             else:
-                kim, neden, depo = AB.degisken_kimligi(vars_adres[(k["dosya"], a[0])], k["ad"])
+                kim, neden, depo = AB.degisken_kimligi(vars_, g_ad)
                 if kim is None:
                     r["durum"] = f"yargilanamayan:kimlik_{neden}"
                 else:
-                    durum, die, _kad = AB.dwarf_esle(AB.tur(k["ad"]), AB.ghidra_yer(depo), fn)
+                    durum, die, _kad = AB.dwarf_esle(AB.tur(g_ad), AB.ghidra_yer(depo), fn)
                     r["durum"] = durum
                     if durum == "eslendi":
                         kt = dwarf_sinif(uzaylar, die_tipi(uzaylar, "", die))
                         eski = ghidra_sinif(k["R"] if k["adim"] == ADIM_XTRIDE else k["S"])
                         yeni = ghidra_sinif(k["X"])
-                        r["kaynak_tip"] = {x: kt[x] for x in ("sinif", "genislik", "isaret", "tam")}
+                        r["kaynak_tip"] = {x: kt.get(x) for x in ("sinif", "genislik", "isaret", "tam",
+                                                                  "gosterilen_genislik")}
                         r["yargi"] = yargi(eski, yeni, kt)
                         r["eski_sinif"], r["yeni_sinif"] = eski["sinif"], yeni["sinif"]
         sonuc.append(r)
@@ -640,6 +663,70 @@ def komut_isabet(args) -> int:
             e = tablo[s]
             print(s, "n", e["n"], "yargilanamayan", e["yargilanamayan"],
                   "sinif", e["sinif"]["goz"], e["sinif"]["kesinlik"])
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# isaretci: gösterilen genişliği değişen bildirimler (``undefined *`` → ``uint64_t *``)
+# ---------------------------------------------------------------------------
+def adim_kullanimi(metin: str, ad: str) -> dict[str, int]:
+    """Değişkenin gövdedeki kullanımı: işaretçi aritmetiği / indisleme (adımı etkiler) ve öbürü.
+
+    Bildirim satırı sayılmaz. ``v + k``, ``k + v``, ``v - k``, ``v++``, ``++v``, ``v += k``, ``v[i]``.
+    """
+    v = re.escape(ad)
+    desen = {
+        "indis": re.compile(r"\b" + v + r"\s*\["),
+        "artirma": re.compile(r"\b" + v + r"\s*(?:\+\+|--)|(?:\+\+|--)\s*" + v + r"\b"),
+        "bilesik_atama": re.compile(r"\b" + v + r"\s*[+\-]="),
+        "toplama_cikarma": re.compile(r"\b" + v + r"\s*[+\-](?![>=+\-])|(?<![+\-])[+\-]\s*" + v + r"\b(?!\s*\[)"),
+    }
+    say = collections.Counter()
+    for satir in metin.splitlines():
+        b = bildirim_coz(satir)
+        if b is not None and b[0] == ad:
+            continue
+        for k, d in desen.items():
+            say[k] += len(d.findall(satir))
+    return dict(say)
+
+
+def komut_isaretci(args) -> int:
+    kayit = json.loads(Path(args.kayit).read_text(encoding="utf-8"))
+    yargilar = {(r["ikili"], r["dosya"], r["ad"]): r
+                for r in json.loads(Path(args.yargi).read_text(encoding="utf-8"))} if args.yargi else {}
+    secilen = [k for k in kayit if k["adim"] in (ADIM_RECOVERER, ADIM_IKISI)
+               and gosterilen_genislik(k["S"]) is not None and gosterilen_genislik(k["X"]) is not None
+               and gosterilen_genislik(k["S"]) != gosterilen_genislik(k["X"])]
+    say = collections.Counter()
+    dwarf_gen = collections.Counter()
+    dwarf_sinif_ = collections.Counter()
+    liste = []
+    for k in secilen:
+        ws = calisma_alani(Path(args.kok), k["ikili"])
+        metin = _oku(ws / "reconstructed" / "typed" / f"{k['dosya']}.c") if ws else None
+        kul = adim_kullanimi(metin or "", k["ad"])
+        aritmetik = sum(kul.values()) > 0
+        say["aritmetik_ya_da_indis" if aritmetik else "yalniz_baska_kullanim"] += 1
+        y = yargilar.get((k["ikili"], k["dosya"], k["ad"])) or {}
+        kt = y.get("kaynak_tip")
+        if kt:
+            dwarf_sinif_[kt["sinif"]] += 1
+            if kt["sinif"] == "isaretci":
+                dwarf_gen[str(kt.get("gosterilen_genislik"))] += 1
+                if aritmetik:
+                    say[f"aritmetik_ve_dwarf_gosterilen_{kt.get('gosterilen_genislik')}"] += 1
+        else:
+            dwarf_sinif_["yargilanamayan"] += 1
+        liste.append({"ikili": k["ikili"], "dosya": k["dosya"], "ad": k["ad"], "S": k["S"], "X": k["X"],
+                      "kullanim": kul, "dwarf": kt, "durum": y.get("durum")})
+    ozet = {"bildirim": len(secilen), "islev": len({(k["ikili"], k["dosya"]) for k in secilen}),
+            "ikili": dict(collections.Counter(k["ikili"] for k in secilen)),
+            "gecis": dict(collections.Counter(f"{k['S']} -> {k['X']}" for k in secilen)),
+            "kullanim": dict(say), "dwarf_sinif": dict(dwarf_sinif_), "dwarf_gosterilen_genislik": dict(dwarf_gen)}
+    _yaz(Path(args.cikti) / f"isaretci_{args.ad}.json", ozet)
+    _yaz(Path(args.cikti) / f"isaretci_{args.ad}_liste.json", liste)   # işlev listesi: yalnız koşu kökünde
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
     return 0
 
 
@@ -780,6 +867,11 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--kol", action="append", default=None, required=True)
     q.add_argument("--yargi", type=Path, default=None, help="isabet_<ad>_yargi.json (doğru ama kırıyor)")
     q.set_defaults(fn=komut_derle)
+    q = alt.add_parser("isaretci")
+    q.add_argument("--kayit", required=True, type=Path, help="degisim_<ad>_kayit.json")
+    q.add_argument("--yargi", type=Path, default=None, help="isabet_<ad>_yargi.json (DWARF)")
+    q.add_argument("--kok", required=True, type=Path, help="taban kolun kökü (typed)")
+    q.set_defaults(fn=komut_isaretci)
     q = alt.add_parser("tablo")
     q.add_argument("--yargi", action="append", required=True, type=Path, help="isabet_<ad>_yargi.json")
     q.set_defaults(fn=komut_tablo)
