@@ -190,6 +190,13 @@ Debian tmux ← sembollü Mac tmux, `PYTHONHASHSEED=0`, Ghidra kuyruğu (`PK4b`)
   m2 (imza sınırı) hayatta kaldı: sınama sınırı modülün sabitinden kuruyordu → sınama ön kayıttaki 8 ile sabitlendi,
   m2 öldü, tanım tümüyle yeniden koşuldu (15 / 15); `git diff` temiz.
 - `urun_olc`'u içe aktaran yedi test dosyası 148 / 148; biçimleyiciye bakan on bir test dosyası 340 / 340.
+- **Tam takım** (worktree `79010c0e`, yamasız; geçici veri bağlarıyla; 22:47–23:01, 856 sn, yük 8–13 / 14 çekirdek,
+  yanında Ghidra koşuları; günlük `ozet/tam_takim.log`): **13 539 geçti / 75 atlandı / 1 kaldı**. Kalan tek test
+  beklenen: `tests/test_olcum_araci_d0.py::test_cli_siniflayici_farki_durdurur_secenekle_olcer` ("nüfus eksik … çıktısız
+  1": sentetik kökte `out/` yok, CLI öntanımı artık `son`). Yaması `yamalar/PK4b__test_olcum_araci_d0.py.patch`;
+  denetim: CLI öntanımı `ilk`'e çevrilmiş mutantla (`mutation_probe --expect survived`) bu sınama geçiyor, yani tek
+  kırmızı nedeni öntanım. Taban 13 528 / 74 / 0; fark: +13 yeni sınama, 1 geçen → kaldı (yukarıdaki), atlanan 74 → 75
+  (hangi sınamanın atlandığına bakılmadı: ölçülmedi).
 
 ## Sapmalar
 
