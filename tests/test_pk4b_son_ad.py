@@ -237,3 +237,115 @@ def test_yontem_farki_siniflari():
     f = uo.yontem_farki([k(1, "a"), k(2, "_b"), k(3, "c"), k(5, "e")], [k(1, "a"), k(2, "b"), k(3, "x"), k(4, "d")])
     assert f["siniflar"] == {uo.FARK_AYNI: 1, uo.FARK_ALT_CIZGI: 1, uo.FARK_AD_FARKLI: 1, uo.FARK_YALNIZ_ILK: 1,
                              uo.FARK_YALNIZ_SON: 1}
+
+
+# ---------------------------------------------------------------------------------------------
+# (e) biçimleyici: temiz ad haritası ve dizinin ``ad``'ı
+
+from karadul.core.output_formatter import SOURCE_NAME_MERGER, OutputFormatter  # noqa: E402
+from karadul.core.result import PipelineResult  # noqa: E402
+from karadul.core.workspace import Workspace  # noqa: E402
+from karadul.reconstruction import cikti_agaci as ca  # noqa: E402
+
+
+def _bicimleyici(tmp_path: Path, kararlar: dict | None, ilk: dict, iter1: dict | None = None,
+                 karar_iter1: dict | None = None) -> tuple[OutputFormatter, Path]:
+    ws = tmp_path / "ws"
+    (ws / "static").mkdir(parents=True)
+    (ws / "static" / "ghidra_functions.json").write_text(json.dumps({"functions": [
+        {"name": f"FUN_{a:08x}", "address": f"{a:08x}"} for a in (0x1010, 0x1020, 0x1030, 0x1040)]}))
+    _rec(ws, "src", ilk, {k: {"new_name": v, "strategy": "s"} for k, v in ilk.items()}, kararlar)
+    if iter1 is not None:
+        _rec(ws, "src_iter1", iter1, {k: {"new_name": v, "strategy": "s"} for k, v in iter1.items()},
+             karar_iter1)
+    w = Workspace(tmp_path, "t", workspace_dir=ws)
+    f = OutputFormatter(w, PipelineResult(target_name="t", target_hash=""))
+    f._warnings = []
+    return f, tmp_path / "out" / "src"
+
+
+def _temiz_dizin(src: Path, birimler: dict[int, str], ad: dict[int, str] | None = None,
+                 yazilmadi: frozenset = frozenset(), birlesik: frozenset = frozenset()) -> Path:
+    kayitlar = []
+    for a, tanim in sorted(birimler.items()):
+        dosya = "src/thunks.c" if a in birlesik else f"src/u{a:x}.c"
+        if a not in birlesik:
+            _birim(src, dosya, tanim)
+        k = {"adres": f"{a:x}", "birim": f"FUN_{a:08x}", "dosya": dosya, "grup": "src",
+             "yol_kaynagi": "kume", "kume": "src", "kume_yolu": dosya}
+        if ad and a in ad:
+            k.update({"ad": ad[a], "etiket": "doğrulanmadı", "guven": None, "kanal": "s"})
+        k["birlesik"] = a in birlesik
+        k["donusum"] = []
+        if a in yazilmadi:
+            k["ad_yazilmadi"] = "ad_kodda_yok"
+        kayitlar.append(k)
+    src.mkdir(parents=True, exist_ok=True)
+    yol = src / "function_index.json"
+    yol.write_text(ca.dizin_metni({"sema": ca.SEMA, "duzen": "kume",
+                                   "sayim": {"ad_kodda_yok": len(yazilmadi), "ad_kodda_yok_uygun": 0},
+                                   "fonksiyonlar": kayitlar}), encoding="utf-8")
+    return yol
+
+
+def test_birlestirici_kayitlari_yalniz_uygulanan_ust_veri_disi(tmp_path):
+    ust = {**_karar("objc_ad"), "label": "üst veriden"}
+    f, _ = _bicimleyici(tmp_path, {"FUN_00001020": _karar("_beta"), "FUN_00001030": _karar("x", uygulandi=False),
+                                   "FUN_00001040": ust}, {"FUN_00001010": "alpha"},
+                        iter1={"FUN_00001010": "alpha"}, karar_iter1={"FUN_00001020": _karar("beta2")})
+    rec = f._workspace.get_stage_dir("reconstructed")
+    kayit = f._merger_applied_records(rec, [rec / "src" / "naming_map.json", rec / "src_iter1" / "naming_map.json"])
+    assert sorted(kayit) == ["FUN_00001020"]
+    assert [r["new_name"] for r in kayit["FUN_00001020"]] == ["_beta", "beta2"]       # kronolojik
+    r = kayit["FUN_00001020"][0]
+    assert (r["source"], r["channel"], r["confidence"], r["label"]) == (
+        SOURCE_NAME_MERGER, "bindiff_string_refs", 0.85, "doğrulanmadı")
+
+
+def test_harita_birlestirici_adini_kod_denetimiyle_alir(tmp_path):
+    # c_namer'ın sonraki yinelemesi ön eksiz adı yazmış (koda gitmemiş); kodda birleştiricinin adı
+    f, src = _bicimleyici(tmp_path, {"FUN_00001020": _karar("_beta"), "FUN_00001030": _karar("gamma")},
+                          {"FUN_00001010": "alpha"}, iter1={"FUN_00001010": "alpha", "FUN_00001020": "beta"})
+    _temiz_dizin(src, {0x1010: "alpha", 0x1020: "_beta", 0x1030: "FUN_00001030"})
+    nm = f._build_naming_map(src, "c")
+    assert nm["mappings"]["FUN_00001020"]["new_name"] == "_beta"
+    assert nm["mappings"]["FUN_00001020"]["source"] == SOURCE_NAME_MERGER
+    assert "FUN_00001020" not in nm["candidates"]
+    assert "FUN_00001030" not in nm["mappings"]       # kodda olmayan karar (kod hâlâ FUN_) girmez
+    assert nm["sources"][-1] == SOURCE_NAME_MERGER
+    assert nm["total_mappings"] == len(nm["mappings"]) == 2
+
+
+def test_harita_ve_dizin_kararsiz_degismez(tmp_path):
+    f, src = _bicimleyici(tmp_path, None, {"FUN_00001010": "alpha", "FUN_00001020": "beta"})
+    yol = _temiz_dizin(src, {0x1010: "alpha", 0x1020: "FUN_00001020"}, ad={0x1010: "alpha"},
+                       yazilmadi=frozenset({0x1020}))
+    once = yol.read_bytes()
+    assert f._align_index_names(src) == 0
+    assert yol.read_bytes() == once
+    nm = f._build_naming_map(src, "c")
+    assert nm["sources"] == ["c_namer"]
+    assert sorted(nm["mappings"]) == ["FUN_00001010"] and nm["candidates"]["FUN_00001020"]["reason"] == "not_in_code"
+
+
+def test_dizin_ad_hizalama(tmp_path):
+    f, src = _bicimleyici(tmp_path, {"FUN_00001020": _karar("_beta"), "FUN_00001030": _karar("gamma"),
+                                     "FUN_00001040": _karar("delta")},
+                          {"FUN_00001010": "alpha"}, iter1={"FUN_00001010": "alpha", "FUN_00001020": "beta"})
+    yol = _temiz_dizin(src, {0x1010: "alpha", 0x1020: "_beta", 0x1030: "FUN_00001030", 0x1040: "delta"},
+                       ad={0x1010: "alpha"}, yazilmadi=frozenset({0x1020}), birlesik=frozenset({0x1040}))
+    assert f._align_index_names(src) == 1
+    d = json.loads(yol.read_text(encoding="utf-8"))
+    k = {r["adres"]: r for r in d["fonksiyonlar"]}
+    assert k["1020"]["ad"] == "_beta" and "ad_yazilmadi" not in k["1020"]
+    assert (k["1020"]["etiket"], k["1020"]["guven"], k["1020"]["kanal"]) == (
+        "doğrulanmadı", 0.85, "bindiff_string_refs")
+    # alan sırası kurucununki (ad alanları ``birlesik``ten önce); dosya / birim değişmez
+    assert list(k["1020"]) == ["adres", "birim", "dosya", "grup", "yol_kaynagi", "kume", "kume_yolu", "ad",
+                               "etiket", "guven", "kanal", "birlesik", "donusum"]
+    assert (k["1020"]["dosya"], k["1020"]["birim"]) == ("src/u1020.c", "FUN_00001020")
+    assert "ad" not in k["1030"]                  # kod hâlâ FUN_: karar kodda yok
+    assert "ad" not in k["1040"]                  # birleşik dosya: dokunulmaz
+    assert k["1010"]["ad"] == "alpha"
+    assert d["sayim"]["ad_kodda_yok"] == 0 and d["sayim"]["ad_kodda_yok_uygun"] == 0
+    assert yol.read_text(encoding="utf-8") == ca.dizin_metni(d)

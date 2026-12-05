@@ -76,6 +76,11 @@ APPLIED_CHECK_NOT_CHECKED = "not_checked"  # doğrulanacak C kodu yok (ör. JS �
 # invalid_type_name).
 CANDIDATE_SAME_AS_ORIGINAL = "same_as_original"   # yeni ad, koddaki adla aynı: ad değişmedi
 CANDIDATE_NOT_IN_CODE = "not_in_code"             # yeni ad temiz çıktının kodunda yok
+# PK-4b: birleştiricinin koda yazdığı (``name_merger.decisions[*].applied_name``) ve ``üst veriden``
+# olmayan ad (BinDiff / başvuru eşleme …). c_namer'ın haritasında yoktur ya da başka adla durur; ad
+# haritasına ve dizinin ``ad``'ına YALNIZ kodda uygulanmışsa (``_candidate_reason`` kod denetimi) ve
+# o anahtarın eşlemesi kodla uyuşmuyorsa girer. Karar yoksa harita ve dizin bayt eşit kalır.
+SOURCE_NAME_MERGER = "name_merger"
 # Adresten kurulmuş yer tutucu anahtar (c_namer ``FUN_{adres:08x}`` yazar). Ghidra o adresteki
 # fonksiyona başka bir ad vermişse (``entry``, ``_FINI_0``, sembol adı) kodda geçen eski ad odur.
 _ADDRESS_KEY_RE = re.compile(r"(?:FUN|sub)_([0-9a-fA-F]+)")
@@ -253,6 +258,10 @@ class OutputFormatter:
         src_files += src_count
         files_written += src_count
         errors.extend(errs)
+        # PK-4b: kopyalanan dizinin ``ad``'ı birleştiricinin koda yazdığı adla hizalanır (karar yoksa
+        # dosyaya dokunulmaz).
+        if c_branch:
+            self._align_index_names(src_dir)
         # ÇA-D: kopyalanan dizin dosyası (yalnız proje ağacında var); yoksa bölüm yazılmaz.
         output_tree = self._read_output_tree(src_dir)
         output_tree_section = output_tree["section"] if output_tree else None
@@ -964,7 +973,8 @@ class OutputFormatter:
             naming_map["sources"].append(SOURCE_METADATA)
 
         return self._separate_candidates(
-            naming_map, src_dir, language, self._ghidra_names_by_address())
+            naming_map, src_dir, language, self._ghidra_names_by_address(),
+            merger_records=self._merger_applied_records(reconstructed, c_namer_maps))
 
     def _ghidra_names_by_address(self) -> dict[int, str]:
         """``static/ghidra_functions.json``: adres -> Ghidra'nın fonksiyona verdiği ad.
@@ -987,6 +997,7 @@ class OutputFormatter:
     def _separate_candidates(
         cls, naming_map: dict[str, Any], src_dir: Optional[Path], language: str,
         ghidra_names: Optional[dict[int, str]] = None,
+        merger_records: Optional[dict[str, list[dict[str, Any]]]] = None,
     ) -> dict[str, Any]:
         """Toplanan kayıtları uygulanmış eşlemeler ve uygulanmamış adaylar olarak ayır.
 
@@ -1014,6 +1025,24 @@ class OutputFormatter:
                 mappings[orig] = record
             else:
                 candidates[orig] = {**record, "reason": reason}
+        # PK-4b: eşlemesi kodla uyuşmayan (eşlemede olmayan) anahtarda birleştiricinin koda yazdığı ad;
+        # kayıtlar kronolojik, kodda uygulanmış son karar kazanır. Anahtarın eski kaydı adaylardan
+        # çıkar (bir anahtar ``mappings`` ile ``candidates``'in yalnız birinde).
+        sources = list(naming_map["sources"])
+        if code is not None and merger_records:
+            added = 0
+            for orig in sorted(merger_records):
+                if orig in mappings:
+                    continue
+                old = cls._name_in_code(orig, ghidra_names or {})
+                for record in reversed(merger_records[orig]):
+                    if cls._candidate_reason(orig, record.get("new_name"), code, old) is None:
+                        mappings[orig] = record
+                        candidates.pop(orig, None)
+                        added += 1
+                        break
+            if added:
+                sources.append(SOURCE_NAME_MERGER)
         return {
             "version": naming_map["version"],
             "target": naming_map["target"],
@@ -1022,7 +1051,7 @@ class OutputFormatter:
             "total_mappings": len(mappings),
             "candidates": candidates,
             "total_candidates": len(candidates),
-            "sources": naming_map["sources"],
+            "sources": sources,
         }
 
     @staticmethod
@@ -1192,6 +1221,132 @@ class OutputFormatter:
                     "address": dec.get("adres"),
                 }
         return out
+
+    @staticmethod
+    def _merger_applied_records(reconstructed: Path, c_namer_maps: list[Path]
+                                ) -> dict[str, list[dict[str, Any]]]:
+        """PK-4b: birleştiricinin koda yazdığı ``üst veriden`` OLMAYAN kararlar: anahtar → kronolojik
+        ad haritası kayıtları (dosya sırası ``_merger_metadata_records``'unki: c_namer katmanlarının
+        köken kayıtları, sonra ``name_merger_provenance*.json``).
+
+        Yalnız ``applied_name`` dolu ve anahtardan farklı kararlar. Kayıt c_namer kaydının alanlarını
+        taşır: ``source`` ``name_merger``, ``channel`` kararın kaynakları (``+`` ile), güven ve etiket
+        kararın kendisinden (yoksa ``None`` / ``doğrulanmadı``; uydurma değer yazılmaz).
+        """
+        paths = [p.parent / NAMING_PROVENANCE_FILE for p in c_namer_maps]
+        paths += sorted(reconstructed.glob("name_merger_provenance*.json"))
+        out: dict[str, list[dict[str, Any]]] = {}
+        for path in paths:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                continue
+            section = data.get("name_merger") if isinstance(data, dict) else None
+            decisions = section.get("decisions") if isinstance(section, dict) else None
+            if not isinstance(decisions, dict):
+                continue
+            for key in sorted(decisions):
+                dec = decisions[key]
+                if (not isinstance(key, str) or not isinstance(dec, dict)
+                        or dec.get("label") == LABEL_METADATA):
+                    continue
+                applied = dec.get("applied_name")
+                if not isinstance(applied, str) or not applied or applied == key:
+                    continue
+                sources = dec.get("sources")
+                channel = "+".join(str(s) for s in sources) if isinstance(sources, list) and sources else None
+                out.setdefault(key, []).append({
+                    "new_name": applied,
+                    "source": SOURCE_NAME_MERGER,
+                    "confidence": provenance_confidence(dec),
+                    "label": provenance_label(dec),
+                    "channel": channel,
+                    "evidence": provenance_evidence(dec),
+                })
+        return out
+
+    def _align_index_names(self, src_dir: Path) -> int:
+        """PK-4b: temiz çıktıya kopyalanan dizinin (``src/function_index.json``) ``ad`` alanını
+        birleştiricinin koda yazdığı adla hizala; değişen kayıt sayısını döndür.
+
+        Kural (birim başına): kaydın kendi dosyası (birleşik değil) birleştiricinin bir kararının adını
+        TANIMLIYOR ve kaydın ``ad``'ı yoksa ya da o dosyada tanımlı değilse ``ad`` = o karar (kronolojik
+        son uyan), ``etiket`` / ``guven`` / ``kanal`` kararın kaydından; ``ad_yazilmadi`` kalkar ve
+        ``sayim.ad_kodda_yok`` o kadar azalır (``ad_kodda_yok_uygun`` kurucunun sayımı olarak kalır).
+        Dosya adı, ``birim`` ve öbür alanlar değişmez; şema aynı. Karar yoksa dosyaya dokunulmaz.
+        Çalışma alanının proje dizini (``reconstructed/project``) değişmez (ÇA-B kurucusunun dosyası).
+        """
+        from karadul.reconstruction import cikti_agaci as tree_rules
+        from karadul.reconstruction.c_project_builder import FUNCTION_INDEX_NAME, INDEX_NAME_NOT_IN_CODE
+
+        path = src_dir / FUNCTION_INDEX_NAME
+        if not path.is_file():
+            return 0
+        reconstructed = self._workspace.get_stage_dir("reconstructed")
+        maps = [reconstructed / "src" / "naming_map.json"] + sorted(
+            (p / "naming_map.json" for p in reconstructed.glob("src_iter*")),
+            key=lambda p: (int(p.parent.name[len("src_iter"):])
+                           if p.parent.name[len("src_iter"):].isdigit() else -1))
+        records = self._merger_applied_records(reconstructed, [m for m in maps if m.exists()])
+        if not records:
+            return 0
+        by_address: dict[int, list[dict[str, Any]]] = {}
+        for key, recs in records.items():
+            address = tree_rules.adres_coz(key) if key.startswith("FUN_") else None
+            if address is not None:
+                by_address.setdefault(address, []).extend(recs)
+        try:
+            index = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0
+        entries = index.get("fonksiyonlar") if isinstance(index, dict) else None
+        if not isinstance(entries, list) or index.get("sema") != tree_rules.SEMA:
+            return 0
+        ghidra = self._ghidra_names_by_address()
+        changed = removed_flags = 0
+        for i, entry in enumerate(entries):
+            if not isinstance(entry, dict) or entry.get("birlesik") or not entry.get("dosya"):
+                continue
+            address = tree_rules.adres_coz(entry.get("adres"))
+            recs = by_address.get(address) if address is not None else None
+            if not recs:
+                continue
+            unit = src_dir / entry["dosya"]
+            try:
+                defined = self._defined_function_names(
+                    _C_NON_CODE_RE.sub(" ", unit.read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                continue
+            if entry.get("ad") in defined:
+                continue
+            old = ghidra.get(address, f"FUN_{address:08x}")
+            chosen = next((r for r in reversed(recs)
+                           if r["new_name"] in defined and old not in defined), None)
+            if chosen is None:
+                continue
+            fields = {"ad": chosen["new_name"], "etiket": chosen["label"],
+                      "guven": chosen["confidence"], "kanal": chosen["channel"]}
+            rebuilt: dict[str, Any] = {}
+            for name, value in entry.items():
+                if name == "birlesik":
+                    rebuilt.update(fields)
+                if name in fields or name == "ozgun_ad":
+                    continue
+                if name == "ad_yazilmadi" and value == INDEX_NAME_NOT_IN_CODE:
+                    removed_flags += 1
+                    continue
+                rebuilt[name] = value
+            if "ad" not in rebuilt:
+                rebuilt.update(fields)
+            entries[i] = rebuilt
+            changed += 1
+        if not changed:
+            return 0
+        counts = index.get("sayim")
+        if removed_flags and isinstance(counts, dict) and isinstance(counts.get(INDEX_NAME_NOT_IN_CODE), int):
+            counts[INDEX_NAME_NOT_IN_CODE] -= removed_flags
+        path.write_text(tree_rules.dizin_metni(index), encoding="utf-8")
+        return changed
 
     @staticmethod
     def _read_c_namer_provenance(map_path: Path) -> dict[str, Any]:
