@@ -1,0 +1,125 @@
+{
+ "_comment": "PK-4b (2026-12-05): ürünün SON adı — kod_adi.py, urun_olc --harita, output_formatter (birleştirici kararları ad haritasında ve dizinde). Ön kayıt m1–m13 + 2 ek. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4b.json",
+ "mutants": [
+  {
+   "id": "pk4b_m1_tanim_satiri",
+   "desc": "m1: tek başına `{` olmayan ilk satırda arama biter → tanım adı hiç bulunmaz",
+   "module": "scripts/measurement/kod_adi.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "        if sat.strip() != \"{\":\n            continue",
+   "replace": "        if sat.strip() != \"{\":\n            return None"
+  },
+  {
+   "id": "pk4b_m2_imza_siniri",
+   "desc": "m2: imza satır sınırı 8 → 12 (sınırın ötesindeki ad görülür)",
+   "module": "scripts/measurement/kod_adi.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "IMZA_SATIR_SINIRI = 8",
+   "replace": "IMZA_SATIR_SINIRI = 12"
+  },
+  {
+   "id": "pk4b_m3_durak_sonlari",
+   "desc": "m3: `;` ile biten satır imzayı kesmez (bildirim tanım sanılır)",
+   "module": "scripts/measurement/kod_adi.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "_DURAK_SONLARI = (\"*/\", \";\", \"}\")",
+   "replace": "_DURAK_SONLARI = (\"*/\", \"}\")"
+  },
+  {
+   "id": "pk4b_m4_birlesik_atlanmaz",
+   "desc": "m4: birleşik dosyadaki işlev ölçüye girer",
+   "module": "scripts/measurement/kod_adi.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "        if kayit.get(\"birlesik\"):",
+   "replace": "        if kayit.get(\"birlesik\") and False:"
+  },
+  {
+   "id": "pk4b_m5_anahtar_bicimi",
+   "desc": "m5: anahtar baş sıfırsız (c_namer biçiminden ayrılır)",
+   "module": "scripts/measurement/kod_adi.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "    return f\"{YER_TUTUCU_ONEKI}{adres:08x}\"",
+   "replace": "    return f\"{YER_TUTUCU_ONEKI}{adres:x}\""
+  },
+  {
+   "id": "pk4b_m6_cikti_dizini",
+   "desc": "m6: çıktı dizini bir üst düzeyden (ws/out)",
+   "module": "scripts/measurement/kod_adi.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "    return Path(kosu).parents[3] / CIKTI_DIZINI",
+   "replace": "    return Path(kosu).parents[2] / CIKTI_DIZINI"
+  },
+  {
+   "id": "pk4b_m7_harita_oentanimi",
+   "desc": "m7: CLI öntanımı eski yöntem (ilk)",
+   "module": "scripts/measurement/urun_olc.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "    o.add_argument(\"--harita\", choices=HARITA_YONTEMLERI, default=HARITA_SON,",
+   "replace": "    o.add_argument(\"--harita\", choices=HARITA_YONTEMLERI, default=HARITA_ILK,"
+  },
+  {
+   "id": "pk4b_m8_fark_alt_cizgi",
+   "desc": "m8: Mach-O `_` öneki fark sınıfı tanınmaz",
+   "module": "scripts/measurement/urun_olc.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "        elif a[\"ad\"] == \"_\" + b[\"ad\"]:",
+   "replace": "        elif a[\"ad\"] == \"__\" + b[\"ad\"]:"
+  },
+  {
+   "id": "pk4b_m9_koken_son_katman",
+   "desc": "m9: köken adın ilk göründüğü değil son göründüğü katmandan",
+   "module": "scripts/measurement/kod_adi.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "    for tur, adlar, kayitlar in katmanlar:\n        if adlar.get(anahtar) == ad:",
+   "replace": "    for tur, adlar, kayitlar in reversed(katmanlar):\n        if adlar.get(anahtar) == ad:"
+  },
+  {
+   "id": "pk4b_m10_bicimleyici_kod_denetimi",
+   "desc": "m10: birleştirici kaydı kod denetimi olmadan eşlemeye girer",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "                    if cls._candidate_reason(orig, record.get(\"new_name\"), code, old) is None:",
+   "replace": "                    if cls._candidate_reason(orig, record.get(\"new_name\"), code, old) is None or True:"
+  },
+  {
+   "id": "pk4b_m11_uygulanmayan_karar",
+   "desc": "m11: uygulanmayan (düşen) kararın adı da kayda girer",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "                applied = dec.get(\"applied_name\")\n                if not isinstance(applied, str) or not applied or applied == key:\n                    continue\n                sources = dec.get(\"sources\")",
+   "replace": "                applied = dec.get(\"applied_name\") or dec.get(\"name\")\n                if not isinstance(applied, str) or not applied or applied == key:\n                    continue\n                sources = dec.get(\"sources\")"
+  },
+  {
+   "id": "pk4b_m12_ad_yazilmadi_kalir",
+   "desc": "m12: hizalanan kayıtta ad_yazilmadi kalır",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "                if name == \"ad_yazilmadi\" and value == INDEX_NAME_NOT_IN_CODE:",
+   "replace": "                if name == \"ad_yazilmadi\" and value == \"baska_neden\":"
+  },
+  {
+   "id": "pk4b_m13_birlesik_hizalanir",
+   "desc": "m13: birleşik dosyadaki işlevin dizin adı da hizalanır",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "            if not isinstance(entry, dict) or entry.get(\"birlesik\") or not entry.get(\"dosya\"):",
+   "replace": "            if not isinstance(entry, dict) or not entry.get(\"dosya\"):"
+  },
+  {
+   "id": "pk4b_m14_son_ilk_haritayi_okur",
+   "desc": "ek: --harita son yine ilk haritayı okur",
+   "module": "scripts/measurement/urun_olc.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "            genel, koken, kimlik = son_haritayi_oku(e.kosu)\n            kod_sayaci = kimlik.pop(\"_sayac\")",
+   "replace": "            genel, koken, kimlik = haritayi_oku(e.kosu)\n            kod_sayaci = {}"
+  },
+  {
+   "id": "pk4b_m15_sayim_azalmaz",
+   "desc": "ek: sayim.ad_kodda_yok hizalamadan sonra azalmaz",
+   "module": "karadul/core/output_formatter.py",
+   "test": "tests/test_pk4b_son_ad.py",
+   "find": "            counts[INDEX_NAME_NOT_IN_CODE] -= removed_flags",
+   "replace": "            counts[INDEX_NAME_NOT_IN_CODE] -= 0"
+  }
+ ]
+}

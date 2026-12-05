@@ -51,10 +51,11 @@ def test_tanim_adi_duraklar_ve_yokluk():
     assert ka.tanim_adi_metinden("int bar(int);\n{\n}\n") is None
     assert ka.tanim_adi_metinden("int foo(void) {\n}\n") is None       # tek başına ``{`` yok
     assert ka.tanim_adi_metinden("") is None
-    # imza bloğu en çok IMZA_SATIR_SINIRI dolu satır: sınırın ötesindeki ad görülmez
-    uzun = "void uzak(\n" + "".join(f"  int p{i},\n" for i in range(ka.IMZA_SATIR_SINIRI)) + "  int z)\n{\n}\n"
+    # imza bloğu en çok 8 dolu satır (ön kayıt; sabit sayıyla sınanır): sınırın ötesindeki ad görülmez
+    assert ka.IMZA_SATIR_SINIRI == 8
+    uzun = "void uzak(\n" + "".join(f"  int p{i},\n" for i in range(8)) + "  int z)\n{\n}\n"
     assert ka.tanim_adi_metinden(uzun) is None
-    kisa = "void yakin(\n" + "".join(f"  int p{i},\n" for i in range(ka.IMZA_SATIR_SINIRI - 2)) + "  int z)\n{\n}\n"
+    kisa = "void yakin(\n" + "".join(f"  int p{i},\n" for i in range(6)) + "  int z)\n{\n}\n"
     assert ka.tanim_adi_metinden(kisa) == "yakin"
 
 
@@ -269,8 +270,7 @@ def _temiz_dizin(src: Path, birimler: dict[int, str], ad: dict[int, str] | None 
     kayitlar = []
     for a, tanim in sorted(birimler.items()):
         dosya = "src/thunks.c" if a in birlesik else f"src/u{a:x}.c"
-        if a not in birlesik:
-            _birim(src, dosya, tanim)
+        _birim(src, dosya, tanim)      # birleşik dosya da karar adını tanımlar: atlama kuralı sınanır
         k = {"adres": f"{a:x}", "birim": f"FUN_{a:08x}", "dosya": dosya, "grup": "src",
              "yol_kaynagi": "kume", "kume": "src", "kume_yolu": dosya}
         if ad and a in ad:
