@@ -463,7 +463,8 @@ def test_cli_siniflayici_farki_durdurur_secenekle_olcer(tmp_path, monkeypatch, c
     monkeypatch.setattr(ks1, "gt_elf", lambda e, indir: bos)
     monkeypatch.setattr(ks1, "BEKLENEN_ELF", {"debian/zstd": 1})
     cikti = tmp_path / "olcum.json"
-    arg = ["olc", "--kok-debian", str(kok / "debian"), "--json", str(cikti)]
+    # sentetik kök yalnız ilk haritayı taşır (``out/`` yok): PK-4b'den beri ``urun_olc`` öntanımı ``son``
+    arg = ["olc", "--kok-debian", str(kok / "debian"), "--harita", "ilk", "--json", str(cikti)]
     assert uo.main(arg) == 2
     assert "DURDU: ad sınıflayıcısı ölçülen ürününkiyle farklı" in capsys.readouterr().err and not cikti.exists()
     # ürün ağacının sınıflayıcısı (f30ac9a'daki iki dosya) seçenekle yüklenir
