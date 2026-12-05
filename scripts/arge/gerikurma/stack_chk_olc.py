@@ -12,6 +12,8 @@ Alt komutlar (girdi kökleri salt okunur; çıktı ``--cikti`` altında; çıkt�
   kodunda (``out/src``) ``__stack_chk_fail`` çağrı deyimleri: argüman sayısı, biçimlenmiş kalıp, ELF /
   Mach-O ayrı. Kendi denetimi: koşunun dar kapı raporu (``ghidra_output/stack_chk_imzasi.json``) ve
   ``ghidra_imza_isleme.json``'ın YOKLUĞU (o raporun varlığı ``c_namer``'da imza işleme kipini açar).
+* ``donmez --kok <S8 kökü>``: öneri sayımı — tablodaki öbür dönmez adlara giden çağrı deyimlerinde
+  argüman sayısı ↔ belgeli parametre sayısı (aynı artık argüman kalıbı başka adda var mı).
 * ``tek --olcum <urun_onsoz_olc çıktısı> --s8-taban <T>``: K4P / K5P'de bütün hataları ``__stack_chk_fail``
   argüman fazlası olan ve ilk hatası bu olan dosyalar (GK-KT2'nin tanımı + çağrı satırı tanımı).
 * ``kiyas --once <kök> --sonra <kök>``: K4P / K5P (ya da ``urun`` kayıtları) önce → sonra: kazanılan ve
@@ -58,7 +60,7 @@ S8 = ("debian/coreutils/cat", "debian/coreutils/sort", "debian/tree/tree", "debi
 KIYAS_KOLLARI = ("K4P", "K5P")
 STACK_CHK_RAPORU = "stack_chk_imzasi.json"       # karadul.ghidra.imza_isleme.STACK_CHK_RAPORU
 IMZA_ISLEME_RAPORU = "ghidra_imza_isleme.json"   # karadul.reconstruction.c_namer.IMZA_ISLEME_RAPORU
-IS_SAYISI = TK.IS_SAYISI   # eşzamanlı clang en çok 4
+ES_ZAMANLI_DERLEME = TK.IS_SAYISI   # eşzamanlı clang en çok 4 (temel_kitaplik_olc ile aynı)
 
 CAGRI_RE = re.compile(r"(?<![\w])(_{2,3}stack_chk_fail)\s*\(")
 GUARD_RE = re.compile(r"_*_stack_chk_guard\b")
@@ -192,6 +194,50 @@ def kalip_say(kok: Path, a: str) -> dict:
     sonuc["kapi_raporu"] = json.loads(rap.read_text(encoding="utf-8")) if rap and rap.is_file() else None
     sonuc["imza_isleme_raporu_var"] = bool(st and (st / IMZA_ISLEME_RAPORU).exists())
     return sonuc
+
+
+def komut_donmez(args) -> int:
+    """Öneri sayımı: tablodaki öbür dönmez adlara giden çağrı deyimlerinde argüman sayısı ↔ tablo kaydı."""
+    from karadul.reconstruction.gerikurma import imza_tablosu as T
+
+    kok = args.kok.expanduser().resolve()
+    cikti = cikti_denetle(args.cikti, kok)
+    adlar = sorted(T.DONMEYEN_ADLAR - {"__stack_chk_fail"})
+    sonuc: dict = {"kunye": kunye(), "kok": str(kok), "adlar": {}}
+    for ad in adlar:
+        k = T.TABLO[ad]
+        sayac = collections.Counter()
+        tasiyan = collections.Counter()
+        for a in args.yalniz or S8:
+            st = statik_dizin(kok, a)
+            if st is None:
+                continue
+            yazim = "_" + ad if bicim(a) == "macho" else ad
+            desen = re.compile(r"(?<![\w])" + re.escape(yazim) + r"\s*\(")
+            for p in _c_dosyalari(st / "ghidra_output" / "decompiled"):
+                s = p.read_text(encoding="utf-8", errors="replace")
+                for m in desen.finditer(s):
+                    bas = s.rfind("\n", 0, m.start()) + 1
+                    if s[bas:m.start()].strip() not in ("",):
+                        continue
+                    args_ = argumanlar(s, m.end() - 1)
+                    if args_ is None:
+                        continue
+                    n = len([x for x in args_ if x != "void"])
+                    sinif = ("degisken" if k.degisken and n >= k.parametre_sayisi else
+                             "esit" if n == k.parametre_sayisi else
+                             "fazla" if n > k.parametre_sayisi else "eksik")
+                    sayac[sinif] += 1
+                    if sinif == "fazla":
+                        tasiyan[a] += 1
+        sonuc["adlar"][ad] = {"belgeli_parametre": k.parametre_sayisi, "degisken": k.degisken,
+                              "cagri": dict(sayac), "fazla_ikili": dict(tasiyan)}
+        if sum(sayac.values()):
+            print(ad, dict(sayac), flush=True)
+    sonuc["fazla_toplam"] = sum(v["cagri"].get("fazla", 0) for v in sonuc["adlar"].values())
+    print("fazla argümanlı dönmez çağrı (stack_chk dışı):", sonuc["fazla_toplam"], flush=True)
+    _yaz(cikti, f"donmez_{args.ad}.json", sonuc, args.uzerine_yaz)
+    return 0
 
 
 def komut_kalip(args) -> int:
@@ -342,6 +388,40 @@ def _satir_farki(a: str, b: str) -> int:
     return sum(1 for x in difflib.ndiff(a.splitlines(), b.splitlines()) if x[:1] in "+-")
 
 
+#: Koruma karşılaştırmasının iki yazımı: ``X - ___stack_chk_guard == 0`` ↔ ``X == ___stack_chk_guard``
+#: (fark değeri çağrının argümanı olmayınca decompile çıkarmayı sadeleştiriyor; anlam aynı).
+_KORUMA_RE = re.compile(r"([\w\[\]\.>-]+?)\s+-\s+(_*_stack_chk_guard)\s*(==|!=)\s*0\b")
+
+
+def kanonik(s: str) -> str:
+    """Çağrı argümanları boşaltılmış, koruma karşılaştırması tek yazıma indirilmiş metin."""
+    s = cagrisiz(s)
+    s = re.sub(r"(_{2,3}stack_chk_fail\(\))\s*;", r"\1;", s)
+    return _KORUMA_RE.sub(lambda m: f"{m.group(1)} {m.group(3)} {m.group(2)}", s)
+
+
+def satir_sinifi(satir: str) -> str:
+    """Değişen satırın sınıfı: tanım satırı, ``return``, yerel bildirim ya da öbürü."""
+    t = satir.strip()
+    if not t:
+        return "bos"
+    if not satir.startswith((" ", "\t")) and "(" in t and not t.endswith(";"):
+        return "tanim_satiri"
+    if t.startswith("return"):
+        return "return"
+    if re.fullmatch(r"[\w\s\*\[\]]+\s\**\w+(\s*\[\w*\])?;", t) and "=" not in t:
+        return "yerel_bildirim"
+    if t.startswith(("/*", "//")):
+        return "yorum"
+    return "diger"
+
+
+def fark_siniflari(a: str, b: str) -> list[str]:
+    import difflib
+    return sorted({satir_sinifi(x[2:]) for x in difflib.ndiff(a.splitlines(), b.splitlines())
+                   if x[:1] in "+-"} - {"bos"})
+
+
 def komut_metin(args) -> int:
     ka, kb = args.a.expanduser().resolve(), args.b.expanduser().resolve()
     cikti = cikti_denetle(args.cikti, ka, kb)
@@ -353,6 +433,7 @@ def komut_metin(args) -> int:
         (ma, ba), (mb, bb) = _islevler(sa), _islevler(sb)
         ortak = sorted(set(ma) & set(mb))
         sinif = collections.Counter()
+        fark_bilesimi = collections.Counter()
         baska = []
         for ad in ortak:
             x, y = ma[ad], mb[ad]
@@ -360,10 +441,15 @@ def komut_metin(args) -> int:
                 sinif["esit"] += 1
             elif cagrisiz(x) == cagrisiz(y):
                 sinif["yalniz_cagri_satiri"] += 1
+            elif kanonik(x) == kanonik(y):
+                sinif["yalniz_cagri_ve_koruma_karsilastirmasi"] += 1
             else:
                 sinif["baska_satir"] += 1
-                baska.append({"adres": ad, "satir_farki": _satir_farki(cagrisiz(x), cagrisiz(y)),
+                fs = fark_siniflari(kanonik(x), kanonik(y))
+                fark_bilesimi["+".join(fs)] += 1
+                baska.append({"adres": ad, "satir_farki": _satir_farki(kanonik(x), kanonik(y)), "siniflar": fs,
                               "stack_chk_var": bool(CAGRI_RE.search(x) or CAGRI_RE.search(y))})
+        sinif.update({"fark_bilesimi:" + k: v for k, v in fark_bilesimi.items()})
         ortak_boy = set(ba) & set(bb)
         sonuc["ikili"][a] = {
             "islev_a": len(ba), "islev_b": len(bb), "yalniz_a": len(set(ba) - set(bb)), "yalniz_b": len(set(bb) - set(ba)),
@@ -429,7 +515,7 @@ def komut_urun(args) -> int:
         sure_yaz = time.monotonic() - t0
         cc = json.loads((proje / BR.DIZIN / BR.KOMUT_DOSYASI).read_text(encoding="utf-8"))
         t1 = time.monotonic()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=IS_SAYISI) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=ES_ZAMANLI_DERLEME) as ex:
             gec = dict(ex.map(_derle, cc))
         # Dosya kimliği: dönüşümlü birimde geri_kurma/birim/<yol> → <yol> (kol ile aynı anahtar).
         def anahtar(f: str) -> str:
@@ -453,6 +539,8 @@ def main(argv: list[str] | None = None) -> int:
     alt = ap.add_subparsers(dest="komut", required=True)
     p = alt.add_parser("kalip")
     p.add_argument("--kol", action="append", required=True, help="AD=<S8 kökü>")
+    p = alt.add_parser("donmez")
+    p.add_argument("--kok", type=Path, required=True)
     p = alt.add_parser("tek")
     p.add_argument("--olcum", type=Path, required=True)
     p.add_argument("--s8-taban", type=Path, required=True)
@@ -472,7 +560,7 @@ def main(argv: list[str] | None = None) -> int:
         q.add_argument("--yalniz", action="append", default=None)
         q.add_argument("--uzerine-yaz", action="store_true")
     args = ap.parse_args(argv)
-    return {"kalip": komut_kalip, "tek": komut_tek, "kiyas": komut_kiyas, "metin": komut_metin,
+    return {"kalip": komut_kalip, "donmez": komut_donmez, "tek": komut_tek, "kiyas": komut_kiyas, "metin": komut_metin,
             "urun": komut_urun}[args.komut](args)
 
 
