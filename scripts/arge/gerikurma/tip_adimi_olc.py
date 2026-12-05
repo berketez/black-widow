@@ -731,6 +731,50 @@ def komut_isaretci(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# t2: ``olculmus`` kipin ``typed`` çıktısı, ürünün dosya işleviyle R üstünde yeniden oynatılarak
+# ---------------------------------------------------------------------------
+def komut_t2(args) -> int:
+    """R (adım kapalı kol) üstünde ``olculmus`` kip → T2'nin ``typed``'ı; X (taban) ve R ile karşılaştır.
+
+    Tablo ürünün kendi tablosudur (``XTRIDE_TIP_OLCUMU``); ``--tablo`` verilirse o JSON (``tablo`` alt
+    komutunun çıktısı) kullanılır. Ürün koşusu yapmaz.
+    """
+    from karadul.pipeline.steps._feedback_typing_extras import xtride_dosya_uygula
+    from karadul.reconstruction import xtride_typer as XT
+    if args.tablo:
+        t = json.loads(Path(args.tablo).read_text(encoding="utf-8"))
+        XT.XTRIDE_TIP_OLCUMU = {k: tuple(v["olcum"]) for k, v in t.items()}
+    typer = XT.XTrideTyper()
+    x_ad, x_kok = args.x.split("=", 1)
+    r_ad, r_kok = args.r.split("=", 1)
+    toplam = collections.Counter()
+    ikili = {}
+    for anahtar in args.yalniz or S8:
+        xw, rw = calisma_alani(Path(x_kok), anahtar), calisma_alani(Path(r_kok), anahtar)
+        if xw is None or rw is None:
+            ikili[anahtar] = "calisma_alani_yok"
+            continue
+        c = collections.Counter()
+        for rf in sorted((rw / "reconstructed" / "typed").glob("*.c")):
+            xm = _oku(xw / "reconstructed" / "typed" / rf.name)
+            rm = rf.read_text(encoding="utf-8", errors="replace")
+            s = xtride_dosya_uygula(rm, typer, kip="olculmus", dosya_adi=rf.stem)
+            c["dosya"] += 1
+            c["yazilan"] += len(s.degisiklikler)
+            c["oneri"] += len(s.oneriler)
+            c["T2=X"] += int(s.metin == xm)
+            c["T2=R"] += int(s.metin == rm)
+            c["T2=X=R"] += int(s.metin == xm == rm)
+        ikili[anahtar] = dict(c)
+        toplam.update(c)
+        print(anahtar, dict(c))
+    _yaz(Path(args.cikti) / f"t2_{args.ad}.json", {"x": args.x, "r": args.r, "tablo": XT.XTRIDE_TIP_OLCUMU,
+                                                   "toplam": dict(toplam), "ikili": ikili})
+    print("TOPLAM", dict(toplam))
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # tablo: ``olculmus`` kipin ölçülmüş tablosu (XTRIDE_TIP_OLCUMU) yargılardan
 # ---------------------------------------------------------------------------
 def olcum_tablosu(yargi_listeleri: list[list[dict]]) -> dict[str, list[int]]:
@@ -890,6 +934,11 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--yargi", type=Path, default=None, help="isabet_<ad>_yargi.json (DWARF)")
     q.add_argument("--kok", required=True, type=Path, help="taban kolun kökü (typed)")
     q.set_defaults(fn=komut_isaretci)
+    q = alt.add_parser("t2")
+    q.add_argument("--x", required=True, help="taban kol: ad=<kök> (typed)")
+    q.add_argument("--r", required=True, help="adım kapalı kol: ad=<kök> (typed)")
+    q.add_argument("--tablo", type=Path, default=None, help="tablo_<ad>.json (yoksa ürünün tablosu)")
+    q.set_defaults(fn=komut_t2)
     q = alt.add_parser("tablo")
     q.add_argument("--yargi", action="append", required=True, type=Path, help="isabet_<ad>_yargi.json")
     q.set_defaults(fn=komut_tablo)
