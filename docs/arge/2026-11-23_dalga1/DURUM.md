@@ -909,3 +909,27 @@ Sabit ürün ağacı `~/karadul_olcum/urun-a2bdba99` (main; PK-4 + T-1 dahil; `t
 - **Ana oturumun doğrulaması:** kod incelemesi (iki ürün dosyası satır satır); main'de ilgili testler geçti; **mutasyon `s1` main'de ilk koşuda 11 / 12** (`s1_bayrak_ontanimi` yaşadı: `config.py` yaması uygulanınca alan var olduğu için sınama yedek öntanım yoluna girmiyordu; ürün hatası değil) → ana oturum alanı çıkararak sınayan testi ekledi (`21583a47`), **12 / 12**; küçük sınama yeniden üretildi (`dogrulama/s1_kucuk/`; main'in ürün ağacı `urun-21583a47`, gerçek ürün koşusu): bayrak açıkken `cat` 26 / 26, `tree` 22 / 22 çağrı argümansız (tabanda 2 / 25 ve 1 / 21). **S8 derlenen dosya sayıları ve dönüş tipi tablosu ana oturumca yeniden üretilmedi.**
 - **Karar:** öntanım `kapali` kalır. Açılma önkoşulu: 16 baytlık dönüş genişlemesinin onarımı (ayrı paket **S-2**; ajanın iki seçeneği: (a) önsöz böyle bildirim yazmasın: yalnız 34 dosyayı geri getirir; (b) dönüşü çağıranların okuduğu boya indiren kural: doğruluğu da düzeltir) ve dönüşü değişen 600 işlev için K2 örneklemi (`void` → değer ve 16 bayt kümeleri).
 - **Disk notu:** ajan koşu kökünde `du` ile 7,0 GB'a çıktı (5 GB sınırını geçti; gerçek kazanç silince diskutil 6,4 GB); kendisi bildirdi ve sildi (`ozet/` 35 MB).
+
+### 5 Aralık akşam kapanışı (23:3x)
+
+Berke: "3 ajan bitince kapatalım." Üç ajan bitti (GK-V2 22:43, PK-4b 23:10, S-1 23:11; hiçbiri takılmadı: §14'ün "veri bağlarını silme" kuralıyla öğleden sonraki takılma yinelenmedi). Çalışan ajan ve arka plan süreci yok.
+
+- **Bugünün tamamı:** 5 ajan (hepsi Opus; ilan edilen 6), **beş paket main'de: PK-4, T-1, GK-V2, PK-4b, S-1.** Dördü yeni bayrak arkasında ve öntanımda kapalı (`enable_anchored_reference_matching`, `tip_kapisi`, `geri_kurma_veri`, `stack_chk_imzasi`); PK-4b öntanımda etkili ama birleştirici kararı yokken çıktı bayt eşit.
+- **Tam takım (birleşik main `21583a47`; beş paket ve yamaları): 13 595 geçti / 74 atlandı / 0 kaldı** (651 sn; yük 3 – 9). Öğleden sonraki 13 528'e göre + 67 (GK-V2 31 + iki atlanan sınamanın geri gelmesi, PK-4b 13, S-1 23; toplam hesap 13 597, fark 2: bakılmadı).
+- **Bağımsız doğrulama düzeyi (ana oturum):**
+
+| Paket | Kod incelemesi | Mutasyon (main, yalıtılmış ağaç) | Ölçüm düzeyinde yeniden üretim |
+|---|---|---|---|
+| PK-4 | yamalar okundu | 15 / 15 | Debian tmux (dört hedefin biri): her alan eşit |
+| T-1 | satır satır | 14 / 14 | `a14` kolları S8, 16 ürün koşusu: ikili ikili eşit; isabet (DWARF) yinelenmedi |
+| GK-V2 | satır satır | 31 / 31 | `onsoz` basamağı S8 (yeniden oynatma): her alan eşit; `donusum`, `ld -r` yinelenmedi |
+| PK-4b | satır satır | 15 / 15 | geriye dönük denetimin Debian kolu; başlık sayısı öğleden sonraki koddan ölçümle çapraz eşit |
+| S-1 | satır satır | 11 / 12 → sınama eklendi → 12 / 12 | yalnız küçük sınama (`cat`, `tree`); **S8 sayıları yinelenmedi** |
+
+- **Merdiven (S8, 7 127 dosya; bayraklar öntanımda değişmedi):** 906 → 1 945 → 2 869 (ürünün kendi çıktısı) → 3 918 (imza işleme açık; ölçüm kolu). Bugün ölçülen, öntanımda OLMAYAN kazançlar: S-1 açıkken `donusum` 2 869 → 3 049 (ajanın; 34 dosya düşüyor), XTRIDE kapalıyken + 2 (K4P'de + 17).
+- **Push yapıldı (Berke'nin açık onayıyla, iki kez):** 22:1x `716ae688..91f62f49`; kapanışta bu belgeyle birlikte ikinci push (aşağıdaki commit'ten sonra; main = origin/main).
+- **Silme (Berke'nin açık onayıyla, iki kez; toplam diskutil kazancı 2,61 + 3,90 = 6,51 GB):** akşam: T-1 doğrulamasının iki S8 kökü ve derleme ara çıktıları, GK-V2 / S-1 doğrulama ara çıktıları, beş ölçüm ürün ağacı, GK-V2 / S-1 / PK-4b worktree'leri (dalların bütün commit'leri main'de). Kalanlar: `ANA/s8_taban_46847c4f`, `ANA/s8_EV_46847c4f`, `urun-46847c4f` (tabanın sınıflayıcı ağacı), `urun-21583a47` (bugünkü main), paket özetleri.
+- **Disk:** oturum başı (12:45) dolu 681,0 GB → kapanış **681,3 GB** (boş ≈ 285 GB).
+- **Sonraki oturumun İLK işleri:** (1) S-1'in S8 sayılarının ana oturumca yeniden üretimi (bayrak açık S8 ürün koşusu + sayım; dönüş tipi tablosu); (2) K2 örneklemleri: T-1'in `undefined *` listesi (`T1/ozet/olcum/isaretci_T0_s8_liste.json`), S-1'in dönüşü değişen işlevleri (`void` → değer; 16 bayt); (3) PK-4'ün açık sorusu (`out/`'ta koşudan koşuya değişen zlib yorumu ↔ `s8_esitlik.py` "fark 0"); (4) yeni sabit taban: bugünkü main ile S8 (PK-4b `out/` haritasını değiştirmiyor olmalı: ölç).
+- **Sonraki dalga (A-51; aday sırası):** geri kurma: **S-2** (16 baytlık dönüş genişlemesi: S-1'in açılma önkoşulu; + 180 dosyalık kazancın kapısı), V-İ (önsözde işaret kaybı), GK-E5b, K-E · ad / analiz doğruluğu: **T-2** (XTRIDE'da kullanım tutarlılığı; Mythos, tasarım), **T-3** (`c_type_recoverer` küresel eşlemesi; Mythos, tasarım) · kimlik: PK-9 (sürüm uzaklığı), eski `BinaryDiffer` yolunun `_` öneki, PK-4b'nin kök yaması (ÇA hattıyla), `olc()` öntanımını içe aktaran betikler.
+- **Berke'den bekleyen kararlar:** (1) geri kurulmuş programın korumalı kabukta çalıştırılması (GK-V0 §9; GK-V2 ile nesneler saplamalı bağlanıyor, karar artık somut); ELF bağlayıcısı (`ld.lld`) kurulumu; (2) uygulamanın bir kez derlenip Mac'e kurulması önerisi (3 Aralık'tan beri cevapsız); (3) çöp defterinde 3 Aralık'tan bekleyen kalemler. Bayrak öntanımları için hiçbiri hazır değil.
