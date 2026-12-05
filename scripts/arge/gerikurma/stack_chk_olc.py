@@ -483,11 +483,13 @@ def _soz_dizimi(k: dict) -> list[str]:
 
 
 def _derle(k: dict) -> tuple[str, bool]:
+    """(dosyanın mutlak yolu, geçti mi); ``file`` göreliyse ``directory``'ye göre."""
+    yol = os.path.normpath(os.path.join(k["directory"], k["file"]))
     try:
         r = subprocess.run(_soz_dizimi(k), cwd=k["directory"], capture_output=True, timeout=120)
-        return k["file"], r.returncode == 0
+        return yol, r.returncode == 0
     except subprocess.TimeoutExpired:
-        return k["file"], False
+        return yol, False
 
 
 def komut_urun(args) -> int:
@@ -519,7 +521,7 @@ def komut_urun(args) -> int:
             gec = dict(ex.map(_derle, cc))
         # Dosya kimliği: dönüşümlü birimde geri_kurma/birim/<yol> → <yol> (kol ile aynı anahtar).
         def anahtar(f: str) -> str:
-            r = os.path.relpath(f, proje)
+            r = os.path.relpath(f, os.path.realpath(proje))
             on = BR.DIZIN + "/birim/"
             return r[len(on):] if r.startswith(on) else r
         gecen = sorted(anahtar(f) for f, ok in gec.items() if ok)
