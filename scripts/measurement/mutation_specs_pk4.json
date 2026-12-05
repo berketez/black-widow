@@ -1,5 +1,5 @@
 {
- "_comment": "PK-4 (2026-12-05): çapalı başvuru kanalı (kanal.py) ve ürün bağlantısı (_feedback_naming_bindiff.py). Plan m1–m5 + 9 ek. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4.json",
+ "_comment": "PK-4 (2026-12-05): çapalı başvuru kanalı (kanal.py) ve ürün bağlantısı (_feedback_naming_bindiff.py). Plan m1–m5 + 10 ek. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4.json",
  "mutants": [
   {
    "id": "pk4_m1_bayrak_hep_acik",
@@ -112,6 +112,14 @@
    "test": "tests/test_pk4_basvuru_kanali.py",
    "find": "            say[\"tek_aday\"] += 1\n",
    "replace": "            say[\"tek_aday\"] += 1\n            out.adlar.append(KanalAdi(fq.ghidra_adi, q, a.adlar[0], \"tek\", YONTEM_DIZGI, yontem_guveni(YONTEM_DIZGI), 0))\n"
+  },
+  {
+   "id": "pk4_m15_hedef_static_functions_json_dizini",
+   "desc": "m15: hedef static/ çalışma alanından alınmaz (ürün koşusunda deobfuscated kopyası; veri_yok)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "        if (static / \"ghidra_functions.json\").is_file():\n            return static\n",
+   "replace": "        if (static / \"ghidra_functions.json\").is_file() and False:\n            return static\n"
   }
  ]
 }
