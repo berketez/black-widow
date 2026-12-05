@@ -431,6 +431,13 @@ class AnalysisConfig:
     # Derleyici ``tools.clang``; bulunamazsa dönüşüm "atlandı: derleyici yok" (önsöz yine yazılır).
     # Okuyan: stages.py Faz 3 adım listesi → pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
     geri_kurma: str = "kapali"
+    # GK-V2 (A-41, A-50): veri bölümleri. "kapali" (öntanım): çıktı bugünküyle bayt eşit. "bolum": yalnız
+    # ``geri_kurma != "kapali"`` iken etkili; ``geri_kurma/veri/`` altına veri birimi (``veri.c``: özgün
+    # ikilinin veri bölümleri tek C nesnesi olarak, ``reconstruction/gerikurma/veri_birimi.py``), saplama
+    # birimi (``eksik_islev.c``: içe aktarım taslağı olmayan her işleve zayıf tuzak; ``gerikurma/saplama.py``)
+    # ve ``veri_haritasi.json`` yazılır; ``compile_commands.json``'a iki kayıt. Ürün nesne derlemez;
+    # öz denetim derleyicisiz. Okuyan: pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
+    geri_kurma_veri: str = "kapali"
     # GK-AD4 (A-14, A-50 madde 3): yerel değişken / parametre adı kapısı. "kapali" (öntanım): çıktı
     # bugünküyle bayt eşit. "a14": ölçülmüş satırı (core/yerel_ad_olcumu.py; GK-AD2 tablosu) A-14'ü
     # sağlamayan yerel / parametre adı koda yazılmaz, işlevin belge bloğuna öneri satırı olarak iner.
