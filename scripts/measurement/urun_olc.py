@@ -16,7 +16,11 @@ kanalı yazılmamış ``string_context`` adı ürünün sınıflayıcısıyla s�
 Alt komutlar
 ------------
 ``olc``
-    Bir kolun ölçümü. İkili başına ``reconstructed/src/naming_map.json`` (``global``) ve yanındaki
+    Bir kolun ölçümü. Ad kaynağı ``--harita`` (PK-4b): ``son`` (öntanım) ürünün koda yazdığı son adı
+    ölçer (``kod_adi.py``: ``out/src/function_index.json`` → dosya → tanım adı; birleştiricinin uyguladığı
+    adlar ve sonraki yinelemeler dahil) ve ikili başına ``ilk`` yöntemiyle farkı ayrı satır yazar; ``ilk``
+    eski davranıştır: ikili başına ``reconstructed/src/naming_map.json`` (``global``; Faz 2'nin ilk
+    yinelemesinde c_namer) ve yanındaki
     ``naming_provenance.json`` okunur. Anahtarı ``FUN_<onaltılık>`` olan giriş fonksiyon adıdır;
     ``DAT_`` … veri adıdır ve yalnız sayılır. Her fonksiyon adı GT'ye göre hüküm alır
     (``ks1_olc.capa_degerlendir``): tam eşitlik doğrudur (Mach-O'da baştaki tek ``_`` soyulur);
@@ -97,6 +101,7 @@ def _ks1_yukle() -> ModuleType:
 ks1 = _ks1_yukle()
 
 import ad_bicimi  # noqa: E402  (ks1_olc'u sys.modules'tan alır; KLON_EKI_RE tek tanım)
+import kod_adi  # noqa: E402  (PK-4b: koddaki tanım adı; ``--harita son``)
 import karadul  # noqa: E402
 
 if REPO not in Path(karadul.__file__).resolve().parents:
@@ -117,6 +122,21 @@ _siniflayici_kaynagi = SINIFLAYICI_BETIK_AGACI
 # ---- Ürün çıktısının yerleri (çalışma alanına göre) ----
 HARITA_REL = Path("reconstructed") / "src" / "naming_map.json"
 KOKEN_REL = HARITA_REL.with_name(naming_labels.NAMING_PROVENANCE_FILE)
+# PK-4b: ad kaynağı. ``son`` = ürünün koda yazdığı son ad (``kod_adi``: ``out/src`` dosyalarındaki tanım
+# adı; birleştiricinin uyguladığı adlar ve sonraki yinelemeler dahil); ``ilk`` = eski davranış (Faz 2'nin
+# İLK yinelemesinde c_namer'ın haritası, ``HARITA_REL``). CLI öntanımı ``son``; kitaplık işlevlerinin
+# öntanımı ``ilk`` (bu işlevleri içe aktaran öbür betikler eski davranışı korur).
+HARITA_SON = "son"
+HARITA_ILK = "ilk"
+HARITA_YONTEMLERI = (HARITA_SON, HARITA_ILK)
+# İki yöntemin adres başına farkı (``yontem_farki``): aynı ad; yalnız bir yöntemde ölçülen ad; ad farklı
+# (yeni ad = "_" + eski ad: Mach-O öneki; ya da başka).
+FARK_AYNI = "ayni"
+FARK_YALNIZ_SON = "yalniz_son"
+FARK_YALNIZ_ILK = "yalniz_ilk"
+FARK_ALT_CIZGI = "ad_farkli_alt_cizgi"
+FARK_AD_FARKLI = "ad_farkli"
+FARK_SINIFLARI = (FARK_AYNI, FARK_YALNIZ_SON, FARK_YALNIZ_ILK, FARK_ALT_CIZGI, FARK_AD_FARKLI)
 HEDEF_REL = Path("raw") / "target_info.json"
 RAPOR_REL = Path("reports") / "report.json"
 
@@ -312,15 +332,73 @@ def siniflayici_cumlesi(denetim: Optional[dict[str, Any]]) -> str:
     return f"kaynak {kaynak}; {kokler}"
 
 
-def harita_yolu(e: Any) -> Path:
+def harita_yolu(e: Any, harita: str = HARITA_ILK) -> Path:
+    """Yöntemin okuduğu dosya: ``ilk`` → c_namer'ın ilk haritası; ``son`` → çıktının dizin dosyası."""
+    if harita == HARITA_SON:
+        return kod_adi.dizin_yolu(Path(e.kosu))
     return Path(e.kosu) / HARITA_REL
 
 
-def haritasizlari_isaretle(elfler: Iterable[Any]) -> list[Any]:
-    """Ad haritası yazılmamış koşu bitmemiş sayılır (``static`` = None): Ghidra çıktısı olup
-    adlandırması yarım kalan koşu ölçüme "ad vermedi" diye girmesin."""
-    return [e if e.static is None or harita_yolu(e).is_file() else dataclasses.replace(e, static=None)
-            for e in elfler]
+def haritasizlari_isaretle(elfler: Iterable[Any], harita: str = HARITA_ILK) -> list[Any]:
+    """Ad haritası (``son``: çıktının dizin dosyası) yazılmamış koşu bitmemiş sayılır (``static`` =
+    None): Ghidra çıktısı olup adlandırması yarım kalan koşu ölçüme "ad vermedi" diye girmesin."""
+    return [e if e.static is None or harita_yolu(e, harita).is_file()
+            else dataclasses.replace(e, static=None) for e in elfler]
+
+
+def son_haritayi_oku(kosu: Path) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """``haritayi_oku``'nun ``son`` karşılığı: (koddaki tanım adları ``FUN_<adres>`` → ad, köken
+    kayıtları, kol kimliği). Kol kimliğinin köken alanları ilk yinelemenin köken kaydından (eskisi gibi)."""
+    genel, koken, sayac = kod_adi.son_ad_haritasi(Path(kosu))
+    koken_yolu = Path(kosu) / KOKEN_REL
+    ilk = _json(koken_yolu) if koken_yolu.is_file() else {}
+    susturma = ilk.get("silencing")
+    kimlik = {"harita": HARITA_SON, "koken_var": koken_yolu.is_file(),
+              "susturma": susturma.get("enabled") if isinstance(susturma, dict) else None,
+              "genel_esik": ilk.get("global_min_confidence")}
+    return genel, koken, {**kimlik, "_sayac": dict(sorted(sayac.items()))}
+
+
+def yontem_farki(son: list[dict[str, Any]], ilk: list[dict[str, Any]]) -> dict[str, Any]:
+    """İki yöntemin kayıtlarının adres başına farkı (yalnız sayı): sınıf sayıları ve ``ilk`` yönteminin
+    ad verilen / doğru / nüfusta doğru sayısı."""
+    s = {k["adres"]: k for k in son}
+    i = {k["adres"]: k for k in ilk}
+    sayac: Counter = Counter()
+    for adres in sorted(set(s) | set(i)):
+        a, b = s.get(adres), i.get(adres)
+        if b is None:
+            sayac[FARK_YALNIZ_SON] += 1
+        elif a is None:
+            sayac[FARK_YALNIZ_ILK] += 1
+        elif a["ad"] == b["ad"]:
+            sayac[FARK_AYNI] += 1
+        elif a["ad"] == "_" + b["ad"]:
+            sayac[FARK_ALT_CIZGI] += 1
+        else:
+            sayac[FARK_AD_FARKLI] += 1
+    return {"siniflar": {k: sayac.get(k, 0) for k in FARK_SINIFLARI},
+            "ilk": {"ad_verilen": len(ilk), "dogru": sum(1 for k in ilk if k["durum"] == DOGRU),
+                    "nufusta_dogru": sum(1 for k in ilk if k["nufusta"] and k["durum"] == DOGRU)}}
+
+
+def yontem_farki_toplami(birimler: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """``son`` kolunda iki yöntemin toplam farkı: (son, ilk) ad verilen / doğru / nüfusta doğru, fark
+    sınıfları, farkı ölçülemeyen (ilk haritası olmayan) ikili sayısı."""
+    toplam = {"son": Counter(), "ilk": Counter(), "siniflar": Counter(), "olculemedi": 0}
+    for b in birimler.values():
+        for v in b["elfler"].values():
+            f = v.get("yontem_farki")
+            if f is None:
+                toplam["olculemedi"] += 1
+                continue
+            toplam["son"].update({"ad_verilen": v["ad_verilen"], "dogru": v["dogru"],
+                                  "nufusta_dogru": v["nufusta_dogru"]})
+            toplam["ilk"].update(f["ilk"])
+            toplam["siniflar"].update(f["siniflar"])
+    return {"son": dict(sorted(toplam["son"].items())), "ilk": dict(sorted(toplam["ilk"].items())),
+            "siniflar": {k: toplam["siniflar"].get(k, 0) for k in FARK_SINIFLARI},
+            "olculemedi": toplam["olculemedi"]}
 
 
 def haritayi_oku(kosu: Path) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
@@ -640,10 +718,15 @@ def ayni_dosyalar(birimler: dict[str, dict[str, Any]]) -> list[list[str]]:
 
 def olc(elfler: list[Any], mac_veri: Optional[Path], indir: Optional[Path],
         beklenen: Optional[dict[str, int]] = ks1.BEKLENEN_ELF, eksik_izinli: bool = False,
-        kol: Optional[dict[str, Any]] = None, siniflayici: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+        kol: Optional[dict[str, Any]] = None, siniflayici: Optional[dict[str, Any]] = None,
+        harita: str = HARITA_ILK) -> dict[str, Any]:
     """Bir kolun ölçümü. Eksik ya da bitmemiş koşu varsa durur (``eksik_izinli`` değilse).
-    ``siniflayici``: ``siniflayici_denetle`` sonucu (verilirse çıktıya ``siniflayici`` alanı olarak girer)."""
-    elfler = haritasizlari_isaretle(elfler)
+    ``siniflayici``: ``siniflayici_denetle`` sonucu (verilirse çıktıya ``siniflayici`` alanı olarak girer).
+    ``harita``: ad kaynağı (``HARITA_YONTEMLERI``). ``son``da ikili başına ``ilk`` yöntemiyle fark
+    (``yontem_farki``) da yazılır; ``ilk``in JSON çıktısı PK-4b öncesiyle aynıdır."""
+    if harita not in HARITA_YONTEMLERI:
+        raise ValueError(f"bilinmeyen harita yöntemi: {harita!r}")
+    elfler = haritasizlari_isaretle(elfler, harita)
     nufus_kunyesi = ks1.nufus_denetle(elfler, beklenen, eksik_izinli)
     biten = [e for e in elfler if e.static is not None]
     siniflar = ks1.sinif(biten)["birimler"]
@@ -656,7 +739,11 @@ def olc(elfler: list[Any], mac_veri: Optional[Path], indir: Optional[Path],
         if ks1.cpp_ikili_mi(fonk, e.platform):
             b["cpp_disarida"].append(e.ad)     # C++: tam eşitlik tanımsız (ks1_olc ile aynı kural)
             continue
-        genel, koken, kimlik = haritayi_oku(e.kosu)
+        if harita == HARITA_SON:
+            genel, koken, kimlik = son_haritayi_oku(e.kosu)
+            kod_sayaci = kimlik.pop("_sayac")
+        else:
+            genel, koken, kimlik = haritayi_oku(e.kosu)
         kimlikler[json.dumps(kimlik, ensure_ascii=False, sort_keys=True)] += 1
         gt = ks1.gt_mac(e, mac_veri) if e.platform == ks1.PLATFORM_MAC else ks1.gt_elf(e, indir)
         gfonk = ks1._f1().load_ghidra_functions(Path(e.static) / "ghidra_functions.json")
@@ -668,7 +755,17 @@ def olc(elfler: list[Any], mac_veri: Optional[Path], indir: Optional[Path],
         b["elfler"][e.ad] = {
             "ad_verilen": len(kayitlar), "dogru": sum(1 for k in kayitlar if k["durum"] == DOGRU),
             "nufus": len(gt.nufus), "dosya_sha256": _json(Path(e.kosu) / HEDEF_REL).get("file_hash"),
-            "harita_sha256": ks1.sha256_dosya(harita_yolu(e)), "kunye": gt.kunye}
+            "harita_sha256": ks1.sha256_dosya(harita_yolu(e, harita)), "kunye": gt.kunye}
+        if harita == HARITA_SON:
+            b["elfler"][e.ad]["nufusta_dogru"] = sum(
+                1 for k in kayitlar if k["nufusta"] and k["durum"] == DOGRU)
+            b["elfler"][e.ad]["kod_sayaci"] = kod_sayaci
+            if harita_yolu(e, HARITA_ILK).is_file():
+                ilk_genel, ilk_koken, _ = haritayi_oku(e.kosu)
+                ilk_kayit, _ = degerlendir_elf(ilk_genel, ilk_koken, gfonk, gt, e.platform)
+                b["elfler"][e.ad]["yontem_farki"] = yontem_farki(kayitlar, ilk_kayit)
+            else:
+                b["elfler"][e.ad]["yontem_farki"] = None     # ilk harita yok: fark ölçülemedi
     birimler = {}
     for k, b in sorted(ham.items()):
         s = siniflar.get(k) or {}
@@ -678,6 +775,10 @@ def olc(elfler: list[Any], mac_veri: Optional[Path], indir: Optional[Path],
             "anahtar_sayaci": dict(sorted(b["sayac"].items())), "cpp_disarida": sorted(b["cpp_disarida"]),
             "elfler": dict(sorted(b["elfler"].items()))}
     ek = {} if siniflayici is None else {"siniflayici": siniflayici}
+    if harita == HARITA_SON:      # ``ilk``in çıktısı PK-4b öncesiyle aynı kalır (alan eklenmez)
+        ek["harita"] = HARITA_SON
+        ek["yontem_farki"] = yontem_farki_toplami(birimler)
+        ek["kod_adi_sha256"] = ks1.sha256_dosya(Path(kod_adi.__file__))
     return {"sema": SEMA, "komut": "olc", "kol": kol or {}, **ek,
             "arac": {"betik_sha256": ks1.sha256_dosya(OLC_YOLU), "ks1_olc_sha256": ks1.sha256_dosya(KS1_YOLU),
                      "git_head": ks1._git("rev-parse", "HEAD").stdout.strip(),
@@ -888,6 +989,21 @@ def bicim_cumlesi(f: dict[str, Any]) -> str:
             f"{yuzde(makro_['bicim_yanlis_orani']['makro'])}")
 
 
+def harita_cumlesi(s: dict[str, Any]) -> str:
+    """Ad kaynağı ve (``son``da) iki yöntemin farkı: Markdown'da ayrı satır."""
+    if s.get("harita") != HARITA_SON:
+        return ("ilk harita (`reconstructed/src/naming_map.json`, Faz 2'nin ilk yinelemesinde c_namer; "
+                "birleştiricinin uyguladığı ve sonraki yinelemelerin adlarını görmez)")
+    f = s.get("yontem_farki") or {}
+    son, ilk, sn = f.get("son") or {}, f.get("ilk") or {}, f.get("siniflar") or {}
+    return ("koddaki tanım adı (`--harita son`: `out/src/function_index.json` → dosya → tanım). Yöntem farkı "
+            f"(son ↔ ilk harita): ad verilen {son.get('ad_verilen', 0)} ↔ {ilk.get('ad_verilen', 0)}, doğru "
+            f"{son.get('dogru', 0)} ↔ {ilk.get('dogru', 0)}, nüfusta doğru {son.get('nufusta_dogru', 0)} ↔ "
+            f"{ilk.get('nufusta_dogru', 0)}; adres sınıfları "
+            + ", ".join(f"`{k}` {sn.get(k, 0)}" for k in FARK_SINIFLARI)
+            + f"; ilk haritası olmayan ikili {f.get('olculemedi', 0)}")
+
+
 def olc_markdown(s: dict[str, Any]) -> str:
     """Bir kolun özeti. Ad içermez."""
     kol, arac, t = s.get("kol") or {}, s["arac"], s["toplam"]
@@ -900,6 +1016,7 @@ def olc_markdown(s: dict[str, Any]) -> str:
            f"- İkililer: {sum(s['nufus']['biten'].values())} bitti; sorunlar: "
            f"{'; '.join(s['nufus']['sorunlar']) or 'yok'}.",
            f"- Bitmişlik (`BITTI` içeriği; yalnız başarı işareti bitmiş sayılır): {bitmislik_cumlesi(s['nufus'])}.",
+           f"- Ad kaynağı: {harita_cumlesi(s)}.",
            f"- Ad sınıflayıcısı (`naming_labels.py`, `alt_kanal.py`; ürün commit'iyle karşılaştırma): "
            f"{siniflayici_cumlesi(s.get('siniflayici'))}.",
            "- Kol kimliği (köken kaydından; C++ dışı ikili sayısı): "
@@ -1086,6 +1203,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                    help="eksik ya da bitmemiş koşu varken de ölç (eksikler çıktıda listelenir)")
     o.add_argument("--siniflayici-agac", type=Path, default=None,
                    help="ad sınıflayıcısını (naming_labels.py, alt_kanal.py) bu ürün ağacından yükle")
+    o.add_argument("--harita", choices=HARITA_YONTEMLERI, default=HARITA_SON,
+                   help="ad kaynağı: son = koddaki tanım adı (öntanım); ilk = Faz 2'nin ilk c_namer haritası "
+                        "(PK-4b öncesi davranış)")
     k = sub.add_parser("karsilastir", help="iki kolun yan yana tablosu ve farklar")
     k.add_argument("--taban", type=Path, required=True)
     k.add_argument("--yeni", type=Path, required=True)
@@ -1110,7 +1230,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             sonuc = olc(elfler, a.mac_veri, a.debian_indir, beklenen=ks1.BEKLENEN_ELF,
                         eksik_izinli=a.eksik_izinli,
                         kol={"ad": a.kol, "kok_debian": a.kok_debian and str(a.kok_debian),
-                             "kok_mac": a.kok_mac and str(a.kok_mac)}, siniflayici=denetim)
+                             "kok_mac": a.kok_mac and str(a.kok_mac)}, siniflayici=denetim,
+                        harita=a.harita)
             metin = olc_markdown(sonuc)
         else:
             sonuc = karsilastir(_json(a.taban), _json(a.yeni), eksik_izinli=a.eksik_izinli)

@@ -747,7 +747,8 @@ def test_cli_olc_ve_karsilastir(tmp_path, monkeypatch, capsys):
     for ad, yeni in (("taban", False), ("yeni", True)):
         mac, deb = kok_kur(tmp_path, ad, yeni)
         yollar[ad] = tmp_path / f"{ad}.json"
-        assert uo.main(["olc", "--kok-debian", str(deb), "--kok-mac", str(mac), "--kol", ad,
+        # sentetik kök yalnız ilk haritayı taşır (``out/`` yok): PK-4b'den beri öntanım ``son``
+        assert uo.main(["olc", "--kok-debian", str(deb), "--kok-mac", str(mac), "--kol", ad, "--harita", "ilk",
                         "--json", str(yollar[ad]), "--md", str(tmp_path / f"{ad}.md")]) == 0
         belge = json.loads(yollar[ad].read_text(encoding="utf-8"))
         assert belge["kol"] == {"ad": ad, "kok_debian": str(deb), "kok_mac": str(mac)}
