@@ -1,0 +1,117 @@
+{
+ "_comment": "PK-4 (2026-12-05): çapalı başvuru kanalı (kanal.py) ve ürün bağlantısı (_feedback_naming_bindiff.py). Plan m1–m5 + 9 ek. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4.json",
+ "mutants": [
+  {
+   "id": "pk4_m1_bayrak_hep_acik",
+   "desc": "m1: bayrak okunmaz (hep açık) → bayrak kapalı kolda kanal çalışır (sınama a)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "    return getattr(br, ANCHORED_FLAG, False) is True",
+   "replace": "    return True"
+  },
+  {
+   "id": "pk4_m2_aile_ad_olur",
+   "desc": "m2: aile ad olarak yazılır → ad haritasında aile anahtarı (sınama d)",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "            say[\"aile\"] += 1\n",
+   "replace": "            say[\"aile\"] += 1\n            out.adlar.append(KanalAdi(fq.ghidra_adi, q, a.adlar[0], \"aile\", YONTEM_DIZGI, yontem_guveni(YONTEM_DIZGI), 0))\n"
+  },
+  {
+   "id": "pk4_m3_guven_sabit_095",
+   "desc": "m3: güven sabit 0,95 (sınama f)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "        bindiff_confidence_map[a.anahtar] = (a.ad, a.guven, a.yontem)",
+   "replace": "        bindiff_confidence_map[a.anahtar] = (a.ad, 0.95, a.yontem)"
+  },
+  {
+   "id": "pk4_m4_jenerik_basvuru_adi_aktarilir",
+   "desc": "m4: jenerik başvuru adı (FUN_…) ad olarak aktarılır (sınama b ek denetimi)",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "        adlar = R.fonk[e.r].adlar\n",
+   "replace": "        adlar = R.fonk[e.r].adlar or (R.fonk[e.r].ghidra_adi,)\n"
+  },
+  {
+   "id": "pk4_m5_update_unprotected_atlanir",
+   "desc": "m5: update_unprotected atlanır → korunan ön ad ezilir (sınama c)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "            protected = update_unprotected(\n                extracted_names, bindiff_names, pre_name_meta_of(ctx))",
+   "replace": "            extracted_names.update(bindiff_names)\n            protected = []"
+  },
+  {
+   "id": "pk4_m6_bilinen_sorgu_kapisi_kalkar",
+   "desc": "m6: Ghidra'nın adlandırdığı sorguya da ad yazılır (bilinen ad tanımı)",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "        if fq.bilinen:\n            say[\"bilinen_sorgu\"] += 1",
+   "replace": "        if fq.bilinen and False:\n            say[\"bilinen_sorgu\"] += 1"
+  },
+  {
+   "id": "pk4_m7_esik_karsilastirmasi_kalkar",
+   "desc": "m7: karar kuralı kalkar (ölçülmüş satır varsa ad yazar) → eşik altı yöntem ad yazar",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "    return sayim is not None and wilson(*sayim)[0] >= AD_ESIGI",
+   "replace": "    return sayim is not None"
+  },
+  {
+   "id": "pk4_m8_ayni_dizgi_farkli_sayilir",
+   "desc": "m8: sürüm dizgileri aynıyken de 'farkli' (sürüm etiketi)",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "    if hedef and basvuru and hedef != basvuru:",
+   "replace": "    if hedef and basvuru:"
+  },
+  {
+   "id": "pk4_m9_tablo_dususu_yok",
+   "desc": "m9: tablo yuvası okunamazsa TUTUCU'ya inilmez (sessiz düşüş yasağı)",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "            p = _es.TUTUCU\n",
+   "replace": "            p = nokta\n"
+  },
+  {
+   "id": "pk4_m10_raw_yolu_static_bulmaz",
+   "desc": "m10: raw/<ad> yolunda ../static aranmaz (başvuru konumu)",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "        adaylar.append(yol.parent.parent / \"static\")",
+   "replace": "        adaylar.append(yol.parent / \"static\")"
+  },
+  {
+   "id": "pk4_m11_kanit_yazilmaz",
+   "desc": "m11: kanıt satırları köken kaydına yazılmaz (sınama d)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "            rows=stats.pop(_ANCHORED_EVIDENCE_ROWS, None) or [], stats=stats,",
+   "replace": "            rows=[], stats=stats,"
+  },
+  {
+   "id": "pk4_m12_surum_etiketi_ters",
+   "desc": "m12: basvuru_surumu_farkli_olabilir ters yazılır",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "                 \"basvuru_surumu_farkli_olabilir\": not esli}",
+   "replace": "                 \"basvuru_surumu_farkli_olabilir\": esli}"
+  },
+  {
+   "id": "pk4_m13_kapali_kolda_kanal",
+   "desc": "m13: çağrı yerinde bayrak denetimi kalkar → kapalı kolda BinaryDiffer yerine kanal",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "    if anchored_enabled(pc):\n        _anchored_source(",
+   "replace": "    if anchored_enabled(pc) or True:\n        _anchored_source("
+  },
+  {
+   "id": "pk4_m14_tek_aday_ad_olur",
+   "desc": "m14: tek aday ad olarak yazılır (sınama d)",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "            say[\"tek_aday\"] += 1\n",
+   "replace": "            say[\"tek_aday\"] += 1\n            out.adlar.append(KanalAdi(fq.ghidra_adi, q, a.adlar[0], \"tek\", YONTEM_DIZGI, yontem_guveni(YONTEM_DIZGI), 0))\n"
+  }
+ ]
+}
