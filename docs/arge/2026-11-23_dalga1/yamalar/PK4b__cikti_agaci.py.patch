@@ -1,0 +1,25 @@
+--- a/karadul/reconstruction/cikti_agaci.py	2026-12-05 22:39:52
++++ b/karadul/reconstruction/cikti_agaci.py	2026-12-05 22:40:02
+@@ -677,13 +677,18 @@
+ 
+ def karar_kaydi(anahtar: str, karar: Mapping[str, Any]) -> AdKaydi | None:
+     """Birleştiricinin kararı (``name_merger.decisions[anahtar]``) → ``AdKaydi``; yalnız koda giden
+-    (``applied_name`` dolu ve anahtardan farklı) ``üst veriden`` kararı, değilse ``None``. Adres
+-    kararın ``adres`` alanındadır (``adres_coz``)."""
+-    if karar.get("label") != LABEL_METADATA:
+-        return None
++    (``applied_name`` dolu ve anahtardan farklı) karar, değilse ``None``. Adres kararın ``adres``
++    alanındadır (``adres_coz``). PK-4b: ``üst veriden`` olmayan karar (BinDiff / başvuru eşleme …) da
++    koda gider; kaydı ``kaynak`` ``name_merger``, ``kanal`` kararın kaynakları (``+`` ile), etiket ve
++    güven kararın kendisinden (``output_formatter._merger_applied_records`` ile aynı kural)."""
+     uygulanan = karar.get("applied_name")
+     if not isinstance(uygulanan, str) or not uygulanan or uygulanan == anahtar:
+         return None
++    if karar.get("label") != LABEL_METADATA:
++        kaynaklar = karar.get("sources")
++        kanal = "+".join(str(k) for k in kaynaklar) if isinstance(kaynaklar, list) and kaynaklar else None
++        return AdKaydi(ad=uygulanan, etiket=provenance_label(karar), guven=provenance_confidence(karar),
++                       kaynak="name_merger", kanal=kanal)
+     return AdKaydi(ad=uygulanan, etiket=LABEL_METADATA, guven=provenance_confidence(karar),
+                    kaynak=_metin(karar.get(METADATA_CHANNEL_FIELD)) or SOURCE_METADATA,
+                    kanal=provenance_channel(karar), ozgun_ad=_metin(karar.get(ORIGINAL_NAME_FIELD)))
