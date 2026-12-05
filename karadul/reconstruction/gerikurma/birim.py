@@ -265,6 +265,29 @@ def derleme_kaydi(proje_koku: Path, birim: str, uclu: str | None, dosya: str | N
             "arguments": derleme_argumanlari(birim, uclu, dosya)}
 
 
+# GK-V2: veri ve saplama birimi (``geri_kurma/veri/``; yazımı ``pipeline/steps/geri_kurma.py``'de).
+VERI_DIZINI = "veri"
+VERI_BIRIMI = "veri.c"
+SAPLAMA_BIRIMI = "eksik_islev.c"
+VERI_HARITASI = "veri_haritasi.json"
+
+
+def veri_yolu(ad: str) -> str:
+    """``veri.c`` → ``geri_kurma/veri/veri.c`` (proje köküne göreli)."""
+    if ad not in (VERI_BIRIMI, SAPLAMA_BIRIMI, VERI_HARITASI):
+        raise ValueError(f"bilinmeyen veri dosyası: {ad!r}")
+    return f"{DIZIN}/{VERI_DIZINI}/{ad}"
+
+
+def veri_derleme_argumanlari(dosya: str, uclu: str | None) -> list[str]:
+    """Veri / saplama biriminin derleme komutu: birimlerle aynı hedef ve bayraklar, önsöz ``-include``'u YOK."""
+    return [DERLEYICI, *hedef_bayraklari(uclu), DIL_BAYRAGI, f"-I{BASLIK_DIZINI}", DERLE_BAYRAGI, dosya]
+
+
+def veri_derleme_kaydi(proje_koku: Path, dosya: str, uclu: str | None) -> dict:
+    return {"directory": str(proje_koku), "file": dosya, "arguments": veri_derleme_argumanlari(dosya, uclu)}
+
+
 def hedef_uclusu_bilgiden(program_bilgisi: Any) -> str | None:
     """Kurucunun (Makefile / CMake / compile_commands) kullandığı üçlü: tek tanım orada."""
     from karadul.reconstruction.c_project_builder import target_triple
@@ -568,7 +591,8 @@ def donusum_kaydi(ayar: DonusumAyari, sonuclar: Mapping[str, BirimDonusumu] | No
     }
 
 
-def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None) -> dict:
+def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None,
+        ek_kayitlar: tuple[dict, ...] = (), ek_bolum: Mapping[str, Any] | None = None) -> dict:
     """``geri_kurma/`` ağacını yazar (önsözler, komutlar, kayıt) ve kaydı döner.
 
     Proje kökünün başka hiçbir yerine yazmaz; ağaç önceden varsa yalnız bu üç türden dosyalar
@@ -577,6 +601,9 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None) -> 
     GK-M2: ``donusum`` verilirse (kip ``donusum``) önsözlerden sonra tanı derlemesi ve açık dönüşüm;
     dönüşümlü birimler ``geri_kurma/birim/`` altına, komutları o kopyayı gösterir. ``donusum=None``
     (kip ``onsoz``) davranışı GK-M1 / GK-G1'inkiyle bayt eşit.
+
+    GK-V2: ``ek_kayitlar`` birim kayıtlarından SONRA ``compile_commands.json``'a eklenir (veri ve saplama
+    birimi); ``ek_bolum`` kaydın ``"veri"`` bölümü olur. İkisi de boşken çıktı GK-M2'ninkiyle bayt eşit.
     """
     t0 = time.monotonic()
     proje_koku = Path(proje_koku)
@@ -600,7 +627,7 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None) -> 
             _bos_dizinleri_sil(kok / BIRIM_DIZINI, kok)
     kopyali = {k for k, r in (sonuclar or {}).items() if r.metin is not None}
     komutlar = [derleme_kaydi(proje_koku, k, uclu, kopya_yolu(k) if k in kopyali else None)
-                for k in sorted(onsozler_)]
+                for k in sorted(onsozler_)] + list(ek_kayitlar)
     (kok / KOMUT_DOSYASI).write_text(json.dumps(komutlar, ensure_ascii=False, indent=1) + "\n",
                                      encoding=METIN_KODLAMASI)
     kayit = kayit_kur(girdi, evren, onsozler_, uclu)
@@ -610,6 +637,8 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None) -> 
             bilgi.get("address_size"), bilgi.get("executable_format")))
         kayit["modul_surumleri"][Path(DN.__file__).name] = hashlib.sha256(
             Path(DN.__file__).read_bytes()).hexdigest()
+    if ek_bolum is not None:
+        kayit["veri"] = dict(ek_bolum)
     # Süre kayda yazılmaz (belirlenimcilik: iki koşu bayt eşit); adım onu kendi sayacına yazar.
     (kok / KAYIT_DOSYASI).write_text(json.dumps(kayit, ensure_ascii=False, indent=1) + "\n",
                                      encoding=METIN_KODLAMASI)

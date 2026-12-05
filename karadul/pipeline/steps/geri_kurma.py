@@ -13,9 +13,18 @@ metin ``src/``'ye değil ``geri_kurma/birim/`` altına ayrı birim kopyası olar
 Derleyici ``tools.clang`` ayarından (yoksa ``clang``) ``shutil.which`` ile bulunur; bulunamazsa
 dönüşüm "atlandı: derleyici yok" (hata değil; önsöz yine yazılır). Okunan çıktıya (``src/``,
 ``include/``, ad haritaları) hiçbir kipte dokunmaz.
+
+GK-V2: ``analysis.geri_kurma_veri`` = ``kapali`` (öntanım; çıktı GK-M2'ninkiyle bayt eşit) | ``bolum``.
+``bolum``'da (ve ``geri_kurma != kapali`` iken) adım ``geri_kurma/veri/`` altına veri birimini
+(``veri.c``; ``gerikurma.veri_birimi``, özgün ikili çalışma alanının ``raw/``'undan okunur), saplama
+birimini (``eksik_islev.c``; ``gerikurma.saplama``) ve ``veri_haritasi.json``'u yazar,
+``compile_commands.json``'a iki kayıt ekler. Ürün nesne derlemez (A-50): ``oz_denetim`` derleyicisizdir.
 """
 from __future__ import annotations
 
+import collections
+import hashlib
+import json
 import logging
 import time
 from pathlib import Path
@@ -50,6 +59,143 @@ def derleyici_ayari(config: Any) -> Any:
     return getattr(getattr(config, "tools", None), "clang", None)
 
 
+# ---------------------------------------------------------------------------
+# GK-V2: veri birimi + saplama birimi (``geri_kurma/veri/``)
+# ---------------------------------------------------------------------------
+VERI_KAPALI = "kapali"
+VERI_BOLUM = "bolum"
+VERI_DEGERLERI = (VERI_KAPALI, VERI_BOLUM)
+VERI_SURUMU = "gk-v2/1"
+#: Büyük ikili kapısı: taşınan, sıfır olmayan bölümlerin bayt toplamı bunu aşarsa veri birimi yazılmaz
+#: (ön kayıt §1: kaynak ≈ 7 × bayt; baytı dosyadan alma bu paketin işi değil).
+VERI_BAYT_SINIRI = 64 * 2**20
+VERI_CALISTI = "calisti"
+VERI_ATLANDI_IKILI_YOK = "atlandı: özgün ikili yok"
+VERI_ATLANDI_BUYUK = "atlandı: veri büyük"
+VERI_ATLANDI_OZ_DENETIM = "atlandı: öz denetim temiz değil"
+VERI_ATLANDI_BICIM = "atlandı: biçim bilinmiyor"
+SAPLAMA_ATLANDI_DIZIN_YOK = "atlandı: function_index.json yok"
+#: Ham dizinindeki hedef bilgisi ve evrensel dilim kaydı (``stages._open_macho_image``'ın sırası;
+#: çalışma alanı dışındaki mutlak yol kullanılmaz).
+HEDEF_BILGISI = "target_info.json"
+DILIM_KAYDI = "universal_slice.json"
+VERI_NOTU = ("saplama sayısı bağlanan işlev değildir: bağlama sayımı saplamalıdır "
+             "(saplamada kalan işlev ölçümde ayrı satır)")
+
+
+def veri_bayragi(config: Any) -> str:
+    """``analysis.geri_kurma_veri``; alan yoksa (yamasız config) ``kapali``. Bilinmeyen değer hata."""
+    deger = getattr(getattr(config, "analysis", None), "geri_kurma_veri", VERI_KAPALI)
+    if deger not in VERI_DEGERLERI:
+        raise ValueError(f"analysis.geri_kurma_veri bilinmeyen değer: {deger!r} (izinli: {VERI_DEGERLERI})")
+    return deger
+
+
+def ozgun_ikili_bul(ham: Path, statik: Path) -> Path | None:
+    """Çalışma alanındaki özgün ikili: evrensel dilim (``static/universal_slice.json``), sonra
+    ``raw/target_info.json``'daki ad. Yalnız ``raw/`` içi; bulunamazsa None (uydurulmaz)."""
+    adaylar: list[str] = []
+    for yol, alan in ((statik / DILIM_KAYDI, "path"), (ham / HEDEF_BILGISI, "name")):
+        try:
+            v = json.loads(yol.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(v, dict) and v.get(alan):
+            adaylar.append(Path(str(v[alan])).name)
+    for ad in adaylar:
+        p = ham / ad
+        if ad not in ("", ".", "..") and p.is_file() and not p.is_symlink():
+            return p
+    return None
+
+
+def _sha256(yol: Path) -> str:
+    return hashlib.sha256(yol.read_bytes()).hexdigest()
+
+
+def veri_hazirla(girdi: Any, ham: Path, statik: Path, uclu: str | None, proje: Path) -> tuple[dict, tuple, dict]:
+    """Veri ve saplama biriminin içeriği (yazmadan): (göreli yol → metin, derleme kayıtları, kayıt bölümü).
+
+    Saf modüller: ``gerikurma.veri_birimi`` (plan, kaynak, harita, öz denetim), ``gerikurma.saplama``."""
+    from karadul.reconstruction.gerikurma import birim, saplama
+    from karadul.reconstruction.gerikurma import imza_tablosu as I
+    from karadul.reconstruction.gerikurma import veri_birimi as VB
+
+    bicim = birim.bicim(girdi)
+    bicim_bilinen = bicim in (I.BICIM_ELF, I.BICIM_MACHO)
+    dosyalar: dict[str, str] = {}
+    bolum: dict[str, Any] = {"surum": VERI_SURUMU, "bayt_siniri": VERI_BAYT_SINIRI, "not": VERI_NOTU,
+                             "modul_surumleri": {Path(m.__file__).name: hashlib.sha256(
+                                 Path(m.__file__).read_bytes()).hexdigest() for m in (VB, saplama)}}
+    # veri birimi
+    yol = ozgun_ikili_bul(ham, statik)
+    if not bicim_bilinen:
+        bolum["durum"] = VERI_ATLANDI_BICIM
+    elif yol is None:
+        bolum["durum"] = VERI_ATLANDI_IKILI_YOK
+    else:
+        bolum["ozgun_ikili"] = {"ad": yol.name, "sha256": _sha256(yol)}
+        plan = VB.plan_kur(yol, VB.kod_adlari(girdi.birimler.values()),
+                           VB.islev_adlari(girdi.function_index or {}), girdi.veri_dokumu)
+        veri_bayti = sum(b.boy for b in plan.bolumler if b.sinif != VB.S_SIFIR)
+        oz = VB.oz_denetim(plan)
+        bolum["oz_denetim"] = oz
+        bolum["sayaclar"] = dict(plan.sayaclar) | {
+            "veri_bayti": veri_bayti,
+            "tasinmayan_neden": dict(sorted(collections.Counter(n for _a, n in plan.tasinmayan).items())),
+            "kapsam_disi": plan.kapsam_disi}
+        if veri_bayti > VERI_BAYT_SINIRI:
+            bolum["durum"] = VERI_ATLANDI_BUYUK
+        elif not oz["temiz"]:
+            bolum["durum"] = VERI_ATLANDI_OZ_DENETIM
+        else:
+            bolum["durum"] = VERI_CALISTI
+            dosyalar[birim.veri_yolu(birim.VERI_BIRIMI)] = VB.kaynak(plan)
+            dosyalar[birim.veri_yolu(birim.VERI_HARITASI)] = json.dumps(
+                VB.harita(plan), ensure_ascii=False, sort_keys=True, indent=1) + "\n"
+    # saplama birimi (veri biriminden bağımsız)
+    if not bicim_bilinen:
+        bolum["saplama"] = {"durum": VERI_ATLANDI_BICIM}
+    elif girdi.function_index is None:
+        bolum["saplama"] = {"durum": SAPLAMA_ATLANDI_DIZIN_YOK}
+    else:
+        s = saplama.kume(girdi.function_index)
+        bolum["saplama"] = {"durum": VERI_CALISTI, **saplama.kayit(s)}
+        dosyalar[birim.veri_yolu(birim.SAPLAMA_BIRIMI)] = saplama.kaynak(s, bicim)
+    kayitlar = tuple(birim.veri_derleme_kaydi(proje, birim.veri_yolu(ad), uclu)
+                     for ad in (birim.VERI_BIRIMI, birim.SAPLAMA_BIRIMI)
+                     if birim.veri_yolu(ad) in dosyalar)
+    return dosyalar, kayitlar, bolum
+
+
+def veri_yaz(proje: Path, dosyalar: dict[str, str]) -> None:
+    """``geri_kurma/veri/`` dosyalarını yazar (yalnız bu dizin; ``birim.yaz``'dan SONRA çağrılır)."""
+    from karadul.reconstruction.gerikurma import birim
+
+    kok = proje / birim.DIZIN / birim.VERI_DIZINI
+    for rel in sorted(dosyalar):
+        hedef = proje / rel
+        if hedef.parent != kok:
+            raise ValueError(f"veri dosyası {kok} dışında: {rel!r}")
+        kok.mkdir(parents=True, exist_ok=True)
+        hedef.write_text(dosyalar[rel], encoding="utf-8")
+
+
+def agaci_yaz(proje: Path, statik: Path, ham: Path, ayar: Any, veri: str) -> dict:
+    """``geri_kurma/`` ağacı: ``birim.yaz`` (önsöz / dönüşüm) + bayrak ``bolum``'da veri ve saplama birimi.
+
+    Adımın ``run``'ı ve Ghidra'sız yeniden oynatma bunu çağırır (tek yol)."""
+    from karadul.reconstruction.gerikurma import birim
+
+    girdi = birim.girdi_oku(proje, statik)
+    if veri != VERI_BOLUM:
+        return birim.yaz(proje, girdi, ayar)
+    dosyalar, kayitlar, bolum = veri_hazirla(girdi, ham, statik, birim.hedef_uclusu(girdi), proje)
+    kayit = birim.yaz(proje, girdi, ayar, ek_kayitlar=kayitlar, ek_bolum=bolum)
+    veri_yaz(proje, dosyalar)
+    return kayit
+
+
 @register_step(
     name="geri_kurma",
     requires=[
@@ -77,12 +223,13 @@ class GeriKurmaStep(Step):
 
         t0 = time.monotonic()
         try:
+            veri = veri_bayragi(pc.config)      # bilinmeyen değer: yarım ağaç yazılmadan hata
             ayar = None
             if bayrak(pc.config) == BAYRAK_DONUSUM:
                 ayar = birim.DonusumAyari(derleyici=birim.derleyici_bul(derleyici_ayari(pc.config)))
             statik = pc.workspace.get_stage_dir("static")
-            girdi = birim.girdi_oku(Path(project_dir), Path(statik))
-            kayit = birim.yaz(Path(project_dir), girdi, ayar)
+            ham = pc.workspace.get_stage_dir("raw")
+            kayit = agaci_yaz(Path(project_dir), Path(statik), Path(ham), ayar, veri)
         except Exception as exc:  # adım hattı durdurmaz; neden kayda geçer
             logger.warning("geri_kurma: %s", exc)
             ctx.errors.append(f"geri_kurma: {type(exc).__name__}: {exc}")
@@ -103,6 +250,22 @@ class GeriKurmaStep(Step):
                 ctx.stats["geri_kurma_donusum_atlanan"] = sum(d["atlanan"].values())
             else:
                 logger.info("geri_kurma: dönüşüm %s", d["durum"])
+        if "veri" in kayit:
+            v = kayit["veri"]
+            ctx.stats["geri_kurma_veri"] = v["durum"]
+            sy = v.get("sayaclar") or {}
+            if v["durum"] == VERI_CALISTI:
+                ctx.stats["geri_kurma_veri_bolum"] = sy.get("bolum", 0)
+                ctx.stats["geri_kurma_veri_bayt"] = sy.get("bayt", 0)
+                ctx.stats["geri_kurma_veri_yuva"] = sy.get("yuva", 0)
+                ctx.stats["geri_kurma_veri_takma_ad"] = sy.get("takma_ad", 0)
+                ctx.stats["geri_kurma_veri_tasinmayan_ad"] = sum((sy.get("tasinmayan_neden") or {}).values())
+            else:
+                logger.info("geri_kurma: veri birimi %s", v["durum"])
+            s = v.get("saplama") or {}
+            # Saplama ayrı satırdır: bağlanan işlev değil (bağlama sayımı saplamalıdır).
+            ctx.stats["geri_kurma_saplama"] = s.get("saplama", s.get("durum"))
+            ctx.stats["geri_kurma_baglama_disi"] = s.get("baglama_disi_birim", 0)
         ctx.stats["timing_geri_kurma"] = round(time.monotonic() - t0, 1)
         logger.info("geri_kurma: %d birim (%s)", kayit["birim_sayisi"], kayit["kip"])
         return {"geri_kurma_dir": Path(project_dir) / birim.DIZIN}
