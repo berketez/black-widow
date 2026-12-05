@@ -16,6 +16,8 @@ Berke'nin isteği (13:1x): "kötü çıkan haberleri önlemek için planı sen y
 | **GK-V2** (G-3) | YARIM: kod, test, mutant dalında (incelenmedi); S8 ölçümü kaldı. Sonraki oturumun ilk işi. |
 | S-1, V-İ, GK-E5b, K-E | gönderilmedi (S-1'in metni hazır). |
 
+**Akşam dilimi (22:11 – 23:3x) eki:** GK-V2 KAPANDI (main'de; S8 `onsoz`'da çözülmeyen ad 674 → 432 saplamalı, adresli veri adı 193 → 0; ana oturumca yeniden üretildi). **PK-4b** KAPANDI (ölçüm aracı ve `out/` haritası birleştiricinin adlarını görüyor; kök yama uygulanmadı). **S-1** KAPANDI, bayrak AÇILAMAZ: argümanlı çağrı 1 220 → 0 ve `donusum` 2 869 → 3 049, ama 149 işlevde yanlış 16 baytlık dönüş (34 dosya düşüyor). T-1'in `a14` sayıları ana oturumca yeniden üretildi (1 603 → 1 962). Yeni iş: **S-2 = 16 baytlık dönüş genişlemesi** (S-1'in açılma önkoşulu; dönüşü çağıranların okuduğu boya indiren kural; K2 örneklemiyle; Opus). Aşağıdaki tablodaki PK-4b satırı kapandı.
+
 **Bugün ortaya çıkan yeni işler:**
 
 | Yeni paket | İş | Neden önemli | Model |
