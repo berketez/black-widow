@@ -38,10 +38,15 @@ FI = {"fonksiyonlar": [
      "yol_kaynagi": "taslak"},
     {"adres": "00006010", "birim": "puts", "dosya": "src/import_thunks/t.c", "grup": "import_thunks",
      "yol_kaynagi": "taslak"},
+    # yalnız grup işareti (yol kaynağı başka): yine taslak (mutasyon gkv2_saplama_taslak_grup_dislanmaz)
+    {"adres": "00006018", "birim": "free", "dosya": "src/import_thunks/t.c", "grup": "import_thunks",
+     "yol_kaynagi": "kume"},
     {"adres": "00006020", "birim": "malloc", "dosya": "src/karisik.c", "grup": "g2", "yol_kaynagi": "taslak"},
     {"adres": "00006030", "birim": "yerel", "dosya": "src/karisik.c", "grup": "g2", "yol_kaynagi": "kume"},
     {"adres": "00007000", "birim": "operator<<", "dosya": "src/cpp.c", "grup": "g3", "yol_kaynagi": "kume"},
     {"adres": "00007010", "birim": "g", "dosya": "src/alt/c2.c", "grup": "g0", "yol_kaynagi": "kume"},
+    {"adres": "00008000", "birim": "FUN_00008000", "ad": "ana_dongu", "dosya": "src/d.c", "grup": "g0",
+     "yol_kaynagi": "kume"},
 ]}
 
 
@@ -92,9 +97,9 @@ def _ctx(tmp_path: Path, proje, geri_kurma="onsoz", veri="bolum", stat=None, ham
 def test_saplama_kumesi_taslaklari_dislar_ad_kurali_tekil():
     s = SP.kume(FI)
     # taslak (grup ya da yol_kaynagi) dışarıda; ``ad`` yoksa ``birim``; aynı ad tek; geçersiz ad sayılır
-    assert s.adlar == ("FUN_00005000", "f", "g", "h", "yerel")
-    assert s.sayaclar["taslak_islev"] == 3 and s.sayaclar["gecersiz_ad"] == 1
-    assert s.sayaclar["saplama"] == 5 and s.sayaclar["islev_kaydi"] == 10
+    assert s.adlar == ("FUN_00005000", "ana_dongu", "f", "g", "h", "yerel")
+    assert s.sayaclar["taslak_islev"] == 4 and s.sayaclar["gecersiz_ad"] == 1
+    assert s.sayaclar["saplama"] == 6 and s.sayaclar["islev_kaydi"] == 12
 
 
 def test_saplama_baglama_disi_yalniz_taslak_birimler():
@@ -116,8 +121,8 @@ def test_saplama_kaynagi_zayif_tuzak_ve_simge(bicim, onek):
     assert satirlar[0] == SP.SAPLAMA_BASLIGI and k.endswith("\n")
     assert f'__attribute__((weak)) void kx_0(void) __asm__("{onek}FUN_00005000");' in satirlar
     assert "void kx_0(void) { __builtin_trap(); }" in satirlar
-    assert sum(1 for s in satirlar if "__attribute__((weak))" in s) == 5
-    assert sum(1 for s in satirlar if "__builtin_trap()" in s) == 5
+    assert sum(1 for s in satirlar if "__attribute__((weak))" in s) == 6
+    assert sum(1 for s in satirlar if "__builtin_trap()" in s) == 6
     assert "void main(" not in k and k == SP.kaynak(SP.kume(FI), bicim)
 
 
@@ -243,7 +248,7 @@ def test_acik_fark_yalniz_veri_iki_kayit_ve_bolum(tmp_path, yapay_ikili):
     assert v["durum"] == "calisti" and v["oz_denetim"]["temiz"] is True
     assert v["ozgun_ikili"] == {"ad": "hedef", "sha256": hashlib.sha256(b"\x7fELF yapay").hexdigest()}
     assert set(v["modul_surumleri"]) == {"veri_birimi.py", "saplama.py"} and "sure_sn" not in v
-    assert v["saplama"]["saplama"] == 5 and v["saplama"]["baglama_disi"] == ["src/import_thunks/t.c"]
+    assert v["saplama"]["saplama"] == 6 and v["saplama"]["baglama_disi"] == ["src/import_thunks/t.c"]
     assert "saplamalı" in v["not"]
     sy = v["sayaclar"]
     # GOT'a kodda ad ya da taşınan yuva yok: taşınmaz (yuva kipi ``basvurulan``); kodun iki adı bölüm dışı
@@ -335,7 +340,7 @@ def test_adim_acik_sayaclar(tmp_path, yapay_ikili):
     assert s["geri_kurma_status"] == "calisti" and s["geri_kurma_veri"] == "calisti"
     assert (s["geri_kurma_veri_bolum"], s["geri_kurma_veri_yuva"], s["geri_kurma_veri_tasinmayan_ad"]) == (3, 3, 2)
     assert s["geri_kurma_veri_bayt"] == 64 and s["geri_kurma_veri_takma_ad"] == 0
-    assert (s["geri_kurma_saplama"], s["geri_kurma_baglama_disi"]) == (5, 1)
+    assert (s["geri_kurma_saplama"], s["geri_kurma_baglama_disi"]) == (6, 1)
     assert ctx.errors == []
 
 

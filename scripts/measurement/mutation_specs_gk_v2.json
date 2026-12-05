@@ -1,0 +1,229 @@
+{
+  "_comment": "GK-V2 (veri ve saplama biriminin ürüne bağlanması: pipeline/steps/geri_kurma.py, gerikurma/saplama.py, gerikurma/birim.py'nin derleme kaydı) mutasyon koruması. Her mutant bir dalı bozar (bayrak kapısı, yol, saplama kümesi, taslak dışlama, sayaçlar, büyük ikili kapısı, öz denetim, derleme kaydı); tests/test_gk_v2_urun.py KIRMIZI olmalı. Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_v2.json",
+  "mutants": [
+    {
+      "id": "gkv2_bayrak_kapisi_ters",
+      "desc": "Bayrak kapısı: veri kapalıyken de veri ve saplama birimi yazılır",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    if veri != VERI_BOLUM:\n        return birim.yaz(proje, girdi, ayar)\n",
+      "replace": "    if veri == \"yok\":\n        return birim.yaz(proje, girdi, ayar)\n"
+    },
+    {
+      "id": "gkv2_bayrak_bilinmeyen_deger_gecer",
+      "desc": "Bilinmeyen geri_kurma_veri değeri hata vermez",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    if deger not in VERI_DEGERLERI:\n        raise ValueError(",
+      "replace": "    if deger is None and deger not in VERI_DEGERLERI:\n        raise ValueError("
+    },
+    {
+      "id": "gkv2_bayrak_denetimi_yazimdan_sonra",
+      "desc": "Bayrak denetimi adımda yapılmaz (bilinmeyen değerde yarım ağaç yazılır)",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "            veri = veri_bayragi(pc.config)      # bilinmeyen değer: yarım ağaç yazılmadan hata\n",
+      "replace": "            veri = getattr(pc.config.analysis, \"geri_kurma_veri\", \"kapali\")\n"
+    },
+    {
+      "id": "gkv2_yol_dis_mutlak_yol",
+      "desc": "Özgün ikili çalışma alanı dışındaki mutlak yoldan da alınır (target_info 'path')",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "            adaylar.append(Path(str(v[alan])).name)\n",
+      "replace": "            adaylar.append(str(v.get(\"path\") or v[alan]))\n"
+    },
+    {
+      "id": "gkv2_yol_dilim_sirasi",
+      "desc": "Evrensel dilim kaydı target_info'dan sonra denenir",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    for yol, alan in ((statik / DILIM_KAYDI, \"path\"), (ham / HEDEF_BILGISI, \"name\")):\n",
+      "replace": "    for yol, alan in ((ham / HEDEF_BILGISI, \"name\"), (statik / DILIM_KAYDI, \"path\"),):\n"
+    },
+    {
+      "id": "gkv2_yol_bag_kabul",
+      "desc": "Sembolik bağ özgün ikili sayılır",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        if ad not in (\"\", \".\", \"..\") and p.is_file() and not p.is_symlink():\n",
+      "replace": "        if ad not in (\"\", \".\", \"..\") and p.is_file():\n"
+    },
+    {
+      "id": "gkv2_buyuk_ikili_kapisi_yok",
+      "desc": "Büyük ikili kapısı çalışmaz",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        if veri_bayti > VERI_BAYT_SINIRI:\n",
+      "replace": "        if veri_bayti > VERI_BAYT_SINIRI * 1024:\n"
+    },
+    {
+      "id": "gkv2_buyuk_ikili_sinir_dahil",
+      "desc": "Büyük ikili kapısı sınırın kendisini de reddeder (> yerine >=)",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        if veri_bayti > VERI_BAYT_SINIRI:\n",
+      "replace": "        if veri_bayti >= VERI_BAYT_SINIRI:\n"
+    },
+    {
+      "id": "gkv2_buyuk_ikili_sifir_bolum_sayilir",
+      "desc": "Veri baytına sıfır bölümler de katılır",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        veri_bayti = sum(b.boy for b in plan.bolumler if b.sinif != VB.S_SIFIR)\n",
+      "replace": "        veri_bayti = sum(b.boy for b in plan.bolumler)\n"
+    },
+    {
+      "id": "gkv2_oz_denetim_yok_sayilir",
+      "desc": "Öz denetim temiz değilken de veri birimi yazılır",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        elif not oz[\"temiz\"]:\n",
+      "replace": "        elif oz is None:\n"
+    },
+    {
+      "id": "gkv2_saplama_veriye_bagli",
+      "desc": "Saplama birimi veri birimi atlanınca yazılmaz",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    elif girdi.function_index is None:\n        bolum[\"saplama\"] = {\"durum\": SAPLAMA_ATLANDI_DIZIN_YOK}\n",
+      "replace": "    elif girdi.function_index is None or bolum[\"durum\"] != VERI_CALISTI:\n        bolum[\"saplama\"] = {\"durum\": SAPLAMA_ATLANDI_DIZIN_YOK}\n"
+    },
+    {
+      "id": "gkv2_kayit_sirasi_ters",
+      "desc": "Derleme kayıtlarının sırası ters (saplama önce)",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "                     for ad in (birim.VERI_BIRIMI, birim.SAPLAMA_BIRIMI)\n",
+      "replace": "                     for ad in (birim.SAPLAMA_BIRIMI, birim.VERI_BIRIMI,)\n"
+    },
+    {
+      "id": "gkv2_kayit_yazilmayan_dosyaya",
+      "desc": "Derleme kaydı yazılmayan dosya için de eklenir",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "                     if birim.veri_yolu(ad) in dosyalar)\n",
+      "replace": "                     if birim.veri_yolu(ad) or True)\n"
+    },
+    {
+      "id": "gkv2_harita_sirasiz",
+      "desc": "Veri haritası anahtar sırasız yazılır (GK-V1 ölçüm koluyla bayt eşit değil)",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "                VB.harita(plan), ensure_ascii=False, sort_keys=True, indent=1) + \"\\n\"\n",
+      "replace": "                VB.harita(plan), ensure_ascii=False, indent=1) + \"\\n\"\n"
+    },
+    {
+      "id": "gkv2_veri_yaz_dizin_denetimi_yok",
+      "desc": "veri_yaz geri_kurma/veri/ dışına yazar",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        if hedef.parent != kok:\n",
+      "replace": "        if hedef.parent == proje:\n"
+    },
+    {
+      "id": "gkv2_sayac_saplama_ayri_satir_yok",
+      "desc": "Adım saplama sayısını yazmaz",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "            ctx.stats[\"geri_kurma_saplama\"] = s.get(\"saplama\", s.get(\"durum\"))\n",
+      "replace": "            ctx.stats[\"geri_kurma_saplama\"] = s.get(\"durum\")\n"
+    },
+    {
+      "id": "gkv2_sayac_tasinmayan_yok",
+      "desc": "Taşınmayan ad sayacı 0 yazılır",
+      "module": "karadul/pipeline/steps/geri_kurma.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "                ctx.stats[\"geri_kurma_veri_tasinmayan_ad\"] = sum((sy.get(\"tasinmayan_neden\") or {}).values())\n",
+      "replace": "                ctx.stats[\"geri_kurma_veri_tasinmayan_ad\"] = 0\n"
+    },
+    {
+      "id": "gkv2_saplama_taslak_grup_dislanmaz",
+      "desc": "import_thunks grubundaki taslak saplama alır",
+      "module": "karadul/reconstruction/gerikurma/saplama.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    return kayit.get(\"grup\") == TASLAK_GRUBU or kayit.get(\"yol_kaynagi\") == TASLAK_KAYNAGI\n",
+      "replace": "    return kayit.get(\"yol_kaynagi\") == TASLAK_KAYNAGI\n"
+    },
+    {
+      "id": "gkv2_saplama_taslak_kaynak_dislanmaz",
+      "desc": "yol_kaynagi=taslak kaydı saplama alır",
+      "module": "karadul/reconstruction/gerikurma/saplama.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    return kayit.get(\"grup\") == TASLAK_GRUBU or kayit.get(\"yol_kaynagi\") == TASLAK_KAYNAGI\n",
+      "replace": "    return kayit.get(\"grup\") == TASLAK_GRUBU\n"
+    },
+    {
+      "id": "gkv2_saplama_ad_birim_once",
+      "desc": "Saplamanın adı `ad` yerine `birim`den",
+      "module": "karadul/reconstruction/gerikurma/saplama.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    return str(kayit.get(\"ad\") or kayit.get(\"birim\") or \"\")\n",
+      "replace": "    return str(kayit.get(\"birim\") or \"\")\n"
+    },
+    {
+      "id": "gkv2_saplama_gecersiz_ad_gecer",
+      "desc": "Geçersiz C belirteci saplama alır",
+      "module": "karadul/reconstruction/gerikurma/saplama.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        if not _C_BELIRTECI.fullmatch(ad):\n",
+      "replace": "        if not ad:\n"
+    },
+    {
+      "id": "gkv2_saplama_zayif_degil",
+      "desc": "Saplama güçlü tanım (weak özniteliği yok)",
+      "module": "karadul/reconstruction/gerikurma/saplama.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        satirlar.append(f'__attribute__((weak)) void {c}(void) __asm__(\"{sm}\");')\n",
+      "replace": "        satirlar.append(f'void {c}(void) __asm__(\"{sm}\");')\n"
+    },
+    {
+      "id": "gkv2_saplama_onek_yok",
+      "desc": "Mach-O simge öneki yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/saplama.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "        sm = VB.c_adi_simge(ad, bicim)\n",
+      "replace": "        sm = ad\n"
+    },
+    {
+      "id": "gkv2_baglama_disi_karisik_dahil",
+      "desc": "Karışık birim (taslak + taslak dışı) bağlama dışı sayılır",
+      "module": "karadul/reconstruction/gerikurma/saplama.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "            dosya_taslak[dosya] = dosya_taslak.get(dosya, True) and t\n",
+      "replace": "            dosya_taslak[dosya] = dosya_taslak.get(dosya, False) or bool(t)\n"
+    },
+    {
+      "id": "gkv2_veri_kaydi_onsoz_alir",
+      "desc": "Veri biriminin derleme kaydı önsöz -include'u alır",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    return [DERLEYICI, *hedef_bayraklari(uclu), DIL_BAYRAGI, f\"-I{BASLIK_DIZINI}\", DERLE_BAYRAGI, dosya]\n",
+      "replace": "    return [DERLEYICI, *hedef_bayraklari(uclu), DIL_BAYRAGI, f\"-I{BASLIK_DIZINI}\", \"-include\", TYPES_H, DERLE_BAYRAGI, dosya]\n"
+    },
+    {
+      "id": "gkv2_veri_kaydi_hedefsiz",
+      "desc": "Veri biriminin derleme kaydı hedef üçlüsünü almaz",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    return [DERLEYICI, *hedef_bayraklari(uclu), DIL_BAYRAGI, f\"-I{BASLIK_DIZINI}\", DERLE_BAYRAGI, dosya]\n",
+      "replace": "    return [DERLEYICI, DIL_BAYRAGI, f\"-I{BASLIK_DIZINI}\", DERLE_BAYRAGI, dosya]\n"
+    },
+    {
+      "id": "gkv2_ek_kayit_basa",
+      "desc": "Ek derleme kayıtları birim kayıtlarından ÖNCE yazılır",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "                for k in sorted(onsozler_)] + list(ek_kayitlar)\n",
+      "replace": "                for k in sorted(onsozler_)]\n    komutlar = list(ek_kayitlar) + komutlar\n"
+    },
+    {
+      "id": "gkv2_ek_bolum_yazilmaz",
+      "desc": "Kayda veri bölümü yazılmaz",
+      "module": "karadul/reconstruction/gerikurma/birim.py",
+      "test": "tests/test_gk_v2_urun.py",
+      "find": "    if ek_bolum is not None:\n        kayit[\"veri\"] = dict(ek_bolum)\n",
+      "replace": "    if ek_bolum is None:\n        kayit[\"veri\"] = dict(ek_bolum or {})\n"
+    }
+  ]
+}
