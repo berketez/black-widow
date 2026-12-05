@@ -175,6 +175,28 @@ def ghidra_sinif(tip: str) -> dict:
     return {"sinif": "yapi", "genislik": None, "isaret": None, "tam": "agg(" + t.replace("struct ", "") + ")"}
 
 
+def gosterilen_genislik(tip: str) -> int | None:
+    """İşaretçinin gösterdiği tipin genişliği (işaretçi aritmetiğinin adımı); işaretçi değilse None.
+
+    Ghidra'nın düz ``undefined``'ı 1 bayttır; ``undefinedN`` N bayt; gösterilen işaretçi 8.
+    """
+    t = tip_normal(tip)
+    if not t.endswith("*"):
+        return None
+    taban = t[:-1].strip()
+    taban = re.sub(r"^(const|volatile) ", "", taban)
+    if taban.endswith("*"):
+        return 8
+    m = _UNDEFINED.match(taban)
+    if m:
+        return int(m.group(1) or 1)
+    if taban in _TAMSAYI:
+        return _TAMSAYI[taban][0]
+    if taban in _KAYAN:
+        return _KAYAN[taban]
+    return None
+
+
 def _tam_int(w: int, s: str) -> str:
     if w == 1:
         return "char8"          # işaret karakter tiplerinde ABI'ye bağlı (AArch64'te char işaretsiz)
@@ -459,15 +481,18 @@ def sinif_tablosu(kayit: list[dict]) -> dict:
         t[f"adim:{k['adim']}"]["toplam"] += 1
         t[f"adim:{k['adim']}"][f"{eski_tip} -> {k['X']}"] += 1
         t[f"sinif:{k['adim']}"][f"{e['sinif']} -> {y['sinif']}"] += 1
+        gen_degisti = e["genislik"] is not None and y["genislik"] is not None and e["genislik"] != y["genislik"]
+        isaret_degisti = (e.get("isaret") in ("s", "u") and y.get("isaret") in ("s", "u")
+                          and e["isaret"] != y["isaret"])
+        ge, gy = gosterilen_genislik(eski_tip), gosterilen_genislik(k["X"])
+        t[f"genislik_isaret:{k['adim']}"]["genislik_degisti" if gen_degisti else "genislik_ayni"] += 1
+        t[f"genislik_isaret:{k['adim']}"]["isaret_degisti" if isaret_degisti else "isaret_degismedi"] += 1
+        if ge is not None and gy is not None and ge != gy:
+            t[f"genislik_isaret:{k['adim']}"]["gosterilen_genislik_degisti"] += 1
+            t[f"gosterilen_genislik:{k['adim']}"][f"{eski_tip} -> {k['X']}"] += 1
         if k["adim"] == ADIM_XTRIDE:
             t["xtride_kaynak"][k["kaynak"] or "oynatmada_yok"] += 1
             t["xtride_jenerik"]["jenerik" if k["jenerik"] else "jenerik_degil"] += 1
-            gen_degisti = e["genislik"] is not None and y["genislik"] is not None and e["genislik"] != y["genislik"]
-            isaret_degisti = (e.get("isaret") in ("s", "u") and y.get("isaret") in ("s", "u")
-                              and e["isaret"] != y["isaret"])
-            t["xtride_genislik_isaret"]["genislik_degisti" if gen_degisti else "genislik_ayni"] += 1
-            t["xtride_genislik_isaret"]["isaret_degisti" if isaret_degisti else "isaret_degismedi"] += 1
-            t["xtride_genislik_isaret"][f"tamsayi_isaretci_gecisi:{e['sinif']}->{y['sinif']}"] += 1
     return {k: dict(v.most_common()) for k, v in sorted(t.items())}
 
 
@@ -618,9 +643,103 @@ def komut_isabet(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# derle: iki derleme ölçümünün (urun_onsoz_olc.py olc çıktısı) dosya dosya kıyası
+# ---------------------------------------------------------------------------
+def etiket_anahtari(anahtar: str) -> str:
+    """S8 anahtarı → derleme ölçümünün etiketi (``debian/coreutils/cat`` → ``debian/cat``)."""
+    p = anahtar.split("/")
+    return f"{p[0]}/{p[-1]}"
+
+
+def derle_oku(kok: Path, kol: str) -> dict[str, dict[str, dict]]:
+    """``<kök>/<kol>/<etiket>/dosyalar.jsonl`` → etiket → dosya → kayıt."""
+    s: dict[str, dict[str, dict]] = {}
+    for d in sorted((Path(kok) / kol).iterdir()):
+        f = d / "dosyalar.jsonl"
+        if not f.is_file():
+            continue
+        et = d.name.replace("__", "/")
+        s[et] = {}
+        for satir in f.read_text(encoding="utf-8").splitlines():
+            if satir.strip():
+                x = json.loads(satir)
+                s[et][x.get("dosya") or x.get("yol")] = x
+    return s
+
+
+def gecti(x: dict | None) -> bool:
+    """Dosya K kolunda geçti: durum tamam ve hata yok (GK-AD4'ün tanımı)."""
+    return bool(x) and x.get("durum") == "tamam" and x.get("hata_K") == 0
+
+
+def ilk_hata(x: dict | None) -> str:
+    h = (x or {}).get("hatalar") or []
+    return h[0].get("sinif") or "?" if h else ((x or {}).get("durum") or "kayit_yok")
+
+
+def derle_kiyas(a: dict[str, dict[str, dict]], b: dict[str, dict[str, dict]]) -> dict:
+    """a → b: geçen sayıları, düşen / kazanılan dosyalar ve ilk hata sınıfları (etiket başına)."""
+    sonuc = {}
+    for et in sorted(set(a) | set(b)):
+        da, db = a.get(et, {}), b.get(et, {})
+        dusen = sorted(k for k in da if gecti(da[k]) and not gecti(db.get(k)))
+        kaz = sorted(k for k in db if gecti(db[k]) and not gecti(da.get(k)))
+        sonuc[et] = {"gecen_a": sum(1 for x in da.values() if gecti(x)),
+                     "gecen_b": sum(1 for x in db.values() if gecti(x)),
+                     "dusen": len(dusen), "kazanilan": len(kaz),
+                     "dusen_ilk_hata": dict(collections.Counter(ilk_hata(db.get(k)) for k in dusen).most_common()),
+                     "kazanilan_a_ilk_hata": dict(collections.Counter(ilk_hata(da.get(k)) for k in kaz).most_common()),
+                     "dusen_dosyalar": dusen, "kazanilan_dosyalar": kaz}
+    return sonuc
+
+
+def komut_derle(args) -> int:
+    a_ad, a_kok = args.a.split("=", 1)
+    b_ad, b_kok = args.b.split("=", 1)
+    ozet: dict = {"a": args.a, "b": args.b, "kol": {}}
+    yargilar = json.loads(Path(args.yargi).read_text(encoding="utf-8")) if args.yargi else []
+    for kol in args.kol:
+        k = derle_kiyas(derle_oku(Path(a_kok), kol), derle_oku(Path(b_kok), kol))
+        t = {x: sum(v[x] for v in k.values()) for x in ("gecen_a", "gecen_b", "dusen", "kazanilan")}
+        hata = collections.Counter()
+        for v in k.values():
+            hata.update(v["dusen_ilk_hata"])
+        kaz_hata = collections.Counter()
+        for v in k.values():
+            kaz_hata.update(v["kazanilan_a_ilk_hata"])
+        # "doğru ama kırıyor": adımın sınıfı doğru tipi, b'de (adım kapalı) geçip a'da düşen dosyada
+        # (a → b yönünde "kazanılan" = adım kapalıyken derlenen). Yalnız işlev başına dosya (ad = işlev).
+        kir = collections.Counter()
+        for r in yargilar:
+            et = etiket_anahtari(r["ikili"])
+            kaz = {Path(f).stem for f in (k.get(et) or {}).get("kazanilan_dosyalar", [])}
+            if r["dosya"] not in kaz:
+                continue
+            if "yargi" not in r:
+                kir["yargilanamayan_ve_kiriyor"] += 1
+            elif r["yargi"]["yeni"]["sinif"]:
+                kir["dogru_ama_kiriyor"] += 1
+            else:
+                kir["yanlis_ve_kiriyor"] += 1
+        ozet["kol"][kol] = {"toplam": t, "dusen_ilk_hata": dict(hata.most_common()),
+                            "kazanilan_a_ilk_hata": dict(kaz_hata.most_common()), "kiriyor": dict(kir),
+                            "etiket": {e: {x: v[x] for x in v if not x.endswith("_dosyalar")} for e, v in k.items()}}
+        print(kol, a_ad, "->", b_ad, json.dumps(t, ensure_ascii=False), "düşen hata", dict(hata.most_common(4)),
+              "kırıyor", dict(kir))
+    _yaz(Path(args.cikti) / f"derle_{args.ad}.json", ozet)
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     alt = p.add_subparsers(dest="komut", required=True)
+    q = alt.add_parser("derle")
+    q.add_argument("--a", required=True, help="ad=<derleme ölçümü kökü> (urun_onsoz_olc --cikti)")
+    q.add_argument("--b", required=True, help="ad=<derleme ölçümü kökü>")
+    q.add_argument("--kol", action="append", default=None, required=True)
+    q.add_argument("--yargi", type=Path, default=None, help="isabet_<ad>_yargi.json (doğru ama kırıyor)")
+    q.set_defaults(fn=komut_derle)
     q = alt.add_parser("degisim")
     q.add_argument("--a", required=True, help="taban kol: ad=<kök> (src ve typed)")
     q.add_argument("--b", required=True, help="tip adımı kapalı kol: ad=<kök> (typed)")
