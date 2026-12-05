@@ -9,7 +9,7 @@
      "expect": "killed"},
     {"id": "s1_bayrak_ontanimi", "desc": "alan yokken kapı açılır",
      "module": "karadul/ghidra/headless.py",
-     "test": "tests/test_s1_stack_chk_imzasi.py::test_alan_yoksa_kapali",
+     "test": "tests/test_s1_stack_chk_imzasi.py::test_alan_gercekten_yoksa_kapali",
      "find": "stack_chk_acik = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"kapali\") == \"acik\"",
      "replace": "stack_chk_acik = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"acik\") == \"acik\"",
      "expect": "killed"},

@@ -43,6 +43,25 @@ def test_alan_yoksa_kapali(kapi, tmp_path):
     assert not any("stack_chk" in k for k in sonuc["step_errors"])
 
 
+def test_alan_gercekten_yoksa_kapali(kapi, tmp_path):
+    """Ayarda alan HİÇ yokken (yamasız / eski ``config``) köprünün yedek öntanımı ``kapali``'dır.
+
+    ``config.py``'de alan var olduğunda ``test_alan_yoksa_kapali`` yedek öntanım yoluna girmez
+    (``s1_bayrak_ontanimi`` mutantı main'de bu yüzden yaşıyordu); burada alan açıkça çıkarılır.
+    """
+    import types
+
+    gh, kayit = kapi
+    analiz = gh.config.analysis
+    gh.config.analysis = types.SimpleNamespace(
+        **{k: v for k, v in vars(analiz).items() if k != "stack_chk_imzasi"})
+    assert not hasattr(gh.config.analysis, "stack_chk_imzasi")
+    sonuc = _kos(gh, tmp_path)
+    assert "stack_chk" not in kayit["sira"]
+    assert I.STACK_CHK_RAPORU not in kayit["kaydedilen"]
+    assert not any("stack_chk" in k for k in sonuc["step_errors"])
+
+
 @pytest.mark.parametrize("deger,acik", [("acik", True), ("kapali", False), ("ACIK", False),
                                         ("evet", False), (True, False), ("", False)])
 def test_yalniz_acik_degeri_acar(kapi, tmp_path, deger, acik):
