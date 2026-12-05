@@ -5,7 +5,7 @@
 - Dal `worktree-agent-a55f40bde0063bbc5`; worktree `/Users/apple/Black_Widow/.claude/worktrees/agent-a55f40bde0063bbc5`.
 - Girdi (salt okunur) `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_46847c4f/` (`BITTI` 13:02). Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKV2/`.
 - Sabit ürün ağacı (bu dalın ürünü): `~/karadul_olcum/urun-8b8e193c` (`git worktree add --detach`, altı veri bağı `urun-46847c4f`'deki gibi, `GKV2__config.py.patch` `patch -p1` ile). Silinmedi.
-- Sert son 15:30.
+- Sert son 15:30. Ajan 13:49'da bir silme komutunun izin onayında bekledi, 14:32'de ana oturum durdurdu; yarım dosya `6312df29`'da ana oturumca commit'lendi. **Sürdürme 22:15** (ana oturumun iletisi; ORTAK_D1 §14 main'den okundu: worktree veri bağları silinmez, ölçüm betiğinde çıktı kökü denetimi; dal main'le birleştirilmedi), sert son 23:45. O ana dek yapılmış olan S8 ölçümü (13:15–13:29), mutasyon (13:30–13:34) ve tam takım (13:35–13:49) aşağıda; sürdürmede yapılan: çıktı kökü denetimi, S8 doğrulama koşusu, son mutasyon, son tam takım, temizlik ("Sürdürme" bölümü).
 
 ## Çıktı biçimi ve kurallar (kod; ön kayıt §1–§4 ile aynı, iki sapma aşağıda)
 
@@ -52,8 +52,8 @@ Ana yol Ghidra'sız yeniden oynatma: S8 tabanının APFS klonunda adımın kendi
 | W9 | bağlanabilir çekirdek (saplama SAYILMAZ) | önce TAHMİN 1 230–1 330; sonra ≥ önce, +100–200 | `onsoz` **1 380 → 1 554** (+174); `donusum` **1 511 → 1 770** (+259). Saplamalı (bilgi için, saplama çözülmüş sayılırsa) 1 868 / 2 720 | önce aralığı **tutmadı** (1 380 > 1 330); "düşmez" ve +100–200 (`onsoz`) **tuttu** |
 | W10 | (a') Mach-O `ld -r` + (a) | çıkış 0; %100 | mac/tmux, birimler + veri + saplama (`onsoz` 624 nesne, `donusum` 1 106): **çıkış 0**, stderr boş; birleşik nesnede bayt 248 723 / 248 723, işaretçi 6 225 / 6 225, koddaki ad 709 / 709, döküm adı 13 / 13; tanımsız 232 (hepsi içe aktarım; adresli veri adı 0); zayıf kalan dış tanım 1 966 / 1 484 (= saplamada kalan, başvurulsun başvurulmasın) | **tuttu** |
 | W11 | `-dead_strip`'li `ld -r` | TAHMİN çıkış 0, kayıp yok | **çıkış 1**: `ld: -r and -dead_strip cannot be used together` (Apple `ld`, iki basamakta). `-dead_strip` yalnız son bağlamada anlamlı; son bağlama (çalıştırılabilir dosya) bu paketin kuralı dışında (hüküm 9) → takma adların ölü kod ayıklamasında korunup korunmadığı **ölçülmedi** | **tutmadı** (beklenti yanlıştı; bulgu) |
-| W12 | öz denetim; süre; belirlenimcilik; Ghidra'sız ↔ ürün | 8 / 8; ikili başına TAHMİN 0,1–3 sn, mac/tmux ≤ 6 sn; bellek eki ≤ 150 MB; bayt eşit | öz denetim **8 / 8 temiz** (iki basamakta). Adımın eklediği iş (`veri_hazirla` + `veri_yaz`, 3 tekrarın en kısası, `ozet/s8/sure.json`): cat 0,009 sn … zstd 0,215, mac/tmux 0,209 sn; S8 toplamı ≈ 0,76 sn (yük altında). Bellek: ikili başına süreç tepe belleği kapalı ↔ açık en çok +25 MB (`donusum` mac/tmux 240,2 → 264,8 MB). İki koşu (`onsoz`, ayrı süreç): `geri_kurma/` 8 / 8 bayt eşit (`compile_commands.json` yalnız `directory`). Gerçek ürün koşusu ↔ yeniden oynatma: `onsoz` cat, tree **bayt eşit** (`veri/` 3 dosya, `"veri"` bölümü, son iki kayıt, okunan çıktı); `donusum`: aşağıda | öz denetim, bellek, belirlenimcilik **tuttu**; süre üst sınırı tuttu, alt sınırı **tutmadı** (beklenenden hızlı: cat 0,009 < 0,1) |
-| W13 | mutant ≥ 12, hepsi ölür; eski tanımlar | — | `gk_v2` **28 / 28** (ilk koşuda 27 / 28: `gkv2_saplama_taslak_grup_dislanmaz` yaşadı; sınama verisinde her `import_thunks` kaydı aynı zamanda `yol_kaynagi=taslak` idi; yalnız grup işaretli kayıt eklendi, yeniden 28 / 28). Dokunulan dosyalara bakan eski tanımlar: `gk_m1` **18 / 18**, `gk_g1` **26 / 26**, `gk_m2` **24 / 24**; bayatlayan `find` yok. Her koşudan sonra `git status` temiz | **tuttu** |
+| W12 | öz denetim; süre; belirlenimcilik; Ghidra'sız ↔ ürün | 8 / 8; ikili başına TAHMİN 0,1–3 sn, mac/tmux ≤ 6 sn; bellek eki ≤ 150 MB; bayt eşit | öz denetim **8 / 8 temiz** (iki basamakta). Adımın eklediği iş (`veri_hazirla` + `veri_yaz`, 3 tekrarın en kısası, `ozet/s8/sure.json`): cat 0,009 sn … zstd 0,215, mac/tmux 0,209 sn; S8 toplamı ≈ 0,76 sn (yük altında). Bellek: ikili başına süreç tepe belleği kapalı ↔ açık en çok +25 MB (`donusum` mac/tmux 240,2 → 264,8 MB). İki koşu (`onsoz`, ayrı süreç): `geri_kurma/` 8 / 8 bayt eşit (`compile_commands.json` yalnız `directory`). Gerçek ürün koşusu ↔ yeniden oynatma (`ozet/w12_{onsoz,donusum}.json`): `onsoz` ve `donusum`, cat ve tree, **4 / 4 bayt eşit** (`veri/` 3 dosya, `"veri"` bölümü, son iki kayıt, `geri_kurma/` ağacı `compile_commands.json` dışında, okunan çıktı) | öz denetim, bellek, belirlenimcilik **tuttu**; süre üst sınırı tuttu, alt sınırı **tutmadı** (beklenenden hızlı: cat 0,009 < 0,1) |
+| W13 | mutant ≥ 12, hepsi ölür; eski tanımlar | — | `gk_v2` **28 / 28** (ilk koşuda 27 / 28: `gkv2_saplama_taslak_grup_dislanmaz` yaşadı; sınama verisinde her `import_thunks` kaydı aynı zamanda `yol_kaynagi=taslak` idi; yalnız grup işaretli kayıt eklendi, yeniden 28 / 28). **Son koşu (22:25–22:27, çıktı kökü denetiminden sonra, 3 yeni mutantla): 31 / 31.** Dokunulan dosyalara bakan eski tanımlar (13:31–13:34): `gk_m1` **18 / 18**, `gk_g1` **26 / 26**, `gk_m2` **24 / 24**; bayatlayan `find` yok (o dosyalar sonra değişmedi). Her koşudan sonra `git status` temiz | **tuttu** |
 
 ### Büyük ikili kapısı: ölçek kestirimi (TAHMİN; eşik değişmedi)
 
@@ -70,7 +70,52 @@ S8'de bayt başına üretim: mac/tmux 298 523 veri baytı → 0,209 sn ve 2,41 M
 
 - Sabit ürün ağacı `~/karadul_olcum/urun-8b8e193c` (commit `8b8e193c` + `GKV2__config.py.patch`, `patch -p1`); `urun_kos.py --paralel 1`, cwd = koşu dizini, bayrak o dizindeki `karadul.yaml`'dan; betik `ozet/urun_kos.sh`. Üç kol: `kapali` (yaml yok), `onsoz`+`bolum`, `donusum`+`bolum`; ikililer `cat`, `tree`.
 - Künye (üç kolda da): `commit 8b8e193c`, kirli yalnız `karadul/config.py` (yama), **`isci_koku.isci` = `/Users/apple/karadul_olcum/urun-8b8e193c/karadul/__init__.py`** (bu dalın ürün ağacı; worktree'nin kendisi değil, çünkü bayrak yamalı `config.py` ister), `silinen` None. Hepsi `cikis=0`.
-- Adım süresi (`kosu.log`, `reconstruct.geri_kurma bitti`): `onsoz`+`bolum` cat 0,161 sn, tree 0,281 sn; `donusum`+`bolum` cat 2,067 sn (dönüşümün tanı derlemeleri dahil).
+- Adım süresi (`kosu.log`, `reconstruct.geri_kurma bitti`): `onsoz`+`bolum` cat 0,161 sn, tree 0,281 sn; `donusum`+`bolum` cat 2,067 sn, tree 3,696 sn (dönüşümün tanı derlemeleri dahil).
+- W2 gerçek koşuda (`baglama_olc.py agac`, S8 tabanı ↔ kol): `onsoz`+`bolum` ve `donusum`+`bolum`, cat ve tree: `src/`, `include/`, ad hattı eşit; gürültü dışı fark yalnız README (dosya sayısı, `geri_kurma/` satırı) ve rapor (`geri_kurma_*` sayaçları; tree'de ayrıca `bsim_shadow_total`, W1'deki önbellek gürültüsü).
 - Rapor sayaçları (cat, `onsoz`+`bolum`): `geri_kurma_veri: calisti`, bölüm 4, bayt 3 871, yuva 37, takma ad 70, taşınmayan ad 0, **`geri_kurma_saplama` 107**, bağlama dışı 2.
 
-(Kalan bölümler aşağıda.)
+## Sürdürme (22:15–22:4x)
+
+- **Ölçüm betiğinde çıktı kökü denetimi** (inceleme bulgusu; ORTAK_D1 §14) → `1df22510`: `veri_baglama_olc.cikti_denetle(cikti, girdi)`: çıktı kökü girdi tabanının kendisi, içi ya da kapsayanı olamaz; `ANA/` altında olamaz; yol çözülerek karşılaştırılır (sembolik bağ da yakalanır); aykırıysa `SystemExit`, hiçbir şey silinmez. `yeniden` (rmtree'den ÖNCE), `derle`, `say`, `a`, `ldr`, `agac` çağırır. 2 sınama (`test_olcum_cikti_koku_denetimi`, `test_olcum_yeniden_tabani_silmez`: `--kok <taban>` ve `--kok <taban>/debian` iken tabandaki dosya yerinde kalır) ve 3 mutant (denetimsiz `yeniden`, iç dizin geçer, `ANA/` geçer; üçü de öldü).
+- **S8 doğrulama koşusu** (düzeltilmiş betik, commit `1df22510`, 22:17–22:25, `uptime` 3,4 → 9,1): `onsoz` ve `donusum` açık bayrak baştan yeniden oynatıldı (kapalı kol da), ürünün komutlarıyla derlendi (nesne önbelleği içerik anahtarlı: komut + derlenen dosya + `-include` dosyalarının baytı), sayıldı. **13:29'daki sayılarla birebir:** (b) sayımı iki basamakta 8 / 8 ikili eşit (toplam ve ikili başına), (a) toplamı eşit, `ld -r` sayıları ve (a') eşit, `-dead_strip` yine çıkış 1, W2 8 / 8, öz denetim 8 / 8, derlenen birim 1 945 / 2 869. Düşük yükte S8 yeniden oynatma süresi `onsoz` kapalı 11,3 sn → açık 12,1 sn; `donusum` 108,9 → 114,7 sn (fark yük gürültüsü içinde; adımın eklediği işin doğrudan ölçümü W12 satırında). mac/tmux süreç tepe belleği `onsoz` 186,6 → 201,6 MB, `donusum` 245,6 → 251,1 MB.
+- Son mutasyon (W13) 31 / 31; son tam takım aşağıda.
+
+## Tam takım
+
+- **İlk koşu** (13:35–13:49, `ed528d63`, yük altında, `uptime` 10–18): **13 496 geçti / 72 atlandı / 0 kaldı** (813,9 sn).
+- **Son koşu** (22:27–22:41, `1df22510`, `uptime` ≈ 4 → 11,3): **13 496 geçti / 74 atlandı / 0 kaldı** (851,4 sn; `ozet/tam_takim2.log`).
+- Taban 13 466 / 73 / 0 (`46847c4f`, ORTAK_D1 §13). Hesap: +31 bu paketin sınaması (`tests/test_gk_v2_urun.py`); −2 `tests/test_gk_v1_veri_birimi.py:481`'in iki sınaması bu akşam atlanıyor ("ölçüm kökü yok: `ANA/s8_taban_716ae688/…`": ana oturum o kökü sildi; ilk koşuda geçiyorlardı; paketle ilgisiz); +1 iki koşuda da taban sayımına göre fazladan geçen bir sınama (73 → 72; hangisi olduğu belirlenmedi; TAHMİN: taban sayımı 12:46'da `s8_taban_46847c4f` henüz yazılırken koşulmuştu). 13 466 + 31 − 2 + 1 = 13 496.
+- `config.py` yaması worktree'ye UYGULANMADAN koşuldu: beklenen kırmızı yok (adım alanı `getattr` ile okuyor; `test_p15a_etkisiz.py` yamasız ağaçta alanı görmüyor). Yamalı ağaçta (`urun-8b8e193c`, `patch -p1`) `test_p15a_etkisiz.py` + config sınamaları + GK-M1 / GK-M2 / GK-V2 sınamaları: **104 geçti / 0 kaldı** (13:50).
+- Ağa çıkan `test_resolve_and_fingerprint_highlight_js` iki koşuda da kırmızı olmadı.
+
+## Commit'ler (dal `worktree-agent-a55f40bde0063bbc5`, taban `bf54afaf`)
+
+| Commit | İş |
+|---|---|
+| `ee43915c` | Belge: ön kayıt (ölçümden önce) |
+| `ce83810e` | Ürün: `gerikurma/saplama.py` |
+| `8b8e193c` | Ürün: adım (`geri_kurma.py`), `birim.py` derleme kaydı / kayıt alanları, `tests/test_gk_v2_urun.py`, yama `GKV2__config.py.patch` |
+| `e0b1fd78` | Ölçüm: `scripts/arge/gerikurma/veri_baglama_olc.py` |
+| `ed528d63` | Test: `mutation_specs_gk_v2.json` (28) + taslak grup sınaması |
+| `6312df29` | Belge: yarım ilerleme dosyası (ana oturum commit'ledi) |
+| `1df22510` | Ölçüm: çıktı kökü denetimi + 2 sınama + 3 mutant |
+| (bu dosya) | Belge: ilerleme ve kapanış |
+
+Yama: `docs/arge/2026-11-23_dalga1/yamalar/GKV2__config.py.patch` (alan `analysis.geri_kurma_veri: str = "kapali"` + yorum; `git apply --check` geçiyor). Başka yama yok; `veri_birimi.py`'de değişiklik gerekmedi.
+
+## Kalan (ana oturumun kararı / işi)
+
+1. Yamayı uygula (main'e alırken).
+2. Büyük ikili eşiği (64 MiB) ölçek kestirimine göre yüksek olabilir (TAHMİN 1,5–3 GB tepe bellek): eşik ya da `.incbin` yolu.
+3. W11: `-dead_strip` davranışı yalnız son bağlamada ölçülebilir; son bağlama bu paketin kuralı dışında: **ölçülmedi**.
+4. ELF'te bağlayıcı yok: zayıf saplamanın ELF'te gerçek tanıma yenik düştüğü yalnız simge türünden (`W` / `T`) çıkarsandı, bağlanarak **ölçülmedi**.
+5. Saplamalı sonra kalan "diğer" 2 ad sınıflanmadı.
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/GKV2/`: 22:28'de `ozet/` dışı bir kez silindi (`deneme`, `kucuk`, `s8`, `s8b`, `kol`, `urun`, `yama`; `du` ≈ 1,6 GB, APFS klonları çift sayılıyor; `diskutil` "Volume Used" 683,9 → 683,0 GB, yanında tam takım koşuyordu). Kalan yalnız `ozet/` ≈ 0,8 MB (sayım / karşılaştırma JSON'ları, künyeler, günlükler, yeniden üretme betikleri: `s8_kos.sh`, `s8b_kos.sh`, `urun_kos.sh`, `mutasyon_kos.sh`, `kol_saplama_sayim.py`, `sure_olc.py`, `w12_urun_yeniden.py`, `zayif_sinamasi.sh`).
+- Sabit ürün ağacı `~/karadul_olcum/urun-8b8e193c` (git worktree, detached `8b8e193c`, altı veri bağı, `config.py` yamalı): silinmedi (kural: ana oturum siler).
+- Worktree'deki test veri bağları (`vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `scripts/node_modules`): izlenmeyen dosya olarak duruyor (ORTAK_D1 §14), commit'lenmedi.
+- Arka planda süreç yok.
+
+## PAKET BİTTİ
