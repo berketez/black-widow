@@ -1,0 +1,15 @@
+--- a/karadul/config.py
++++ b/karadul/config.py
+@@ -643,6 +643,12 @@
+     """Binary tersine muhendislik ayarlari."""
+     enable_c_naming: bool = True
+     enable_type_recovery: bool = True
++    # T-3 (2026-12-07): c_type_recoverer'ın küresel undefined eşlemesinin kipi. "eski" (öntanım):
++    # bugünkü davranış, çıktı bayt eşit (düz undefined → uint64_t). "genislik": düz undefined
++    # Ghidra'da 1 bayttır, projenin types.h'si de uint8_t der; uint8_t yazılır (eski satır
++    # *(undefined *) erişimini ve undefined * üstündeki adımı 1 → 8 bayta çıkarıyordu).
++    # Ölçüm ve gerekçe: docs/arge/2026-11-19_mythos/gerikurma/T-3.md, T-3_TASARIM.md.
++    tip_esleme: str = "eski"
+     enable_algorithm_id: bool = True
+     enable_comment_generation: bool = True
+     enable_string_decryption: bool = True

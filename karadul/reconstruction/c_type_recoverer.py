@@ -1156,6 +1156,37 @@ _UNDEFINED_DEFAULTS: dict[str, str] = {
     "undefined": "uint64_t",
 }
 
+# T-3 (2026-12-07): küresel eşlemenin kipi (``binary_reconstruction.tip_esleme``; ölçüm
+# docs/arge/2026-11-19_mythos/gerikurma/T-3.md, tasarım T-3_TASARIM.md).
+# "eski" (öntanım): ``_UNDEFINED_DEFAULTS`` aynen; çıktı bayt eşit.
+# "genislik": düz ``undefined`` Ghidra'da 1 bayttır (projenin ``types.h``'si de
+# ``typedef uint8_t undefined;`` der); eski satır onu ``uint64_t`` yapıyor, ``*(undefined *)``
+# erişimini ve ``undefined *`` üstündeki işaretçi adımını 1 → 8 bayta çıkarıyordu. Bu kipte
+# genişliği koruyan ``uint8_t`` yazılır; öbür dört satır değişmez.
+TIP_ESLEME_ESKI = "eski"
+TIP_ESLEME_GENISLIK = "genislik"
+TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK)
+_GENISLIK_DUZELTMESI: dict[str, str] = {"undefined": "uint8_t"}
+
+
+def tip_eslemesi(kip: str = TIP_ESLEME_ESKI) -> dict[str, str]:
+    """Kipin küresel ``undefined*`` → C tipi eşlemesi (yeni sözlük; çağıran değiştirebilir)."""
+    if kip == TIP_ESLEME_ESKI:
+        return dict(_UNDEFINED_DEFAULTS)
+    if kip == TIP_ESLEME_GENISLIK:
+        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI}
+    raise ValueError(f"bilinmeyen tip_esleme kipi: {kip!r} (geçerli: {TIP_ESLEME_KIPLERI})")
+
+
+def tip_esleme_kipi(config: Any) -> str:
+    """Ayardan kip (``binary_reconstruction.tip_esleme``; alan yoksa ya da geçersizse ``eski``)."""
+    br = getattr(config, "binary_reconstruction", None)
+    kip = getattr(br, "tip_esleme", TIP_ESLEME_ESKI) if br is not None else TIP_ESLEME_ESKI
+    if kip not in TIP_ESLEME_KIPLERI:
+        logger.warning("Bilinmeyen tip_esleme kipi %r; %r kullanılıyor", kip, TIP_ESLEME_ESKI)
+        return TIP_ESLEME_ESKI
+    return kip
+
 # K-1 bekletmesi (Berke, 2026-11-18): koda bağlanmayan yapı adayları
 # ``types.h``'ye değil bu dosyaya yazılır.  Uzantı bilerek ``.h``/``.c`` değil:
 # sonraki adımlar (c_comment_generator, c_algorithm_id, output_formatter) tip
@@ -3175,9 +3206,11 @@ class CTypeRecoverer:
             global_replacements: {eski_tip: yeni_tip}
             per_func_replacements: {func_name: {"undefined8 var": "type var"}}
         """
-        # 1. Global defaults (mevcut davranis)
+        # 1. Global defaults (kip: ``binary_reconstruction.tip_esleme``; "eski" = mevcut davranis).
+        # İşçi (``_apply_types_to_text``) bu sözlüğü ``_UNDEFINED_DEFAULTS``'un ÜSTÜNE yazar:
+        # kipin satırları böylece işçiye argümanla taşınır.
         global_replacements: dict[str, str] = {}
-        global_replacements.update(_UNDEFINED_DEFAULTS)
+        global_replacements.update(tip_eslemesi(tip_esleme_kipi(self.config)))
 
         # 2. Per-function replacements
         per_func: dict[str, dict[str, str]] = {}
