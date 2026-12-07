@@ -121,3 +121,5 @@
   hükümler `--kismi` ile verilir.
 - Ara ölçüm (15 çift, KISMİ, keşif — hüküm değil; `olcum/hukum_ara2*`): havuz `kural` 2 561 / 123 = 0,954, zayıf yön
   alt 0,941. 11 birimde Spearman ρ = +0,29 [−0,39, 0,77] (ön kayıtta beklenen yön negatifti).
+- 14:01: 21 / 40 koşu bitti. Genişlikten kalan yalnız `tabB12/zstd` (B, sırada) ve `mimari`'nin `tabA/openssl`'i
+  (A, sırada); `tabA/zstd` 81 sn'de bitti (capa kapalı). Bekleyen: coreutils 15, `redis-benchmark` 2.
