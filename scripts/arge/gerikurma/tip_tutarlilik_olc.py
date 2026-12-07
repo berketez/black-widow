@@ -362,10 +362,14 @@ def komut_kural(args) -> int:
     typer = XTrideTyper()
     hakem = {(k["ikili"], k["dosya"], k["ad"]): k for k in json.loads(args.hakem.read_text(encoding="utf-8"))}
     yargi = {}
+    sayim_yargi: collections.Counter = collections.Counter()
     for yp in args.yargi or []:
         for y in json.loads(yp.read_text(encoding="utf-8")):
-            if y.get("adim") == TA.ADIM_XTRIDE and y.get("sinif_goz"):
-                yargi[(y["ikili"], y["dosya"], y["ad"])] = y["sinif_goz"]
+            # T-1'in yargı kaydı: yalnız DWARF'la eşlenen değişkende ``yargi`` var (sınıf düzeyi göz).
+            if y.get("adim") == TA.ADIM_XTRIDE and y.get("durum") == "eslendi" and y.get("yargi"):
+                yargi[(y["ikili"], y["dosya"], y["ad"])] = TA.goz(
+                    bool(y["yargi"]["eski"]["sinif"]), bool(y["yargi"]["yeni"]["sinif"]))
+            sayim_yargi[y.get("durum") or "?"] += 1
     kayitlar, sayim = [], collections.Counter()
     for etiket in _etiketler(args.yalniz):
         anahtar = UO.S8_ANAHTARLARI[etiket]
@@ -401,7 +405,10 @@ def komut_kural(args) -> int:
         ikili_bazinda[k["ikili"]]["yazilan" if k["yazildi"] else "oneri"] += 1
         if k["hakem"]:
             ikili_bazinda[k["ikili"]][f"hakem_{k['hakem']}"] += 1
+    eslenen_yargi = sum(1 for k in kayitlar if k["goz"])
     ozet = {"kok": args.kok, "kip": args.kip, "sayim": dict(sayim), "uyusma": uyusma_tablosu(kayitlar),
+            "yargi_kaydi": {"durum": dict(sayim_yargi), "goz_tasiyan": len(yargi),
+                            "bu_kokte_eslenen": eslenen_yargi},
             "ikili": {a: dict(c) for a, c in sorted(ikili_bazinda.items())},
             "yazilan_isabet": {"dogru": yazilan_d, "yargilanan": n,
                                "kesinlik": round(yazilan_d / n, 4) if n else None,
