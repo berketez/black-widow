@@ -428,6 +428,11 @@ class AnalysisConfig:
     # yazmaz). ``imza_tablosu_ghidra`` açıkken etkisiz (tablo zaten uygular). Rapor
     # ``ghidra_output/stack_chk_imzasi.json`` (``ghidra_imza_isleme.json``'a yazılmaz: ad kanalları
     # değişmesin). Okuyan: ghidra/headless.py → imza_isleme.stack_chk_imzasini_uygula.
+    # S-2: "acik_donus": "acik"in kapısı + otomatik analizden SONRA 16 baytlık (x0:x1) dönüşü
+    # çağıranların okuduğu boya indiren dar kural (decompile dönüşü x0:x1 birleşimi, en az bir doğrudan
+    # çağıran, hiçbir çağıran x1'i okumuyor, en az biri dönüşü okuyor; boy okuyanların en genişi;
+    # GK-AS2'nin V1 düzeneği). İmza işleme ya da tablo kolu açıkken daraltma atlanır. Rapor
+    # ``ghidra_output/stack_chk_donus.json``. Okuyan: imza_isleme.donus_daraltma_gecisi.
     stack_chk_imzasi: str = "kapali"
     # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
     # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
