@@ -123,3 +123,11 @@
   alt 0,941. 11 birimde Spearman ρ = +0,29 [−0,39, 0,77] (ön kayıtta beklenen yön negatifti).
 - 14:01: 21 / 40 koşu bitti. Genişlikten kalan yalnız `tabB12/zstd` (B, sırada) ve `mimari`'nin `tabA/openssl`'i
   (A, sırada); `tabA/zstd` 81 sn'de bitti (capa kapalı). Bekleyen: coreutils 15, `redis-benchmark` 2.
+- 14:12: 24 / 40 koşu bitti; `derleyici_surumu`'nda 8 programın hepsi iki dağıtımda en az bir çiftle var; `mimari`
+  19 / 19 tamam (`tabA/openssl` bugünkü ağaçla). `mimari` ölçümü arka planda (`--etiket mimari_son`, kısmi değil).
+  Kalan 16 iş (coreutils 14, `redis-benchmark` 2) üç zincirde; A zinciri biterken yerine D zinciri açıldı
+  (`ozet/isler_d.txt`; C'den chmod, df, `redis-benchmark` u24 taşındı; dört liste kesişmiyor, 40 tekil).
+- Ara gözlem (ön kayıtta yok; betimsel): DWARF üretici dizgilerine göre Ubuntu 24.04 derlemelerinin çoğu **LTO'lu
+  ve çerçeve işaretçili** (`GNU GIMPLE` birimi; `-mno-omit-leaf-frame-pointer`): coreutils, htop, sqlite3, tmux, tree,
+  zstd; openssl ve redis-cli LTO'suz. Debian 12 ve 13 derlemelerinde LTO yok. `merdiven_olc` envanterine eklendi
+  (`c29c8e56`); hükümde "ortak özellik" satırına girer.
