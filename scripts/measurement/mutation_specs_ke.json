@@ -1,0 +1,165 @@
+{
+ "_comment": "K-E (kısmi erişim x._O_S_ → geçerli C: gerikurma/kismi_erisim.py + donusum.py çağrı yeri ve bayrak okuması) mutasyon koruması. Anlam mutantları (ofset, boy tipi, işaret, may_alias, hizalama, boy denetimi, int128), bulucu (dizi / ok zinciri, iç içe, sol değer, yorum maskesi, satır), dönüşüm katmanı (kapı, yeni hata eşiği, çevirisiz yeniden deneme, bayrak öntanımı, int128, geçiş kapısı, kayıt turu). tests/test_ke_kismi_erisim.py KIRMIZI olmalı (anlam sınaması clang ile UBSan açık derlenip çalıştırılır). Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ke.json",
+ "mutants": [
+  {
+   "id": "ke_ofset",
+   "desc": "çevrilen ifadede ofset bir fazla — anlam",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "+ {ofset}); }}))\")",
+   "replace": "+ {ofset + 1}); }}))\")"
+  },
+  {
+   "id": "ke_boy_tipi",
+   "desc": "S = 2 için 4 baytlık tip — genişlik",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "2: \"unsigned short\"",
+   "replace": "2: \"unsigned int\""
+  },
+  {
+   "id": "ke_isaret",
+   "desc": "S = 4 için işaretli tip — işaret",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "4: \"unsigned int\"",
+   "replace": "4: \"int\""
+  },
+  {
+   "id": "ke_may_alias",
+   "desc": "may_alias yok — takma ad kuralı",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "f\"typedef {tip} __attribute__((__may_alias__, __aligned__(1))) {TIP_ADI}; \"",
+   "replace": "f\"typedef {tip} __attribute__((__aligned__(1))) {TIP_ADI}; \""
+  },
+  {
+   "id": "ke_hiza",
+   "desc": "hizalama 1 değil — hizasız ofsette UBSan",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "f\"typedef {tip} __attribute__((__may_alias__, __aligned__(1))) {TIP_ADI}; \"",
+   "replace": "f\"typedef {tip} __attribute__((__may_alias__)) {TIP_ADI}; \""
+  },
+  {
+   "id": "ke_boy_denetimi",
+   "desc": "_Static_assert ofset + boy yerine yalnız ofset — sınır dışı erişim sessiz kalır",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": ">= {ofset + boy}, {ASSERT_ILETISI}",
+   "replace": ">= {ofset}, {ASSERT_ILETISI}"
+  },
+  {
+   "id": "ke_int128",
+   "desc": "16 bayt int128 yokken de yazılır",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "return TIP_16 if int128 else None",
+   "replace": "return TIP_16"
+  },
+  {
+   "id": "ke_taban_dizi",
+   "desc": "taban zincirinde [..] tanınmaz",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "while k > 0 and maske[k - 1] == \"]\":",
+   "replace": "while k > 0 and maske[k - 1] == \")\" and k < 0:"
+  },
+  {
+   "id": "ke_taban_ok",
+   "desc": "taban zincirinde -> tanınmaz",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "if k > 1 and maske[k - 2:k] == \"->\":",
+   "replace": "if k > 1 and maske[k - 2:k] == \"=>>\":"
+  },
+  {
+   "id": "ke_ic_ice",
+   "desc": "iç içe geçişte dıştaki de çevrilir (aralıklar çakışır)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "elif any(bas <= n < nokta for n in noktalar):",
+   "replace": "elif False and any(bas <= n < nokta for n in noktalar):"
+  },
+  {
+   "id": "ke_sol_deger",
+   "desc": "== sol değer sayılır, = sayılmaz",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "if kuyruk.startswith(\"=\") and not kuyruk.startswith(\"==\"):",
+   "replace": "if kuyruk.startswith(\"==\"):"
+  },
+  {
+   "id": "ke_yorum_maskesi",
+   "desc": "geçiş maskesiz metinde aranır (yorum / dizgi içi de bulunur)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "for m in _SITE_RE.finditer(maske):",
+   "replace": "for m in _SITE_RE.finditer(metin + \"\"):"
+  },
+  {
+   "id": "ke_satir",
+   "desc": "satır numarası bir kayık",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "satir = metin.count(\"\\n\", 0, nokta) + 1",
+   "replace": "satir = metin.count(\"\\n\", 0, nokta) + 1 + 1"
+  },
+  {
+   "id": "dn_kismi_kapi",
+   "desc": "kismi=False iken de çevrilir (bayrak kapalı bayt eşitliği bozulur)",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "    if kismi:\n        ceviri = KE.cevir(",
+   "replace": "    if True:\n        ceviri = KE.cevir("
+  },
+  {
+   "id": "dn_yeni_hata_esigi",
+   "desc": "yeni hata eşiği çevrilmiş metnin sayısından alınır (çeviri hatası geri alınmaz)",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "            tanilar = tanilari_coz(derle(metin), dosya_adi)\n    ilk = tuple(",
+   "replace": "            tanilar = tanilari_coz(derle(metin), dosya_adi)\n            ilk_diger = _diger_hata(tanilar)\n    ilk = tuple("
+  },
+  {
+   "id": "dn_cevirisiz_yeniden",
+   "desc": "çeviri yüzünden geri alınan birim çevirisiz yeniden denenmez",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "if kismi_ozet is not None and kismi_ozet[\"cevrilen\"]:",
+   "replace": "if False:"
+  },
+  {
+   "id": "dn_bayrak_ontanim",
+   "desc": "alan yokken bayrak açık",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "KISMI_ALANI, KISMI_KAPALI)",
+   "replace": "KISMI_ALANI, KISMI_ACIK)"
+  },
+  {
+   "id": "dn_int128",
+   "desc": "int128 kapısı ters",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "baglam.model.isaretci * BAYT_BIT == PB.INT128_ADRES_GENISLIGI",
+   "replace": "baglam.model.isaretci * BAYT_BIT > PB.INT128_ADRES_GENISLIGI"
+  },
+  {
+   "id": "dn_gecis_kapisi",
+   "desc": "çevrilemeyen geçiş de birimi denetir",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "return any(s.cevrilir for s in KE.bul(",
+   "replace": "return any(True for s in KE.bul("
+  },
+  {
+   "id": "dn_kayit_turu",
+   "desc": "kısmi erişim kaydının turu 0 değil",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "KE.KISMI_KURAL, 0))",
+   "replace": "KE.KISMI_KURAL, 0 + 1))"
+  }
+ ]
+}
