@@ -120,6 +120,25 @@ Araç `VI/ozet/dwarf_isaret.py` (koşu kökünde; `imza_isleme_olc`'un DIE ayrı
 - Yazmaç izinin işaretsiz dediği 71 / 71 yargılanabilen veri kaynakta da işaretsiz: kanıtın iki yönü de kaynakla çelişmiyor.
 - Karışık 2 ad kaynakta işaretli (kural tutucu: çevirmedi). Kanıtsız adlarda kaynak işareti yarı yarıya (58 / 52): küresel öntanımın (b) neden seçilmediğinin bağımsız teyidi.
 
+## Kalan
+
+- **Gerçek ürün koşusu (Ghidra dahil, bayrak `kanit`) yapılmadı.** S8 sayıları ürünün adım kodunun (`geri_kurma.agaci_yaz`) Ghidra'sız yeniden oynatmasıyla; adımın `run`'ının bayrağı okuyup geçirmesi birim sınamasıyla (`test_adim_bayragi_agaci_yaza_gecirir`) ve mutantla sabit. Bayrağı gerçek koşuda açmak `config.py` yamasının uygulanmasını ister.
+- K2'de bayrak açıkken hâlâ `fark_var` olan 7 izli çift ve yeni 15 `fark_var_arayuz` çifti tek tek incelenmedi (biçimleri yazıldı).
+- x86-64 için koşul kodu / genişletme komutları yazılmadı (S8'de x86-64 yok; ÖLÇÜLMEDİ).
+- İşaretli / işaretsiz karşılaştırma uyarı sayısı (`-Wsign-compare`) ölçülmedi (hata sayılmıyor; derlenen küme aynı).
+- DWARF'ta "yapının ilk alanı" olan 2 çevrilen bildirim yargılanmadı (üye tipine inilmedi).
+
+## Commit'ler (bu dal, taban `4a0f72dc`)
+
+`664928db` ilerleme dosyası · `237a8490` ön kayıt · `29a53b5b` kural + bağlama + test · `75c4a8ae` config yaması · `8e86b87f` ölçüm betiği · `24d41414` ilerleme (keşif, küçük sınama, S8 onsoz; mutant tanımları) · `5a13904f` ilerleme (DWARF, yerel) · `a651657f` ilerleme (S8, K2) · `8d387535` ön kaydın hükmü · `860895f7` ölçüm kolu alt komutu · `d4b7758c` sonuç, ölçüm kolu, mutasyon, öneri · `c7a3fab3` adım sınaması + 14. mutant · (son commit: tam takım ve kapanış).
+
+## Temizlik ve ayak izi
+
+- Koşu kökünde silinen ara ürünler (09:04; tek denemede, 0 hata): `urun/` (S8 yeniden oynatma klonları, `du` 3,2 GB — APFS klonu, gerçek pay daha küçük), `kol/` (ölçüm kolu, 263 MB; özet JSON'ları `ozet/`'e kopyalandı), `kucuk/` (46 MB), `k2aday/` (aday nesneleri + önsözler, 1,1 MB; `isaret_olc.py k2hazirla` ile 30 sn'de belirlenimci yeniden üretilir), `gecici/` (yama kopyaları, 0,2 MB). Kalan `ozet/` 2,2 MB.
+- `diskutil` "Volume Used": başta 684,7 GB (08:33), silmeden önce 690,0 GB, sonra 689,4 GB (öbür paketler de yazıyor; fark bu pakete atfedilemez).
+- Worktree'de veri bağları (izlenmeyen, silinmedi): `vendor`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules` → ana ağaç.
+- Ürün ağacı açılmadı (main kolu sabit `~/karadul_olcum/urun-21583a47`'den koştu, yazılmadı).
+
 ## Öntanım önerisi ve riskler
 
 - **Öneri: `analysis.geri_kurma_isaret = "kanit"` öntanım olabilir** (yalnız `geri_kurma != kapali` iken etkili). Gerekçe: K2'de N1 0 / 9 ve izli 23 çiftin 16'sı `fark_var`'dan çıktı; S8'de derlenen dosya iki kipte de aynı (düşen 0); çevrilen bildirimlerin yargılanabilen 21 / 21'i kaynakta işaretli; kanıt tek yönde de tutarlı (işaretsiz dediği 71 / 71 kaynakta işaretsiz). Karar ana oturumun (A-4 sırası).
