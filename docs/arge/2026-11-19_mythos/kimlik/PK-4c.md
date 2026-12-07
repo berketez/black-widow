@@ -10,15 +10,15 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK4c/` (özetler ve betikl
 | Kalem | Durum | Commit |
 |---|---|---|
 | 1 okuma | bitti | — |
-| 2 hüküm 1 sayımı (keşif) | Debian tmux, sort bitti; htop, Mac tmux kuyrukta | — |
+| 2 hüküm 1 sayımı (keşif; dört hedef) | bitti | — |
 | 3 ön kayıt | bitti | `8cb7bb6e` |
-| 4 onarım + testler | bitti | `16b4fd2b` |
-| 5 küçük sınama | sort (htop başvurusu kuyrukta olduğu için; aşağıda) — kuyrukta | — |
-| 6 Debian tmux, htop, Mac tmux | kuyrukta | — |
-| 7 başvurusuz bayt eşitliği | kod gereği + birim sınaması; S8 yeniden koşusu zaman kalırsa | — |
-| 8 hüküm 6 | kod bitti (`69802ac0`); S8 sayımı bekliyor | `69802ac0` |
-| 9 mutasyon | bitti: 14 / 14 öldü | `9a2b6e44` |
-| 10 tam takım | bekliyor | — |
+| 4 onarım + testler | bitti; htop küçük sınamasında bulunan ek kural | `16b4fd2b`, `5a726bcd` |
+| 5 küçük sınama | sort, sonra htop (htop başvurusu kuyrukta beklediği için önce sort) | — |
+| 6 Debian tmux, htop, sort, Mac tmux | bitti | — |
+| 7 başvurusuz bayt eşitliği (S8 yeniden koşusu) | bitti: ad haritası 8 / 8 eşit | — |
+| 8 hüküm 6 | bitti (S8: −13 / −13 / 0) | `69802ac0` |
+| 9 mutasyon | bitti: 15 / 15 öldü | `9a2b6e44`, `8c9cb0a6` |
+| 10 tam takım | bitti: 13 672 / 73 / 2 (biri yamalı PK-2 sınaması, biri ilgisiz) | yama `ef2b33d0` |
 
 ## Koşu düzeni
 
@@ -100,8 +100,9 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
   sayaçları aynı; ELF başvuru değişmez; hedefin kendi adı yazılmaz); `run_bindiff` uçtan uca (ön ad, birleştirici adayı,
   köken kaydı); başvurusuz koşuda normalleştirme çağrılmaz; hüküm 6 (`harita_oku`, çağıran betiklerin seçimi ve
   öntanımı, `olc()` kitaplık öntanımı).
-- Mutasyon `scripts/measurement/mutation_specs_pk4c.json`: ilk koşu (`9a2b6e44`) **14 / 14 öldü**, `git diff` temiz;
-  m15 (hedefin kendi adı) eklendi, sonuç aşağıda. Eski tanımlarda bayatlayan yok: `_feedback_naming_bindiff.py`'ye
+- Mutasyon `scripts/measurement/mutation_specs_pk4c.json`: ilk koşu (`9a2b6e44`) 14 / 14 öldü; m15 (hedefin kendi adı)
+  eklendikten sonra tanım tümüyle yeniden koşuldu (S8 bittikten sonra; worktree başka koşuda kullanılmıyorken):
+  **15 / 15 öldü**, `git diff` temiz (`ozet/mutasyon2.log`). Eski tanımlarda bayatlayan yok: `_feedback_naming_bindiff.py`'ye
   bakan `pk1_*`, `pk4_*`, `p13a_*` ve `urun_olc.py` / `ustveri_olc.py`'ye bakan tanımların `find` metni tekil (tabanda da
   tekil olmayan `urun_kimlik_susturma_okunmaz` 2 ve `urun_haritasiz_bitmis` 0 bu paketten önce de öyleydi). Ana oturumun
   notu gereği `mutation_specs_pk4.json`'a dokunulmadı (bayatlayan yok).
@@ -117,6 +118,25 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
       farkı yalnız `_feedback_naming_bindiff.py`), 1. koşuda geçti, tek başına 4 / 4 geçti: yük altında belirlenimsizlik.
   - Taban: PK-9 sonrası main 13 648 / 73 / 0 (PK-9'un belgesi, `33ff8817`); + bu paketin 26 sınaması = 13 674 =
     13 672 geçen + 2 kalan. Atlanan aynı (73).
+
+## Hüküm 3 — başvurusuz koşuda bayt eşitlik (B9)
+
+- **Kod gereği:** `_config_source` `reference_binary` boşken (öntanım) ilk satırda döner; onarımın her satırı bu dönüşten
+  sonra, `BinaryDiffer` dalının içinde. Birim sınaması: başvurusuz `run_bindiff`'te `normalize_reference_names` ve
+  `reference_platform` çağrılırsa sınama patlar; `stats` boş kalır.
+- **Ürün koşusu:** S8'in sekiz ikilisi dalın ürünüyle (worktree; `urun_kos.py`, ANA'nın `kos.sh`'ının aynısı; `isci_koku`
+  künyesi worktree'yi gösteriyor, `hata: null`; 09:15–10:04, kuyrukta, yük 11–16 / 14 çekirdek; `ozet/betik/s8_kos.sh`)
+  ↔ `ANA/s8_taban_21583a47` (`ozet/olcum/esitlik_s8_ozet.json`, `s8_esitlik_arac.{json,md}`):
+  - `reconstructed/src/naming_map.json` **8 / 8 bayt eşit**; `s8_esitlik.py` (Ghidra çıktıları + üç ad haritası): fark
+    birimi **yok**, 8 / 8.
+  - köken kaydı 8 / 8 yalnız `ngram_locals.db_dir` (ürün ağacının yolu) farklı;
+  - `out/` ortak dosyalar (cat 142, sort 299, tree 149, sqlite3 462, htop 665, Debian tmux 1 959, zstd 1 123, Mac tmux
+    2 637): her ikilide yalnız `README.md` (zaman / süre) ve `src/compile_commands.json` (koşu dizini yolu) + zstd'de
+    `src/analysis/algorithms.md` (PK-4 / PK-4b'nin iki ANA tabanı arasında da gördüğü koşudan koşuya değişen yerleşim);
+    yalnız bir tarafta olan dosya 0. **B9 tuttu.**
+  - Not: S8 koşuları worktree'den koşulduğu için `urun_kos` künyesindeki commit ikiliden ikiliye değişti (koşu sırasında
+    yalnız belge ve ölçüm betiği commit'lendi; `cat` `5a726bcd`'den önce başladı). Ürün kodu farkı (`5a726bcd`'nin
+    ek kuralı) başvurusuz yolda çalışmayan dalda.
 
 ## Hüküm 7 — ad hattı kapısı
 
@@ -150,3 +170,61 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
   betiklerin geçmiş çıktılarında, birleştiricisiz kollarda tam ad kapsamı değişmez; ad verilen ve doğru Debian ikilisi
   başına 1–2 eksilir. Birleştirici kararı olan (başvurulu) kollarda betikler artık koda giden adı görür (geçmiş yeniden
   ölçülmedi).
+
+## Beklentiler (ön kayıt §2) — sonuç
+
+| | Beklenti | Sonuç |
+|---|---|---|
+| B1 | Debian tmux `_` önekli yanlış 100 → 0 | **tuttu** (100 → 0) |
+| B2 | doğru 0 → 88–96 (TAHMİN) | **tuttu** (94) |
+| B3 | kanal dışı değişen ad 0 | **tuttu** (kod düzeyinde başka kanal 0; dört hedefte) |
+| B4 | htop 14 → 0, sort 5 → 0; doğru htop 12–14, sort 4–5 | önek kısmı **tuttu** (htop 12 → 0: bugünkü `_` önekli sayı 12, ön kayıttaki 14 PK-4'ün "yanlış +14"üydü; 2'si önekli değil klon adıydı), sort 5 → 0; doğru htop 14 (aralıkta), sort 5 (aralıkta) |
+| B5 | yeni adların Wilson altı < 0,909 (TAHMİN) | **tuttu** (ELF hedefler havuzu 113 / 119 → 0,894); Mach-O ← Mach-O 281 / 285 → 0,965 (tek program) |
+| B6 | meşru `_` adları önce = sonra; birim sınamaları | **tuttu** (Ghidra'nın kendi `_` adları 3 = 3; başka kanalın `_` adı 0 = 0) |
+| B7 | Mach-O hedefte önce önekli + yanlış, sonra öneksiz | **tuttu** (282 / 282 yanlış → 0 önekli, 281 / 285 doğru) |
+| B8 | harita ↔ kod 3 → 3 | **tuttu** (3 / 3 → 3 / 3; Mac tmux 19 / 18 → 18 / 17) |
+| B9 | başvurusuz S8 bayt eşit | **tuttu** (ad haritası 8 / 8; bilinen üç koşu bağımlı dosya dışında `out/` eşit) |
+| B10 | S8'de `son` ↔ `ilk` −13 (TAHMİN), nüfusta 0 | **tuttu** (−13 / −13 / 0) |
+
+## Sapmalar
+
+- **Ön kayıt sonrası kural (`5a726bcd`):** htop küçük sınamasında ölçülmemiş bir sınıf çıktı (Ghidra'nın adlı bulduğu
+  8 işlevin bozulması; yukarıda). Ek kural ("C adı hedefin kendi adıysa yazılmaz") ön kayıttan sonra eklendi; ön kayıttaki
+  beklentiler değiştirilmedi. htop bu ağaçla yeniden koşuldu (S2); tmux / sort / Mac tmux S kolları ilk ağaçla
+  (`16b4fd2b`) koşuldu, o hedeflerde ek kuralın tetiklenmediği köken kaydından denetlendi (Ghidra adlı / no-op `bindiff`
+  kararı 0), yeniden koşulmadı.
+- **Küçük sınama sırası:** gönderim htop diyordu; htop başvurusunun (`--stage static`) kuyrukta beklemesi yüzünden önce
+  sort (en küçük gerçek girdi, 5 ad) koşuldu, ardından htop. Her ikisi de büyük koşudan (Debian tmux) önce bitti; tmux
+  kolu sort sonucu görülmeden kuyruğa girmişti (kuyruk sırası; sort tutmasaydı durdurulacaktı).
+- **Yama (liste dışı dosya):** `tests/test_pk2_kimlik_esleyici.py` (izinli giriş). Gerekçe yukarıda.
+- **`olc()`'un kitaplık öntanımı değişmedi** (hüküm 6'nın ikinci seçeneği); gerekçe yukarıda.
+- Başvurular "düz" düzende; Mac tmux başvurusu kalıcı girdi kökünden bağ, htop / sort başvuruları yeniden analiz edildi
+  (PK-4'ünkiler silinmişti).
+- `ref_db` (kaynak b) normalleştirilmedi: girdisinde ikili yok (biçim okunamaz), bu makinede boş (ölçülemez).
+
+## Öneriler (ana oturuma)
+
+1. **Bu yol ELF hedef ← Mach-O başvuru yönünde A-14 eşiğinin altında** (0,894): öntanımda ad yazmamalı. Seçenekler:
+   (a) eski `BinaryDiffer` yolunun `string_refs` adları kanıt satırına insin (PK-1'in kapısında yöne bakan satır),
+   (b) başvurulu koşuda yalnız çapalı kanal ad yazsın (o da açılma kararını bekliyor). Kapatmadım.
+2. Mach-O ← Mach-O yönü (0,965) tek programdan; iki program daha ölçülmeden ad yazma kararı verilmemeli.
+3. Eski yol Ghidra'nın adlı bulduğu işlevleri de yeniden adlandırabiliyor (htop'ta 8; bu paket yalnız önek ve no-op
+   durumunu kapattı). Çapalı kanalın kuralı ("sorgunun adı jenerik değilse ad yazılmaz") bu yola da konmalı mı:
+   ölçülmedi, ayrı küçük iş.
+4. `olc()`'un öntanımını `son` yapmak için `tests/test_urun_olc.py`'nin sentetik köklerine `out/` dizini (ya da açık
+   `harita=ilk`) gerekiyor: ayrı küçük iş.
+5. PK-2 yaması (`yamalar/PK4c__test_pk2_kimlik_esleyici.py.patch`) main'e alınırken birlikte uygulanmalı.
+
+## Disk ve ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/PK4c/`: `ozet/` dışı silindi (≈ 2,9 GB: `kol/` dört hedef üç kolda
+  9 ürün koşusu 1,6 GB, `s8_sonra/` 1,2 GB, `basvuru/` iki `--stage static` analizi + bağlar 70 MB). Silmeden önce
+  künyeler `ozet/`'e alındı (`kollar/<kol>/<hedef>/{karadul.yaml,kosu.log,BITTI,agac.txt}`, `basvuru/`, `s8_sonra/`,
+  `zincir*.log`). Kalan `ozet/` ≈ 0,8 MB. `diskutil` "Volume Used" 694,3 → 691,2 GB (başka ajanlar da yazıyor; fark
+  yalnız bu silme değil).
+- Ürün ağaçları silinmedi (ORTAK §6): `~/karadul_olcum/urun-16b4fd2b` (71 MB), `~/karadul_olcum/urun-5a726bcd` (71 MB);
+  ikisi de `git archive` + altı veri bağı.
+- Worktree'deki veri bağları (`vendor`, `sigs`, `scripts/node_modules`, `signatures.lmdb`, `signatures_homebrew.json`,
+  `signatures_homebrew_bytes.json`, `sigs_macos_system.json`) bırakıldı (ORTAK §2), izlenmeyen dosya.
+
+## PAKET BİTTİ
