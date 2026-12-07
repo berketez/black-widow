@@ -14,6 +14,12 @@
 | 4b / 5b | Küçük sınamalar (`acik_donus_pa`: cat, tree, tmux; `_pb`: tmux; `_g`: tree, tmux) | 09:47'de kuyruğa girdi (önde dört iş); bekliyorum, TAHMİNİ bitiş 10:30 |
 | 6 | S8 A3 | 09:54'te kuyruğa girdi (sıra cat → sort → tree → sqlite3 → htop → zstd → mac/tmux → Debian tmux; tmux sonda ki P-b / G'nin tmux küçük sınaması önce bitsin; bir kural tutmazsa etkilenen ikililer yeniden koşulur); TAHMİNİ bitiş 11:00 |
 
+## Hüküm 1 — keşif (kod değişmeden; ön kayıt §0'a ek, ön kayıttan SONRA bitenler keşif olarak)
+
+- A2 yeniden üretimi ve cat / sort'un 13 düşen dosyası: ön kayıt §0 (`S2b/kesif/dusen_cift_onsoz_{cat,sort}.jsonl`).
+- **Daraltılan işlevlerin veritabanı parametre tipleri (A2; cat, sort, tree, sqlite3, htop'ta daraltılan 35 işlev; `S2b/kesif/param_A_A2_ilk5.json`):** 59 parametrenin 25'i işaretçi, 7'si `long`, 7'si `ulong`, 10'u `undefined…`, kalanı `uint` / `byte` / `char` / `__dev_t`. Ham decompile tanım satırı okunabilen 18 işlevin 18'inde de parametre sayısı ve tipi A ile A2'de aynı (sayı değişen 0; 17 işlevde A'nın ham tanımı betikle okunamadı: ölçülmedi). Yani V1 parametreleri geçiş 1'deki gibi işliyor; yan etki tipin **kilitlenmesinden**, tipin değişmesinden değil. P-a için anlamı: işaretçi (25) ve `long` (7) konumları yansızlanınca tanımda yine işaretçi / `long` yazılırsa önsöz kuralı (GK-C3) çelişki der.
+- **Ad hattı doğru → yanlış (gevşek):** `type_based` 10 + `dataflow` 5 daraltılan işlevin kendi parametresinde (ön kayıt §0); tip dağılımı zstd'nin A2'si gelince.
+
 ## Küçük sınamalar (ürün koşusu bu worktree'den; künye `isci_koku` = worktree, ürün kodu `054c5988`)
 
 ### P-a (`acik_donus_pa`)
