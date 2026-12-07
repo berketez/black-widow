@@ -68,8 +68,10 @@ def test_olcum_degeri_ve_bayrak():
     assert I.stack_chk_kapi_acik("acik_donus_olcum:q") and I.stack_chk_kapi_acik("acik")
     assert not I.stack_chk_kapi_acik("kapali")
     # A5 = ön kayıtlı karar tablosunun seçtiği kurallar; A3 / A4 adlı değerle.
-    assert I.donus_kurallari("acik_donus") == {I.KURAL_PA2, I.KURAL_PB2, I.KURAL_G, I.KURAL_Q, I.KURAL_G_ARTI,
-                                               I.KURAL_W, I.KURAL_Z_UST, I.KURAL_Z_TUTARSIZ}
+    # Karar tablosu (küçük sınama): Q ve Z1 tutmadı, A5'e girmedi.
+    assert I.donus_kurallari("acik_donus") == {I.KURAL_PA2, I.KURAL_PB2, I.KURAL_G, I.KURAL_G_ARTI, I.KURAL_W,
+                                               I.KURAL_Z_TUTARSIZ}
+    assert I.KURAL_Q not in I.STACK_CHK_DONUS_KURALLARI and I.KURAL_Z_UST not in I.STACK_CHK_DONUS_KURALLARI
     assert I.donus_kurallari("acik_donus_s2b") == {I.KURAL_PB, I.KURAL_G_S2B}
     assert I.donus_kurallari("acik_donus_p2") == {I.KURAL_PA2, I.KURAL_PB2, I.KURAL_G_S2B}
     assert I.KURAL_G_S2B in I.X1_KURALLARI and I.KURAL_Q not in I.X1_KURALLARI
@@ -341,9 +343,16 @@ def test_acik_donus_a5_hepsi_birlikte(sahteler, monkeypatch):
     for a in ("0c", "0b", "11", "0f"):
         sahteler["x1"][a] = (I.X1_SIFIR,)
     sahteler["x0"]["0c"] = (I.X0_W,)
-    r, liste = _gec("acik_donus")
+    r, liste = _gec("acik_donus_olcum:pa2+pb2+g+q+g_arti+w+z_ust+z_tutarsiz")
     nedenler = {a: liste[a]["neden"] for a in ("0a", "0b", "0c", "0e", "0f", "11")}
     assert nedenler == {"0a": I.NEDEN_DARALT, "0b": I.NEDEN_DARALT_UST_KANIT, "0c": I.NEDEN_DARALT_GOVDE,
                         "0e": I.NEDEN_DARALT_Q, "0f": I.NEDEN_DARALT_TUTARSIZ_KANIT,
+                        "11": I.NEDEN_DARALT_OKUYANSIZ}
+    assert liste["0c"]["boy"] == 4
+    # A5 (acik_donus): Q ve Z1 yok — q0 ve üst yarı dokunulmaz, öbürleri aynı.
+    r, liste = _gec("acik_donus")
+    nedenler = {a: liste[a]["neden"] for a in ("0a", "0b", "0c", "0e", "0f", "11")}
+    assert nedenler == {"0a": I.NEDEN_DARALT, "0b": I.NEDEN_UST_YARI_OKUNUYOR, "0c": I.NEDEN_DARALT_GOVDE,
+                        "0e": I.NEDEN_DEPO_X0X1_DEGIL, "0f": I.NEDEN_DARALT_TUTARSIZ_KANIT,
                         "11": I.NEDEN_DARALT_OKUYANSIZ}
     assert liste["0c"]["boy"] == 4 and r["kurallar"] == sorted(I.STACK_CHK_DONUS_KURALLARI)

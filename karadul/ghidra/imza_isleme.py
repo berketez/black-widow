@@ -920,9 +920,10 @@ X1_KURALLARI = frozenset({KURAL_G, KURAL_G_S2B, KURAL_G_ARTI, KURAL_Z_UST, KURAL
 STACK_CHK_DONUS_S2_DEGERI = "acik_donus_s2"
 #: Yalnız ölçüm: ``acik_donus_olcum:<belirteç>+<belirteç>…`` (istenen kural kümesi).
 STACK_CHK_OLCUM_ONEKI = "acik_donus_olcum:"
-#: ``acik_donus`` (S-2c'nin kabul kolu A5): ön kayıtlı karar tablosunun seçtiği kurallar.
-STACK_CHK_DONUS_KURALLARI = frozenset({KURAL_PA2, KURAL_PB2, KURAL_G, KURAL_Q, KURAL_G_ARTI, KURAL_W,
-                                       KURAL_Z_UST, KURAL_Z_TUTARSIZ})
+#: ``acik_donus`` (S-2c'nin kabul kolu A5): ön kayıtlı karar tablosunun seçtiği kurallar. Q (sort'un q0 dosyasında
+#: bildirimi yazılan işlevin çağıranı dönüşü okumuyor) ve Z1 (zstd'nin hedef işlevi P-b2'ye takıldı) küçük
+#: sınamada tutmadı: yalnız ölçüm değeriyle (``acik_donus_olcum:``) açılır (``gerikurma/S-2c.md``).
+STACK_CHK_DONUS_KURALLARI = frozenset({KURAL_PA2, KURAL_PB2, KURAL_G, KURAL_G_ARTI, KURAL_W, KURAL_Z_TUTARSIZ})
 #: ``analysis.stack_chk_imzasi``'nın adlı değerleri → daraltma kuralları (None: daraltma yok).
 #: ``acik_donus`` = A5; ``acik_donus_s2`` = S-2; ``acik_donus_s2b`` = S-2b'nin A3'ü (P-b + eski G);
 #: ``acik_donus_p2`` = S-2b'nin A4'ü (P-a2 + P-b2 + eski G). Ölçüm kümeleri ``acik_donus_olcum:`` ile
