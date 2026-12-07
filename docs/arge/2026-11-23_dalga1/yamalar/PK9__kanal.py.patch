@@ -1,0 +1,49 @@
+--- a/karadul/reconstruction/kimlik/kanal.py
++++ b/karadul/reconstruction/kimlik/kanal.py
+@@ -7,9 +7,10 @@
+ Karar kuralı (KARARLAR A-2, A-13, A-14): aşamanın ölçülmüş kesinliğinin Wilson %95 alt sınırı ≥ ``AD_ESIGI``
+ ise o aşamanın eşlemeleri **ad** yazar; değilse **kanıt satırı**. Ölçülmüş değerler
+ ``naming_labels.MEASURED_PRE_NAME_PRECISION``'ın ``basvuru:*`` (sürüm bilinmiyor / farklı) ve ``basvuru_esli:*``
+-(sürüm eşli) satırları (``kimlik/PK-4_on_kayit.md``). Sürüm eşliği bugün doğrulanamıyor (PK-9 yok;
+-``VersionDetector`` program sürümü değil kitaplık sürümü bulur): öntanımda tutucu satırlar ve ad kaydında
+-``basvuru_surumu_farkli_olabilir: true``.
++(sürüm eşli) satırları (``kimlik/PK-4_on_kayit.md``). Sürüm etiketi PK-9'un ``surum.surum_etiketi``'nden
++(program sürümü; ``kimlik/PK-9.md``): iki taraf okunup aynıysa ad kaydında ``basvuru_surumu_farkli_olabilir: false``;
++okunamazsa ``VersionDetector``'ın kitaplık sürümü künyede kalır. Ölçülmüş satır seçimi (``esli``) yalnız çağıranın
++doğrulamasıyla değişir: öntanımda tutucu satırlar.
+ 
+ Ad aileleri, tek adaylar ve belirsizlik kapısında kalan en iyi aday ad haritasına GİRMEZ: kanıt satırıdır
+ (``reference_evidence``; PK-1'in bölümü). Başvuru adı jenerikse (``FUN_…``) ad aktarılmaz.
+@@ -30,6 +31,7 @@
+ from karadul.reconstruction.kimlik import ad_ailesi as _aile
+ from karadul.reconstruction.kimlik import esleyici as _es
+ from karadul.reconstruction.kimlik import olgu as _olgu
++from karadul.reconstruction.kimlik import surum as _surum
+ from karadul.reconstruction.tarif.baglama import wilson
+ 
+ # ---- durum sözlüğü (P-S1: ``tamam`` / ``veri_yok``) ----
+@@ -200,6 +202,12 @@
+             p = _es.TUTUCU
+     s = _es.esle(Q, R, p)
+ 
++    # PK-9: iki tarafın PROGRAM sürümü (Ghidra dizgileri + ikilinin C dizgileri). Okunduysa künyedeki sürüm
++    # dizgileri program sürümüdür (VersionDetector'ın kitaplık sürümünün yerine); okunamadıysa eski davranış.
++    # Yalnız etiket: ``esli`` (ölçülmüş satır seçimi, dolayısıyla güven) DEĞİŞMEZ — o çağıranın doğrulamasıdır.
++    pk9 = _surum.surum_etiketi(hs, Q.ikili_yolu, bs, R.ikili_yolu)
++    if pk9["hukum"] != _surum.BILINMIYOR:
++        hedef_surum, basvuru_surum = pk9["hedef"]["surum"], pk9["basvuru"]["surum"]
+     surum = surum_durumu(hedef_surum, basvuru_surum, surum_esli)
+     esli = surum == SURUM_ESLI
+     say: dict[str, Any] = {"esleme": len(s.esler), "tur": s.tur_sayisi,
+@@ -260,7 +268,10 @@
+ 
+     out.kunye = {"hedef": Q.kunye, "basvuru": R.kunye, "nokta": _nokta_adi(p), "istenen_nokta": _nokta_adi(nokta),
+                  "tablo_kaniti": tablo, "surum": {"durum": surum, "hedef": hedef_surum, "basvuru": basvuru_surum},
+-                 "basvuru_surumu_farkli_olabilir": not esli}
++                 "surum_pk9": pk9,
++                 # PK-9 iki tarafın program sürümünü okuyup AYNI dediyse etiket düşer (ad kaydında "başvurunun
++                 # sürümündeki ad" uyarısı gerekmez); okunamazsa ya da farklıysa eskisi gibi ``true``
++                 "basvuru_surumu_farkli_olabilir": not esli and pk9["hukum"] != _surum.AYNI}
+     return out
+ 
+ 

@@ -1,0 +1,117 @@
+{
+ "_comment": "PK-9 (2026-12-07): program sürümü okuma ve başvuru seçici (kimlik/surum.py). Plan m1–m2 + 12 ek (kalıp sınırları, eşit puanda belirsiz, bağlamsız yalın sayı, boş girdi, Y-B tek sürüm, sürüm eşitliği, C dizgisi sınırı, etiket hükmü). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk9.json",
+ "mutants": [
+  {
+   "id": "pk9_m1_marj_denetimi_kalkar",
+   "desc": "m1 (plan): en iyi − ikinci marj denetimi kalkar → eşit puanda seçim yapılır",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "    if len(sira) > 1 and capalar[en_iyi.kimlik] - ikinci_c < SECIM_MARJI:",
+   "replace": "    if False:"
+  },
+  {
+   "id": "pk9_m2_baglamsiz_yalin_sayi",
+   "desc": "m2 (plan): bağlamsız yalın sayı sürüm sayılır (biçim bağlamı denetimi kalkar)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "    if prog and _bicim_baglami(degerler, prog):",
+   "replace": "    if True:"
+  },
+  {
+   "id": "pk9_m3_surum_sonu_siniri",
+   "desc": "kalıp sınırı: sürümden sonra sözcük / nokta yasağı kalkar (libfoo-2.1.so sürüm sayılır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "_SURUM_SONU = r\"(?![\\w.])\"",
+   "replace": "_SURUM_SONU = r\"\""
+  },
+  {
+   "id": "pk9_m4_ad_onu_siniri",
+   "desc": "kalıp sınırı: adın öncesindeki sözcük / . / - / yol yasağı kalkar (ISO-…-Windows-3.1 sürüm sayılır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "    rf\"(?<![\\w./-])({_AD_DESENI})",
+   "replace": "    rf\"({_AD_DESENI})"
+  },
+  {
+   "id": "pk9_m5_b_ad_program_karsilastirmasi",
+   "desc": "B kuralında <ad> program adıyla karşılaştırılmaz (derleyici künyesi program sürümü olur)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "a.kural == KURAL_B and (a.ad or \"\").lower() == prog)",
+   "replace": "a.kural == KURAL_B)"
+  },
+  {
+   "id": "pk9_m6_belirsizlikte_zayif_kurala_iner",
+   "desc": "B çelişkisinde belirsiz yerine V / Y-B kuralına inilir",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "            return ProgramSurumu(OKUMA_BELIRSIZ, None, KURAL_B, tuple(b))",
+   "replace": "            pass"
+  },
+  {
+   "id": "pk9_m7_yb_tek_surum_sarti",
+   "desc": "Y-B'de tek farklı yalın sürüm şartı kalkar (ilk yalın sürüm alınır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "        if len(y) == 1:",
+   "replace": "        if y:"
+  },
+  {
+   "id": "pk9_m8_bicim_baglami_sozcuk_siniri",
+   "desc": "biçim bağlamında program adının sözcük sınırı kalkar (xprog %s bağlam sayılır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "    d = re.compile(rf\"(?<![\\w-]){re.escape(program)} %s\", re.IGNORECASE)",
+   "replace": "    d = re.compile(rf\"{re.escape(program)} %s\", re.IGNORECASE)"
+  },
+  {
+   "id": "pk9_m9_bos_aday_listesi",
+   "desc": "boş girdi: aday listesi boşken durum aday_yok yerine belirsiz",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "        return Secim(None, 0.0, 0.0, SECIM_ADAY_YOK)",
+   "replace": "        return Secim(None, 0.0, 0.0, SECIM_BELIRSIZ)"
+  },
+  {
+   "id": "pk9_m10_surum_esitligi_yok_sayilir",
+   "desc": "seçicide hedefin sürümüyle eşit aday doğrudan seçilmez",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "    if hedef.surum:",
+   "replace": "    if False:"
+  },
+  {
+   "id": "pk9_m11_c_dizgisi_nul_basi",
+   "desc": "C dizgisinin öncesinde NUL şartı kalkar (kod baytı parçaları dizgi sayılır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "rb\"(?:(?<=\\x00)|^)([\\t\\x20-\\x7e]{%d,})\\x00\"",
+   "replace": "rb\"([\\t\\x20-\\x7e]{%d,})\\x00\""
+  },
+  {
+   "id": "pk9_m12_karsilastirma_hep_ayni",
+   "desc": "iki sürüm okunduğunda hüküm hep aynı",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "    return AYNI if hedef.lower() == basvuru.lower() else FARKLI",
+   "replace": "    return AYNI"
+  },
+  {
+   "id": "pk9_m13_kisa_dizgi_esigi",
+   "desc": "çapa sayılan en kısa dizgi eşiği değişir (4 → 30)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "DIZGI_EN_KISA = 4 ",
+   "replace": "DIZGI_EN_KISA = 30 "
+  },
+  {
+   "id": "pk9_m14_sifir_capada_secim",
+   "desc": "boş girdi: hiç çapa yokken (ya da hedefin dizgisi yokken) seçim yapılır",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9_surum.py",
+   "find": "    if payda == 0 or capalar[en_iyi.kimlik] == 0:",
+   "replace": "    if False:"
+  }
+ ]
+}
