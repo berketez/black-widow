@@ -16,6 +16,9 @@
 - **Testler (bu dal, saf):** K2 takımı + yeni testler (`test_gk_e1_oykun`, `e1_yerlestir`, `e2_urun_yolu`, `e3_kurallar`, `e4a_uretec`, `e5_butce`, `e5_veri_adi`, `e5b_*`): **218 geçti / 46 atlandı** (atlananlar öykünücülü). Öykünücülü koşu (kuyrukta, `KARADUL_OYKUN_TESTI=1`, `kod_f`; `ozet/gunluk/D_oyk.log`): `test_gk_e5b_*` + `e1_oykun` + `e5_butce` + `e5_veri_adi` **158 / 158 geçti** (önceki ajanın B1 koşusunda düşen `test_oykunucu_kullanim_pcodedan` ipucu komutu onarımıyla geçiyor).
 - **Mutasyon (bu dal):** `mutation_specs_gk_e5b.json` **34 / 34 öldü**. Eski tanımlar (saf koşu): `gk_e1` 13 / 17, `gk_e2` 15 / 19, `gk_e3` 19 / 21 öldü, `gk_e4a` 53 / 53, `gk_e5` 26 / 26; yaşayan 10 mutantın HEPSİ öykünücülü testte "skipped" (bayat `find` yok: altı tanımda hata 0; `find` metinlerinin hiçbiri düzeltme istemedi). Yaşayan 10'u `KARADUL_OYKUN_TESTI=1` ile kuyrukta ayrıca koşuluyor (`ozet/gunluk/devam_mutasyon_oyk_*.log`). Mutasyon sonrası `git status` temiz.
 
+- **Mutasyon (öykünücülü kısım, kuyruktan, `KARADUL_OYKUN_TESTI=1`):** eski tanımların yaşayan 10 mutantı **10 / 10 öldü** (`gk_e1` 4, `gk_e2` 4, `gk_e3` 2). Ön kayıt §2'nin listesinde olup tanımda bulunmayan iki (c-i) mutantı eklendi (`d2a61f8c`: kuyruk dalında kural, anahtar kapalıyken ateşleme) → **2 / 2 öldü**. Toplam: `gk_e5b` 36 / 36; eski beş tanım 136 / 136.
+- **Tam takım** (`d2a61f8c`, 12:55 – 13:09, yük 7,3 → 9,1): **13 839 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 835 sn). Önceki ajanın koşusu (eski taban `4ed34de3` üstünde): 13 784 / 76 / 0.
+
 ### Kalem 2 — ölçümler (12:33 – …; bekleniyor)
 
 - **Bekliyorum (12:41):** D geçişi (`oyk`, `do31`, `zstd`, `g1`, `vt3` tam kapalı, `vi`, `olc1`, `n1e`, `olc2`) ve onunla eşzamanlı E geçişi (`g1`, `vt3`, `vi` tam kapalı, `olc1` tam kapalı, `n1e`, `olc2` tam kapalı); her kalem ayrı kuyruk çağrısı. Tahmini bitiş 13:20 (kuyrukta ANA, PK6b ve öbür paketler var).
