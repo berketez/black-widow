@@ -19,13 +19,13 @@
 - **Mutasyon (öykünücülü kısım, kuyruktan, `KARADUL_OYKUN_TESTI=1`):** eski tanımların yaşayan 10 mutantı **10 / 10 öldü** (`gk_e1` 4, `gk_e2` 4, `gk_e3` 2). Ön kayıt §2'nin listesinde olup tanımda bulunmayan iki (c-i) mutantı eklendi (`d2a61f8c`: kuyruk dalında kural, anahtar kapalıyken ateşleme) → **2 / 2 öldü**. Toplam: `gk_e5b` 36 / 36; eski beş tanım 136 / 136.
 - **Tam takım** (`d2a61f8c`, 12:55 – 13:09, yük 7,3 → 9,1): **13 839 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 835 sn). Önceki ajanın koşusu (eski taban `4ed34de3` üstünde): 13 784 / 76 / 0.
 
-### Kalem 2 — ölçümler (12:33 – 13:35; E geçişinin Ölçüm 2'si ve (c-ii) keşfinin ikinci geçişi sürüyor)
+### Kalem 2 — ölçümler (12:33 – 14:03; hepsi bitti)
 
-- **Bekliyorum (12:41):** D geçişi (`oyk`, `do31`, `zstd`, `g1`, `vt3` tam kapalı, `vi`, `olc1`, `n1e`, `olc2`) ve onunla eşzamanlı E geçişi (`g1`, `vt3`, `vi` tam kapalı, `olc1` tam kapalı, `n1e`, `olc2` tam kapalı); her kalem ayrı kuyruk çağrısı. Tahmini bitiş 13:20 (kuyrukta ANA, PK6b ve öbür paketler var).
+- **Bekliyorum (12:41):** D geçişi (`oyk`, `do31`, `zstd`, `g1`, `vt3` tam kapalı, `vi`, `olc1`, `n1e`, `olc2`) ve onunla eşzamanlı E geçişi (`g1`, `vt3`, `vi` tam kapalı, `olc1` tam kapalı, `n1e`, `olc2` tam kapalı); her kalem ayrı kuyruk çağrısı. Tahmini bitiş 13:20 (kuyrukta ANA, PK6b ve öbür paketler var). **Gerçekleşen:** D 12:33 – 13:35, E 12:39 – 13:59, (c-ii) ikinci geçişi 13:06 – 14:03; kuyruk beklemesi kalem başına 0 – 16 dk (en uzun: `D:tuzak:g1` 13:37 → 13:53). Bütün süreler yük altında (yük 4 – 14).
 - Biten (bu oturum): `D_oyk` 158 / 158; `D_do31` (22 sn) imzaları `C_do31` ile beş kolda eşit (`89ef5b0a…`; açık = kapalı: hiçbir kural hüküm değiştirmedi); `D_zstd` (N1-d, 146 sn) hücre 25 / 33 / 0 / 102, imza `5a295570…` = GK-E5 = B4 kaydı; `D_g1` (181 sn, yük 9,6) beş kolun imzası `C_g1` ile eşit (`daf8b0b2…` açık, `ad29501f…` kapalı, `e48f6599…` tek:c1, `5cf6b415…` tek:d2); `E_g1` (178 sn) aynı beş imza (GK-G1 üç koşuda birebir). `D_vt3` (GK-VT3 V-İ kapalı, 131, `--tam-kapali`, 224 sn, yük 5,9 → 7,2): **kapalı kol imzası `55659189…` = GK-E5'in `vt3_k2_ab` kaydı** (E-c1.4 tuttu); kapalı 27 / 25 / 9 / 70 (`fark_var` / arayüz / `fark_yok` / `hükümsüz`) → açık 27 / 20 / 10 / 74; geçiş: arayüz → `fark_yok` 1 (zstd `FUN_001f0660`, (d) b-1 tek başına: `fputs:x3`), arayüz → `hükümsüz` 4 (kapsam kapısı 3, "değişmez veri kopyası" 1); **`fark_var`'dan çıkan 0; N1-c 23 / 23 `fark_var` beş kolda da `fark_var`**. Kural ateşleyen çift: b-1 14, b-2 8, (c-i) 3. `E_vt3` (tam kapalısız, 148 sn) beş imza `D_vt3` ile eşit (kapalı kol yapım gereği eşitliği ölçümle de tuttu).
 - `D_vi` (V-İ `kanit`, 131 kimlik / 130 derlenmiş; 438 sn, yük 7,2 → 7,1): kapalı 10 / 40 / 11 / 70 → açık 8 / 31 / 15 / 77. Geçiş: `fark_var` → `fark_yok` 2 (zstd `FUN_001af66c`, `FUN_001b0220`: (c-i) + b-2), arayüz → `fark_yok` 2 (zstd `FUN_001f0660`, `FUN_001f00c0`: b-1 tek başına), arayüz → `hükümsüz` 7 (kapsam kapısı / değişmez veri kopyası). Kural başına: tek:c1 `fark_var` → arayüz 2; tek:d arayüz → `fark_yok` 2, → `hükümsüz` 5; tek:d2 arayüz → `hükümsüz` 1. V-İ'nin 23 izli çifti (bu kümede işaretleri onarılmış aday: ek örneklem, N1 değil): kapalı 7 / 11 / 2 / 3 → açık 5 / 9 / 5 / 4; `fark_yok`'a geçen 3'ü (`FUN_001af66c`, `FUN_001b0220`, `FUN_001f00c0`) elle okundu. `E_vi` (`--tam-kapali`, 545 sn) beş imza `D_vi` ile eşit.
 - `D_olc1` (Ölçüm 1, 200; 164 sn, yük 14): 192 `fark_yok` / 8 `hükümsüz`; **hiçbir kural ateşlemedi**; beş kolun imzası `02bace4a…` = GK-E5'in `olc1_ab` kaydı (E-c1.3, E-d.4, E-c1.4 tuttu). `E_olc1` (`--tam-kapali`, 256 sn) aynı imza.
-- `D_olc2` (Ölçüm 2, 200; 889 sn, yük 7,6 → ~9; kuyrukta 13:20 – 13:35): **kapalı kol imzası `d266e91e…` = GK-E5'in `olc2_ab_yuk` / `olc2_a_1` kaydı** (E-c1.4 tuttu); kapalı 18 / 50 / 95 (+3 iki taraf tuzak) / 34 → açık 16 / 48 / 98 (+3) / 35. Geçiş: `fark_var` → `fark_yok` 1 (htop `String_split`: (c-i) TEK BAŞINA), `fark_var` → arayüz 1 (sqlite3 `FUN_001177e0`: (c-i); kapalıdaki `çağrı:memcpy ↔ çağrı:realloc` ayrışması yerel dönmez çağrının ardındaki ölü koddaydı — elle sağlandı: tek yerel çağrı 0x117020 = `bl 0x116f60; exit(1)`, dönmüyor —; açıkta dönüş yazmacı farkıyla arayüzde), arayüz → `fark_yok` 2 (htop `FunctionBar_delete`: b-1 tek başına `free:x1`; Debian tmux `FUN_00184850`: b-1 + b-2 birlikte), arayüz → `hükümsüz` 1 (b-1; kapsam kapısı). Ateşleyen çift: (c-i) 9, b-1 12, b-2 8. Bu örneklemde N1 kimliği yok.
+- `D_olc2` (Ölçüm 2, 200; 889 sn, yük 7,6 → ~9; kuyrukta 13:20 – 13:35): **kapalı kol imzası `d266e91e…` = GK-E5'in `olc2_ab_yuk` / `olc2_a_1` kaydı** (E-c1.4 tuttu); kapalı 18 / 50 / 95 (+3 iki taraf tuzak) / 34 → açık 16 / 48 / 98 (+3) / 35. Geçiş: `fark_var` → `fark_yok` 1 (htop `String_split`: (c-i) TEK BAŞINA), `fark_var` → arayüz 1 (sqlite3 `FUN_001177e0`: (c-i); kapalıdaki `çağrı:memcpy ↔ çağrı:realloc` ayrışması yerel dönmez çağrının ardındaki ölü koddaydı — elle sağlandı: tek yerel çağrı 0x117020 = `bl 0x116f60; exit(1)`, dönmüyor —; açıkta dönüş yazmacı farkıyla arayüzde), arayüz → `fark_yok` 2 (htop `FunctionBar_delete`: b-1 tek başına `free:x1`; Debian tmux `FUN_00184850`: b-1 + b-2 birlikte), arayüz → `hükümsüz` 1 (b-1; kapsam kapısı). Ateşleyen çift: (c-i) 9, b-1 12, b-2 8. Bu örneklemde N1 kimliği yok. `E_olc2` (`--tam-kapali`, 1 251 sn): beş imza `D_olc2` ile eşit (kapalı `d266e91e…` her çiftte ölçülerek).
 
 ### Kalem 4 — elle okuma (ayrıntı `GKE5b/ozet/elle_devam.md`, depoya girmez)
 
@@ -64,6 +64,29 @@ Kayıtlar önceki ajanın keşif koşusundan (`ozet/olcum/tuzak_{olc2,g1,do31,vt
 - Toplam 20 çift (+ `screen_resize_cursor`): taraf özgün 17 / aday 3; köken bellekten yüklenen değer 9, argüman yazmacı 5, çağrı dönüşü 3, türetilmiş / bilinmiyor 3; etiket gerçek fark 6, fark değil 1, K2 yanlış alarmı 1, etiketsiz 12; 20 / 20 yeniden üretildi.
 - **Ölçüt (1) ≥ 5 çift + (2) gerçek fark etiketli çift yok + (3) yapısal kanıt:** ≥ 5 çiftlik tek kaba alt sınıf (özgün tuzağa düşer, adres bellekten yüklenen değer: 7 çift) **3 gerçek fark** taşıyor (GK-DÖ1'in eksik değişken argüman çiftleri); ince alt sınıfların (taraf × köken × öbür olay) hiçbiri 5 çifte ulaşmıyor (en büyüğü 3). Ölçüt (2) hiçbir ≥ 5'lik sınıfta tutmuyor → **kural yok** (E-c2.2 ve E-c2.3 tuttu). (c-ii) için kod yazılmadı, anahtar yok.
 - **Aracın kusuru (bulgu):** `tuzak` alt komutu tek taraf tuzağı son karşı örnekten (`O.SON_KARSI_ORNEK`) okuyor; N1-a `screen_resize_cursor`'ın hükmü `çağrı:değer:0x10004cb14 ↔ tuzak:boş_sayfa` (tek taraf tuzak) olduğu hâlde son karşı örnekten tam bir bellek tuzaklı taraf okunamadı (`len(tuzakli) != 1`; nedeni incelenmedi: hüküm ile son karşı örnek aynı girdiden gelmiyor olabilir) ve çift "tek taraf tuzak değil" sayıldı. Sonuç değişmez (çift gerçek fark: sınıfa eklenince ölçüt (2) yine tutmaz); sayım 1 eksik.
+
+### Kalem 6 — belirlenimcilik ve anahtar kapalı eşitliği
+
+| Küme | Koşular (kod) | Hüküm imzaları koşular arasında | Anahtar kapalı ↔ GK-E5 |
+|---|---|---|---|
+| GK-G1 (44) | C (`kod_e`), D, E (`kod_f`) | beş kolda eşit | — (GK-E5'te yok; bu pakette üretildi) |
+| GK-DÖ1 31 kimlik | C, D | beş kolda eşit | — |
+| GK-VT3 V-İ kapalı (131) | D (tam kapalı), E | beş kolda eşit | `55659189…` = `vt3_k2_ab` |
+| V-İ `kanit` (131) | D, E (tam kapalı) | beş kolda eşit | — |
+| Ölçüm 1 (200) | D, E (tam kapalı) | beş kolda eşit | `02bace4a…` = `olc1_ab` |
+| Ölçüm 2 (200) | D, E (tam kapalı) | beş kolda eşit | `d266e91e…` = `olc2_ab_yuk` / `olc2_a_1` |
+| N1-d zstd (160 hücre) | B4 (`kod_e`), D | eşit | `5a295570…` = `zstd_k2_ana_e5_ab` |
+| N1-e tree (180 hücre) | B, D, E | eşit | `7764cf51…` = `n1_e5a` (aynı formülle) |
+| (c-ii) keşif (`a,b`) | önceki ajan (B4), D | dört kümede kayıt kayıt eşit | — |
+
+`--tam-kapali` koşuları, kural ateşlemeyen çiftte kapalı kolun açık koldan kopyalanmasının (yapım gereği eşitlik) ölçümle de tuttuğunu gösteriyor: tam kapalılı ve tam kapalısız koşuların kapalı imzaları eşit.
+
+**Kayıtların kökeni.** Önceki ajanın (Mythos): `A_g1`, `A_do31` (yalnız (c-i), eski kod: bilgi), `B_g1` (GEÇERSİZ), `B_n1e`, `B_zstd` (`tanik/ozet/zstd_k2_ana_e5b_B.json`'dan `ozet/olcum/`'a kopyalandı), `C_g1`, `C_do31`, `tuzak_{olc2,g1,do31,vt3}.json`, keşif sayımları (`say_*.json`), aday listeleri (`g1_aday.json`, `do31_aday.json`, `vi_aday_kanit.json`), `probe_pcode.log`, `mutasyon_e5b_{1,2}.log`, `tam_takim.log`. Bu oturumun (Opus): `D_*`, `E_*`, `tuzak_*_D.json`, `tuzak_ozet.json`, `devam_ozet.json`, `elle_devam.md`, `surucu_devam.sh`, `surucu_tuzak.sh`, `devam_ozet.py`, `devam_mutasyon_*.log`, `devam_tam_takim.log`.
+
+### Kalem 7 — temizlik
+
+- `GKE5b/` altında `ozet/` dışındakiler bir kez silindi (14:05; çıkış 0): `g1_olcum/` (262 MB), `gecici/` (önceki ajanın `kod_c1`, `kod_d2`, `kod_e` ve bu oturumun `kod_f` kopyaları + tar'lar; ~180 MB), `tanik/` (66 MB), `vi_aday/`, `vi_hazirla/`, `g1_aday/`, `do31_aday/` (birlikte ~1,5 MB). `gecici/`'deki küçük betik ve notlar önce `ozet/onceki_gecici_betikler/`'e kopyalandı. Önce ~525 MB → sonra `ozet/` 17 MB.
+- Worktree veri bağları (7) izlenmeyen dosya olarak bırakıldı (silinmedi).
 
 ### Kapanış — kural başına (Kalem 3, 4, 6; ölçüm kümesi sayıları, ürün sayısı YOK: K2 ölçüm betiğinden koşuyor, gönderim hükmü 8)
 
@@ -192,3 +215,7 @@ Ghidra kuyruğunda bekleyen paketlerim (hepsi `c1,d,d2`): B1 (öykünücülü te
 ## Commit'ler
 
 `83127c8f` ön kayıt §0–§2 · `3421804d` kural (c-i) + testleri · `0e4aa0fc` ölçüm aracı · `dbeb6719` ön kayıt §3 (d) · `b907cafb` kural (d) b-1 + testleri · `c776cea8` ön kayıt §4 (c-ii) + `tuzak` keşif komutu · `dc601825` (d) b-2 çekirdeği · `2f2dcc87` mutasyon tanımları · `6da65f4e` ön kayıt §3.1 (b-2) · `c4a986d1` (d) b-2 bağlaması · `c7bd8d30` ölçüm betiği testleri · `1e62882d` b-2 mutantları
+
+Devam oturumunun commit'leri (bu dalda; cherry-pick edilen 16'nın eşlemesi "Künye ve başlangıç"ta): `aede1d72` başlangıç ve doğrulama · `9b88060d` mutasyon ve bekleyen ölçümler · `168d6f35` (c-ii) kural yok · `5208a3ce` G1 belirlenimcilik, VT3 · `d2a61f8c` iki öykünücülü (c-i) mutantı · `422da518` V-İ ve elle okuma (10) · `4e7de0ba` Ölçüm 1 · `c2436845` kural başına kapanış taslağı · `76172fce` beklenti tablosu · `e6a44c69` öneri ve kör noktalar · `c6d773ae` tam takım · `ef1ca99d` N1-e · `f2ce6e66` Ölçüm 2 · `8de0d516` toplam geçiş tablosu · `e151464e` sqlite3 sağlaması · son commit: belirlenimcilik tablosu, temizlik ve kapanış.
+
+## PAKET BİTTİ
