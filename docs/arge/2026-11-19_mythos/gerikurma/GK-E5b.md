@@ -19,7 +19,28 @@
 ### Kalem 2 — ölçümler (12:33 – …; bekleniyor)
 
 - **Bekliyorum (12:41):** D geçişi (`oyk`, `do31`, `zstd`, `g1`, `vt3` tam kapalı, `vi`, `olc1`, `n1e`, `olc2`) ve onunla eşzamanlı E geçişi (`g1`, `vt3`, `vi` tam kapalı, `olc1` tam kapalı, `n1e`, `olc2` tam kapalı); her kalem ayrı kuyruk çağrısı. Tahmini bitiş 13:20 (kuyrukta ANA, PK6b ve öbür paketler var).
-- Biten (bu oturum): `D_oyk` 158 / 158; `D_do31` (22 sn) imzaları `C_do31` ile beş kolda eşit (`89ef5b0a…`; açık = kapalı: hiçbir kural hüküm değiştirmedi); `D_zstd` (N1-d, 146 sn) hücre 25 / 33 / 0 / 102, imza `5a295570…` = GK-E5 = B4 kaydı; `D_g1` (181 sn, yük 9,6) beş kolun imzası `C_g1` ile eşit (`daf8b0b2…` açık, `ad29501f…` kapalı, `e48f6599…` tek:c1, `5cf6b415…` tek:d2); `E_g1` (178 sn) aynı beş imza (GK-G1 üç koşuda birebir). `D_vt3` (GK-VT3 V-İ kapalı, 131, `--tam-kapali`, 224 sn, yük 5,9 → 7,2): **kapalı kol imzası `55659189…` = GK-E5'in `vt3_k2_ab` kaydı** (E-c1.4 tuttu); kapalı 27 / 25 / 9 / 70 (`fark_var` / arayüz / `fark_yok` / `hükümsüz`) → açık 27 / 20 / 10 / 74; geçiş: arayüz → `fark_yok` 1 (zstd `FUN_001f0660`, (d) b-1 tek başına: `fputs:x3`), arayüz → `hükümsüz` 4 (kapsam kapısı 3, "değişmez veri kopyası" 1); **`fark_var`'dan çıkan 0; N1-c 23 / 23 `fark_var` beş kolda da `fark_var`**. Kural ateşleyen çift: b-1 14, b-2 8, (c-i) 3.
+- Biten (bu oturum): `D_oyk` 158 / 158; `D_do31` (22 sn) imzaları `C_do31` ile beş kolda eşit (`89ef5b0a…`; açık = kapalı: hiçbir kural hüküm değiştirmedi); `D_zstd` (N1-d, 146 sn) hücre 25 / 33 / 0 / 102, imza `5a295570…` = GK-E5 = B4 kaydı; `D_g1` (181 sn, yük 9,6) beş kolun imzası `C_g1` ile eşit (`daf8b0b2…` açık, `ad29501f…` kapalı, `e48f6599…` tek:c1, `5cf6b415…` tek:d2); `E_g1` (178 sn) aynı beş imza (GK-G1 üç koşuda birebir). `D_vt3` (GK-VT3 V-İ kapalı, 131, `--tam-kapali`, 224 sn, yük 5,9 → 7,2): **kapalı kol imzası `55659189…` = GK-E5'in `vt3_k2_ab` kaydı** (E-c1.4 tuttu); kapalı 27 / 25 / 9 / 70 (`fark_var` / arayüz / `fark_yok` / `hükümsüz`) → açık 27 / 20 / 10 / 74; geçiş: arayüz → `fark_yok` 1 (zstd `FUN_001f0660`, (d) b-1 tek başına: `fputs:x3`), arayüz → `hükümsüz` 4 (kapsam kapısı 3, "değişmez veri kopyası" 1); **`fark_var`'dan çıkan 0; N1-c 23 / 23 `fark_var` beş kolda da `fark_var`**. Kural ateşleyen çift: b-1 14, b-2 8, (c-i) 3. `E_vt3` (tam kapalısız, 148 sn) beş imza `D_vt3` ile eşit (kapalı kol yapım gereği eşitliği ölçümle de tuttu).
+- `D_vi` (V-İ `kanit`, 131 kimlik / 130 derlenmiş; 438 sn, yük 7,2 → 7,1): kapalı 10 / 40 / 11 / 70 → açık 8 / 31 / 15 / 77. Geçiş: `fark_var` → `fark_yok` 2 (zstd `FUN_001af66c`, `FUN_001b0220`: (c-i) + b-2), arayüz → `fark_yok` 2 (zstd `FUN_001f0660`, `FUN_001f00c0`: b-1 tek başına), arayüz → `hükümsüz` 7 (kapsam kapısı / değişmez veri kopyası). Kural başına: tek:c1 `fark_var` → arayüz 2; tek:d arayüz → `fark_yok` 2, → `hükümsüz` 5; tek:d2 arayüz → `hükümsüz` 1. V-İ'nin 23 izli çifti (bu kümede işaretleri onarılmış aday: ek örneklem, N1 değil): kapalı 7 / 11 / 2 / 3 → açık 5 / 9 / 5 / 4; `fark_yok`'a geçen 3'ü (`FUN_001af66c`, `FUN_001b0220`, `FUN_001f00c0`) elle okundu.
+
+### Kalem 4 — elle okuma (şimdiye dek; ayrıntı `GKE5b/ozet/elle_devam.md`, depoya girmez)
+
+`fark_yok`'a geçen her çift okunuyor (her kümede 10'dan az): özgünün `objdump` dökümü ↔ aday kaynak (V-İ adayında önsözdeki tip dahil) + kuralın sildiği kaydın çağrılanının gövdesi.
+
+| # | Küme | Çift | Geçiş | Kural(lar) | Hüküm |
+|---|---|---|---|---|---|
+| 1 | GK-G1 | debian/cat `FUN_00107410` (gnulib `x2nrealloc`) | `fark_var` → `fark_yok` | (c-i) + b-2 (`xalloc_die` x1'i okumadan yazıyor) | eşdeğer |
+| 2 | GK-G1 | debian/sort `FUN_001137f0` (1 ile aynı kod) | `fark_var` → `fark_yok` | (c-i) + b-2 | eşdeğer |
+| 3 | GK-G1 | debian/cat `FUN_001074e8` (gnulib `xpalloc`) | `fark_var` → `fark_yok` | (c-i) + b-1 (`realloc:x5,x6`) + b-2 | eşdeğer |
+| 4 | GK-G1 | debian/sort `FUN_001138c8` (3 ile aynı kod) | `fark_var` → `fark_yok` | (c-i) + b-1 + b-2 | eşdeğer |
+| 5 | GK-G1 | debian/tmux `FUN_00129480` (RB ağacında seçim döngüsü) | arayüz → `fark_yok` | b-2 (`RB_NEXT` benzeri yalnız x0 okuyor) | eşdeğer |
+| 6 | GK-VT3 | debian/zstd `FUN_001f0660` (`UTIL_requireUserConfirmation`) | arayüz → `fark_yok` | b-1 (`fputs:x3`) | eşdeğer |
+| 7 | V-İ | debian/zstd `FUN_001f0660` (6'nın V-İ adayı) | arayüz → `fark_yok` | b-1 | eşdeğer |
+| 8 | V-İ | debian/zstd `FUN_001f00c0` (`mallocAndJoin2Dir`) | arayüz → `fark_yok` | b-1 (`memcpy:x3`) | eşdeğer |
+| 9 | V-İ | debian/zstd `FUN_001af66c` (`ZSTD_initDStream_usingDict`) | `fark_var` → `fark_yok` | (c-i) (`__assert_fail` saplaması) + b-2 | eşdeğer |
+| 10 | V-İ | debian/zstd `FUN_001b0220` (`ZSTD_initDStream_usingDDict`) | `fark_var` → `fark_yok` | (c-i) + b-2 | eşdeğer |
+
+- 1–4'te aday kaynağın dönüş tipi `void` (özgün yeni işaretçiyi döndürüyor); derlenmiş nesnede x0 dönüşte aynı değeri taşıdığı için K2 kanal d kaydı üretmiyor. Bu kaynak düzeyinde bir imza kusurudur (başka derleyici / seçenekle x0 bozulabilir); K2 nesneyi yargıladığı için göremez: **kör nokta** olarak aşağıya yazıldı.
+- 9 ve 10 V-İ kapalıyken (N1-c) `fark_var` kaldı; V-İ `kanit` önsözünde `DAT_00250010` `int32_t` (kapalıda `undefined4`), işaretli karşılaştırma özgünle aynı.
 
 ### Kalem 5 — (c-ii) tek taraf tuzak: alt sınıf sayımı → **kural yok** (ön kayıt §4, `383d22f3`)
 
