@@ -894,17 +894,19 @@ KURAL_G = "g"
 #: S-2'nin ölçülen davranışını yeniden üreten değer (kuralsız daraltma).
 STACK_CHK_DONUS_S2_DEGERI = "acik_donus_s2"
 #: ``analysis.stack_chk_imzasi``'nın geçerli değerleri → daraltma kuralları (None: daraltma yok).
-#: ``acik_donus`` = S-2b'nin bütün kuralları; ``acik_donus_s2`` = S-2; ``acik_donus_<kural>`` yalnız
-#: ölçüm içindir (kuralların ayrı ölçümü). Bilinmeyen değer ``ValueError`` (sessizce kapalı sayılmaz).
+#: ``acik_donus`` = S-2b'nin ön kayıtlı karar tablosundan geçen kurallar (P-b + G; P-a tmux'ta tutmadı:
+#: ``gerikurma/S-2b.md``); ``acik_donus_s2`` = S-2; ``acik_donus_<kural>`` ve ``acik_donus_hepsi`` (P-a + P-b
+#: + G) yalnız ölçüm içindir. Bilinmeyen değer ``ValueError`` (sessizce kapalı sayılmaz).
 STACK_CHK_DEGERLERI: dict[str, frozenset[str] | None] = {
     BAYRAK_KAPALI: None,
     BAYRAK_ACIK: None,
-    STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PA, KURAL_PB, KURAL_G}),
+    STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PB, KURAL_G}),
     STACK_CHK_DONUS_S2_DEGERI: frozenset(),
     "acik_donus_pa": frozenset({KURAL_PA}),
     "acik_donus_pb": frozenset({KURAL_PB}),
     "acik_donus_p": frozenset({KURAL_PA, KURAL_PB}),
     "acik_donus_g": frozenset({KURAL_G}),
+    "acik_donus_hepsi": frozenset({KURAL_PA, KURAL_PB, KURAL_G}),
 }
 #: S-1'in kapısını açan değerler (``kapali`` dışındaki her geçerli değer).
 STACK_CHK_KAPI_DEGERLERI: tuple[str, ...] = tuple(d for d in STACK_CHK_DEGERLERI if d != BAYRAK_KAPALI)

@@ -34,6 +34,9 @@
 - Karar tablosunun cat satırı: tip 6 → 0 ✓, `donusum` 60 ≥ 61 − 2 ✓, `onsoz` 49 ≥ 44 ✓ (tree ve tmux bekleniyor).
 - tree: `onsoz` K 31 / A 31 / A2 31 / **P-a 31**; `donusum` 68 / 71 / 72 / **71**; taban → P-a düşen 1, yine `eksik_bildirim` (`FUN_00107010.c` → daraltılan `FUN_00106c20` bildirilmemiş). Karar satırı: `donusum` 71 ≥ 72 − 2 ✓, `onsoz` 31 ≥ 31 ✓. **P-a'nın bedeli ölçüldü: daraltılan işlevin parametresi yansızlanınca bildirimi çelişkiye düşüyor; ikili başına şimdilik 1 dosya.**
 
+- **Debian tmux — karar tablosu TUTMADI:** `onsoz` K 447 / A 463 / A2 468 / **P-a 465** (< 468); `donusum` 636 / 696 / 700 / **692** (< 700 − 2). Taban → P-a düşen: `onsoz` eksik bildirim 2 (A2'nin 1 tip uyuşmazlığı kalktı), `donusum` eksik bildirim 4 + argüman sayısı 6 (P-a sayıya dokunmuyor). Örnek: `FUN_00153e40.c` "call to undeclared function `grid_peek_line_2`" (daraltılanın bildirimi çelişkiden yazılmadı).
+- **Karar (ön kayıtlı tablo, 10:22):** P-a A3'e GİRMEZ; `acik_donus` = **P-b + G** (kararın kod commit'i aşağıdaki commit listesinde; `acik_donus_hepsi` = P-a + P-b + G yalnız ölçüm). Tip uyuşmazlığı sınıfının kabulü bu pakette **tutmadı** yazılacak. P-a + P-b + G ile koşulmuş üç ikili (cat, sort, zstd; 10:04–10:14) `S2b/s8_A3_hepsi/` adıyla ayrıldı (kol A3 değil; yalnız P-a'nın S8'deki etkisinin bir parçası olarak okunur).
+
 ### P-b (`acik_donus_pb`; Debian tmux) — karar tablosu TUTTU
 
 | kip | K | A | A2 | P-b | taban → P-b düşen |

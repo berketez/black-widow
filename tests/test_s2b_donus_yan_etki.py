@@ -55,7 +55,9 @@ def test_yansiz_boy(boy, beklenen):
 
 
 def test_bayrak_kurallari():
-    assert I.donus_kurallari("acik_donus") == {I.KURAL_PA, I.KURAL_PB, I.KURAL_G}
+    # Ön kayıtlı karar tablosu: P-a tmux küçük sınamasında tutmadı → acik_donus = P-b + G.
+    assert I.donus_kurallari("acik_donus") == {I.KURAL_PB, I.KURAL_G}
+    assert I.donus_kurallari("acik_donus_hepsi") == {I.KURAL_PA, I.KURAL_PB, I.KURAL_G}
     assert I.donus_kurallari("acik_donus_s2") == frozenset()
     assert I.donus_kurallari("acik_donus_pa") == {I.KURAL_PA}
     assert I.donus_kurallari("acik_donus_pb") == {I.KURAL_PB}
@@ -99,7 +101,8 @@ def test_s2_degeri_s2_davranisi(gecis_sahtesi, yansiz_sahtesi):
 def test_kurallar_bayraktan_okunur(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
     monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func: (I.X1_GIRIS,))
     r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus"))
-    assert r["kurallar"] == ["g", "pa", "pb"]
+    assert r["kurallar"] == ["g", "pb"]
+    assert yansiz_sahtesi == [] and r["yansiz"] == 0   # acik_donus'ta P-a yok
     # Açık ``kurallar`` bayrağı ezer.
     r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus"), kurallar=frozenset())
     assert r["kurallar"] == []
@@ -185,7 +188,7 @@ def test_g_kanit_okunamazsa_sinir(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
 
 def test_g_ve_pa_birlikte_govde_daraltilani_yansiz_degil(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
     monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func: (I.X1_SIFIR,))
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus"))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_hepsi"))
     liste = {x["adres"]: x for x in r["islevler"]}
     assert liste["0c"]["neden"] == I.NEDEN_DARALT_GOVDE and liste["0a"]["neden"] == I.NEDEN_DARALT
     assert sorted(set(yansiz_sahtesi)) == ["0a"]   # çağıransız 0c'nin parametreleri V1'in tipleriyle

@@ -1,14 +1,14 @@
 --- a/karadul/config.py	2026-12-07 09:46:56
-+++ b/karadul/config.py	2026-12-07 09:47:01
++++ b/karadul/config.py	2026-12-07 10:26:20
 @@ -433,6 +433,11 @@
      # çağıran, hiçbir çağıran x1'i okumuyor, en az biri dönüşü okuyor; boy okuyanların en genişi;
      # GK-AS2'nin V1 düzeneği). İmza işleme ya da tablo kolu açıkken daraltma atlanır. Rapor
      # ``ghidra_output/stack_chk_donus.json``. Okuyan: imza_isleme.donus_daraltma_gecisi.
-+    # S-2b: "acik_donus" daraltmaya üç kural ekler: (P-a) çağıranlı daraltılanın parametreleri yansız
-+    # ``undefined<n>``; (P-b) daraltma ancak bütün çağıranların argüman sayısı işlenen sayıya eşitse;
-+    # (G) çağıransız işlev, her dönüş yolunda x1'e son yazan ``mov x1,#0x0`` ise 8 bayta. "acik_donus_s2":
-+    # S-2'nin ölçülen davranışı (kuralsız). "acik_donus_pa" / "_pb" / "_p" / "_g": yalnız ölçüm (kuralların
-+    # ayrı ölçümü). Bilinmeyen değer hata (imza_isleme.stack_chk_bayragi; sessizce kapalı sayılmaz).
++    # S-2b: "acik_donus" daraltmaya iki kural ekler: (P-b) daraltma ancak bütün çağıranların argüman
++    # sayısı işlenen sayıya eşitse; (G) çağıransız işlev, her dönüş yolunda x1'e son yazan ``mov x1,#0x0``
++    # ise 8 bayta. "acik_donus_s2": S-2'nin ölçülen davranışı (kuralsız). Yalnız ölçüm: "acik_donus_pa"
++    # (P-a: çağıranlı daraltılanın parametreleri yansız ``undefined<n>``; küçük sınamada tutmadı),
++    # "_pb", "_p", "_g", "_hepsi" (P-a + P-b + G). Bilinmeyen değer hata (imza_isleme.stack_chk_bayragi).
      stack_chk_imzasi: str = "kapali"
      # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
      # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
