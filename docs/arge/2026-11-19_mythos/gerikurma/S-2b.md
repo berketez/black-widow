@@ -22,6 +22,12 @@
 - **Argüman sayısı sınıfı (Debian tmux 6 dosya; ana oturumun A2'si, `S2b/kesif/dusen_cift_donusum_tmux.jsonl`):** iki çağıran, tek daraltılan. Daraltılan `FUN_00174940` (parametre kararı 8; geçiş 1'deki çağrı yerlerinde argüman sayısı 2 ve 5). Onu çağıran `FUN_001a2b04` 3 → 8 parametre (dosyaları `FUN_001a30a0.c`, `FUN_001a3160.c`; "expected 8, have 3") ve `FUN_0019ecc0` 4 → 8 parametre (`FUN_001a0868.c`, `FUN_001a160c.c`, `FUN_001a426c.c`, `FUN_001a44a8.c`; "expected 8, have 4"). S-2'nin hipotezi (kilitlenen 8 parametre çağıranın eksik yazmaçlarını onun parametresi yapıyor) yeniden üretildi. P-b `FUN_00174940`'ı daraltmıyor (argüman sayıları {2, 5} ≠ 8): küçük sınamada 6 → 0.
 - **Tip uyuşmazlığı sınıfının kalan 3'ü (zstd 2, tmux 1):** tmux'unki `FUN_00165940.c` (P-b'nin bıraktığı işlevlerden birinin çağıranı; P-b küçük sınamasında kalktı); zstd'ninkiler ölçülmedi (ana oturumun A2 zstd'si 10:27'de başladı).
 
+## Bayt eşitliği (bayrak kapalı ve `acik`; cat, tree; `scripts/arge/hiz/s8_esitlik.py`) — B11 TUTTU
+
+- Ürün koşuları bu worktree'den: `S2b/esit_K` (karadul.yaml yok = kapalı; ürün kodu `054c5988`), `S2b/esit_A` (`acik`; cat `f4dc3c44`'ten önce kuyruğa girdi, koşu 10:31; tree 10:40, ürün kodu `c7c19d6d`; `kapali` / `acik` yolu iki commit'te aynı).
+- **Kapalı ↔ `ANA/s8_taban_21583a47`:** cat fark 0; tree yalnız BSim (30 birim; taban tree'den önce sort'u koşmuştu — S-2'deki farkın aynısı). `decompile/*.c` ve ad haritaları eşit (`ozet/esit_K_s8_taban_21583a47.{json,md}`).
+- **`acik` ↔ ana oturumun A kolu (`ANA/dogrulama/s1_s8/s8_A`):** cat yalnız `stack_chk_imzasi.json:sure_sn`; tree aynı süre alanı + BSim (31 birim). (`ozet/esit_A_s1A.{json,md}`.) Öbür altı ikili bu iki kolda ölçülmedi.
+
 ## Küçük sınamalar (ürün koşusu bu worktree'den; künye `isci_koku` = worktree, ürün kodu `054c5988`)
 
 ### P-a (`acik_donus_pa`)
