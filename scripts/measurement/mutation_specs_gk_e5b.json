@@ -1,5 +1,5 @@
 {
- "_comment": "GK-E5b — K2'nin kabul yönlü kuralları: (c-i) yerel dönmez çıkarımı, (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları, (d) b-2 yerel çağrılanın okumadığı yazmaç (çekirdek + bağlama). Saf testlerle ölür (öykünücü gerekmez).",
+ "_comment": "GK-E5b — K2'nin kabul yönlü kuralları: (c-i) yerel dönmez çıkarımı, (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları, (d) b-2 yerel çağrılanın okumadığı yazmaç (çekirdek + bağlama). Saf testlerle ölür (öykünücü gerekmez); yalnız `gke5b_c1_kuyruk_yok` ve `gke5b_c1_anahtar_yok` öykünücülü testle ölür (KARADUL_OYKUN_TESTI=1; Ghidra kuyruğundan).",
  "mutants": [
   {
    "id": "gke5b_c1_ret_duz",
@@ -305,6 +305,24 @@
    "test": "tests/test_gk_e5b_canlilik.py::test_goruntu_yerel_canli_saplama_ve_kod_disi_okur",
    "find": "        if adres in self.saplama or self.sinif(adres) != KOD:\n            return True\n",
    "replace": "        if adres in self.saplama or self.sinif(adres) != KOD:\n            return False\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_kuyruk_yok",
+   "desc": "(öykünücülü) yerel dönmez kuralı kuyruk dalında uygulanmaz (yalnız bl / blr)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_oykunucu_iz_yerel_donmezde_biter",
+   "find": "                        if yerel_donmez(hedef):\n                            return donmez_yerel_bitir(hedef)\n                        olay_ekle(\"kuyruk\"",
+   "replace": "                        if False:  # mutant\n                            return donmez_yerel_bitir(hedef)\n                        olay_ekle(\"kuyruk\"",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_anahtar_yok",
+   "desc": "(öykünücülü) yerel dönmez kuralı anahtar kapalıyken de ateşler",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_oykunucu_anahtar_kapaliyken_iz_kesilmez",
+   "find": "return bool(YEREL_DONMEZ_KURALI and kosu.goruntu is not None",
+   "replace": "return bool(kosu.goruntu is not None",
    "expect": "killed"
   }
  ]
