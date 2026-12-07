@@ -341,22 +341,72 @@ def _oneri_disi(metin: str) -> str:
     return _BOS_BLOK.sub("", "".join(satirlar))
 
 
-def _maskele(metin: str, kok: Path, agac: str | None) -> str:
+#: Rapor JSON'unda zaman / süre taşıyan anahtarlar (kıyas dışı; GK-AD4 Y1'de de "yalnız zaman").
+_ZAMAN_ANAHTARI = re.compile(r"(duration|timing|time|elapsed|sure|_sn$|generated_at|seconds)", re.I)
+#: Metin raporlarında (README, HTML) adım süresi: ``17.0s``.
+_SURE_METIN = re.compile(r"\b\d+(?:\.\d+)?\s?s\b")
+#: HTML istatistik tablosunda süre satırı (``<tr><td>ghidra_duration</td><td>14.344</td></tr>``);
+#: satırın kendisi atılır (hangi süre anahtarının yazıldığı koşudan koşuya değişebiliyor).
+_SURE_HTML_SATIR = re.compile(
+    r"<tr><td>[A-Za-z_0-9]*(?:duration|timing|time|elapsed|_sn|seconds)[A-Za-z_0-9]*</td><td>[^<]*</td></tr>",
+    re.I)
+#: HTML'de sözlük metninin içindeki süre (``&#x27;duration&#x27;: 12.28``).
+_SURE_HTML_SOZLUK = re.compile(r"((?:duration|timing|elapsed|time)[A-Za-z_0-9]*&#x27;: )[-\d.e]+", re.I)
+
+
+#: Çalışma alanı dizininin zaman damgası (``workspaces/<ad>/20261207_100423``).
+_WS_DAMGA = re.compile(r"\b\d{8}_\d{6}\b")
+
+
+def _yollar(metin: str, kok: Path, agac: str | None) -> str:
     metin = metin.replace(str(kok), "<KOK>")
     if agac:
         metin = metin.replace(agac, "<AGAC>")
+    return _WS_DAMGA.sub("<WS>", metin)
+
+
+def _maskele(metin: str, kok: Path, agac: str | None) -> str:
+    metin = _yollar(metin, kok, agac)
     metin = _ZAMAN.sub("<ZAMAN>", metin)
     metin = _SURE.sub(lambda m: m.group(1) + "<SURE>", metin)
     metin = _SURE_MD.sub("| Duration | <SURE> |", metin)
     if "<html" in metin[:500].lower():
+        metin = _SURE_HTML_SATIR.sub("", metin)
+        metin = _SURE_HTML_SOZLUK.sub(lambda m: m.group(1) + "<SURE>", metin)
         metin = _SURE_HTML.sub("<SURE>", metin)
-    return metin
+    return _SURE_METIN.sub("<SURE>", metin)
+
+
+_HTML_SATIR = re.compile(r"<tr>.*?</tr>")
+
+
+def _html_satirsiz(metin: str) -> tuple[str, list[str]]:
+    """HTML raporu: tablo satırları sıralı liste + satırları atılmış metin (istatistik sözlüğünün
+    sırası adımların bitiş sırasına bağlı; sıra farkı içerik farkı sayılmaz)."""
+    return _HTML_SATIR.sub("", metin), sorted(_HTML_SATIR.findall(metin))
+
+
+def _json_maskeli(metin: str, kok: Path, agac: str | None):
+    """Rapor JSON'u: zaman / süre anahtarları atılmış, yollar maskeli (JSON değilse ``None``)."""
+    try:
+        veri = json.loads(_yollar(metin, kok, agac))
+    except ValueError:
+        return None
+
+    def at(x):
+        if isinstance(x, dict):
+            return {k: at(v) for k, v in x.items() if not _ZAMAN_ANAHTARI.search(k)}
+        if isinstance(x, list):
+            return [at(v) for v in x]
+        return x
+    return at(veri)
 
 
 def _agac_yolu(kok: Path, ik: str) -> str | None:
-    p = kok / ik / "kosu_kunyesi.json"
-    if p.is_file():
-        return (json.loads(p.read_text(encoding="utf-8")).get("agac") or {}).get("agac")
+    """Ürün ağacının yolu: ikilinin künyesi, yoksa kökün künyesi (bir kökün bütün ikilileri aynı ağaç)."""
+    for p in (kok / ik / "kosu_kunyesi.json", kok / "kosu_kunyesi.json"):
+        if p.is_file():
+            return (json.loads(p.read_text(encoding="utf-8")).get("agac") or {}).get("agac")
     return None
 
 
@@ -379,6 +429,12 @@ def kod_ikili(ik: str, a: Path, b: Path) -> dict:
                 s = "yalniz_oneri_satiri"
             elif _maskele(ta, a, ag_a) == _maskele(tb, b, ag_b):
                 s = "yalniz_yol_zaman"
+            elif k.endswith(".json") and _json_maskeli(ta, a, ag_a) is not None and \
+                    _json_maskeli(ta, a, ag_a) == _json_maskeli(tb, b, ag_b):
+                s = "yalniz_yol_zaman"
+            elif k.endswith(".html") and _html_satirsiz(_maskele(ta, a, ag_a)) == \
+                    _html_satirsiz(_maskele(tb, b, ag_b)):
+                s = "yalniz_yol_zaman_sira"
             elif _oneri_disi(_maskele(ta, a, ag_a)) == _oneri_disi(_maskele(tb, b, ag_b)):
                 s = "oneri_ve_yol_zaman"
             else:
@@ -388,8 +444,32 @@ def kod_ikili(ik: str, a: Path, b: Path) -> dict:
             ornek[s].append(k)
     kod = {k: v for k, v in sinif.items()}
     c_farkli = sum(1 for k in ornek.get("icerik_farkli", []) if k.endswith((".c", ".h")))
+    # Ad / öneri kayıtları (çalışma alanında): bayt eşit / yalnız yol / farklı / yok
+    kayit: dict[str, str] = {}
+    try:
+        ra, rb = _rec(a, ik), _rec(b, ik)
+    except SystemExit:
+        ra = rb = None
+    for ad in KAYITLAR:
+        pa, pb = (ra / ad) if ra else None, (rb / ad) if rb else None
+        if not (pa and pa.is_file()) and not (pb and pb.is_file()):
+            kayit[ad] = "iki_kolda_yok"
+        elif not (pa and pa.is_file() and pb and pb.is_file()):
+            kayit[ad] = "yalniz_birinde"
+        elif _sha(pa) == _sha(pb):
+            kayit[ad] = "bayt_esit"
+        elif _yollar(pa.read_text(encoding="utf-8"), a, ag_a) == _yollar(pb.read_text(encoding="utf-8"), b, ag_b):
+            kayit[ad] = "yalniz_yol"
+        else:
+            kayit[ad] = "farkli"
     return {"anahtar": ik, "dosya": len(set(fa) | set(fb)), "sinif": dict(sorted(kod.items())),
-            "ornek": dict(ornek), "c_h_icerik_farkli": c_farkli}
+            "ornek": dict(ornek), "c_h_icerik_farkli": c_farkli, "kayit": kayit}
+
+
+#: Çalışma alanındaki ad / öneri kayıtları (``reconstructed/`` altında; ``kod`` kıyasının ek satırı).
+KAYITLAR = ("src/naming_map.json", "src/naming_provenance.json", "src_iter1/naming_map.json",
+            "src_iter1/naming_provenance.json", "param_naming_map.json",
+            "src/" + Y.ONERI_DOSYASI, "src_iter1/" + Y.ONERI_DOSYASI, Y.ONERI_DOSYASI_R1)
 
 
 def komut_kod(args) -> int:
@@ -397,7 +477,7 @@ def komut_kod(args) -> int:
     sonuc = []
     for ik in args.yalniz or AB.S8:
         s = kod_ikili(ik, args.a, args.b)
-        print(ik, json.dumps(s["sinif"]), json.dumps(s["ornek"], ensure_ascii=False), flush=True)
+        print(ik, json.dumps(s["sinif"]), json.dumps(s["ornek"], ensure_ascii=False), json.dumps(s["kayit"]), flush=True)
         sonuc.append(s)
     (args.cikti / f"kod_{args.ad}.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1) + "\n",
                                                     encoding="utf-8")
