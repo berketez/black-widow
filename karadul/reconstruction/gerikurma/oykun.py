@@ -93,7 +93,13 @@ KURAL_D_YEREL = "dönmez_yerel"
 ARAYUZ_B_KURALI = False         # (d) b-1: belgeli, değişken argümansız içe aktarılana çağrıda argüman DIŞI
 #                                 yazmaçtaki fark kanal b kaydı olmaz (imza tablosu; ``belgeli_arguman_yazmaclari``)
 KURAL_ARAYUZ_B = "arayüz_b_belgeli"
-E5B_KURALLARI = (KURAL_D_YEREL, KURAL_ARAYUZ_B)   # GK-E5b kurallarının kayıt adları (ölçüm: hangi çiftte ateşledi)
+ARAYUZ_YEREL_KURALI = False     # (d) b-2: YEREL çağrılanın (ve çağırdıklarının) giriş değerini okumadığı özgün
+#                                 koddan gösterilen yazmaçtaki fark kanal b kaydı olmaz (``goruntu.canlilik_tara``;
+#                                 komutun kullanım / tanım kümesi P-code'dan: ``Oykunucu.kullanim``); yalnız ürün yolunda
+KURAL_ARAYUZ_YEREL = "arayüz_b_yerel"
+# GK-E5b kurallarının kayıt adları (ölçüm: hangi çiftte ateşledi)
+E5B_KURALLARI = (KURAL_D_YEREL, KURAL_ARAYUZ_B, KURAL_ARAYUZ_YEREL)
+YEREL_HEDEF_ONEKI = "değer:"    # adsız (yerel / dolaylı) çağrı hedefinin kimliği: ``değer:<adres>`` (``_kimlik``)
 # (d) b-1: tek tamsayı yazmacına sığan parametre tipleri (işaretçiler ayrıca kabul edilir). Listede olmayan tip
 # adı (yapı, 128 bit, kayan …) kuralı kapatır: parametrenin kaç yazmaç tuttuğu bilinmeden "argüman dışı" denemez.
 TEK_YAZMAC_TIPLERI = frozenset({
@@ -102,6 +108,7 @@ TEK_YAZMAC_TIPLERI = frozenset({
     "pid_t", "time_t", "nl_item", "nfds_t", "clockid_t", "wchar_t", "va_list", "jmp_buf"})
 KURAL_SAYACI: collections.Counter = collections.Counter()
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
+COZME_TABANI = 0x6000_0000      # GK-E5b (d) b-2: komutların yalnız ÇÖZÜLDÜĞÜ ayrı yorumlayıcıdaki adres (yürütme yok)
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
 
 FARK_VAR = "fark_var"
@@ -515,6 +522,8 @@ class KuralBaglami:
     kipinde iki nesnede TANIMLI simge adları (D-tablo yalnız içe aktarıma uygulanır)."""
     bicim: str | None = None
     tanimli: frozenset = frozenset()
+    # GK-E5b (d) b-2: (özgün adres, yazmaç) → çağrılan giriş değerini okuyabilir mi (yalnız ürün yolu; yoksa None)
+    yerel_canli: object = None
 
 
 def gozlem_karsilastir(a: Gozlem, b: Gozlem, baglam: KuralBaglami | None = None,
@@ -556,6 +565,14 @@ def _farklar(a: Gozlem, b: Gozlem, tuzak: bool, kurallar: list | None,
             if arguman is not None and any(r not in arguman for r in fark):
                 KURAL_SAYACI[KURAL_ARAYUZ_B] += 1
                 fark = [r for r in fark if r in arguman]
+        if (fark and ARAYUZ_YEREL_KURALI and oa.tur in _CAGRI_TURLERI and baglam is not None
+                and baglam.yerel_canli is not None and oa.hedef.startswith(YEREL_HEDEF_ONEKI)):
+            # GK-E5b (d) b-2: yerel çağrılan bu yazmacın giriş değerini hiçbir yoldan okumuyorsa fark kayıt olmaz
+            adres = int(oa.hedef[len(YEREL_HEDEF_ONEKI):], 16)
+            kalan = [r for r in fark if baglam.yerel_canli(adres, r)]
+            if len(kalan) != len(fark):
+                KURAL_SAYACI[KURAL_ARAYUZ_YEREL] += 1
+                fark = kalan
         if fark:
             farklar.append(Fark("b", i, f"{oa.hedef}:" + ",".join(fark)))
     if len(a.olaylar) != len(b.olaylar) or a.son != b.son:
@@ -1371,6 +1388,9 @@ class Oykunucu:
         self._Emu = PcodeEmulator
         self.emu = None
         self.th = None
+        self._kullanim: dict[int, tuple[frozenset, frozenset] | None] = {}   # GK-E5b (d) b-2: sözcük → kullanım
+        self._cozme_emu = None
+        self._cozme_th = None
 
     def _r(self, ad: str):
         r = self._yazmac.get(ad)
@@ -1390,11 +1410,67 @@ class Oykunucu:
         v = self.th.getState().getVar(self._r(ad), _NEDEN_BAK)
         return int.from_bytes(bytes(int(x) & 0xFF for x in v), "little")
 
+    # ---- GK-E5b (d) b-2: komutun argüman yazmaçlarındaki kullanım / tanım kümesi (P-code'dan; YALNIZ çözme)
+    def kullanim(self, w: int) -> tuple[frozenset, frozenset] | None:
+        """Komut sözcüğünün OKUDUĞU ve TÜMÜYLE YAZDIĞI argüman yazmaçları (x0–x7, d0–d7), Ghidra'nın P-code'undan.
+        Komut yürütülmez: ayrı bir yorumlayıcıda çözülür, P-code işlemlerinin girdi / çıktı değişkenleri okunur.
+        Komut içi P-code dalı varsa (koşullu yazma) sıra bilgisi kullanılmaz: örtüşen her girdi okuma sayılır,
+        yazma sayılmaz. Çözülemeyen ya da P-code'u olmayan / gerçeklenmemiş komut ``None`` (çağıran "okur" sayar).
+        Kısmi yazma (yazmacın 64 bitini kaplamayan çıktı) yazma sayılmaz."""
+        if w in self._kullanim:
+            return self._kullanim[w]
+        sonuc = None
+        try:
+            sonuc = self._kullanim_coz(w)
+        except Exception:      # noqa: BLE001 — Java istisnası: çözülemedi
+            try:
+                self._cozme_th.dropInstruction()
+            except Exception:  # noqa: BLE001
+                pass
+        self._kullanim[w] = sonuc
+        return sonuc
+
+    def _kullanim_coz(self, w: int) -> tuple[frozenset, frozenset] | None:
+        from ghidra.program.model.pcode import PcodeOp
+        if self._cozme_emu is None:
+            self._cozme_emu = self._Emu(self.dil, self.geri)
+            self._cozme_th = self._cozme_emu.newThread()
+            self._arg_araliklari = [(ad, int(self._r(ad).getOffset())) for ad in ARGUMAN_X + ARGUMAN_V]
+        adres = COZME_TABANI + 4 * len(self._kullanim)          # her sözcük ayrı adreste (çözücü önbelleğine karşı)
+        self._cozme_emu.getSharedState().setVar(self._uzay.getAddress(adres), 4, True,
+                                                self._jbayt(w.to_bytes(4, "little")))
+        th = self._cozme_th
+        th.overrideCounter(self._uzay.getAddress(adres))
+        th.overrideContextWithDefault()
+        th.stepPcodeOp()                                        # ilk adım: komutu çözer, çerçeveyi kurar (yürütmez)
+        ops = list(th.getInstruction().getPcode())
+        th.dropInstruction()
+        if not ops or any(int(op.getOpcode()) == PcodeOp.UNIMPLEMENTED for op in ops):
+            return None
+        dalli = any(int(op.getOpcode()) in (PcodeOp.BRANCH, PcodeOp.CBRANCH) and op.getInput(0).isConstant()
+                    for op in ops)
+        okunan: set[str] = set()
+        yazilan: set[str] = set()
+
+        def ortusen(vn, tam: bool) -> list[str]:
+            if vn is None or not vn.isRegister():
+                return []
+            bas, son = int(vn.getOffset()), int(vn.getOffset()) + int(vn.getSize())
+            return [ad for ad, o in self._arg_araliklari
+                    if ((bas <= o and o + 8 <= son) if tam else (bas < o + 8 and o < son))]
+
+        for op in ops:
+            for vn in op.getInputs():
+                okunan.update(r for r in ortusen(vn, False) if dalli or r not in yazilan)
+            if not dalli:
+                yazilan.update(ortusen(op.getOutput(), True))
+        return frozenset(okunan), frozenset(yazilan)
+
     def _kimlik(self, adres: int, yer: Y.Yerlesim, cozucu) -> str:
         if yer.taban <= adres < yer.son:
             return f"öz+{adres - yer.taban:#x}"
         ad = cozucu.ad_bul(adres)
-        return ad if ad is not None else f"değer:{adres:#x}"
+        return ad if ad is not None else f"{YEREL_HEDEF_ONEKI}{adres:#x}"
 
     def calistir(self, yer: Y.Yerlesim, cozucu, girdi: Girdi, sabitler: tuple[int, ...],
                  bitis: float | None = None, iz: Iz | None = None) -> Gozlem:
@@ -1586,6 +1662,21 @@ def _cozucu_baglami(cozucu) -> KuralBaglami:
     return KuralBaglami(getattr(nesne, "bicim", None) or None)
 
 
+def canlilik_bagla(baglam: KuralBaglami, oyk, cozucu) -> KuralBaglami:
+    """GK-E5b (d) b-2: ürün yolunda (özgün görüntü + P-code çözücüsü varken) bağlama canlılık sorgusunu ekler.
+    Nesne ↔ nesne kipinde, biçim bilinmiyorsa ya da çözücü yoksa bağlam değişmez (kural ateşlemez)."""
+    goruntu = getattr(cozucu, "goruntu", None)
+    kullanim = getattr(oyk, "kullanim", None)
+    if goruntu is None or not baglam.bicim or kullanim is None:
+        return baglam
+    ice = KuralBaglami(baglam.bicim)
+
+    def yerel_canli(adres: int, yazmac: str) -> bool:
+        return goruntu.yerel_canli(adres, yazmac, kullanim, lambda ad: belgeli_arguman_yazmaclari(ad, ice))
+
+    return replace(baglam, yerel_canli=yerel_canli)
+
+
 def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N_GIRDI,
                tohum: int = K2_TOHUM, baglam: KuralBaglami | None = None) -> CiftHukmu:
     """İki tarafı aynı N girdiyle sırayla yürütür; ilk kesin fark ya da ilk hükümsüz hükmü verir."""
@@ -1595,7 +1686,10 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
             return CiftHukmu(HUKUMSUZ, "yerleştirme: " + y.hukumsuz)
     sabitler = tuple(sorted(set(sabitleri_topla(ya.baytlar)) | set(sabitleri_topla(yb.baytlar))))
     bitis = t0 + (SURE_BUTCESI_SN if ADIM_BUTCELI else ESKI_SURE_BUTCESI_SN)
-    b = HukumBirikimi(baglam if baglam is not None else _cozucu_baglami(cozucu))
+    baglam = baglam if baglam is not None else _cozucu_baglami(cozucu)
+    if ARAYUZ_YEREL_KURALI:
+        baglam = canlilik_bagla(baglam, oyk, cozucu)
+    b = HukumBirikimi(baglam)
     kosulan: tuple[set, set] = (set(), set())
     yonler: tuple[dict, dict] = ({}, {})
     yonlu = YONLU_KIYAS or TUZAK_ONARIMI

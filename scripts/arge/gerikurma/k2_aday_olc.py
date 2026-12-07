@@ -69,10 +69,10 @@ def kurallari_ayarla(durum: str) -> None:
 # betiklerinde (``donusum_olc.py k2``) aynı anahtarları ayarlar (öntanım: hepsi açık).
 E5_ANAHTARLARI = {"a": (O, "ADIM_BUTCELI"), "b": (Y, "VERI_ADI_ESLEME")}
 # GK-E5b: kabul yönlü kurallar (öntanım KAPALI): ``c1`` = yerel dönmez, ``d`` = arayüz kanalı b (belgeli içe
-# aktarılan). Aynı ``--e5`` / ``KARADUL_K2_E5``
+# aktarılan), ``d2`` = arayüz kanalı b (yerel çağrılanın okumadığı yazmaç). Aynı ``--e5`` / ``KARADUL_K2_E5``
 # listesinde verilir; listede olmayan anahtar kapanır: ``--e5 a,b`` GK-E5'in motorunu verir (GK-E5'in kayıtlı
 # komutları değişmedi).
-E5B_ANAHTARLARI = {"c1": (O, "YEREL_DONMEZ_KURALI"), "d": (O, "ARAYUZ_B_KURALI")}
+E5B_ANAHTARLARI = {"c1": (O, "YEREL_DONMEZ_KURALI"), "d": (O, "ARAYUZ_B_KURALI"), "d2": (O, "ARAYUZ_YEREL_KURALI")}
 E5_ORTAM = "KARADUL_K2_E5"
 
 

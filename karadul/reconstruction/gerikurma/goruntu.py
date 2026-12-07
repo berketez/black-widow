@@ -633,6 +633,15 @@ class Goruntu:
         return donmez_tara(self.kod_sozcugu, self.saplama.get, lambda ad: kk.belgeli_donmez_ad(ad, bicim),
                            adres, self.__dict__.setdefault("_donmez", {}))[0]
 
+    # -- GK-E5b (d) b-2: çağrılan girişinde canlılık
+    def yerel_canli(self, adres: int, yazmac: str, kullanim, ice_arguman) -> bool:
+        """``adres``teki YEREL işlev ``yazmac``'ın giriş değerini okuyabilir mi (``canlilik_tara``; bellekli).
+        Saplama (içe aktarılan), kod olmayan adres: ``True`` (kural ateşlemez)."""
+        if adres in self.saplama or self.sinif(adres) != KOD:
+            return True
+        return canlilik_tara(self.kod_sozcugu, self.saplama.get, kullanim, ice_arguman, adres, yazmac,
+                             self.__dict__.setdefault("_canlilik", {}))[0]
+
     def hukumsuz_mu(self, adres: int, n: int) -> bool:
         """[adres, adres + n) çözülemeyen bir yuvaya ya da sayfaya değiyor mu."""
         if self.cozulemeyen_sayfa and any(((adres + k) >> 12) in self.cozulemeyen_sayfa for k in (0, n - 1)):
