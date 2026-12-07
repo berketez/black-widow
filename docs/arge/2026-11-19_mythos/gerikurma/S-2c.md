@@ -27,6 +27,65 @@ Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu
 | ad hattı doğru → yanlış tam | 0 | 3 | **3 — TUTMADI** |
 | değişen işlev adı | 0 | 0 | **0 — tuttu** |
 
+## S8 A5 ayrıntısı (`ozet/analiz_A5.sh`, 14:09–14:20, yük altında 6 – 9)
+
+- **Ölçüm kolu = ürün:** K4P `onsoz` 2 037 / ürün 2 037, K5P `donusum` 3 107 / ürün 3 107; dosya dosya fark **0** (`ozet/urun_kol_esit_A5.json`).
+- İkili başına (`onsoz` / `donusum`): cat 50 / 61, sort 109 / 133, tree 31 / 72, sqlite3 106 / 119, htop 169 / 244, Debian tmux 473 / 711, zstd 474 / 641, mac/tmux 625 / 1 126. A4 → A5 kazanılan: htop 2 / 4, tmux 6 / 8, zstd 1 / 5 (öbürleri 0); düşen 0.
+- Daraltma: aday 225; daraltılan **181** (A4 173): `daralt` 124, `daralt_govde` 48, `daralt_okuyansiz` (G+) 5, `daralt_tutarsiz_kanit` (Z2) 4; boy 8: 139, 4: 42; işleme hatası 0; tip kilidi 181 / 181. Süre ikili başına 2,3 – 20,1 sn.
+- **Kalan `[16]` bildirimli işlev 52 → 44** (bildirim 205 → 171, dosya 185 → 156): `param_sayisi_farkli` (P-b2 bıraktı) 19, üst yarı okunuyor 9 (meşru 4'ü ve kanıtsızlar; Z1 A5'te yok), çağıransız kanıtsız 7, `q0` 5 (Q A5'te yok), okuyan yok 2 (x8'li zstd `001aaf90` + kanıtsız sqlite3 `001232c0`), tutarsız 2 (sort `0010dec0`, tmux 1: Z2'nin büyüme koşulu tutmadı).
+- DWARF (`tablo_K_A_A5.json`, `gkanit_A5.json`): A'da yanlış 16 bayt olan 149'dan **doğru boy 130**, 16 kaldı 11, boy yanlış 7 (8 ↔ 1: 3, 8 ↔ 4: 3, **4 ↔ 8: 1 — yeni**), boyu okunamayan 1. Daraltılan 181 × DWARF: `daralt_govde` 4 → kaynak 4: 28, 8 → 8: 20; G+ 4 → 4: 5; Z2 8 → 8: 3, **4 → 8: 1** (htop `00128e40`); `daralt` 8 → 8: 110, 4 → 4: 7, 8 → 4: 3, 8 → 1: 3, 4 → 8: 1 (tmux `00121ba0`, S-2'den beri: çağıranlar 4 bayt okuyor).
+- Decompile metni A2 ↔ A5 (`metin_A2_A5.json`): işlev kümesi / boy farkı 0; metni değişen 354 (cat 4, sort 11, tree 11, sqlite3 24, htop 16, tmux 147, zstd 141, mac/tmux 0). **A4 ↔ A5 ölçülemedi:** S-2b'nin A4 çıktısı silinmiş (yalnız özetleri var).
+- K2 listeleri (`ozet/`; S-2b'nin adlarıyla): `k2_void_deger_K_A_A5.json` 338, `k2_16_daraltilan_rapor_A5.json` 181 (`neden` ile), `k2_16_daraltilan_K_A_A5.json` 138, `k2_16_kalan_K_A_A5.json` 11.
+
+## Kural başına etki (ölçülen; S8 A5 ve küçük sınamalar)
+
+- **G' (tutucu yürüyüş):** gövde daraltması 49 → 48 (sqlite3 `00121c00`); kanıtlı daraltma ↔ kaynakta 16+ bayt 0. Derlenebilirliğe görünür etkisi yok.
+- **G+ (okuyan yok + kanıt − x8):** 5 işlev (tmux), hepsi W ile 4 bayt, DWARF 5 / 5 4 bayt. x8'li 24 baytlık zstd `001aaf90` dışlandı (keşifte x8 220 adayın yalnız bunda vardı). Okuyan yok kanıtlı 8'in 2'si (sqlite3 `00118a20`, tmux `0012f280`) P-b2'ye takıldı.
+- **W (`w0` + okunan ≤ 4 → 4 bayt):** 33 işlev (G 28, G+ 5) 4 bayta indi, DWARF 33 / 33 4 bayt. "Daraltıldı ama boy yanlış (8 ↔ 4)" 24 → 3 (kalan 3'ü çağıranlı, çağıranlar 8 bayt okuyor: gönderimdeki W koşulu dışında; keşifte 10 çağıranlı `w0`'lı işlev vardı).
+- **Z2 (tutarsız parametre + kanıt → kendi sayısı):** 4 işlev (tmux 1, zstd 2, htop 1); zstd'nin `FUN_001dd9e4.c` ve `FUN_001f24d0.c`'si derleniyor; DWARF 4 / 4 kaynak 8 bayt, ama htop `00128e40` çağıranların okuduğu 4 bayta indi (**yeni "dar boy" sınıfı**; x0 yazımı 64 bit).
+- **Q (yalnız ölçüm):** sort'ta `0010eba0` `double` (DWARF 8), derlenebilirliğe etkisi 0; `0010ec80` (okuyanı yok) kural dışı kaldığı için sort'un q0 dosyası düşmeye devam ediyor.
+- **Z1 (yalnız ölçüm):** zstd'de 2 işlev 8 bayt (DWARF 8), `donusum` +1 (642'ye karşı A5 641); hedef işlev P-b2'ye takıldı.
+- **P-a2 + P-b2** (A4'ten devralınan; bu pakette değişmedi): `param_sayisi_farkli` 17 → 19 (G+ ve Z1 / Z2 adaylarından gelenler); parametre tipi isabetine etkisi aşağıda.
+
+## Hüküm 1 (e) — P-a2'nin parametre tipi isabeti, S8 Debian 7 (`ozet/h1e_param_tip_K_A5.json`)
+
+| grup | yargılanan | sınıf doğru K → A5 | genişlik doğru K → A5 | geçiş |
+|---|---|---|---|---|
+| çağıranlı daraltılan (P-a2) | 439 | **264 → 79** (%60,1 → %18,0) | 257 → 72 | işaretçi → tamsayı **189** (kaynakta 187'si işaretçi, 2'si tamsayı); yanlış → doğru 2 |
+| gövde (G; P-a2 yok) | 141 | 68 → 68 | 68 → 68 | yalnız 1 `undefined` → tamsayı (yanlıştan yanlışa) |
+
+**Hüküm:** P-a2 derlenebilirliği (S-2b'nin tip uyuşmazlığı sınıfı 15 → 0) çağıranlı daraltılanların işaretçi parametrelerini `ulonglong` yaparak alıyor; sınıf isabeti 42 puan düşüyor (C12'nin 10 … 30 puan beklentisi **tutmadı**). Bayrağın öntanım olması için ayrı karar konusu (aşağıda öneri).
+
+## Ad hattı (K ↔ A5; `dogruluk_K_A5.json`, `h1d_ad_K_A5.json`)
+
+Değişen işlev adı **0**. Doğruluk gevşek K 596 → A5 579, **doğru → yanlış 17** (A4 ile aynı: `type_based` 7, `dataflow` 5, `call_graph_propagation` 2, `api_param` / `body_param` / `local_var` 1'er); yanlış → doğru 5. Tam K 230 → 228, doğru → yanlış **3**. Bu betiğin eşlemesiyle gevşeğin 12'si daraltılan işlevin kendi parametresi (`type_based` 7, `dataflow` 5), 1'i P-b2'nin bıraktığı `001243e4`'te, 2'si aday olmayan işlevde. Neden ve onarımın yeri: aşağıdaki (AD) tasarımı (c_namer'da işlev başına GK-AD1 kapısı).
+
+## Ön kayıt beklentileri (C1 … C12, `51f3edd2`)
+
+| | Beklenti | Ölçülen | Sonuç |
+|---|---|---|---|
+| C1 | `[16]` 0 (TAHMİN 2; 0 … 4); tip / argüman / eksik 0 (0 … 2) | 5; 0 / 0 / 0 | `[16]` **tutmadı** (aralık dışında: Q ve Z1 A5'e girmedi); öbürü tuttu |
+| C2 | `donusum` ≥ 3 092 (3 092 … 3 110), `onsoz` ≥ 2 011 (2 028 … 2 045); kol = ürün | 3 107, 2 037; fark 0 | tuttu |
+| C3 | doğru boy ≥ 89 (130 … 145); 321; meşru; kanıtlı 16+ 0; yeni yanlış sınıf yok | 130; 321; 4 / 4, 10 / 10; 0; **1** | yeni sınıf satırı **tutmadı**; öbürü tuttu |
+| C4 | gevşek ≤ 5 (TAHMİN 15 … 25), tam 0 (2 … 5), işlev adı 0 | 17, 3, 0 | eşikler **tutmadı** (TAHMİN içinde); işlev adı tuttu |
+| C5 | G' değişim 0 … 3 | 1 | tuttu |
+| C6 | Q: 5 işlev `double`, DWARF 5 / 5, sort'un q0 dosyası derlenir | 1 işlev (sort), DWARF 8; dosya düşüyor | **tutmadı** (Q A5'te yok) |
+| C7 | G+: 7 işlev, x8'li dışlanır, DWARF yanlış 0 | 5; dışlandı; 0 | sayı **tutmadı** (2'si P-b2'ye takıldı); dışlama ve DWARF tuttu |
+| C8 | W: 36'nın 33 … 36'sı 4 bayt; 8+ bayt 0 | 33; 0 | tuttu |
+| C9 | kalan `[16]` işlev 30 … 42 | 44 | **tutmadı** |
+| C10 | metin A4 ↔ A5: küme / boy 0, değişen 50 … 250 | A4 ölçülemedi; A2 ↔ A5 küme / boy 0, değişen 354 | ölçülemedi |
+| C11 | bayt eşitliği | `kapali` 8 / 8 fark yok; `acik` 3 ikilide yalnız `sure_sn` / BSim | tuttu |
+| C12 | P-a2 parametrelerinde isabet 10 … 30 puan düşer | 42 puan | **tutmadı** |
+
+## Öntanım önerisi ve bayrağın açılması için kalanlar
+
+**`stack_chk_imzasi` öntanımı `kapali` kalsın.** A5 derlenebilirlikte S-2'nin ve A4'ün üstünde (3 107 / 2 037; tip, argüman, eksik bildirim sınıfları 0; DWARF doğru boy 130 / 149; meşru 16 baytlar ve `void` → değer korunuyor), ama hüküm 3'ün dört satırı tutmadı:
+
+1. `[16]` 5 dosya: (a) sort q0 — Q'nun "okuyan yok" uzantısı (öneri: q0'da gövde kanıtı, her dönüş yolunda v0'a son yazanın `d0` / `s0` skaler yazımı); (b) zstd `001243e4` ve `001aa960` — P-b2'nin bıraktığı sınıf (19 işlev): 0 / 1 argümanlı çağıranın büyümesi; kural adayı yok (ön kayıt §1), ayrı paket.
+2. Yeni "dar boy" (4 ↔ 8) 1 işlev: öneri W'nin tersi — bütün dönüş yollarında x0'a 64 bitlik yazım varsa boy 8'in altına inmez (keşifte `x0` sınıfı 8 baytlık kaynakla tam örtüşüyordu; aynı kural S-2'den beri duran tmux `00121ba0`'ı da düzeltir).
+3. Ad hattı 17 / 3: onarım c_namer'da (AD tasarımı; bu paketin dosyası değil).
+4. Parametre tipi isabeti: P-a2 işaretçi parametrelerin %71'ini (187 / 264) tamsayı gösteriyor. Öneri: bayrak açılmadan önce K2'nin (ana oturum) bu parametreleri içeren örneklemi ve P-a2'ye seçenek: tip `ulonglong` yerine önsözde işaretçi ↔ tamsayı çelişkisini GK-C3 kuralında tanıyıp işaretçiyi korumak (imza işleme dışı: `reconstruction/gerikurma/`).
+
 ## Durum
 
 | Sıra | Kalem | Durum |
