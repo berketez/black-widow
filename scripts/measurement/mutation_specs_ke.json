@@ -70,8 +70,8 @@
    "desc": "taban zincirinde -> tanınmaz",
    "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "if k > 1 and maske[k - 2:k] == \"->\":",
-   "replace": "if k > 1 and maske[k - 2:k] == \"=>>\":"
+   "find": "if j > 1 and maske[j - 2:j] == \"->\":",
+   "replace": "if j > 1 and maske[j - 2:j] == \"=>>\":"
   },
   {
    "id": "ke_ic_ice",
@@ -104,6 +104,22 @@
    "test": "tests/test_ke_kismi_erisim.py",
    "find": "satir = metin.count(\"\\n\", 0, nokta) + 1",
    "replace": "satir = metin.count(\"\\n\", 0, nokta) + 1 + 1"
+  },
+  {
+   "id": "ke_satir_kirilimi",
+   "desc": "`.` ile `_O_S_` arasındaki satır sonu tanınmaz (zstd SIMD geçişleri kaçar)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "_SITE_RE = re.compile(r\"\\.\\s*_(\\d+)_(\\d+)_",
+   "replace": "_SITE_RE = re.compile(r\"\\._(\\d+)_(\\d+)_"
+  },
+  {
+   "id": "ke_satir_sonu_korunmaz",
+   "desc": "geçişin içindeki satır sonları yazılmaz (satır numaraları kayar)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke_kismi_erisim.py",
+   "find": "parcalar.append(\"\\n\" * metin.count(\"\\n\", s.bas, s.son))",
+   "replace": "parcalar.append(\"\")"
   },
   {
    "id": "dn_kismi_kapi",

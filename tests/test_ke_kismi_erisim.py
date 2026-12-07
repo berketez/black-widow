@@ -38,6 +38,16 @@ def test_taban_zinciri_ve_konum():
     assert m[s[0].bas:s[0].son] == "a._14_2_"
 
 
+def test_satir_kirilimli_gecis():
+    """Ghidra satırı `.`'dan sonra kırabiliyor (zstd SIMD: ``NEON_sri_ret.\\n      _4_2_``)."""
+    m = "x = CONCAT11((char)(NEON_sri_ret.\n                    _4_2_ >> 4), s.\n  b [1]\n ._0_2_);\ny = 1;\n"
+    s = _bul(m)
+    assert [(x.taban, x.ofset, x.boy, x.satir) for x in s] == [("NEON_sri_ret", 4, 2, 1), ("s. b [1]", 0, 2, 4)]
+    c = KE.cevir(m, DN.kod_maskesi(m), True)
+    assert c.metin.count("\n") == m.count("\n") and c.metin.splitlines()[-1] == "y = 1;"
+    assert "._" not in c.metin and "&(NEON_sri_ret) + 4)" in c.metin and "&(s. b [1]) + 0)" in c.metin
+
+
 def test_sol_sag_adres_ayrimi():
     m = "p._4_4_ = 3; p._0_4_++; --p._0_2_; p._0_8_ |= 1; q = &p._4_4_; r = x & p._0_1_; c = p._0_4_ == 1;"
     assert [x.yer for x in _bul(m)] == [KE.YER_SOL, KE.YER_SOL, KE.YER_SOL, KE.YER_SOL, KE.YER_ADRES,

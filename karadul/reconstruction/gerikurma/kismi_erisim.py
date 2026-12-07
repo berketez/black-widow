@@ -51,8 +51,10 @@ RET_TABAN_IFADE = "taban_ifade"            # taban bir sembol zinciri değil (ö
 RET_IC_ICE = "ic_ice"                      # tabanında başka bir kısmi erişim var
 RET_SIFIR_BOY = "sifir_boy"
 
-#: `._O_S_` (ondalık; ardından ad karakteri gelmez). Grup 1 = O, grup 2 = S.
-_SITE_RE = re.compile(r"\._(\d+)_(\d+)_(?![A-Za-z0-9_])")
+#: `._O_S_` (ondalık; ardından ad karakteri gelmez). Grup 1 = O, grup 2 = S. Ghidra satırı `.`'dan
+#: sonra kırabilir (`x.\n      _4_2_`; zstd'nin SIMD işlevlerinde): `.` ile ad arasında boşluk / satır sonu olabilir.
+_SITE_RE = re.compile(r"\.\s*_(\d+)_(\d+)_(?![A-Za-z0-9_])")
+_BOSLUK = " \t\r\n"
 _AD_KAR = re.compile(r"[A-Za-z0-9_]")
 _BILESIK = ("<<=", ">>=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=")
 
@@ -100,26 +102,35 @@ def _koseli_ac(maske: str, kapa: int) -> int:
     return -1
 
 
+def _bosluk_atla(maske: str, k: int) -> int:
+    """``k``'den (hariç) geriye boşlukları atlar."""
+    while k > 0 and maske[k - 1] in _BOSLUK:
+        k -= 1
+    return k
+
+
 def taban_basi(maske: str, nokta: int) -> int:
-    """``maske[nokta] == '.'`` için tabanın (sembol zinciri: ad, ``.ad``, ``->ad``, ``[…]``) ilk karakteri; yoksa -1."""
-    k = nokta
+    """``maske[nokta] == '.'`` için tabanın (sembol zinciri: ad, ``.ad``, ``->ad``, ``[…]``; öğeler arasında
+    boşluk / satır sonu olabilir) ilk karakteri; yoksa -1."""
+    k = _bosluk_atla(maske, nokta)
     while True:
         while k > 0 and maske[k - 1] == "]":
             t = _koseli_ac(maske, k - 1)
             if t < 0:
                 return -1
-            k = t
+            k = _bosluk_atla(maske, t)
         t = k
         while t > 0 and _AD_KAR.match(maske[t - 1]):
             t -= 1
         if t == k or maske[t].isdigit():
             return -1
         k = t
-        if k > 0 and maske[k - 1] == ".":
-            k -= 1
+        j = _bosluk_atla(maske, k)
+        if j > 0 and maske[j - 1] == ".":
+            k = _bosluk_atla(maske, j - 1)
             continue
-        if k > 1 and maske[k - 2:k] == "->":
-            k -= 2
+        if j > 1 and maske[j - 2:j] == "->":
+            k = _bosluk_atla(maske, j - 2)
             continue
         return k
 
@@ -173,7 +184,7 @@ def bul(metin: str, maske: str, int128: bool) -> list[Site]:
         if bas < 0:
             sonuc.append(Site(nokta, nokta, son, satir, o, s, "", YER_SAG, RET_TABAN_IFADE))
             continue
-        taban = metin[bas:nokta]
+        taban = " ".join(metin[bas:nokta].split())       # satır sonları tek boşluk (çeviri satır eklemez)
         yer = yer_turu(maske, bas, son)
         if s <= 0:
             durum = RET_SIFIR_BOY
@@ -220,6 +231,7 @@ def cevir(metin: str, maske: str, int128: bool) -> Ceviri:
         assert tip is not None and s.bas >= onceki
         parcalar.append(metin[onceki:s.bas])
         parcalar.append(ifade(s.taban, s.ofset, s.boy, tip))
+        parcalar.append("\n" * metin.count("\n", s.bas, s.son))   # geçişin içindeki satır sonları sonra
         onceki = s.son
     parcalar.append(metin[onceki:])
     yeni = "".join(parcalar)
