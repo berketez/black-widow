@@ -23,11 +23,23 @@ import re
 from typing import Callable, Mapping
 
 from karadul.reconstruction.gerikurma import bildirim as B
+from karadul.reconstruction.gerikurma import kismi_erisim as KE
+from karadul.reconstruction.gerikurma import pcode_baslik as PB
 
 # ---------------------------------------------------------------------------
 # Sabitler (tek tanım)
 # ---------------------------------------------------------------------------
 DONUSUM_KURAL_SURUMU = "gkdo1-1"
+
+# K-E: Ghidra'nın kısmi erişim yazımı (``x._O_S_``) → geçerli C (``kismi_erisim``). Bayrak
+# ``analysis.geri_kurma_kismi`` = ``kapali`` (öntanım; çıktı bayt eşit) | ``acik``; yalnız dönüşüm
+# katmanında (``geri_kurma = donusum``) etkili. Alan yoksa (yamasız config) ``kapali``.
+KISMI_ALANI = "geri_kurma_kismi"
+KISMI_KAPALI = "kapali"
+KISMI_ACIK = "acik"
+KISMI_DEGERLERI = (KISMI_KAPALI, KISMI_ACIK)
+#: Kayıtta kısmi erişim çevirisinin yönü (``DonusumKaydi.yon``).
+YON_KISMI = "kismi_erisim"
 #: Yeniden derlemede yeni tanı çıkarsa en çok bu kadar tur (gönderim hüküm 4).
 EN_COK_TUR = 2
 #: Dönüşüm tanısının derleyici seçeneği (hataya yükseltilmiş uyarı).
@@ -784,6 +796,36 @@ class Sonuc:
     geri_alinan: int                        # geri alınan dönüşüm sayısı
     etiket: str | None                      # "açık dönüşümle (N)"; dönüşüm yoksa None
     kalan_tanilar: tuple[Tani, ...]         # son metnin tanıları (çağıran ölçümde kullanır)
+    kismi: dict | None = None               # K-E: kısmi erişim sayaçları (yalnız ``kismi=True`` iken)
+
+
+def kismi_bayragi(config: object) -> str:
+    """``analysis.geri_kurma_kismi``; alan yoksa (yamasız config) ``kapali``. Bilinmeyen değer hata."""
+    deger = getattr(getattr(config, "analysis", None), KISMI_ALANI, KISMI_KAPALI)
+    if deger not in KISMI_DEGERLERI:
+        raise ValueError(f"analysis.{KISMI_ALANI} bilinmeyen değer: {deger!r} (izinli: {KISMI_DEGERLERI})")
+    return deger
+
+
+def kismi_int128(baglam: Baglam) -> bool:
+    """16 baytlık kısmi erişim yalnız ``__int128``'li hedefte (adres genişliği 64; ``pcode_baslik`` ile aynı)."""
+    return baglam.model is not None and baglam.model.isaretci * BAYT_BIT == PB.INT128_ADRES_GENISLIGI
+
+
+def kismi_gecisi_var(metin: str, baglam: Baglam) -> bool:
+    """Metinde çevrilebilen bir ``x._O_S_`` geçişi var mı (birimin denenme kapısı)."""
+    if "._" not in metin:
+        return False
+    return any(s.cevrilir for s in KE.bul(metin, kod_maskesi(metin), kismi_int128(baglam)))
+
+
+def _kismi_kayitlari(metin: str, ceviri: KE.Ceviri, birim: str) -> list[DonusumKaydi]:
+    kayitlar = []
+    for s in ceviri.cevrilen:
+        sutun = s.bas - (metin.rfind("\n", 0, s.bas) + 1) + 1
+        kayitlar.append(DonusumKaydi(birim, s.satir, sutun, s.yer, YON_KISMI, f"_{s.ofset}_{s.boy}_",
+                                     s.taban, KE.c_tipi(s.boy, True) or "", KE.KISMI_KURAL, 0))
+    return kayitlar
 
 
 def etiket_metni(n: int) -> str:
@@ -796,7 +838,8 @@ def _diger_hata(tanilar: list[Tani]) -> int:
 
 def turlu_donustur(metin: str, derle: Callable[[str], str], dosya_adi: str, baglam: Baglam,
                    en_cok_tur: int = EN_COK_TUR,
-                   zorla: Callable[[Gecis], bool] | None = None, birim: str | None = None) -> Sonuc:
+                   zorla: Callable[[Gecis], bool] | None = None, birim: str | None = None,
+                   kismi: bool = False) -> Sonuc:
     """En çok ``en_cok_tur`` tur: derle → dönüştür → yeniden derle.
 
     ``derle(metin)`` çağıranın işlevidir (ham tanı metni döndürür; bu modül süreç başlatmaz).
@@ -804,12 +847,24 @@ def turlu_donustur(metin: str, derle: Callable[[str], str], dosya_adi: str, bagl
     Yakınsama: son derlemede kuralın kabul ettiği dönüşüm tanısı kalmaması VE dönüşüm dışı hata
     sayısının ilk derlemedekini aşmaması. Yakınsamayan birim geri alınır (özgün metin) ve sayılır.
     Yazılan dönüşüm varsa metnin sonuna etiket satırı eklenir (satır numaraları kaymaz).
+
+    K-E: ``kismi=True`` ise ilk derlemeden (özgün metin; "yeni hata" eşiği onun sayısı) sonra kısmi
+    erişim geçişleri ``kismi_erisim.cevir`` ile çevrilir (tur 0 kayıtları) ve turlar çevrilmiş metinle
+    sürer. ``kismi=False`` iken davranış K-E öncesiyle aynı.
     """
     ozgun = metin
     tanilar = tanilari_coz(derle(metin), dosya_adi)
     ilk_diger = _diger_hata(tanilar)
-    ilk = tuple(gecisleri_cikar(metin, tanilar, baglam))
     kayitlar: list[DonusumKaydi] = []
+    kismi_ozet: dict | None = None
+    if kismi:
+        ceviri = KE.cevir(metin, kod_maskesi(metin), kismi_int128(baglam))
+        kismi_ozet = ceviri.sayaclar()
+        if ceviri.cevrilen:
+            kayitlar += _kismi_kayitlari(metin, ceviri, birim or dosya_adi)
+            metin = ceviri.metin
+            tanilar = tanilari_coz(derle(metin), dosya_adi)
+    ilk = tuple(gecisleri_cikar(metin, tanilar, baglam))
     tur = 0
     while tur < en_cok_tur:
         t = donustur(metin, tanilar, baglam, zorla)
@@ -828,9 +883,14 @@ def turlu_donustur(metin: str, derle: Callable[[str], str], dosya_adi: str, bagl
         elif _diger_hata(tanilar) > ilk_diger:
             neden = GERI_ALMA_YENI_HATA
     if neden is not None:
+        if kismi_ozet is not None and kismi_ozet["cevrilen"]:
+            # K-E: çeviri yüzünden geri alınan birim çevirisiz yeniden denenir (bayrak açıkken
+            # sonuç bayrak kapalıdakinden kötü olamaz: düşen dosya yok)
+            s = turlu_donustur(ozgun, derle, dosya_adi, baglam, en_cok_tur, zorla, birim, kismi=False)
+            return dataclasses.replace(s, kismi={**kismi_ozet, "geri_alindi": neden})
         return Sonuc(ozgun, (), tuple(g for g in ilk if g.karar != KARAR_KABUL), ilk, tur, neden,
-                     len(kayitlar), None, ())
+                     len(kayitlar), None, (), kismi_ozet)
     etiket = etiket_metni(len(kayitlar)) if kayitlar else None
     if etiket:
         metin = metin + ("" if metin.endswith("\n") else "\n") + f"{ETIKET_ONEKI}{len(kayitlar)}) */\n"
-    return Sonuc(metin, tuple(kayitlar), tuple(son), ilk, tur, None, 0, etiket, tuple(tanilar))
+    return Sonuc(metin, tuple(kayitlar), tuple(son), ilk, tur, None, 0, etiket, tuple(tanilar), kismi_ozet)
