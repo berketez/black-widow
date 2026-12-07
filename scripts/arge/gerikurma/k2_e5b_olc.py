@@ -2,8 +2,10 @@
 
 Bir kümenin her çifti için hüküm üç kolda verilir: ``kapali`` (GK-E5'in motoru: ``a,b``), ``acik`` (``a,b`` +
 ``--anahtar`` listesi) ve — birden çok anahtar verildiyse — anahtar başına ``tek`` kolu. Çift önce ``acik`` kolda
-koşar; hiçbir GK-E5b kuralı ateşlemediyse (``oykun.KURAL_SAYACI``; karşılaştırmaya girmeyen girdiler dahil) öbür
-kolların hükmü yapım gereği aynıdır ve yeniden koşulmaz; ateşlediyse çift öbür kollarda YENİDEN koşulur.
+koşar; hiçbir GK-E5b kuralı ateşlemediyse (``oykun.KURAL_SAYACI``; karşılaştırmaya girmeyen girdiler dahil) kapalı
+kolun hükmü yapım gereği aynıdır ve yeniden koşulmaz; ateşlediyse çift kapalı kolda YENİDEN koşulur. ``tek`` kolları
+yalnız açık ↔ kapalı hükmü DEĞİŞEN çiftte koşulur (süre); öbür çiftlerde ``tek`` kaydı kapalı kolun kaydıdır ve
+"ölçülmedi" demektir (``yeniden_kosulan`` listesi hangi kolun gerçekten koştuğunu söyler).
 ``--tam-kapali`` verilirse kapalı kol her çiftte ayrıca koşulur (yapım gereği eşitliğin ölçümle denetimi).
 
 Küme türleri: ``olc1`` / ``olc2`` (``k2_aday_olc``'un örneklemi; GK-E5'in kayıtlarıyla aynı kimlikler ve imza
@@ -142,14 +144,20 @@ def olc(a: argparse.Namespace) -> int:
         k["acik"] = hukum(kimlik, yol, c, goruntu, kol["acik"])
         k["atesleyen"] = atesleyen(k["acik"]["kural"], e5b_kurallari)
         k["yeniden_kosulan"] = []
-        for ad, ayar in kol.items():
+        for ad, ayar in kol.items():                # sıra: acik, kapali, tek:…
             if ad == "acik":
                 continue
-            if k["atesleyen"] or (a.tam_kapali and ad == "kapali"):
-                k[ad] = hukum(kimlik, yol, c, goruntu, ayar)
+            if ad == "kapali":
+                if k["atesleyen"] or a.tam_kapali:
+                    k[ad] = hukum(kimlik, yol, c, goruntu, ayar)
+                    k["yeniden_kosulan"].append(ad)
+                else:
+                    k[ad] = k["acik"]               # hiçbir GK-E5b kuralı ateşlemedi: yapım gereği aynı
+            elif k["kapali"]["hukum"] != k["acik"]["hukum"]:
+                k[ad] = hukum(kimlik, yol, c, goruntu, ayar)    # tek kol: yalnız hükmü DEĞİŞEN çiftte koşulur
                 k["yeniden_kosulan"].append(ad)
             else:
-                k[ad] = k["acik"]                   # hiçbir GK-E5b kuralı ateşlemedi: yapım gereği aynı
+                k[ad] = k["kapali"]                 # ölçülmedi (süre): hükmü değişmeyen çiftte kapalı kolun kaydı
         kayitlar.append(k)
         print(f'{k["cikti"]} {k["islev"]} {k["kapali"]["hukum"]} → {k["acik"]["hukum"]} {k["atesleyen"] or ""}',
               flush=True)
