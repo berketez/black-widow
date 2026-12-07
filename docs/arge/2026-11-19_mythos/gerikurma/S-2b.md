@@ -14,6 +14,51 @@
 | 4b / 5b | Küçük sınamalar (`acik_donus_pa`: cat, tree, tmux; `_pb`: tmux; `_g`: tree, tmux) | 09:47'de kuyruğa girdi (önde dört iş); bekliyorum, TAHMİNİ bitiş 10:30 |
 | 6 | S8 A3 | 09:54'te kuyruğa girdi (sıra cat → sort → tree → sqlite3 → htop → zstd → mac/tmux → Debian tmux; tmux sonda ki P-b / G'nin tmux küçük sınaması önce bitsin; bir kural tutmazsa etkilenen ikililer yeniden koşulur); TAHMİNİ bitiş 11:00 |
 
+## S8 A3 (`acik_donus` = P-b + G; ürün kodu `c7c19d6d` = `f4dc3c44` + yalnız yeni anahtarlar; koşu 10:31–10:49, üç zincir, yük altında 8,6 – 15,2)
+
+Kollar: K = `ANA/s8_taban_46847c4f` (S-2'nin K'sı; `21583a47` ile bayt eşit), A = `ANA/dogrulama/s1_s8/s8_A`, A2 = S-2'nin ölçtüğü değerler (`S2/ozet/urun_A2_*.json`; ana oturumun A2'si cat / sort / tmux'ta birebir yeniden üretildi), A3 = `S2b/s8_A3`. Ölçüm betiği `S2b/ozet/analiz.sh` (10:49–10:58).
+
+### Derlenebilirlik (ürünün kendi çıktısı; ölçüm kolu K4P / K5P `--hedef urun` ile dosya dosya fark 0)
+
+| | K | A | A2 | **A3** | taban → A3 kazanılan / düşen | A2 → A3 kazanılan / düşen |
+|---|---|---|---|---|---|---|
+| `onsoz` | 1 945 | 2 007 | 2 011 | **2 005** | 76 / **16** (tip 14, `[16]` 2) | 1 / 7 (`[16]` 7) |
+| `donusum` | 2 869 | 3 049 | 3 092 | **3 087** | 224 / **6** (`[16]` 6) | 13 / 18 (`[16]` 17, argüman 1) |
+
+İkili başına (`onsoz` / `donusum`): cat 44 / 61, sort 103 / 132, tree 31 / 72, sqlite3 106 / 119, htop 167 / 240, Debian tmux 467 / 703, zstd 462 / 634, mac/tmux 625 / 1 126.
+
+- Argüman sayısı sınıfı 6 → **0** (P-b). Tip uyuşmazlığı 15 → **14** (yalnız tmux'unki kalktı; cat 6, sort 6, zstd 2 P-a olmadan kalıyor). `[16]` 6 → **8** (onsoz 2: sort'un `q0` dosyası + zstd `FUN_001f24d0.c`; donusum 6, hepsi `[16]`).
+- **P-b'nin bedeli:** S8'de 53 işlev `param_sayisi_farkli` (zstd 36, tmux 10, sqlite3 3, sort 2, htop 2); bu işlevler 16 bayt kalıyor. zstd'de çağıranların çoğu 0 / 1 argüman geçiriyor, işlev 4 parametreli (çağıranın kendi parametresini aynen geçirdiği çağrılar; geçiş 1'in çağrı yeri argüman saymıyor). A2'nin kazandığı 17 dosya `[16]` yüzünden geri düştü.
+- `[16]` bildirimli işlev (önsöz): A2 84 → A3 **88** (bildirim satırı 359, dosya 252).
+
+### Daraltma geçişi (`ozet/rapor_A3.json`)
+
+Aday 225 (S-2 ile aynı); daraltılan **137** = çağıranlı 88 + **gövde kanıtıyla 49** (boy 8: 130, 4: 7); `param_sayisi_farkli` 53; çağıransız kalan 6 (55 → 6); okuyan yok 9; üst yarı 9; tutarsız 6; `q0` 5. İşleme hatası 0; tip kilidi 137 / 137. Süre ikili başına 2,2 – 23,9 sn (yük altında; S-2: 2,2 – 23,8).
+
+### G ↔ DWARF (`ozet/gkanit_A3.json`; Debian 7 ikili)
+
+- **Kanıtı tutan ve kaynakta 16 bayt dönen: 0** (B8 TUTTU). Meşru 16 baytlık 4'ün hepsi kanıtsız (`cagiran_yok` 1, `ust_yari_okunuyor` 3).
+- G'nin daralttığı 49 işlev kaynakta 4 bayt 29, 8 bayt 20 (16 yok; 4 baytlıklarda boy 8: "daraltıldı ama boy yanlış").
+- Kanıt okuyan yok sınıfının 8'inde de tutuyor (kaynak 4 bayt 7, 24 bayt 1): G'nin kapsamı dışında kaldı.
+
+### Dönüş tipi ↔ DWARF (`ozet/tablo_K_A_A3.json`, `korunan_K_A_A3.json`, `mesru16_A3_A4.json`)
+
+| A'da yanlış 16 bayt olan 149, A3'te | işlev |
+|---|---|
+| kaynağın boyunda | **73** (A2 89) |
+| 16 bayt kaldı | 51 (A2 54) |
+| daraltıldı, boy yanlış (8 ↔ kaynak 1 / 4) | 25 (2 / 23) |
+
+- `void` → değer doğru **321 / 321** korundu (319'unda tip A ile aynı). K'da 16 bayt dönen 10 işlev (zstd'nin meşru 4'ü, htop'un 2 `q0`'ı, tmux'un 3 `*_RB_NFIND`'ı, mac 1) A3'te **10 / 10** 16 bayt. Yeni yanlış sınıf: "daraltıldı ama boy yanlış (8 ↔ 4)" A2'de de vardı (6) ama G ile 25'e çıktı.
+
+### Decompile metni A2 ↔ A3 (`ozet/metin_A2_A3.json`)
+
+İşlev kümesi / boy farkı 0; metni değişen **196** (cat 0, sort 5, tree 1, sqlite3 17, htop 7, tmux 81, zstd 85).
+
+### Ad hattı (K ↔ A3; `ad_bagi_olc.py`)
+
+Değişen işlev adı **0**; yeni kanal ateşlemesi 0. Doğruluk gevşek K 596 / 7 414 → A3 577 / 7 535, **doğru → yanlış 18** (`dataflow` 5, `type_based` 5, `local_var` 3, `call_graph_propagation` 3, `api_param` 1, `body_param` 1); tam 230 → 230, **doğru → yanlış 1**.
+
 ## Hüküm 1 — keşif (kod değişmeden; ön kayıt §0'a ek, ön kayıttan SONRA bitenler keşif olarak)
 
 - A2 yeniden üretimi ve cat / sort'un 13 düşen dosyası: ön kayıt §0 (`S2b/kesif/dusen_cift_onsoz_{cat,sort}.jsonl`).
