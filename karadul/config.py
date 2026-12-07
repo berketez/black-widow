@@ -433,6 +433,15 @@ class AnalysisConfig:
     # çağıran, hiçbir çağıran x1'i okumuyor, en az biri dönüşü okuyor; boy okuyanların en genişi;
     # GK-AS2'nin V1 düzeneği). İmza işleme ya da tablo kolu açıkken daraltma atlanır. Rapor
     # ``ghidra_output/stack_chk_donus.json``. Okuyan: imza_isleme.donus_daraltma_gecisi.
+    # S-2b / S-2c: "acik_donus" (S-2c'nin kabul kolu A5) daraltmaya kurallar ekler: (P-a2) çağıranlı
+    # daraltılanın işaretçi parametresi ``ulonglong``; (P-b2) çağıran büyümez; (G) çağıransız işlev, her
+    # dönüş yolunda x1'e son yazan ``mov x1,#0x0`` ise 8 bayt (tutucu yürüyüş: gövde dışı akış ve hesaplanan
+    # atlama kanıtı bozar); (G+) okuyan yok + kanıt + x8 girdisi yok → 8 bayt; (Z2) tutarsız parametre +
+    # kanıt → işlevin kendi sayısı; (W) her dönüş yolunda ``w0`` yazımı ve okunan ≤ 4 → 4 bayt. Yeniden
+    # üretim: "acik_donus_s2" (S-2, kuralsız), "acik_donus_s2b" (S-2b'nin A3'ü), "acik_donus_p2" (S-2b'nin
+    # A4'ü). Yalnız ölçüm: "acik_donus_olcum:<kural>+<kural>…" (pa, pb, g, pa2, pb2, g_s2b, q, g_arti, w,
+    # z_ust, z_tutarsiz; Q ve Z1 küçük sınamada tutmadı). Bilinmeyen değer / kural hata
+    # (imza_isleme.stack_chk_bayragi).
     stack_chk_imzasi: str = "kapali"
     # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
     # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
