@@ -253,14 +253,18 @@ def olc_ikili(anahtar: str, k_kok: Path, a_kok: Path, b_kok: Path, dsym: Path, g
     # Aynı değişkene R2'nin de önerisi var mı (callee'nin kendi R2 önerisi; belge bloğunun birleşik listesi)
     r2_b = Y.r2_oneri_haritasi(rec_b)
     ortak = collections.Counter()
+    ortak_yargi: dict[str, list] = collections.defaultdict(list)
     for (f, g), v in koken.items():
         if not v:
             continue
         r2k = (r2_b.get(f) or {}).get(g)
         b_ad = next((o.get("ad") for o in r1_b.get(f, []) if o.get("ghidra_adi") == g
                      and o.get("kanal") == "call_graph_propagation"), None)
-        ortak["r2_onerisi_yok" if r2k is None else
-              ("r2_ayni_ad" if r2k.get("ad") == b_ad else "r2_farkli_ad")] += 1
+        sinif = ("r2_onerisi_yok" if r2k is None else
+                 ("r2_ayni_ad" if r2k.get("ad") == b_ad else "r2_farkli_ad"))
+        ortak[sinif] += 1
+        if (f, g) in pb:
+            ortak_yargi[sinif].append(pb[(f, g)])
     sonuc = {
         "anahtar": anahtar,
         "y4_A": s_a["gecis"]["gevsek:K->oneri"]["toplam"], "y4_B": s_b["gecis"]["gevsek:K->oneri"]["toplam"],
@@ -276,7 +280,8 @@ def olc_ikili(anahtar: str, k_kok: Path, a_kok: Path, b_kok: Path, dsym: Path, g
                    "A_yayilim": _isabet(list(pa.values())), "B_yayilim": _isabet(list(pb.values())),
                    "B_yeni": _isabet(yeni), "B_degisen": _isabet(degisen), "A_giden": _isabet(giden),
                    "B_kaynak_oneri": _isabet(kaynakli), "B_celiskili_kaynak": _isabet(celiskili),
-                   "B_tek_kaynak": _isabet(tek_kaynak)},
+                   "B_tek_kaynak": _isabet(tek_kaynak),
+                   **{f"B_kaynak_{k}": _isabet(v) for k, v in sorted(ortak_yargi.items())}},
         "kaynak_oneri_callee_r2": dict(sorted(ortak.items())),
         "kaynak_oneri_kaydi": sum(1 for v in koken.values() if v),
         "kaynak_oneri_celiski": sum(1 for v in koken.values() if v and v.get("sinif") == "celiski"),
@@ -316,7 +321,8 @@ def komut_olc(args) -> int:
     toplam = {k: _topla_sayac(ikililer, (k,)) for k in
               ("y4_A", "y4_B", "y4_blok_A", "y4_blok_B", "y4_tam_A", "y4_tam_B", "yayilim_bagi",
                "bag_kanal_A", "bag_kanal_B", "kaynak_oneri_kanal", "kaynak_oneri_callee_r2")}
-    toplam["isabet"] = {k: _topla_sayac(ikililer, ("isabet", k)) for k in ikililer[0]["isabet"]}
+    toplam["isabet"] = {k: _topla_sayac(ikililer, ("isabet", k))
+                        for k in sorted({k for s in ikililer for k in s["isabet"]})}
     toplam["gecis_A_B"] = {o: _topla_sayac(ikililer, ("gecis_A_B", o, "toplam")) for o in ("gevsek", "tam")}
     toplam["gecis_A_B_kanal_gevsek"] = {}
     for s in ikililer:
