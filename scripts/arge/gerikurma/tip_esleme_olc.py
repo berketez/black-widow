@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""T-3: ``c_type_recoverer``'ın küresel ``undefined`` eşlemesi — sayım ve yeniden oynatma.
+
+Gönderim ``docs/arge/2026-11-23_dalga1/gonderim/T3.md``; tasarım ``gerikurma/T-3_TASARIM.md``; ön
+kayıt ``gerikurma/T-3_on_kayit.md``. Ürün koşusu yapmaz, Ghidra başlatmaz, hiçbir hedef ikiliyi
+çalıştırmaz; hazır koşu köklerini okur. Depoya yalnız sayı girer: dosya / değişken dökümü koşu
+kökünün ``ozet/`` dizinine yazılır.
+
+Yöntem: eşleme (``_UNDEFINED_DEFAULTS``) ürünün ``src`` aşamasındaki (c_namer'ın çıktısı) kod
+sözcüklerine tip konumunda uygulanır (``_replace_type_words`` / ``_is_type_position``). Bu betik
+aynı iki ürün işlevini ``src`` üstünde çağırıp her geçişi bulur, sonra geçişi belirteç hizalamasıyla
+sonraki aşamadaki (``typed``, son çıktı ``out/src``) belirtecine bağlar: o belirteç eşlemenin yazdığı
+tipse geçiş "eşlemenin" sayılır (işlev başına değişimin önce değiştirdiği bildirimler böyle ayrılır).
+
+Alt komutlar
+------------
+* ``say``     : beş satır için geçiş sayısı, bağlam, genişlik / işaret değişimi (hüküm 1).
+* ``isabet``  : T-1'in DWARF yargılarından satır satır isabet (sınıf, genişlik + işaret).
+* ``oynat``   : son çıktının (``out/src``) verilen kipteki hâli gölge kökte (derleme ölçümünün girdisi).
+* ``kiyasla`` : yeniden oynatılan ``typed`` ↔ ürün koşusunun ``typed``'ı (oynatmanın doğrulaması).
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import difflib
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+DEPO = Path(__file__).resolve().parents[3]
+if str(DEPO) not in sys.path:
+    sys.path.insert(0, str(DEPO))
+
+from karadul.reconstruction import c_type_recoverer as CTR  # noqa: E402
+
+
+def _modul(ad: str, yol: Path):
+    spec = importlib.util.spec_from_file_location(ad, yol)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[ad] = m
+    spec.loader.exec_module(m)
+    return m
+
+
+#: T-1'in betiği (bildirim ayrıştırma, kullanım sayımı, çalışma alanı): içe aktarılır, değiştirilmez.
+TA = _modul("tip_adimi_olc_t3", DEPO / "scripts" / "arge" / "gerikurma" / "tip_adimi_olc.py")
+S8 = TA.S8
+
+#: Ghidra'nın bilgisiz tiplerinin genişliği (bayt). Düz ``undefined`` 1 bayttır.
+GHIDRA_GENISLIK = {"undefined": 1, "undefined1": 1, "undefined2": 2, "undefined4": 4, "undefined8": 8}
+#: Eşlemenin yazdığı tiplerin genişliği ve işareti.
+C_TIP = {"uint8_t": (1, "u"), "uint16_t": (2, "u"), "uint32_t": (4, "u"), "uint64_t": (8, "u"),
+         "int8_t": (1, "s"), "int16_t": (2, "s"), "int32_t": (4, "s"), "int64_t": (8, "s")}
+#: Projenin ``types.h``'sinde ``undefinedN`` işaretsizdir (``typedef uintN_t undefinedN``).
+BASLIK_ISARETI = "u"
+
+BAGLAMLAR = ("bellek_erisimi", "donusum_isaretci", "donusum_deger", "sizeof", "yerel_skaler",
+             "yerel_dizi", "yerel_isaretci", "parametre", "donus", "kuresel", "diger")
+
+_BELIRTEC = re.compile(
+    r"(?P<kod_disi>" + CTR._C_NONCODE_TOKEN.pattern + r")"
+    r"|(?P<b>[A-Za-z_]\w*|\d[\w.]*|\S)", re.DOTALL)
+_ANAHTAR_SOZCUK = frozenset({
+    "if", "else", "while", "for", "do", "switch", "case", "default", "return", "goto", "break",
+    "continue", "sizeof", "struct", "union", "enum", "typedef", "const", "volatile", "static",
+    "extern", "register", "unsigned", "signed"})
+
+
+def belirtecler(metin: str) -> list[tuple[str, int, int, int]]:
+    """Kod belirteçleri: ``(metin, baş, son, satır)``; dizgi, karakter sabiti ve yorum atlanır."""
+    out = []
+    satir = 0
+    son = 0
+    for m in _BELIRTEC.finditer(metin):
+        satir += metin.count("\n", son, m.start())
+        son = m.start()
+        if m.group("b") is None:
+            continue
+        out.append((m.group("b"), m.start("b"), m.end("b"), satir))
+    return out
+
+
+def _normal(b: str) -> str:
+    """Hizalama anahtarı: tanımlayıcılar tek sınıfa iner (ad ve tip aşamalar arasında değişir)."""
+    if b[0] == "_" or b[0].isalpha():
+        return b if b in _ANAHTAR_SOZCUK else "I"
+    return b
+
+
+def hizala(s: list[tuple], x: list[tuple]) -> dict[int, int]:
+    """``s`` belirteç dizini → ``x`` belirteç dizini (yalnız hizalanabilenler).
+
+    Önce satır düzeyi (normal biçimi aynı satırlar belirteç belirteç eşlenir), eşit olmayan satır
+    öbeklerinde belirteç düzeyi. Yeni belirteç ekleyen değişimler (``undefined8 v`` → ``void * v``)
+    yalnız kendi satır öbeğini etkiler.
+    """
+    def satirlar(bs):
+        g: dict[int, list[int]] = collections.OrderedDict()
+        for i, b in enumerate(bs):
+            g.setdefault(b[3], []).append(i)
+        return list(g.values())
+
+    ss, xs = satirlar(s), satirlar(x)
+    sn = [" ".join(_normal(s[i][0]) for i in sat) for sat in ss]
+    xn = [" ".join(_normal(x[i][0]) for i in sat) for sat in xs]
+    esleme: dict[int, int] = {}
+    if sn == xn:
+        kodlar = [("equal", 0, len(sn), 0, len(xn))]
+    else:
+        kodlar = difflib.SequenceMatcher(None, sn, xn, autojunk=False).get_opcodes()
+    for kod, i1, i2, j1, j2 in kodlar:
+        if kod == "equal":
+            for a, b in zip(ss[i1:i2], xs[j1:j2]):
+                esleme.update(zip(a, b))
+        elif kod == "replace":
+            a = [i for sat in ss[i1:i2] for i in sat]
+            b = [j for sat in xs[j1:j2] for j in sat]
+            alt = difflib.SequenceMatcher(None, [_normal(s[i][0]) for i in a],
+                                          [_normal(x[j][0]) for j in b], autojunk=False)
+            for k2, p1, p2, q1, q2 in alt.get_opcodes():
+                if k2 == "equal":
+                    esleme.update(zip(a[p1:p2], b[q1:q2]))
+    return esleme
+
+
+def baglam(bs: list[tuple], i: int, derinlik: tuple[int, int], metin: str) -> tuple[str, int]:
+    """Tip sözcüğünün (``bs[i]``) bağlamı ve ardındaki yıldız sayısı.
+
+    ``derinlik`` = sözcükten ÖNCEKİ (süslü, yuvarlak) parantez derinliği.
+    """
+    suslu, yuvarlak = derinlik
+    k = i + 1
+    yildiz = 0
+    while k < len(bs) and bs[k][0] == "*":
+        yildiz += 1
+        k += 1
+    sonraki = bs[k][0] if k < len(bs) else ""
+    onceki = bs[i - 1][0] if i > 0 else ""
+    if onceki == "(" and i >= 2 and bs[i - 2][0] == "sizeof":
+        return "sizeof", yildiz
+    dizi_donusumu = False
+    if sonraki == "[":
+        # ``(W [8])x`` dizi dönüşümü ↔ ``W ad [8]`` bildirimi ayrımı aşağıda
+        kk = k
+        while kk < len(bs) and bs[kk][0] != "]":
+            kk += 1
+        dizi_donusumu = kk + 1 < len(bs) and bs[kk + 1][0] == ")"
+    if onceki == "(" and (sonraki == ")" or dizi_donusumu):
+        if yildiz and i >= 2 and bs[i - 2][0] == "*":
+            return "bellek_erisimi", yildiz
+        return ("donusum_isaretci" if yildiz else "donusum_deger"), yildiz
+    if suslu == 0:
+        if yuvarlak == 0:
+            # sütun 0: işlev tanımının dönüş tipi ya da küresel bildirim
+            j = k
+            while j < len(bs) and bs[j][0] not in "(;=[":
+                j += 1
+            return ("donus" if j < len(bs) and bs[j][0] == "(" else "kuresel"), yildiz
+        return "parametre", yildiz
+    if yuvarlak == 0:
+        if yildiz:
+            return "yerel_isaretci", yildiz
+        dizi = k + 1 < len(bs) and bs[k + 1][0] == "["
+        return ("yerel_dizi" if dizi else "yerel_skaler"), yildiz
+    return "diger", yildiz
+
+
+def gecisler(src: str, esleme: dict[str, str] | None = None) -> tuple[list[dict], list[tuple]]:
+    """``src`` metninde eşlemenin değiştireceği her tip sözcüğü (ürünün konum kuralıyla)."""
+    esleme = CTR._UNDEFINED_DEFAULTS if esleme is None else esleme
+    bs = belirtecler(src)
+    out = []
+    suslu = yuvarlak = 0
+    for i, (b, bas, son, satir) in enumerate(bs):
+        if b in esleme and CTR._is_type_position(src, bas, son):
+            bg, yildiz = baglam(bs, i, (suslu, yuvarlak), src)
+            ad = None
+            if bg.startswith("yerel_") or bg in ("parametre", "kuresel"):
+                k = i + 1 + yildiz
+                if k < len(bs) and (bs[k][0][0] == "_" or bs[k][0][0].isalpha()):
+                    ad = bs[k][0]
+            out.append({"anahtar": b, "i": i, "satir": satir, "baglam": bg, "yildiz": yildiz, "ad": ad})
+        if b == "{":
+            suslu += 1
+        elif b == "}":
+            suslu = max(0, suslu - 1)
+        elif b == "(":
+            yuvarlak += 1
+        elif b == ")":
+            yuvarlak = max(0, yuvarlak - 1)
+    return out, bs
+
+
+def genislik_degisimi(anahtar: str, yeni: str) -> dict:
+    """Bir geçişin genişlik / işaret hükmü (Ghidra genişliği ↔ yazılan tip; işaret ↔ ``types.h``)."""
+    g = GHIDRA_GENISLIK[anahtar]
+    y = C_TIP.get(yeni)
+    if yeni == anahtar:
+        return {"genislik": False, "isaret": False}
+    if y is None:
+        return {"genislik": None, "isaret": None}
+    return {"genislik": y[0] != g, "isaret": y[1] != BASLIK_ISARETI}
+
+
+def dosya_say(src: str, sonraki: dict[str, str | None]) -> list[dict]:
+    """Bir dosyanın geçişleri; ``sonraki`` = {aşama adı: metin}. Her geçişe aşamadaki belirteç yazılır."""
+    gs, bs = gecisler(src)
+    if not gs:
+        return []
+    for asama, metin in sonraki.items():
+        if metin is None:
+            for g in gs:
+                g[asama] = None
+            continue
+        xs = belirtecler(metin)
+        e = hizala(bs, xs)
+        for g in gs:
+            j = e.get(g["i"])
+            g[asama] = xs[j][0] if j is not None else None
+            g[asama + "_j"] = j
+    return gs
+
+
+# ---------------------------------------------------------------------------
+# G/Ç
+# ---------------------------------------------------------------------------
+def _oku(p: Path) -> str | None:
+    return p.read_text(encoding="utf-8", errors="replace") if p.is_file() else None
+
+
+def _yaz(p: Path, veri) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(veri, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def cikti_dosyalari(kok: Path, anahtar: str) -> dict[str, Path]:
+    """Son çıktıdaki işlev dosyaları: ``{dosya adı (uzantısız): yol}`` (``out/src/src/**``)."""
+    return {p.stem: p for p in sorted((kok / anahtar / "out" / "src" / "src").rglob("*.c"))}
+
+
+def ikili_say(kok: Path, anahtar: str) -> list[dict]:
+    ws = TA.calisma_alani(kok, anahtar)
+    if ws is None:
+        raise SystemExit(f"çalışma alanı yok: {kok}/{anahtar}")
+    cikti = cikti_dosyalari(kok, anahtar)
+    kayit = []
+    for sp in sorted((ws / "reconstructed" / "src").glob("*.c")):
+        src = sp.read_text(encoding="utf-8", errors="replace")
+        if "undefined" not in src:
+            continue
+        typed = _oku(ws / "reconstructed" / "typed" / sp.name)
+        son = _oku(cikti[sp.stem]) if sp.stem in cikti else None
+        for g in dosya_say(src, {"typed": typed, "cikti": son}):
+            g.update(ikili=anahtar, dosya=sp.stem)
+            if g["baglam"] == "yerel_isaretci" and g["ad"] and typed is not None:
+                kul = TA.adim_kullanimi(typed, g["ad"])
+                g["aritmetik"] = sum(kul.values()) > 0
+            kayit.append(g)
+    return kayit
+
+
+def say_ozeti(kayit: list[dict]) -> dict:
+    """Satır satır tablo: geçiş, bağlam, eşlemenin yazdığı / başka adımın yazdığı, genişlik, işaret."""
+    satirlar = {}
+    for anahtar, hedef in CTR._UNDEFINED_DEFAULTS.items():
+        ks = [k for k in kayit if k["anahtar"] == anahtar]
+        esl = [k for k in ks if k["typed"] == hedef]
+        gd = genislik_degisimi(anahtar, hedef)
+        satirlar[anahtar] = {
+            "hedef": hedef,
+            "src_gecis": len(ks),
+            "typed_esleme": len(esl),
+            "typed_baska": dict(collections.Counter(
+                str(k["typed"]) for k in ks if k["typed"] != hedef).most_common(8)),
+            "dosya": len({(k["ikili"], k["dosya"]) for k in esl}),
+            "baglam": dict(collections.Counter(k["baglam"] for k in esl)),
+            "genislik_degistiren": len(esl) if gd["genislik"] else 0,
+            "isaret_basliktan_farkli": len(esl) if gd["isaret"] else 0,
+            "ciktida_esleme": sum(1 for k in esl if k.get("cikti") == hedef),
+            "ciktida_yok": sum(1 for k in esl if k.get("cikti") is None),
+            "ciktida_baska": sum(1 for k in esl if k.get("cikti") not in (None, hedef)),
+            "ikili": dict(collections.Counter(k["ikili"] for k in esl)),
+        }
+    duz = [k for k in kayit if k["anahtar"] == "undefined" and k["typed"] == "uint64_t"]
+    yi = [k for k in duz if k["baglam"] == "yerel_isaretci"]
+    return {
+        "satirlar": satirlar,
+        "duz_undefined": {
+            "gecis": len(duz), "dosya": len({(k["ikili"], k["dosya"]) for k in duz}),
+            "yerel_isaretci_bildirim": len(yi),
+            "yerel_isaretci_aritmetikli": sum(1 for k in yi if k.get("aritmetik")),
+            "yerel_isaretci_islev": len({(k["ikili"], k["dosya"]) for k in yi}),
+            "bellek_erisimi": sum(1 for k in duz if k["baglam"] == "bellek_erisimi"),
+        },
+    }
+
+
+def komut_say(args) -> int:
+    kok = Path(args.kok)
+    kayit = []
+    for a in (args.yalniz or S8):
+        kayit.extend(ikili_say(kok, a))
+    ozet = say_ozeti(kayit)
+    ozet["kok"] = str(kok)
+    _yaz(Path(args.cikti) / f"say_{args.ad}.json", ozet)
+    _yaz(Path(args.cikti) / f"say_{args.ad}_kayit.json", kayit)   # dosya / değişken: yalnız koşu kökünde
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# isabet: T-1'in DWARF yargılarından satır satır (yerel bildirimler; Debian 7)
+# ---------------------------------------------------------------------------
+def isabet_ozeti(yargilar: list[dict]) -> dict:
+    """``c_type_recoverer`` değişikliklerinde (S tipi → X tipi) satırı başına yargı sayımı."""
+    tablo: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for r in yargilar:
+        if r.get("adim") != TA.ADIM_RECOVERER:
+            continue
+        satir = f"{r['S']} -> {r['X']}"
+        if r.get("durum") != "eslendi":
+            tablo[satir]["yargilanamayan"] += 1
+            continue
+        y = r.get("yargi") or {}
+        tablo[satir]["yargilanan"] += 1
+        for alan in ("sinif", "genislik_isaret", "tam"):
+            if (y.get("yeni") or {}).get(alan):
+                tablo[satir][f"{alan}_dogru"] += 1
+        kt = r.get("kaynak_tip") or {}
+        tablo[satir][f"dwarf_sinif:{kt.get('sinif')}"] += 1
+        if kt.get("sinif") == "tamsayi":
+            tablo[satir][f"dwarf_tamsayi:{kt.get('genislik')}:{kt.get('isaret')}"] += 1
+        if kt.get("sinif") == "isaretci":
+            tablo[satir][f"dwarf_gosterilen:{kt.get('gosterilen_genislik')}"] += 1
+    return {k: dict(v) for k, v in sorted(tablo.items(), key=lambda kv: -sum(kv[1].values()))}
+
+
+def komut_isabet(args) -> int:
+    yargilar = json.loads(Path(args.yargi).read_text(encoding="utf-8"))
+    ozet = isabet_ozeti(yargilar)
+    _yaz(Path(args.cikti) / f"isabet_{args.ad}.json", ozet)
+    for k, v in list(ozet.items())[:14]:
+        print(k, v)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# oynat: bir kipin son çıktısı (gölge kök) ve ``typed``'ı
+# ---------------------------------------------------------------------------
+def metni_oynat(src: str, hedef_metin: str, yeni_esleme: dict[str, str],
+                eski_esleme: dict[str, str] | None = None) -> tuple[str, dict]:
+    """``hedef_metin``'de (typed ya da son çıktı) eski eşlemenin yazdığı tipleri yeni eşlemeyle yaz.
+
+    Yalnız ``src``'de tip konumunda duran ve hedefte eski eşlemenin tipini taşıyan belirteçler değişir
+    (başka adımın yazdığı tip olduğu gibi kalır). Dönen sayaç: değişen / hizalanamayan / başka.
+    """
+    eski_esleme = CTR._UNDEFINED_DEFAULTS if eski_esleme is None else eski_esleme
+    gs, bs = gecisler(src, eski_esleme)
+    say = collections.Counter()
+    if not gs:
+        return hedef_metin, dict(say)
+    xs = belirtecler(hedef_metin)
+    e = hizala(bs, xs)
+    yama = []
+    for g in gs:
+        j = e.get(g["i"])
+        if j is None:
+            say["hizalanamadi"] += 1
+            continue
+        eski = eski_esleme[g["anahtar"]]
+        yeni = yeni_esleme.get(g["anahtar"], g["anahtar"])
+        if xs[j][0] != eski:
+            say["baska_adim"] += 1
+            continue
+        if yeni == eski:
+            continue
+        yama.append((xs[j][1], xs[j][2], yeni))
+        say[f"degisti:{g['anahtar']}"] += 1
+    parca = []
+    son = 0
+    for bas, bit, yeni in sorted(yama):
+        parca.append(hedef_metin[son:bas])
+        parca.append(yeni)
+        son = bit
+    parca.append(hedef_metin[son:])
+    return "".join(parca), dict(say)
+
+
+def kip_eslemesi(kip: str) -> dict[str, str]:
+    """Ürünün kip → eşleme işlevi varsa o; yoksa (taban ağaç) yalnız ``eski``."""
+    f = getattr(CTR, "tip_eslemesi", None)
+    if f is None:
+        if kip != "eski":
+            raise SystemExit("bu ağaçta kip yok (ürün kodu T-3 öncesi)")
+        return dict(CTR._UNDEFINED_DEFAULTS)
+    return dict(f(kip))
+
+
+def _klonla(kaynak: Path, hedef: Path) -> None:
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["/bin/cp", "-c", "-R", str(kaynak), str(hedef)], check=True)
+
+
+def komut_oynat(args) -> int:
+    kok, cikti = Path(args.kok).resolve(), Path(args.cikti).resolve()
+    if cikti == kok or kok in cikti.parents or cikti in kok.parents:
+        raise SystemExit("çıktı kökü girdi kökünün içinde / üstünde olamaz")
+    if "/ANA/" in str(cikti) + "/":
+        raise SystemExit("ANA altına yazılmaz")
+    yeni = json.loads(args.esleme) if args.esleme else kip_eslemesi(args.kip)
+    toplam = collections.Counter()
+    for a in (args.yalniz or S8):
+        ws = TA.calisma_alani(kok, a)
+        hedef = cikti / a
+        if hedef.exists():
+            shutil.rmtree(hedef)
+        _klonla(kok / a / "out", hedef / "out")
+        (hedef / "ws").symlink_to(kok / a / "ws")
+        dosyalar = cikti_dosyalari(cikti, a)
+        typed_kok = cikti / "_typed" / a
+        typed_kok.mkdir(parents=True, exist_ok=True)
+        for sp in sorted((ws / "reconstructed" / "src").glob("*.c")):
+            src = sp.read_text(encoding="utf-8", errors="replace")
+            typed = _oku(ws / "reconstructed" / "typed" / sp.name)
+            if typed is not None:
+                t2, s = metni_oynat(src, typed, yeni) if "undefined" in src else (typed, {})
+                (typed_kok / sp.name).write_text(t2, encoding="utf-8")
+                toplam.update({f"typed:{k}": v for k, v in s.items()})
+                toplam["typed:dosya"] += 1
+            if sp.stem in dosyalar and "undefined" in src:
+                p = dosyalar[sp.stem]
+                eski_metin = p.read_text(encoding="utf-8", errors="replace")
+                m2, s = metni_oynat(src, eski_metin, yeni)
+                if m2 != eski_metin:
+                    p.write_text(m2, encoding="utf-8")
+                    toplam["cikti:degisen_dosya"] += 1
+                toplam.update({f"cikti:{k}": v for k, v in s.items()})
+        toplam["cikti:dosya"] += len(dosyalar)
+    ozet = {"kok": str(kok), "esleme": yeni, "sayac": dict(sorted(toplam.items()))}
+    _yaz(cikti / "oynat_ozeti.json", ozet)
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
+    return 0
+
+
+def komut_kiyasla(args) -> int:
+    """Oynatılan ``typed`` (``<oynat>/_typed``) ↔ ürün koşusunun ``typed``'ı: dosya dosya bayt eşitlik."""
+    oynat, urun = Path(args.oynat), Path(args.urun)
+    say = collections.Counter()
+    farkli = []
+    for a in (args.yalniz or S8):
+        ws = TA.calisma_alani(urun, a)
+        if ws is None:
+            say["urun_kosusu_yok"] += 1
+            continue
+        for p in sorted((oynat / "_typed" / a).glob("*.c")):
+            u = _oku(ws / "reconstructed" / "typed" / p.name)
+            if u is None:
+                say["urunde_yok"] += 1
+            elif u == p.read_text(encoding="utf-8", errors="replace"):
+                say["esit"] += 1
+            else:
+                say["farkli"] += 1
+                farkli.append(f"{a}:{p.stem}")
+    ozet = {"sayac": dict(say), "farkli_ilk": farkli[:40]}
+    _yaz(Path(args.cikti) / f"kiyasla_{args.ad}.json", ozet)
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
+    return 0
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    alt = ap.add_subparsers(dest="komut", required=True)
+    q = alt.add_parser("say")
+    q.add_argument("--kok", required=True, type=Path, help="S8 ürün koşusu kökü (src, typed, out)")
+    q = alt.add_parser("isabet")
+    q.add_argument("--yargi", required=True, type=Path, help="T-1'in isabet_<ad>_yargi.json'ı")
+    q = alt.add_parser("oynat")
+    q.add_argument("--kok", required=True, type=Path)
+    q.add_argument("--kip", default="eski")
+    q.add_argument("--esleme", default=None, help="JSON eşleme (kip yerine; tasarım adayları için)")
+    q = alt.add_parser("kiyasla")
+    q.add_argument("--oynat", required=True, type=Path)
+    q.add_argument("--urun", required=True, type=Path)
+    for q in alt.choices.values():
+        q.add_argument("--cikti", required=True, type=Path)
+        q.add_argument("--ad", default="s8")
+        q.add_argument("--yalniz", action="append")
+    return ap
+
+
+def main(argv=None) -> int:
+    args = parser().parse_args(argv)
+    return {"say": komut_say, "isabet": komut_isabet, "oynat": komut_oynat,
+            "kiyasla": komut_kiyasla}[args.komut](args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
