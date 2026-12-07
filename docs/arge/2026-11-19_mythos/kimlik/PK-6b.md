@@ -101,3 +101,13 @@
 - `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` (worktree kökü, ORTAK §2'nin yedi veri bağı
   kurulu): **13 798 geçti / 73 atlandı / 0 kaldı** (152 seçim dışı; 779 sn). Günlük `ozet/tam_takim.log`.
   Bu commit'ten sonra değişen dosyalar belge ve (gerekirse) `merdiven_olc.py`; ürün kodu değişmedi.
+
+## Bekleme (13:15) — üçüncü sürücü
+
+- Kuyrukta 13 bilet (ANA, S2c iki zincir, R1K iki zincir, T3, GKE5b, PK6b). Yuva süresi işlerimde kısa (`redis-cli`
+  34 sn, coreutils ~15 sn) ama sıra beklemesi iş başına ~7 dk; 28 iş iki zincirle ~15:30'u bulur. Yuva süresi
+  zincir sayısından bağımsız olduğu için (öbür paketlerin toplam beklemesi değişmez) küçük coreutils işleri üçüncü
+  zincire ayrıldı: `ozet/isler_c.txt` (10 iş: A'dan sha1sum, chmod, df; B'den touch, stat), günlük `surucu_c.log`.
+  Üç liste kesişmiyor (40 tekil iş). Aynı anda en çok üç biletim olur; büyük işler (tmux, openssl, zstd, tabA) yalnız
+  A zincirinde.
+- 13:15'te 12 / 40 iş bitti. TAHMİNİ bitiş 14:30–15:10. 15:00'te bitmeyen iş varsa hükümler `--kismi` ile verilir.
