@@ -19,9 +19,9 @@
 | 3 Hüküm 1: küçük sınama (`tabB12/tree/tree` yeniden koşu, Dalga 0 ile eşitlik) | bitti: **eşit** (8 yön × nokta, 3 aşama × 6 alan; yükleyici 129 / 106) | (bu commit) |
 | 4 Eksik koşular (33 + 2) ve Dalga 0'ın 5 çiftinin bugünkü ağaçla yeniden koşusu | sürüyor (sürücü 12:38'de başladı) | — |
 | 5 Hüküm 3: grup hükümleri (`derleyici_surumu`, `mimari`) | bekliyor | — |
-| 6 Hüküm 4: sürüm uzaklığı ↔ kesinlik, `surum.py` okuma kapsamı (`merdiven_olc.py`) | bekliyor | — |
+| 6 Hüküm 4: sürüm uzaklığı ↔ kesinlik, `surum.py` okuma kapsamı (`merdiven_olc.py`) | betik bitti (`63230dee`); ölçüm koşular bitince | `63230dee` |
 | 7 Hüküm 5: güven satırları önerisi | bekliyor | — |
-| 8 Sınamalar, mutasyon, tam takım | bekliyor | — |
+| 8 Sınamalar, mutasyon, tam takım | sınama 41 geçti; mutant 10 / 10 öldü; tam takım sonda | `63230dee` |
 
 ## Hüküm 1 — küçük sınama (12:35–12:40)
 
@@ -46,3 +46,31 @@
   ağaçla koşuluyor. Bu karışım hüküm 1'in eşitliğine dayanır.
 - İş listesi `ozet/isler_a.txt` (40 satır; genişlik önce, küçükten büyüğe), sürücü günlüğü `surucu_a.log`,
   koşu günlüğü `kos.jsonl`. Süre sınırı ikili başına 1 500 sn.
+
+### Ek (bağlayıcı değil): Dalga 0'ın beş çiftinin hepsi (12:41–12:44)
+
+- Dalga 0'ın öbür dört çifti bugünkü ağaçla koşuldu (`tabB24/tree` 15 sn, `tabB12/coreutils/[` 14, `tabB24/coreutils/[`
+  14, `tabB12/sqlite3` 89; kuyruk beklemesi dahil). `d0_olc.py hepsi --grup derleyici_surumu --etiket ek_d0bes
+  --kismi` → `merdiven_olc.py esitlik` çift başına (`ozet/hukum1_ek_*.json`): **beş çiftin beşi de eşit** (her biri
+  8 yön × nokta satırı). Dolayısıyla 38 çiftin hepsi bugünkü ağaçtan; Dalga 0'ın beş çiftli sonucu (876 / 31) bu
+  ağaçla birebir yeniden üretildi.
+
+## Sürüm / derleyici envanteri (`ozet/envanter.json`; GT verisi, kesinlik değil)
+
+| Program | Debian 13 (başvuru) | Debian 12 | U (D12) | Ubuntu 24.04 | U (U24) |
+|---|---|---|---|---|---|
+| tree | 2.2.1 | 2.1.0 | (0, 1, 1) | 2.1.1 | (0, 1, 0) |
+| htop | 3.4.1 | 3.2.2 | (0, 2, 1) | 3.3.0 | (0, 1, 1) |
+| sqlite3 | 3.46.1 | 3.40.1 | (0, 6, 0) | 3.45.1 | (0, 1, 0) |
+| openssl | 3.5.7 | 3.0.22 | (0, 5, 15) | 3.0.13 | (0, 5, 6) |
+| zstd | 1.5.7 | 1.5.4 | (0, 0, 3) | 1.5.5 | (0, 0, 2) |
+| redis (cli, benchmark) | 8.0.2 | 7.0.15 | (1, 0, 13) | 7.0.15 | (1, 0, 13) |
+| tmux | 3.5a | 3.3a | (0, 2, 0) | 3.4 | (0, 1, 0) |
+| coreutils (11 ikili) | 9.7 | 9.1 | (0, 6, 0) | 9.4 | (0, 3, 0) |
+
+- Derleyici (38 / 38 okundu; ikililerin `.comment`'i Debian'da soyulmuş → build-id ile `-dbgsym` dosyasının
+  `.comment`'i): Debian 12 GCC 12.2.0 (19 / 19), Ubuntu 24.04 GCC 13.3.0 (17) ve 13.2.0 (2), Debian 13 GCC 14.2.0
+  (19 / 19). Debian 13 amd64 (tabaka A) her programda arm64 ile aynı kaynak sürümü.
+- `surum.py` okuma (ara sınama, bayt girdisi): 38 sorgu ikilisinin 14'ü, 19 başvurunun 7'si doğru; yanlış 0.
+  Çift düzeyinde uzaklığı hesaplanabilen **14 / 38** (tree, htop, openssl, zstd, coreutils'in bir kısmı). Son sayım
+  (Ghidra dökümü dahil) koşular bitince.
