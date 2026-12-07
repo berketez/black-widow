@@ -66,3 +66,16 @@ B / C kolları mutasyon takımından önce kuyruğa girdi (ORTAK §6 "kuyruğa k
 - KOD metni A ↔ B (`cat`, `tree`): `.c` / `.h` içerik farkı 0; `out/`'ta yalnız `@oneri` satırı farklı dosya 6 + 26, rapor / derleme komutları yalnız yol / zaman. htop'un A kolu henüz koşmadı (S8 kıyasında).
 - `cat` + `tree` ölçümü (`r1k_olc olc`): K'daki 24 doğru adın öneride kalanı A 22 → **B 24**; yayılım bağı K 19, A 9, B 50; A → B geçişi (gevşek, öneri kolu) `yok → doğru` 1, `yanlış → doğru` 3, `doğru → yanlış` 1, `yok → yanlış` 11.
 - **Hüküm: tuttu** (çıkış 0, kayıt > 0, kod eşit). Büyük ölçüm sürüyor (kollar zaten kuyruktaydı).
+
+## 7. Hüküm 1 — keşif (A kolu, Debian 7; 14:22; ön kayıttan sonra)
+
+`r1k_olc.py kesif --k ANA/s8_taban_6e0d919d --a R1K/s8_A` (çıktı `R1K/ozet/kesif/`; ad içeren ayrıntı yalnız orada).
+
+- **A kolu GK-AD4'ü birebir yeniden üretti:** K'daki 596 doğru adın (DIE, gevşek) öneride kalanı 538; `doğru → yok` 50, `doğru → yanlış` 8; yayılım bağı 798 → 283 (GK-AD4 §3 ile aynı sayılar; `urun-6e0d919d` + T-2'siz kod).
+- **K'da doğru adı yayılımdan gelen DIE'ler:** 59; A'da doğru kalan 1, kaybolan **58** (`yok` 50, `yanlış` 8). İkili başına: zstd 29, htop 14, tmux 9, sqlite3 4, tree 2.
+- **K'daki gerekçe:** 57'si "çağıranın değişkeni" (katman 3), 1'i iki adımlı.
+- **A'da çağıranın argümanı:** 57'nin 57'sinde argüman düz, çağıranda bildirilmiş ve **Ghidra adlı** (29 `param_N`, 29 yerel `xVarN` / `local_…`; çağrı yeri sayısı 1: 48, 2: 7, 3: 2).
+- **R2 öneri kaydı:** 57'nin 57'sinde o Ghidra adına **tam bir** öneri var (çağıranın dosya adıyla; yinelemeli birleşik kayıt). Kaydın uzlaşma sınıfı: `tek` 45, `ayni_ad` 6, `celiski` 6. Önerinin adı K'nın (doğru) yayılım adıyla aynı: 33; farklı: 24 — **24'ünün hepsinde fark yalnız K'nın çakışma eki** (`<ad>_2`: K'da ad callee'de çakıştığı için ek almış; öneri eksiz kök ad). Yani 57'nin kaynağı öneride hazır.
+- **İki adımlı kayıp (1):** K'da kaynak R1'in o koşuda verdiği ad; A'da çağıranın aynı argümanına R1 önerisi yok.
+- **İki adımlı kolun `a14`'te okuduğu:** `known_names` = R1'in bu koşudaki bütün kararları (öneriye inenler dahil; GK-AD4'ten beri `all_names` öneri adlarını sonuna kadar taşır). A'nın köken kaydında yayılım gerekçeleri (hepsi `yazim: oneri`): çağıranın değişkeni 218 (koddaki ad: R2 dışı kanalların yazdığı adlar), iki adımlı 65 (kaynak R1'in kendi önerisi). K'da: çağıranın değişkeni 781, iki adımlı 17.
+- **Sonuç:** kural (ön kayıt §1–§2) kayıpların 57 / 58'ini hedefliyor; kalan 1 iki adımlı kolun kaynağı (R1-K'nın kapsamı dışı). Ön kayıttaki kural değişmedi.
