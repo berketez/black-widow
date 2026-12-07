@@ -32,6 +32,7 @@
 - Rapor: daraltılan 2 / 2 (A2 ile aynı), yansız işlenen parametre konumu 20 (iki işleme), işleme hatası 0, süre 2,3 sn.
 - Tek düşen dosya ön kaydın P-a riskinin kendisi: daraltılan `FUN_001041c8`'in (`quotearg_buffer_restyled`) veritabanı parametreleri artık `undefined8`, tanımı işaretçi yazıyor → önsöz kuralı (GK-C3 `derinlik_t_fazla`) çelişki diyor, bildirim yazılmıyor, çağıranının dosyası düşüyor.
 - Karar tablosunun cat satırı: tip 6 → 0 ✓, `donusum` 60 ≥ 61 − 2 ✓, `onsoz` 49 ≥ 44 ✓ (tree ve tmux bekleniyor).
+- tree: `onsoz` K 31 / A 31 / A2 31 / **P-a 31**; `donusum` 68 / 71 / 72 / **71**; taban → P-a düşen 1, yine `eksik_bildirim` (`FUN_00107010.c` → daraltılan `FUN_00106c20` bildirilmemiş). Karar satırı: `donusum` 71 ≥ 72 − 2 ✓, `onsoz` 31 ≥ 31 ✓. **P-a'nın bedeli ölçüldü: daraltılan işlevin parametresi yansızlanınca bildirimi çelişkiye düşüyor; ikili başına şimdilik 1 dosya.**
 
 ### P-b (`acik_donus_pb`; Debian tmux) — karar tablosu TUTTU
 
