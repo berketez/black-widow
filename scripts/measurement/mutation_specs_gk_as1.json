@@ -150,8 +150,8 @@
       "desc": "ikinci işlemede sayı değişse de işlenir",
       "module": "karadul/ghidra/imza_isleme.py",
       "test": "tests/test_gk_as1_imza_isleme.py::test_ikinci_islemede_sayi_degisirse_islenmez",
-      "find": "            if len(k2.parametreler) != int(kr.param_n):",
-      "replace": "            if False:",
+      "find": "    tx = program.startTransaction(\"GK-AS1: imza isleme 2\")\n    try:\n        for k2 in ikinci:\n            if k2.durum != \"tamam\":\n                continue\n            kr = kararlar[k2.adres]\n            if len(k2.parametreler) != int(kr.param_n):",
+      "replace": "    tx = program.startTransaction(\"GK-AS1: imza isleme 2\")\n    try:\n        for k2 in ikinci:\n            if k2.durum != \"tamam\":\n                continue\n            kr = kararlar[k2.adres]\n            if False:",
       "expect": "killed"
     },
     {

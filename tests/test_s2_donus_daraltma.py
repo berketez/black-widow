@@ -218,6 +218,7 @@ _ISLEVLER = {
     "0f": (16, True, 1, None),          # okuyan 4 bayt ama parametre kanıtı tutarsız
     "10": (16, True, 0, "thunk"),       # işlenmez
     "11": (16, True, 1, None),          # çağıran var, okuyan yok
+    "12": (16, True, 1, "imza_kaynagi_USER_DEFINED"),   # decompile edilir ama işlenmez
     "20": (8, True, 3, None),           # çağıran
     "21": (8, True, 2, None),           # çağıran
 }
@@ -225,7 +226,8 @@ _ISLEVLER = {
 _CAGRILAR = {
     "20": [("0a", 2, 8, ("tam:INT_ADD",)), ("0b", 1, 16, ("8:8",)), ("0f", 3, 4, ("tam:COPY",)),
            ("11", 1, 8, ())],
-    "21": [("0a", 2, 4, ("tam:COPY",)), ("0f", 4, 4, ("tam:COPY",)), ("0b", 1, 8, ("tam:COPY",))],
+    "21": [("0a", 2, 4, ("tam:COPY",)), ("0f", 4, 4, ("tam:COPY",)), ("0b", 1, 8, ("tam:COPY",)),
+           ("12", 1, 8, ("tam:COPY",))],
 }
 
 
@@ -272,7 +274,7 @@ def test_gecis_yalniz_kanitli_isleve_dokunur(gecis_sahtesi):
     program = _GProgram(sorted(_ISLEVLER))
     r = I.donus_daraltma_gecisi(program, types.SimpleNamespace())
     assert r["sema"] == I.DONUS_DARALTMA_SEMA and r["durum"] == "calisti"
-    assert r["aday_16"] == 6   # 0a 0b 0c 0e 0f 11 (0d 8 bayt; 10 thunk)
+    assert r["aday_16"] == 6   # 0a 0b 0c 0e 0f 11 (0d 8 bayt; 10 thunk; 12 imza kaynağı yüksek)
     assert r["neden"] == {"cagiran_yok": 1, "daralt": 1, "depo_x0x1_degil": 1,
                           "okuyan_yok": 1, "param_tutarsiz": 1, "ust_yari_okunuyor": 1}
     isl = gecis_sahtesi["isle"]
