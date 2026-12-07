@@ -1,4 +1,4 @@
-# İş listesi (güncel; 2026-12-07, oturum 12)
+# İş listesi (güncel; 2026-12-07, oturum 12 kapanışı)
 
 Açık işlerin TEK listesi. Kapanan iş satırı silinir, sonucu `DURUM.md`'ye ve paketin raporuna yazılır. Gerekçelerin uzun metni (2 Aralık planı ve 3 / 5 Aralık durum blokları) `arsiv/PLAN_KOTU_HABERLER.md`'dedir; orası okunmadan bu liste yeter.
 
@@ -18,7 +18,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|---|---|
 | **S-2d** (S-2c'nin devamı) | (1) `[16]` 5 dosya: sort q0 (Q'nun "okuyan yok" uzantısı: her dönüş yolunda `d0` / `s0` skaler yazımı), zstd'nin P-b2'nin bıraktığı sınıfı (19 işlev; kural adayı yok); (2) dar boy: dönüş yollarında 64 bitlik x0 yazımı varsa 8'in altına inme (Z2 / W'nin tersi; htop `00128e40`, tmux `00121ba0`); (3) **ad hattı: c_namer'da işlev başına GK-AD1 kapısı** (`stack_chk_donus.json`'daki `daralt*` adresleri; c_namer paketi); (4) **P-a2'nin parametre tipi bedeli** (%60 → %18): işaretçiyi `ulonglong` yapmadan çelişkiyi çözen yol; (5) A5'in tek ağaçtan temiz yeniden koşusu; K2 örneklemi (ana oturum) | S-2c main'de (7 Aralık), A5 `donusum` 3 107, bayrak kapalı | Opus |
 | GK-E5b'nin kalanları | (c-i) ve b-1 anahtarlarının öntanım kararı (N1 0, elle 13 / 13 temiz); b-2'nin V2 / V3 varsayımlarının ölçümü; K2 kör noktaları: `window_pane_add_ref` (GK-E3'ün iki taraf tuzak kuralı gerçek farkı örtüyor), `void` dönüşte tesadüfen eşit x0, kanal d, b-3, sqlite3 / redis N1 | GK-E5b main'de (7 Aralık), anahtarlar kapalı | Opus |
-| K-E | Ghidra'nın kısmi erişim yazımı (`x._14_2_`) → kaydırma + maske | zstd'de + 5 903 hata; ad hattı kapısı | Mythos |
+| **K-E** (YARIM, oturum 12: dal `worktree-agent-a8b38f9bf4e9ccb84`, 14 commit, main'de değil) | Ghidra'nın kısmi erişim yazımı (`x._O_S_`) → bellek görünümü (aday A); yeniden oynatmada `donusum` +4, zstd `uye_erisimi_tip` 8 937 → 192. Kalan: üç yamanın (config, `birim.py`, `geri_kurma.py`) incelenip uygulanması, yamalı tam takım, bayrak açık gerçek ürün koşusu + `ad_bagi_olc.py`, ke-2 ile S8'in tamamı, büyük K2 örneklemi (K2 bu sınıfta zayıf: N1 1 / 8); yeni adaylar: S ∉ {1, 2, 4, 8, 16} geçişleri ve önsözdeki dizi dönüşü (`uint8_t [16] FUN_…()`) | K-E'nin kendi kayıtları | Opus |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |
 | D-2 = GK-E6 | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i `hükümsüz`) | — | Mythos |
 | D-4 = GK-E4b | K2 tam ölçümü: program başına ≥ 299 hükümlü tanık | üçüncü program sorusu açık (redis tek başına yetmiyor) | ana oturum |
