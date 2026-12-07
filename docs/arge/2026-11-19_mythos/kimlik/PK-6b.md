@@ -16,12 +16,12 @@
 | 0 Okuma, ilerleme dosyası | bitti (12:33) | `c1a6e8cb` |
 | 1 Ön kayıt `PK-6b_on_kayit.md` | bitti (12:34; yeni koşudan önce) | `7d46eb34` |
 | 2 Sürücü kök / paket parametresi (`d0_veri`, `d0_kos`) | bitti | `14201ed8` |
-| 3 Hüküm 1: küçük sınama (`tabB12/tree/tree` yeniden koşu, Dalga 0 ile eşitlik) | bitti: **eşit** (8 yön × nokta, 3 aşama × 6 alan; yükleyici 129 / 106) | (bu commit) |
-| 4 Eksik koşular (33 + 2) ve Dalga 0'ın 5 çiftinin bugünkü ağaçla yeniden koşusu | **bitti (14:39): 40 / 40 `tamam`** (beş zincir A–E, kesişmez) | (bu commit) |
-| 5 Hüküm 3: grup hükümleri (`derleyici_surumu`, `mimari`) | `mimari` bitti (19 / 19); `derleyici_surumu` koşular bitince | (bu commit) |
-| 6 Hüküm 4: sürüm uzaklığı ↔ kesinlik, `surum.py` okuma kapsamı (`merdiven_olc.py`) | betik bitti (`63230dee`); ölçüm koşular bitince | `63230dee` |
-| 7 Hüküm 5: güven satırları önerisi | bekliyor | — |
-| 8 Sınamalar, mutasyon, tam takım | sınama 41 geçti; mutant 10 / 10 öldü; **tam takım 13 798 geçti / 73 atlandı / 0 kaldı** (`036991bf`) | `63230dee` |
+| 3 Hüküm 1: küçük sınama (`tabB12/tree/tree` yeniden koşu, Dalga 0 ile eşitlik) | bitti: **eşit** (8 yön × nokta, 3 aşama × 6 alan; yükleyici 129 / 106); ek: beş çiftin beşi eşit | `3e46bac9`, `27e12ad7` |
+| 4 Eksik koşular (33 + 2) ve Dalga 0'ın 5 çiftinin bugünkü ağaçla yeniden koşusu | **bitti (14:39): 40 / 40 `tamam`** (beş zincir A–E, kesişmez) | `f4957835` |
+| 5 Hüküm 3: grup hükümleri (`derleyici_surumu`, `mimari`) | bitti: `derleyici_surumu` 38 / 38 hat hedefi (0,957); `mimari` 19 / 19 hat hedefi (0,997) | `10116a8b`, (son commit) |
+| 6 Hüküm 4: sürüm uzaklığı ↔ kesinlik, `surum.py` okuma kapsamı (`merdiven_olc.py`) | bitti: ρ = +0,39 [−0,15, 0,75] kararsız (beklenen yön çıkmadı); okuma 14 / 38 | (son commit) |
+| 7 Hüküm 5: güven satırları önerisi | bitti: dizgi ve yayılım A-14'ü (aynı platform) iki okumada sağlıyor; yama bırakılmadı | (son commit) |
+| 8 Sınamalar, mutasyon, tam takım | sınama 42 geçti; mutant 11 / 11 öldü; **tam takım 13 798 geçti / 73 atlandı / 0 kaldı** (`036991bf`) | `63230dee`, `c29c8e56` |
 
 ## Hüküm 1 — küçük sınama (12:35–12:40)
 
@@ -155,4 +155,161 @@
 - 40 / 40 koşu `tamam` (`kos.jsonl`; `HATA` 0, `ZAMAN_ASIMI` 0; tek `ZAMAN_ASIMI` işareti Dalga 0 klonu `tabA/tmux`).
   Kuyruk beklemesi dahil en uzun beş koşu 905–1 240 sn (bekleme ağırlıklı; Ghidra + statik süresi ikili başına
   14–90 sn, kuyruk günlüğü). Yük 7–14 (yük altında). `derleyici_surumu` **38 / 38**, `mimari` **19 / 19**.
-- Son ölçüm: `ozet/betik/son_olcum.sh <worktree> <kök> son` (14:40; kısmi değil).
+- Son ölçüm: `ozet/betik/son_olcum.sh <worktree> <kök> son` (14:39–14:42; kısmi değil).
+
+## Hüküm 3b — `derleyici_surumu` (38 / 38 çift; tam veri, 14:42)
+
+Komut: `ozet/betik/son_olcum.sh` → `d0_olc.py hepsi --grup derleyici_surumu{,_d12,_u24} --etiket son{,_d12,_u24}`
+(kısmi değil; PK-6 ön kaydının betik ve eşikleri aynen). Çıktılar `olcum/hukum_son*.{md,json}`, tablolar
+`ozet/rapor_son.md`. **Ürün sayısı değil: araştırma betiğiyle (`esle.py` noktaları) ölçüm.**
+
+| Satır | Nokta | iki yön havuzu | kapsam | zayıf yön alt | (a) | Dalga 0 kısmi (5 / 38) |
+|---|---|---|---|---|---|---|
+| **grup** | **kural** | **11 090 / 407 = 0,965** [0,961–0,968] | %60,5 | **0,957** | **hat hedefi tuttu** | 876 / 31 = 0,966; 0,944 ad yazabilir |
+| grup | tutucu_v2 | 11 886 / 353 = 0,971 [0,968–0,974] | %64,8 | 0,965 | hat hedefi | 0,966 hat hedefi |
+| Debian 12 | kural | 7 046 / 205 = 0,972 | %66,6 | 0,966 | hat hedefi | 0,956 hat hedefi |
+| **Ubuntu 24.04** | kural | 4 044 / 202 = 0,952 | %52,1 | **0,939** | **ad yazabilir (A-2)** | 129 / 13; 0,815 kanıt satırı |
+| Ubuntu 24.04 | tutucu_v2 | 4 426 / 170 = 0,963 | %57,1 | 0,952 | hat hedefi | 0,908 kanıt satırı |
+
+Program düzeyi (`kural`, iki dağıtımın havuzu; zayıf yön Wilson alt): openssl 0,982, redis 0,977, sqlite3 0,973,
+tmux 0,960 → hat hedefi; zstd 0,928 → ad yazabilir; **coreutils 0,883, tree 0,889, htop 0,876 → kanıt satırı**.
+**Eşik (0,909) üstü 5 / 8 program, altı 3 / 8.** `tutucu_v2`'de tree 0,956 hat hedefi; coreutils 0,882, htop 0,896
+kanıt satırı (üstü 6 / 8).
+
+Dağıtım başına program (`kural`, zayıf yön alt): Debian 12 — openssl 0,976, tmux 0,975, redis 0,964, sqlite3 0,962,
+zstd 0,955 hat hedefi; coreutils 0,907, tree 0,903, htop 0,831 kanıt satırı. Ubuntu 24.04 — openssl 0,976,
+sqlite3 0,965, redis 0,960 hat hedefi; tmux 0,928, htop 0,917 ad yazabilir; zstd 0,844, tree 0,801, coreutils 0,776
+kanıt satırı.
+
+- **(b)** (bu grupta ön kayıtlı değil; bilgi): tek taraflı 179 / 407 = %44 (kararsız). Dağıtıma göre ayrışıyor:
+  Debian 12 139 / 205 = %68 tek taraflı (satır içi 19); **Ubuntu 24.04 40 / 202 = %20 tek taraflı, satır içi
+  95 / 202 = %47**.
+- **(d)**: 8 programın 7'si tuttu; **coreutils tutmadı (kapsam artmadı: 1 367 / 129 → 1 361 / 129)**. Debian 12 alt
+  satırında 8 / 8 tuttu; Ubuntu 24.04'te coreutils tutmadı.
+- A-14 tekil düzey (`kural`): ileri 3 241 / 132 öğe (alt 0,954), geri 3 213 / 161 (alt 0,945).
+- **Kısmi sonuçla kıyas (5 → 38 çift):** grup (a) **"ad yazabilir" → "hat hedefi tuttu"** (zayıf yön alt 0,944 →
+  0,957); Ubuntu 24.04 alt satırı **"kanıt satırı" → "ad yazabilir"** (0,815 → 0,939); Debian 12 alt satırı aynı;
+  program: sqlite3 hat hedefi, tree ve coreutils kanıt satırı (aynı); (d) tree, sqlite3 tuttu, coreutils tutmadı (aynı).
+- Ön kayıt §4 TAHMİN'i (bağlayıcı değil): havuz `kural` 0,93–0,97 → 0,965 tuttu; zayıf yön alt 0,92–0,96 → 0,957
+  tuttu; Ubuntu alt satırı 0,88–0,95 → kesinlik 0,952 (sınırın hemen üstü), zayıf yön alt 0,939 (içinde); program
+  eşik altı 2–5 / 8 → 3 tuttu, ama "openssl, redis olası" tutmadı (ikisi en iyileri); `mimari` değişmedi → tuttu.
+
+## Hüküm 4 — sürüm uzaklığı ↔ kesinlik (ön kayıt §2; `ozet/merdiven.json`, `ozet/envanter.json`)
+
+| Program | Dağıtım | U | GCC | LTO | çift | doğru / yanlış | kesinlik | zayıf yön alt | (a) | uzaklık okunan çift (bayt) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| zstd | Debian 12 | (0, 0, 3) | 12.2.0 | yok | 1 | 1 082 / 30 | 0,973 | 0,955 | hat hedefi | 1 / 1 |
+| tree | Debian 12 | (0, 1, 1) | 12.2.0 | yok | 1 | 138 / 4 | 0,972 | 0,903 | kanıt satırı | 1 / 1 |
+| tmux | Debian 12 | (0, 2, 0) | 12.2.0 | yok | 1 | 2 804 / 48 | 0,983 | 0,975 | hat hedefi | 0 / 1 |
+| htop | Debian 12 | (0, 2, 1) | 12.2.0 | yok | 1 | 248 / 27 | 0,902 | 0,831 | kanıt satırı | 1 / 1 |
+| openssl | Debian 12 | (0, 5, 15) | 12.2.0 | yok | 1 | 855 / 8 | 0,991 | 0,976 | hat hedefi | 1 / 1 |
+| coreutils | Debian 12 | (0, 6, 0) | 12.2.0 | yok | 11 | 1 056 / 78 | 0,931 | 0,907 | kanıt satırı | 3 / 11 |
+| sqlite3 | Debian 12 | (0, 6, 0) | 12.2.0 | yok | 1 | 531 / 8 | 0,985 | 0,962 | hat hedefi | 0 / 1 |
+| redis | Debian 12 | (1, 0, 13) | 12.2.0 | yok | 2 | 332 / 2 | 0,994 | 0,964 | hat hedefi | 0 / 2 |
+| zstd | Ubuntu 24.04 | (0, 0, 2) | 13.2.0 | var | 1 | 366 / 39 | 0,904 | 0,844 | kanıt satırı | 1 / 1 |
+| sqlite3 | Ubuntu 24.04 | (0, 1, 0) | 13.3.0 | var | 1 | 396 / 2 | 0,995 | 0,965 | hat hedefi | 0 / 1 |
+| tmux | Ubuntu 24.04 | (0, 1, 0) | 13.3.0 | var | 1 | 1 536 / 87 | 0,946 | 0,928 | ad yazabilir | 0 / 1 |
+| tree | Ubuntu 24.04 | (0, 1, 0) | 13.3.0 | var | 1 | 99 / 10 | 0,908 | 0,801 | kanıt satırı | 1 / 1 |
+| htop | Ubuntu 24.04 | (0, 1, 1) | 13.2.0 | var | 1 | 192 / 3 | 0,985 | 0,917 | ad yazabilir | 1 / 1 |
+| coreutils | Ubuntu 24.04 | (0, 3, 0) | 13.3.0 | var (paket geneli) | 11 | 311 / 51 | 0,859 | 0,776 | kanıt satırı | 3 / 11 |
+| openssl | Ubuntu 24.04 | (0, 5, 6) | 13.3.0 | yok | 1 | 851 / 8 | 0,991 | 0,976 | hat hedefi | 1 / 1 |
+| redis | Ubuntu 24.04 | (1, 0, 13) | 13.3.0 | cli: yok | 2 | 293 / 2 | 0,993 | 0,960 | hat hedefi | 0 / 2 |
+
+(U = (|Δbüyük|, |Δküçük|, |Δyama|), Debian 13'e göre; LTO = DWARF üreticisinde `GNU GIMPLE` birimi; Debian 13
+başvurularının hiçbirinde LTO yok.)
+
+- **Spearman (birincil, 16 birim; U sırası ↔ `kural` kesinliği): ρ = +0,39, %95 aralık [−0,15, 0,75], permütasyon
+  p = 0,135 → hüküm "kararsız (n yetmedi)"; işaret ön kayıttaki beklenen yönün (negatif) TERSİ.** Zayıf yön alt ile
+  ρ = +0,33 [−0,21, 0,72]; Debian 12 içinde (n = 8) +0,43 [−0,42, 0,88]; Ubuntu 24.04 içinde +0,34 [−0,50, 0,85];
+  çift düzeyi (n = 38) +0,22 [−0,12, 0,51]. Hiçbirinde negatif ilişki yok.
+- **Eşik altı (zayıf yön alt < 0,909): 6 / 16 birim** (Debian 12: coreutils 0,907, tree 0,903, htop 0,831; Ubuntu
+  24.04: zstd 0,844, tree 0,801, coreutils 0,776). Çift düzeyi **26 / 38 eşik altı**: 17'si "n yetmez" (zayıf yönde
+  ad verilen < 39; hepsi coreutils ikilisi), 9'u "kesinlik düşük" (coreutils Debian 12 `[`, chmod, df, stat, touch;
+  htop D12; tree D12 ve U24; zstd U24); eşik üstü 12.
+- **Ortak özellik (betimsel):** eşik altı birimlerin U'su tüm aralığa yayılıyor; en büyük uzaklıktaki redis (büyük
+  sürüm farkı) ve openssl (5 küçük sürüm) en iyi birimler. Ortak olan **program** (coreutils ve tree iki dağıtımda da
+  eşik altı) ve Ubuntu tarafında **LTO**: Ubuntu'nun eşik altı üç birimi de LTO'lu, LTO'suz iki Ubuntu birimi (openssl,
+  redis) hat hedefi; ama LTO'lu htop, sqlite3, tmux eşiğin üstünde → LTO tek başına ayırmıyor. **Ölçüm sonrası gözlem
+  (ön kayıtta yok):** aynı programın iki dağıtımından daha YAKIN sürümlü (Ubuntu) taraf 7 programın 4'ünde (tree,
+  zstd, tmux, coreutils) daha düşük kesinlikli; dördünün Ubuntu derlemesi LTO'lu. Hata sınıfları da ayrışıyor: Debian
+  12'de yanlışların %68'i tek taraflı (sürüm farkıyla eklenen / silinen fonksiyon okumasıyla uyumlu), Ubuntu'da
+  %47'si satır içi (LTO'nun birimler arası satır içi almasıyla uyumlu). Yön gösterici: yapılandırması eşlenmiş deney
+  (aynı sürüm, LTO var / yok) yapılmadı.
+- **Hüküm (tek cümle): küçük sürüm numarası uzaklığı bu 16 birimde kanal kesinliğini sıralamıyor (ρ = +0,39,
+  aralık 0'ı içeriyor; beklenen negatif yön çıkmadı); PK-9'un n = 4'teki sıralaması burada tekrarlanmadı.**
+
+### `surum.py` okuma kapsamı (`ozet/okuma.json`)
+
+| Girdi | sorgu (38): doğru / belirsiz / yok | başvuru (19): doğru / belirsiz / yok | uzaklığı okunan çift |
+|---|---|---|---|
+| bayt (`c_dizgileri`) | 14 / 0 / 24 | 7 / 0 / 12 | **14 / 38** |
+| Ghidra dökümü | 8 / 4 / 26 | 4 / 2 / 13 | (yalnız Ghidra ile çift sayımı yapılmadı) |
+| Ghidra + bayt (PK-9 yamasının girdisi) | 14 / 5 / 19 | 7 / 2 / 10 | **14 / 38** |
+
+- Yanlış okuma **0** (57 ikili, üç girdide). `surum_karsilastir`: 14 `farkli` (14'ü de GT'ye göre doğru), 24
+  `bilinmiyor`, 0 yanlış. Okunan çiftler: tree 2, htop 2, openssl 2, zstd 2, coreutils 6 (iki dağıtımda `link`,
+  `stat`, `touch`); okunamayan programlar: **redis, sqlite3, tmux** ve coreutils'in 16 ikilisi.
+- Ürünün ayırt etme ölçüsü: uzaklık 14 / 38 çiftte okunabiliyor; eşik altı 6 birimden 4'ünde (tree × 2, htop D12,
+  zstd U24) okunuyor, coreutils'te 11 ikiliden 3'ünde. Uzaklık kesinliği sıralamadığı için okunması eşik altı birimi
+  bu veride ayırt ettirmiyor.
+- Ön kayıt §2.3 TAHMİN'i: 8–14 / 38 → 14 tuttu (sınırda); yanlış 0–2 → 0 tuttu; "en düşük kesinlikli birimlerde
+  hesaplanamaz (coreutils, redis)" → **tutmadı**: redis en iyi birimlerden, en düşüklerin çoğunda okunuyor.
+
+## Hüküm 5 — güven satırları önerisi (`ozet/guven.json`; aşama kırılımı, iki yön havuzu)
+
+Nokta `tutucu_v2` (PK-4 öntanımı; `naming_labels.py`'deki satırlarla aynı biçim: doğru, ad verilen, iki yön
+havuzunun Wilson alt sınırı):
+
+| Satır | coreutils | htop | openssl | redis | sqlite3 | tmux | tree | zstd | **havuz** |
+|---|---|---|---|---|---|---|---|---|---|
+| `basvuru:dizgi` doğru / ad | 364 / 381 | 175 / 190 | 904 / 912 | 327 / 331 | 335 / 335 | 1 341 / 1 366 | 145 / 145 | 725 / 759 | **4 316 / 4 419** |
+| zayıf yön alt | 0,879 | 0,813 | 0,978 | 0,956 | 0,971 | 0,966 | 0,949 | 0,923 | yön altları 0,974 / 0,965; iki yön **0,972** |
+| `basvuru:yayilim` doğru / ad | 898 / 1 001 | 338 / 353 | 774 / 782 | 314 / 314 | 733 / 741 | 3 527 / 3 606 | 175 / 179 | 811 / 844 | **7 570 / 7 820** |
+| zayıf yön alt | 0,865 | 0,908 | 0,974 | 0,976 | 0,971 | 0,970 | 0,922 | 0,931 | yön altları 0,962 / 0,962; iki yön **0,964** |
+
+- **A-14:** iki satır da **iki okumada sağlıyor** — gevşek (havuzun her yönü ≥ 0,909, 8 program) ve sıkı (program
+  başına zayıf yön alt ≥ 0,909: dizgide 6 / 8 ve yayılımda 6 / 8 — openssl, redis, sqlite3, tmux, tree, zstd).
+  Eşik altında kalanlar iki satırda da coreutils ve htop. `kural` noktasında dizgi aynı; yayılım 6 774 / 7 078
+  (iki yön alt 0,952), sıkı okumada 5 / 8 (tree 0,752).
+- **Öneri (uygulanmadı; yama bırakılmadı):** `basvuru:dizgi` → (4 316, 4 419, 0,972), `basvuru:yayilim` →
+  (7 570, 7 820, 0,964); kaynak bu belge + `ozet/guven.json`. **Kapsam sınırı:** bu veri aynı platform (ELF ↔ ELF,
+  arm64, Debian / Ubuntu derlemeleri). PK-4'ün bugünkü tmux satırları ve coreutils karşı örneği (9.7 ↔ 9.12: 0,826)
+  **platform farklı** (Debian ELF ↔ Mac Mach-O); o durum için A-14'ün üç programı hâlâ yok. Satırların "aynı
+  platform" niteliğiyle ayrılması ya da platform farklı satırın tek programlı kalıp bayrak kararında ayrıca tartılması
+  önerilir.
+- Ön kayıt §3 TAHMİN'i: dizgi havuz alt 0,93–0,98 → 0,965 / 0,972 tuttu; sıkı 4–7 → 6 tuttu. Yayılım havuz alt
+  0,89–0,95 → 0,962 **tutmadı (yüksek)**; "gevşek okuma kararsız" → sağladı (tutmadı); sıkı 2–5 → 6 **tutmadı (yüksek)**.
+
+## PK-4 bayrağı için kalanlar (öneri; karar ana oturumun ve Berke'nin)
+
+1. **Sürüm uzaklığı açılma ölçütü olamaz** (bu veride kesinliği sıralamıyor). PK-4.md'nin engeli (1) ("ürün uzaklığı
+   ayırt edemiyor") uzaklığı okuyarak çözülmez. Ayırt eden görünenler (yön gösterici): **program** (coreutils, htop,
+   tree sürüm farkında eşik altında; aynı sürümde — `mimari` — üçü de ≥ 0,955) ve **yapılandırma** (LTO). Aynı / farklı
+   sürüm ayrımı (PK-9 `surum_karsilastir`) anlamlı görünüyor: aynı sürümde (`mimari` 8 / 8, `surum_esli` 4 / 4)
+   bütün programlar eşiğin üstünde, farklı sürümde 5 / 8.
+2. **Güven satırları:** aynı platform için A-14 sağlandı (8 program); `naming_labels.py` değişikliği ayrı pakette.
+   Platform farklı (Mach-O başvuru) için 3 program ölçümü yok.
+3. PLAN'ın açılma koşulu ("PK-6'da en az iki başka programda sürümü eşli çiftlerde Wilson alt ≥ 0,909") Dalga 0'da
+   `surum_esli` (4 / 4) ve bugün `mimari` (8 / 8) ile karşılanmış durumda.
+4. Kanalın havuz kesinliği eşiğin üstünde (0,965, zayıf yön alt 0,957) ama 8 programın 3'ünde eşik altı; ürün bu
+   programları önceden bilemiyor → bayrak açılırsa bu programlarda ad, ölçülmüş satırdan kötü yazılır. Öntanım önerim:
+   **bayrak kapalı kalsın**; açmadan önce (a) platform farklı merdiven (Debian ↔ Mac, ≥ 3 program), (b) yapılandırması
+   eşlenmiş LTO deneyi (aynı sürüm, LTO var / yok), (c) PK-4.md'deki öbür kalemlerin (`yontem_kapisi` yaması, ürün
+   haritası) durumu ana oturumca denetlensin (bu pakette denetlenmedi).
+
+## Ön kayıt dökümü
+
+| Hüküm | Beklenti | Sonuç |
+|---|---|---|
+| 1 eşitlik | eşit → devam | **tuttu** (tree D12; ek olarak beş çiftin beşi) |
+| 3 (a) grup | Dalga 0 eşikleri | hat hedefi (0,957); kısmiden değişti (ad yazabilir → hat hedefi) |
+| 3 (d) | v2 kapsam büyük, aralık örtüşür | 7 / 8 tuttu; coreutils tutmadı (kapsam artmadı) |
+| 3a `mimari` (a), (b) | Dalga 0 eşikleri | 8 / 8 hat hedefi; (b) destek buldu (kısmide sayı yetmedi) |
+| 4 yön | negatif | **tutmadı** (ρ = +0,39) |
+| 4 hüküm | — | kararsız (aralık 0'ı içeriyor) |
+| 4 ρ TAHMİN [−0,8, −0,1] | — | **tutmadı** |
+| 4 eşik altı birim 3–8 | — | 6, tuttu |
+| 4 eşik altı çift 12–26 | — | 26, tuttu (sınırda; 17'si n yetmez) |
+| 4 okuma 8–14 / 38, yanlış 0–2 | — | 14 / 0, tuttu |
+| 5 dizgi (alt 0,93–0,98; sıkı 4–7) | — | tuttu |
+| 5 yayılım (alt 0,89–0,95; gevşek kararsız; sıkı 2–5) | — | **tutmadı** (daha iyi: 0,962; sağlar; 6) |
