@@ -61,6 +61,14 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
 | Debian tmux ← Mac tmux 3.8 | **100 → 0** | **0 / 100 → 94 / 100** | 264 / 146 / 136 → 264 / **240** / **227** | 0 → 0 | 3 / 3 → **3 / 3** | 3 → 3 |
 | Debian htop ← GCC htop 3.5.3 | **12 → 0** | **0 / 12 → 14 / 14** | 17 / 2 / 0 → 17 / **16** / **12** | **8 → 0** | 0 → 0 | 3 → 3 |
 | Debian sort ← gsort 9.12 (küçük sınama) | **5 → 0** | **0 / 5 → 5 / 5** | 15 / 9 / 7 → 15 / **14** / **12** | 0 → 0 | 0 → 0 | 3 → 3 |
+| **Mac tmux (S8 mac/tmux; Mach-O hedef) ← Mac tmux 3.8** | **282 → 0** | **0 / 282 → 281 / 285** | 518 / 205 / 205 → 521 / **486** / **486** | 0 → 0 | 19 / 18 → 18 / 17 | 0 → 0 |
+
+- **Mach-O hedef (B7, hüküm 1'in son sorusu):** önce bu yol Mach-O hedefte de `_` önekli yazıyordu ve **hepsi yanlıştı**
+  (282 / 282; biçim düzeyinde 282'si doğru işlev). Önek orada da meşru değil: ürünün öbür adları ve `urun_olc`'un Mac
+  hükmü C adı kullanır. Sonra 0 önekli, 281 / 285 doğru; kod düzeyinde 281 önek soyuldu, 1 ad başka (yanlış → yanlış),
+  3 yeni ad (önce koda gitmemiş kararlar; üçü de yanlış). Başka kanalın adı değişmedi (2 301 aynı). **B7 tuttu.**
+  (Mac tmux S kolu `16b4fd2b` ile koşuldu; köken kaydında Ghidra adlı anahtarlı / no-op `bindiff` kararı 0, yani
+  `5a726bcd`'nin ek kuralı burada tetiklenmez: çıkarım.)
 
 - **Kanal dışı adlar (B3):** kod düzeyinde (bütün işlevler, adres başına) değişen ad yalnız bu yolun adreslerinde:
   Debian tmux 100 (100'ü yalnız önek soyuldu; 1 817 aynı), htop 22 (20 önek soyuldu, 2 klon eki tabana indi; 586 aynı),
@@ -78,9 +86,11 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
   kalmış); ikisi de onarımda doğru tabana indi (14 doğru). Bozulan 8 Ghidra adı ayrıca.
 - **B5 — yeni adların kesinliği (A-14):** yolun sonraki adları Debian tmux 94 / 100 (Wilson alt 0,875), htop 14 / 14
   (0,785), sort 5 / 5 (0,566); üç ELF havuzu **113 / 119, Wilson alt 0,894 < 0,909**. **B5 tuttu (eşiğin altında).** A-14
-  gereği bu yol öntanımda ad yazmamalı. Öneri (kapatmadım): eski `BinaryDiffer` yolunun `string_refs` adları kanıt
-  satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın (PK-4: aynı hedeflerde 0,929 / 0,954 ve tek
-  programdan satır). Mac tmux sonucu aşağıda.
+  gereği bu yol öntanımda ad yazmamalı. Mach-O hedef ← Mach-O başvuru yönünde 281 / 285 (Wilson alt **0,965**,
+  eşiğin üstü) ama tek program (A-14'ün "en az 3 bağımsız program" şartı yok); dört hedef havuzu 394 / 404 (0,955) yön
+  karıştırdığı için A-14 kıyası değil. Öneri (kapatmadım): ELF hedef ← Mach-O başvuru yönünde eski `BinaryDiffer`
+  yolunun `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın (PK-4: aynı
+  hedeflerde 0,929 / 0,954, o da tek programdan satır); Mach-O ← Mach-O yönü iki program daha ölçülene dek aynı kapıda.
 
 ## Hüküm 6 — `olc()` öntanımı ve haritayı okuyan betikler (`69802ac0`)
 
