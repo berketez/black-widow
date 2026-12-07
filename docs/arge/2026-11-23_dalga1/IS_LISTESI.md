@@ -9,7 +9,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | İş | Not |
 |---|---|
 | K2 örneklemleri | T-1'in `undefined *` listesi (`T1/ozet/olcum/isaretci_T0_s8_liste.json`; aritmetikli 35); S-1'in dönüşü değişen işlevleri (`void` → değer; 16 bayt) |
-| PK-4'ün açık sorusu | `out/`'ta koşudan koşuya değişen zlib yorumu ↔ `s8_esitlik.py` "fark 0" |
+| Koşudan koşuya belirlenimsizlik (PK-4'ün açık sorusu; 7 Aralık'ta yeniden üretildi) | zstd'de aynı kodla iki koşu arasında (i) `@algorithm zlib deflate` açıklaması başka işleve geçiyor (kanal `api`), (ii) ≈ 5 900 satırlık işlevde Ghidra'nın geçici değişken numarası değişiyor. Her koşuda çıkmıyor. Nedeni ölçülmedi (yük?); bayt eşitlik kabullerinde gürültü. Örnek `ANA/dogrulama/vi/s3_{K,A}` |
 | Tam takımda sayı farkı 2 | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı |
 
 ## 2. Geri kurma (ana amaç; iki yuva)
@@ -17,7 +17,6 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
 | **S-2** | 16 baytlık dönüş genişlemesi: `stack_chk_imzasi` açıkken 149 işlevde dönüş yanlışlıkla x0:x1 çiftine genişliyor (0 doğru), 34 dosya düşüyor | S-1'in açılma önkoşulu; + 180 dosyalık kazancın kapısı | Opus |
-| **V-İ** | Önsözde işaret kaybı: `dokum_boylu` veri bildirimi `undefined4` → işaretsiz yazılıyor, özgün işaretli karşılaştırıyor (GK-E5: 27 yeni `fark_var`'ın 23'ü) | derlenen ama yanlış davranan kod | Opus |
 | GK-E5b | K2'nin (c-i) yerel dönmez çıkarımı, (c-ii) tek taraf tuzak, (d) kanal b / d | sayım ve taslak GK-E5 ön kaydında; (c-ii)'de gerçek fark var: ilk N1 sınaması `screen_resize_cursor` | Mythos |
 | K-E | Ghidra'nın kısmi erişim yazımı (`x._14_2_`) → kaydırma + maske | zstd'de + 5 903 hata; ad hattı kapısı | Mythos |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |
@@ -64,6 +63,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|---|
 | `analysis.geri_kurma` | `kapali` (`onsoz` 1 945, `donusum` 2 869 dosya) | A-3, süre ölçümü, 119'luk sette geriye gitme yok; Berke |
 | `analysis.geri_kurma_veri` | `kapali` | 64 MiB eşiği, ELF bağlama |
+| `analysis.geri_kurma_isaret` | `kapali` | `geri_kurma` öntanımıyla birlikte (A-4); izin doğrusal olması ve ikili boy sınırı (V-İ riskleri) |
 | `analysis.stack_chk_imzasi` | `kapali`, AÇILAMAZ | S-2 + K2 örneklemi |
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
 | `binary_reconstruction.tip_kapisi` | `eski` | T-2 (kapı derlenebilirliği çözmüyor) |
