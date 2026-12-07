@@ -440,8 +440,11 @@ def komut_tablo(args) -> int:
                     sinif = S.donus_degisimi_sinifi(tk, t, dw.get(int(ad, 16)))
                     top[f"{kol}:{sinif}"] += 1
                     r.setdefault("sinif_" + kol, collections.Counter())[sinif] += 1
-                    if kol == "A2" and sinif == "void_to_deger:dogru":
-                        liste_void.append({"ikili": a, "adres": ad, "K": tk, "A2": t})
+            # K2 kümesi (a): K'da void, A2'de değer (bütün ikililer; DWARF sınıfı varsa yazılır)
+            if tk == "void" and tb not in ("void", None):
+                liste_void.append({"ikili": a, "adres": ad, "K": tk, "A2": tb,
+                                   "dwarf": (S.donus_degisimi_sinifi(tk, tb, dw.get(int(ad, 16)))
+                                             if dw is not None else "dwarf_yok")})
             if tk == "void" and ta not in ("void", None) and tb == "void":
                 top["void_deger_A_da_var_A2_de_void"] += 1
         r["a_yeni16_A2"] = dict(s149)
