@@ -19,16 +19,17 @@
 - **Mutasyon (öykünücülü kısım, kuyruktan, `KARADUL_OYKUN_TESTI=1`):** eski tanımların yaşayan 10 mutantı **10 / 10 öldü** (`gk_e1` 4, `gk_e2` 4, `gk_e3` 2). Ön kayıt §2'nin listesinde olup tanımda bulunmayan iki (c-i) mutantı eklendi (`d2a61f8c`: kuyruk dalında kural, anahtar kapalıyken ateşleme) → **2 / 2 öldü**. Toplam: `gk_e5b` 36 / 36; eski beş tanım 136 / 136.
 - **Tam takım** (`d2a61f8c`, 12:55 – 13:09, yük 7,3 → 9,1): **13 839 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 835 sn). Önceki ajanın koşusu (eski taban `4ed34de3` üstünde): 13 784 / 76 / 0.
 
-### Kalem 2 — ölçümler (12:33 – …; bekleniyor)
+### Kalem 2 — ölçümler (12:33 – 13:35; E geçişinin Ölçüm 2'si ve (c-ii) keşfinin ikinci geçişi sürüyor)
 
 - **Bekliyorum (12:41):** D geçişi (`oyk`, `do31`, `zstd`, `g1`, `vt3` tam kapalı, `vi`, `olc1`, `n1e`, `olc2`) ve onunla eşzamanlı E geçişi (`g1`, `vt3`, `vi` tam kapalı, `olc1` tam kapalı, `n1e`, `olc2` tam kapalı); her kalem ayrı kuyruk çağrısı. Tahmini bitiş 13:20 (kuyrukta ANA, PK6b ve öbür paketler var).
 - Biten (bu oturum): `D_oyk` 158 / 158; `D_do31` (22 sn) imzaları `C_do31` ile beş kolda eşit (`89ef5b0a…`; açık = kapalı: hiçbir kural hüküm değiştirmedi); `D_zstd` (N1-d, 146 sn) hücre 25 / 33 / 0 / 102, imza `5a295570…` = GK-E5 = B4 kaydı; `D_g1` (181 sn, yük 9,6) beş kolun imzası `C_g1` ile eşit (`daf8b0b2…` açık, `ad29501f…` kapalı, `e48f6599…` tek:c1, `5cf6b415…` tek:d2); `E_g1` (178 sn) aynı beş imza (GK-G1 üç koşuda birebir). `D_vt3` (GK-VT3 V-İ kapalı, 131, `--tam-kapali`, 224 sn, yük 5,9 → 7,2): **kapalı kol imzası `55659189…` = GK-E5'in `vt3_k2_ab` kaydı** (E-c1.4 tuttu); kapalı 27 / 25 / 9 / 70 (`fark_var` / arayüz / `fark_yok` / `hükümsüz`) → açık 27 / 20 / 10 / 74; geçiş: arayüz → `fark_yok` 1 (zstd `FUN_001f0660`, (d) b-1 tek başına: `fputs:x3`), arayüz → `hükümsüz` 4 (kapsam kapısı 3, "değişmez veri kopyası" 1); **`fark_var`'dan çıkan 0; N1-c 23 / 23 `fark_var` beş kolda da `fark_var`**. Kural ateşleyen çift: b-1 14, b-2 8, (c-i) 3. `E_vt3` (tam kapalısız, 148 sn) beş imza `D_vt3` ile eşit (kapalı kol yapım gereği eşitliği ölçümle de tuttu).
 - `D_vi` (V-İ `kanit`, 131 kimlik / 130 derlenmiş; 438 sn, yük 7,2 → 7,1): kapalı 10 / 40 / 11 / 70 → açık 8 / 31 / 15 / 77. Geçiş: `fark_var` → `fark_yok` 2 (zstd `FUN_001af66c`, `FUN_001b0220`: (c-i) + b-2), arayüz → `fark_yok` 2 (zstd `FUN_001f0660`, `FUN_001f00c0`: b-1 tek başına), arayüz → `hükümsüz` 7 (kapsam kapısı / değişmez veri kopyası). Kural başına: tek:c1 `fark_var` → arayüz 2; tek:d arayüz → `fark_yok` 2, → `hükümsüz` 5; tek:d2 arayüz → `hükümsüz` 1. V-İ'nin 23 izli çifti (bu kümede işaretleri onarılmış aday: ek örneklem, N1 değil): kapalı 7 / 11 / 2 / 3 → açık 5 / 9 / 5 / 4; `fark_yok`'a geçen 3'ü (`FUN_001af66c`, `FUN_001b0220`, `FUN_001f00c0`) elle okundu. `E_vi` (`--tam-kapali`, 545 sn) beş imza `D_vi` ile eşit.
-- `D_olc1` (Ölçüm 1, 200; 164 sn, yük 14): 192 `fark_yok` / 8 `hükümsüz`; **hiçbir kural ateşlemedi**; beş kolun imzası `02bace4a…` = GK-E5'in `olc1_ab` kaydı (E-c1.3, E-d.4, E-c1.4 tuttu).
+- `D_olc1` (Ölçüm 1, 200; 164 sn, yük 14): 192 `fark_yok` / 8 `hükümsüz`; **hiçbir kural ateşlemedi**; beş kolun imzası `02bace4a…` = GK-E5'in `olc1_ab` kaydı (E-c1.3, E-d.4, E-c1.4 tuttu). `E_olc1` (`--tam-kapali`, 256 sn) aynı imza.
+- `D_olc2` (Ölçüm 2, 200; 889 sn, yük 7,6 → ~9; kuyrukta 13:20 – 13:35): **kapalı kol imzası `d266e91e…` = GK-E5'in `olc2_ab_yuk` / `olc2_a_1` kaydı** (E-c1.4 tuttu); kapalı 18 / 50 / 95 (+3 iki taraf tuzak) / 34 → açık 16 / 48 / 98 (+3) / 35. Geçiş: `fark_var` → `fark_yok` 1 (htop `String_split`: (c-i) TEK BAŞINA), `fark_var` → arayüz 1 (sqlite3 `FUN_001177e0`: (c-i); kapalıdaki `çağrı:memcpy ↔ çağrı:realloc` ayrışması yerel dönmez çağrının ardındaki ölü koddaydı, açıkta dönüş yazmacı farkıyla arayüzde), arayüz → `fark_yok` 2 (htop `FunctionBar_delete`: b-1 tek başına `free:x1`; Debian tmux `FUN_00184850`: b-1 + b-2 birlikte), arayüz → `hükümsüz` 1 (b-1; kapsam kapısı). Ateşleyen çift: (c-i) 9, b-1 12, b-2 8. Bu örneklemde N1 kimliği yok.
 
-### Kalem 4 — elle okuma (şimdiye dek; ayrıntı `GKE5b/ozet/elle_devam.md`, depoya girmez)
+### Kalem 4 — elle okuma (ayrıntı `GKE5b/ozet/elle_devam.md`, depoya girmez)
 
-`fark_yok`'a geçen her çift okunuyor (her kümede 10'dan az): özgünün `objdump` dökümü ↔ aday kaynak (V-İ adayında önsözdeki tip dahil) + kuralın sildiği kaydın çağrılanının gövdesi.
+`fark_yok`'a geçen her çift okundu (her kümede 10'dan az; toplam 13, tohumlu seçim gerekmedi): özgünün `objdump` dökümü ↔ aday kaynak (V-İ adayında önsözdeki tip dahil) + kuralın sildiği kaydın çağrılanının gövdesi.
 
 | # | Küme | Çift | Geçiş | Kural(lar) | Hüküm |
 |---|---|---|---|---|---|
@@ -42,8 +43,11 @@
 | 8 | V-İ | debian/zstd `FUN_001f00c0` (`mallocAndJoin2Dir`) | arayüz → `fark_yok` | b-1 (`memcpy:x3`) | eşdeğer |
 | 9 | V-İ | debian/zstd `FUN_001af66c` (`ZSTD_initDStream_usingDict`) | `fark_var` → `fark_yok` | (c-i) (`__assert_fail` saplaması) + b-2 | eşdeğer |
 | 10 | V-İ | debian/zstd `FUN_001b0220` (`ZSTD_initDStream_usingDDict`) | `fark_var` → `fark_yok` | (c-i) + b-2 | eşdeğer |
+| 11 | Ölçüm 2 | debian/htop `String_split` | `fark_var` → `fark_yok` | (c-i) tek başına (`fail` = `CRT_done` + `abort`; özgün `bl`, aday kuyruk dalı) | eşdeğer |
+| 12 | Ölçüm 2 | debian/htop `FunctionBar_delete` | arayüz → `fark_yok` | b-1 (`free:x1`) | eşdeğer |
+| 13 | Ölçüm 2 | debian/tmux `FUN_00184850` (`RB_INSERT`) | arayüz → `fark_yok` | b-1 (`strcmp:x2`) + b-2 (`RB_INSERT_COLOR` x2'yi okumadan yazıyor) | eşdeğer |
 
-- 1–4'te aday kaynağın dönüş tipi `void` (özgün yeni işaretçiyi döndürüyor); derlenmiş nesnede x0 dönüşte aynı değeri taşıdığı için K2 kanal d kaydı üretmiyor. Bu kaynak düzeyinde bir imza kusurudur (başka derleyici / seçenekle x0 bozulabilir); K2 nesneyi yargıladığı için göremez: **kör nokta** olarak aşağıya yazıldı.
+- **13 / 13 eşdeğer.** 1–4 ve 11'de aday kaynağın dönüş tipi `void` (özgün yeni işaretçiyi döndürüyor); derlenmiş nesnede x0 dönüşte aynı değeri taşıdığı için K2 kanal d kaydı üretmiyor. Bu kaynak düzeyinde bir imza kusurudur (başka derleyici / seçenekle x0 bozulabilir); K2 nesneyi yargıladığı için göremez: **kör nokta** olarak aşağıya yazıldı.
 - 9 ve 10 V-İ kapalıyken (N1-c) `fark_var` kaldı; V-İ `kanit` önsözünde `DAT_00250010` `int32_t` (kapalıda `undefined4`), işaretli karşılaştırma özgünle aynı.
 
 ### Kalem 5 — (c-ii) tek taraf tuzak: alt sınıf sayımı → **kural yok** (ön kayıt §4, `383d22f3`)
@@ -68,24 +72,24 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 #### (c-i) yerel dönmez — anahtar `oykun.YEREL_DONMEZ_KURALI` (ölçümde `c1`)
 
 - **Kanıt koşulu** (ön kayıt §2, değişmedi): aynı hedef = iki tarafta aynı özgün ADRES (`değer:<adres>`; aday başvurusu `UrunCozucu.dis_adres` ile özgün adrese çözülür, ad eşlemesi yok); hedef özgünün kod bölgesinde ve saplama değil; dönmezlik yalnız ÖZGÜN ikiliden, öykünmesiz `goruntu.donmez_tara` ile (her yol belgeli dönmez içe aktarıma, dönmez yerel işleve ya da `brk` / `udf`'e varır; `ret` / `br` ailesi / `svc` / tanınmayan / kod dışı / 4 096 komut / derinlik 4 / özyineleme → "döner"; `blr` ve dönmezliği gösterilemeyen çağrı dönüyor sayılır). Decompiler'ın "dönmez" bilgisi kullanılmaz.
-- **Geçiş (tek:c1 kolu, kapalı → açık):** GK-G1 `fark_var` → arayüz 5; GK-DÖ1 31: değişim 0 (5 çiftte ateşledi; o çiftler bugünkü motorda D-son'la zaten kapanmış); VT3: 0 (3 çiftte ateşledi); V-İ: `fark_var` → arayüz 2; Ölçüm 1: ateşleme 0; Ölçüm 2: (bekleniyor); N1-d / N1-e: ateşleme 0 (nesne ↔ nesne, yapım gereği). **(c-i) tek başına hiçbir kümede `fark_yok` üretmedi**: kestiği iz, yerel dönmez çağrının kendisindeki artık yazmaç (kanal b) yüzünden arayüzde kalıyor; kabule b-2 (ve bir çiftte b-1) ile birlikte varıyor (elle okunan 1–4, 9, 10).
+- **Geçiş (tek:c1 kolu, kapalı → açık):** GK-G1 `fark_var` → arayüz 5; GK-DÖ1 31: değişim 0 (5 çiftte ateşledi; o çiftler bugünkü motorda D-son'la zaten kapanmış); VT3: 0 (3 çiftte ateşledi); V-İ: `fark_var` → arayüz 2; Ölçüm 1: ateşleme 0; Ölçüm 2: `fark_var` → `fark_yok` 1, → arayüz 1 (9 çiftte ateşledi); N1-d / N1-e: ateşleme 0 (nesne ↔ nesne, yapım gereği). **(c-i) tek başına yalnız 1 çifti `fark_yok`'a taşıdı** (htop `String_split`: `fail(void)` çağrısında argüman yazmaçları iki tarafta eşitti; elle okundu: eşdeğer); öbür ateşlemelerde kestiği iz yerel dönmez çağrının kendisindeki artık yazmaç (kanal b) yüzünden arayüzde kaldı, kabule b-2 (ve iki çiftte b-1) ile birlikte vardı (elle okunan 1–4, 9, 10).
 - **N1:** N1-a `screen_resize_cursor` `fark_var` kaldı (beş kolda); N1-b 13 kimlik: değişim 0 (11 `fark_var`, 1 `fark_yok` D-son, 1 `fark_yok:iki_taraf_tuzak`: aşağıda kör nokta); N1-c 23 / 23 `fark_var` kaldı; N1-d 0 / 160 `fark_yok`, imza `5a295570…` = GK-E5; N1-e 180 / 180 hücre birebir (92 / 30 / 12 / 46), imza `7764cf51…` = GK-E5'in tree N1 kaydı (aynı formülle), üç koşuda (`B`, `D`, `E`). **Geçiş 0.**
 - **Mutant:** 9 saf + 2 öykünücülü = **11 / 11 öldü**.
 
 #### (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları — anahtar `oykun.ARAYUZ_B_KURALI` (`d`)
 
 - **Kanıt koşulu** (ön kayıt §3): çağrılanın belgeli imzası (imza tablosu, D-tablo'yla tek tanım); değişken argümanlı, takma ad, kayan parametreli, > 8 parametreli, tek yazmaçlık listesi dışında tipli ya da nesnede tanımlı ad kuralı kapatır; yalnız x(n)…x7 ve d0…d7 silinir; argüman yazmacındaki fark kayıtta kalır.
-- **Geçiş (tek:d):** GK-G1 0; DÖ1 0; VT3 arayüz → `fark_yok` 1, → `hükümsüz` 2; V-İ arayüz → `fark_yok` 2, → `hükümsüz` 5; Ölçüm 1 ateşleme 0; Ölçüm 2 (bekleniyor); N1-d 11 ateşleme, hüküm değişimi 0 (imza eşit). `hükümsüz`'e geçişler kapsam kapısıdır (kayıt silinince hüküm `fark_yok` olacaktı ama dal kapsamı < 0,75: kabul yönünde değil).
+- **Geçiş (tek:d):** GK-G1 0; DÖ1 0; VT3 arayüz → `fark_yok` 1, → `hükümsüz` 2; V-İ arayüz → `fark_yok` 2, → `hükümsüz` 5; Ölçüm 1 ateşleme 0; Ölçüm 2 arayüz → `fark_yok` 1, → `hükümsüz` 1; N1-d 11 ateşleme, hüküm değişimi 0 (imza eşit). `hükümsüz`'e geçişler kapsam kapısıdır (kayıt silinince hüküm `fark_yok` olacaktı ama dal kapsamı < 0,75: kabul yönünde değil).
 - **N1:** N1-a … N1-e geçiş 0 (yukarıdaki gibi; N1-e'de b-1 hiç ateşlemedi).
-- **Elle:** tek başına geçen 3 çift (6, 7, 8) + birlikte geçen 2 (3, 4): hepsi eşdeğer; silinen her kayıt argüman sayısının ötesindeki yazmaçta.
+- **Elle:** tek başına geçen 4 çift (6, 7, 8, 12) + birlikte geçen 3 (3, 4, 13): hepsi eşdeğer; silinen her kayıt argüman sayısının ötesindeki yazmaçta.
 - **Mutant:** **8 / 8 öldü**.
 
 #### (d) b-2 yerel çağrılanın okumadığı yazmaç — anahtar `oykun.ARAYUZ_YEREL_KURALI` (`d2`)
 
 - **Kanıt koşulu** (ön kayıt §3.1): çağrılanın özgün kodunda (çağırdıkları dahil) yazmacın girişteki değeri hiçbir yoldan okunmuyor (`goruntu.canlilik_tara`; komutun kullanım / tanım kümesi Ghidra P-code'undan, komut yalnız ÇÖZÜLÜR); temkinli yön "okur". Varsayımlar V1–V4 (ön kayıt) yazılı.
-- **Geçiş (tek:d2):** GK-G1 arayüz → `fark_yok` 1; DÖ1 0; VT3 arayüz → `hükümsüz` 1; V-İ arayüz → `hükümsüz` 1; Ölçüm 1 ateşleme 0; Ölçüm 2 (bekleniyor); `fark_var`'ı tek başına değiştirdiği çift 0 (E-d2.3 tuttu).
+- **Geçiş (tek:d2):** GK-G1 arayüz → `fark_yok` 1; DÖ1 0; VT3 arayüz → `hükümsüz` 1; V-İ arayüz → `hükümsüz` 1; Ölçüm 1 ateşleme 0; Ölçüm 2 değişim 0 (8 çiftte ateşledi; `FUN_00184850`'yi b-1 ile birlikte taşıdı); `fark_var`'ı tek başına değiştirdiği çift 0 (E-d2.3 tuttu).
 - **N1:** N1-a … N1-c geçiş 0; N1-d / N1-e yapım gereği ateşleme 0 (b-2 yalnız ürün yolunda bağlanır; `D_zstd` sayacında `arayüz_b_yerel` yok).
-- **Elle:** tek başına 1 (5) + birlikte 6 (1–4, 9, 10): silinen her yazmacın çağrılanda okunmadan yazıldığı dökümde görüldü.
+- **Elle:** tek başına 1 (5) + birlikte 7 (1–4, 9, 10, 13): silinen her yazmacın çağrılanda okunmadan yazıldığı dökümde görüldü.
 - **Mutant:** 10 çekirdek + 7 bağlama = **17 / 17 öldü**.
 - **Hata onarımı (önceki ajanın, `1afbb7a8`):** P-code'u boş ipucu komutları (`nop`, `bti`, `paciasp`) "çözülemedi" sayılıyordu; bu yüzden B kayıtlarında b-2 hiç ateşlemiyordu (`B_g1` geçersiz).
 
@@ -94,16 +98,16 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 | Beklenti | Önceden (TAHMİN) | Ölçülen | Sonuç |
 |---|---|---|---|
 | E-c1.1 / E-d.1 / E-d2.1 (N1 geçişi) | 0 | N1-a … N1-e: 0 | tuttu |
-| E-c1.2 ateşlediği çift | Ölçüm 2: 3–20; VT3: 2–20; G1: 2–8; DÖ1: 3–8 | Ölçüm 2: (bekleniyor); VT3 3; G1 5; DÖ1 5 | VT3, G1, DÖ1 tuttu |
-| E-c1.2 `fark_var`'dan çıkan (tek:c1) | Ölçüm 2: 0–2; G1: 0–4; DÖ1: 2–6 | Ölçüm 2: (bekleniyor); G1 **5**; DÖ1 **0** | G1 ve DÖ1 TUTMADI (G1'de dört `xalloc_die` çifti bugünkü motorda kapanmamıştı; DÖ1'de ateşlenen 5 çift D-son'la zaten kapalı) |
+| E-c1.2 ateşlediği çift | Ölçüm 2: 3–20; VT3: 2–20; G1: 2–8; DÖ1: 3–8 | Ölçüm 2 9; VT3 3; G1 5; DÖ1 5 | tuttu |
+| E-c1.2 `fark_var`'dan çıkan (tek:c1) | Ölçüm 2: 0–2; G1: 0–4; DÖ1: 2–6 | Ölçüm 2 2 (öngörülen htop `String_split` dahil); G1 **5**; DÖ1 **0** | Ölçüm 2 tuttu; G1 ve DÖ1 TUTMADI (G1'de dört `xalloc_die` çifti bugünkü motorda kapanmamıştı; DÖ1'de ateşlenen 5 çift D-son'la zaten kapalı) |
 | E-c1.2 `hükümsüz` → hükümlü | 0–10 | 0 | tuttu |
 | E-c1.3 Ölçüm 1 | `fark_var` 0 / 200; değişen 0–5 | 0 / 200; değişen 0 | tuttu |
-| E-c1.4 / anahtar kapalı imzaları | olc2 `d266e91e`, olc1 `02bace4a`, VT3 `55659189` | olc1 ve VT3 eşit; olc2 (bekleniyor) | tuttu (olc2 bekleniyor) |
-| E-c1.5 / E-d.5 / E-d2.4 elle okuma | "eşdeğer değil" 0 | 10 / 10 eşdeğer (+ Ölçüm 2) | tuttu |
-| E-d.2 arayüzden çıkan (tek:d) | Ölçüm 2: 0–5; VT3: 0–4; V-İ: 2–8; G1: 2–6; toplam 6–20 | Ölçüm 2: (bekleniyor); VT3 3; V-İ 7; G1 **0** | VT3, V-İ tuttu; G1 TUTMADI (b-1 G1'de 10 çiftte ateşledi ama hiçbirinde çiftin bütün arayüz kayıtlarını silmedi: kanal d ya da yerel çağrılanın kanal b kaydı kaldı; tek tek incelenmedi) |
+| E-c1.4 / anahtar kapalı imzaları | olc2 `d266e91e`, olc1 `02bace4a`, VT3 `55659189` | üçü de eşit | tuttu |
+| E-c1.5 / E-d.5 / E-d2.4 elle okuma | "eşdeğer değil" 0 | 13 / 13 eşdeğer | tuttu |
+| E-d.2 arayüzden çıkan (tek:d) | Ölçüm 2: 0–5; VT3: 0–4; V-İ: 2–8; G1: 2–6; toplam 6–20 | Ölçüm 2 2; VT3 3; V-İ 7; G1 **0**; toplam 12 | Ölçüm 2, VT3, V-İ, toplam tuttu; G1 TUTMADI (b-1 G1'de 10 çiftte ateşledi ama hiçbirinde çiftin bütün arayüz kayıtlarını silmedi: kanal d ya da yerel çağrılanın kanal b kaydı kaldı; tek tek incelenmedi) |
 | E-d.3 silinen kayıtta argüman yazmacı farkı | 0–5 | yapım gereği 0 (saf test + mutant `gke5b_d_arguman_da_silinir`); kayıt düzeyinde ayrıca sayılmadı | — |
 | E-d.4 Ölçüm 1 | `fark_var` 0, arayüz 0 | 0, 0 | tuttu |
-| E-d2.2 arayüzden çıkan (üç anahtar; (c-i)'nin arayüze taşıdıkları dahil) | G1: 4–10; Ölçüm 2: 4–15; VT3: 2–8; V-İ: 4–14 | G1 5; VT3 5; V-İ 11; Ölçüm 2 (bekleniyor) | G1, VT3, V-İ tuttu |
+| E-d2.2 arayüzden çıkan (üç anahtar; (c-i)'nin arayüze taşıdıkları dahil) | G1: 4–10; Ölçüm 2: 4–15; VT3: 2–8; V-İ: 4–14 | G1 5; VT3 5; V-İ 11; Ölçüm 2 **3** | G1, VT3, V-İ tuttu; Ölçüm 2 TUTMADI (açık kolda kalan 48 arayüz çiftinin 39'unda kanal d kaydı var — kuralı yok —; kanal b'si kalan 12 çiftin bütün b kayıtları yerel çağrılanda: b-2 "okumaz"ı gösteremedi) |
 | E-d2.3 `d2` tek başına `fark_var` değişimi | 0 | 0 | tuttu |
 | E-c2.1 tek taraf tuzak | Ölçüm 2: 6; G1: 2; DÖ1: 8–16; VT3: 2–5 | 8; 1 (araç) / 2 (ayrıntı); 8; 3 | Ölçüm 2 TUTMADI, G1 araçla TUTMADI; DÖ1, VT3 tuttu |
 | E-c2.2 / E-c2.3 | kural yok | kural yok | tuttu |
@@ -114,9 +118,9 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 
 #### Anahtarların öntanımı için öneri
 
-- **(c-i) `YEREL_DONMEZ_KURALI`: AÇIK önerilir.** Kanıt tümüyle özgünden ve yapısal; N1 geçişi 0; ateşlediği her yerde elle okunan çift eşdeğer; tek başına kabul üretmiyor (yalnız kanal a'daki "kuyruk ↔ çağrı / dönüş ↔ dönmez" yanlış alarmını arayüze indiriyor).
-- **(d) b-1 `ARAYUZ_B_KURALI`: AÇIK önerilir.** Dar (imza tablosunun kayıtlarıyla, D-tablo'yla tek tanım); N1 geçişi 0; tek başına geçen 3 çift eşdeğer. Varsayımı V1 (belgeli işlev belgeli parametrelerinin ötesini okumaz) libc için güvenli.
-- **(d) b-2 `ARAYUZ_YEREL_KURALI`: AÇIK önerilir, varsayımları künyeye yazılarak.** N1 geçişi 0; okunan 7 çiftte silinen yazmaç çağrılanda okunmadan yazılıyor. Geçerliliği V2'ye (dış çağrıdan sonra çağıran-kaydeden yazmaç giriş değerini taşımaz: elle yazılmış çevirici kodunda tutmayabilir) ve V3'e (P-code işlenen kümesi doğru) bağlı; ikisi de bu pakette ölçülmedi.
+- **(c-i) `YEREL_DONMEZ_KURALI`: AÇIK önerilir.** Kanıt tümüyle özgünden ve yapısal; N1 geçişi 0; ateşlediği her yerde elle okunan çift eşdeğer; tek başına yalnız 1 kabul üretti (htop `String_split`, eşdeğer); çoğunlukla kanal a'daki "kuyruk ↔ çağrı / dönüş ↔ dönmez" yanlış alarmını arayüze indiriyor.
+- **(d) b-1 `ARAYUZ_B_KURALI`: AÇIK önerilir.** Dar (imza tablosunun kayıtlarıyla, D-tablo'yla tek tanım); N1 geçişi 0; tek başına geçen 4 çift eşdeğer. Varsayımı V1 (belgeli işlev belgeli parametrelerinin ötesini okumaz) libc için güvenli.
+- **(d) b-2 `ARAYUZ_YEREL_KURALI`: AÇIK önerilir, varsayımları künyeye yazılarak.** N1 geçişi 0; okunan 8 çiftte silinen yazmaç çağrılanda okunmadan yazılıyor. Geçerliliği V2'ye (dış çağrıdan sonra çağıran-kaydeden yazmaç giriş değerini taşımaz: elle yazılmış çevirici kodunda tutmayabilir) ve V3'e (P-code işlenen kümesi doğru) bağlı; ikisi de bu pakette ölçülmedi.
 - Öneri ana oturumundur; K2 ürüne bağlı değil (gönderim hükmü 8): anahtarlar açılsa bile ürün çıktısı değişmez, yalnız ölçüm betiklerinin K2 hükmü değişir. Açık iki kural sonrası ölçümler (K2 imzaları) yeni tabandır; GK-E5'in imzalarıyla karşılaştırma kapalı kolla yapılır.
 
 #### K2'nin kalan kör noktaları (bu paketten sonra)
@@ -125,7 +129,7 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 2. **Kaynak sözleşmesi farkı nesnede görünmüyor:** elle okunan 1–4'te aday kaynağın dönüş tipi `void`, özgün işaretçi döndürüyor; derlenmiş adayda x0 tesadüfen aynı değeri taşıdığı için K2 `fark_yok` diyor. K2 nesneyi yargılar; başka derleyici / seçenekle bozulabilecek kaynak düzeyi kusuru göremez.
 3. **(c-ii) tek taraf tuzak:** 20 (+1) çift `fark_var`; "kesin değil" sınıfını gerçek farktan ayıran mekanik kanıt yok (kural yok).
 4. **Kanal d ve b-3** (dönüş yazmacı; değişken argümanlı / belgesiz içe aktarılanın argüman dışı yazmaçları): hüküm arayüzde kalır.
-5. **Kapsam kapısı:** kuralların sildiği kayıtlardan sonra arayüz hükümlü çiftlerin bir kısmı `fark_yok` yerine `hükümsüz`'e geçti (çoğu dal kapsamı < 0,75, birkaçı değişmez veri kopyası; üç anahtar açık: VT3 4, V-İ 7, Ölçüm 2 (bekleniyor)): kabul yönünde güvenli, ama bu çiftler için K2 hüküm vermiyor.
+5. **Kapsam kapısı:** kuralların sildiği kayıtlardan sonra arayüz hükümlü çiftlerin bir kısmı `fark_yok` yerine `hükümsüz`'e geçti (çoğu dal kapsamı < 0,75, birkaçı değişmez veri kopyası; üç anahtar açık: VT3 4, V-İ 7, Ölçüm 2 1): kabul yönünde güvenli, ama bu çiftler için K2 hüküm vermiyor.
 6. **N1 ölçülmeyen tanıklar:** sqlite3 ve redis (GK-Z1 / GK-Z2) tanıkları saklı değil; bu pakette yeni tanık üretilmedi: N1 o tanıklarda ölçülmedi (kalan).
 7. **Keşif aracı:** `k2_e5b_olc.py tuzak` son karşı örneğe dayanıyor; hükmün ayrıntısıyla tutarsız olabiliyor (`screen_resize_cursor`).
 
