@@ -7,12 +7,37 @@
 | Sıra | Kalem | Durum |
 |---|---|---|
 | 1 | Okuma | bitti 09:30–09:40 |
-| 2 | Hüküm 1 (keşif; kod değişmeden) | cat / sort bitti (ön kayıt §0); tmux / zstd ana oturumun A2'si bitince |
-| 3 | Ön kayıt | bitti, `cb9b812b` |
-| 4 | (P-a, P-b) + testler | bitti, `054c5988` (G ile aynı commit; yeni test 38) |
+| 2 | Hüküm 1 (keşif; kod değişmeden) | bitti: cat / sort (ön kayıt §0), tmux (argüman sayısı çiftleri), parametre tipleri; zstd'nin tip dosyaları ve `type_based` tip dağılımı ÖLÇÜLMEDİ (ana oturumun A2 zstd'si 10:27'de başladı) |
+| 3 | Ön kayıt | bitti, `cb9b812b`; ek ön kayıt §4 `9b6cda67` (+ `4c39077a`, `d925178b`) |
+| 4 | (P-a, P-b) + testler | bitti, `054c5988` |
 | 5 | (G) + testler | bitti, `054c5988` |
-| 4b / 5b | Küçük sınamalar (`acik_donus_pa`: cat, tree, tmux; `_pb`: tmux; `_g`: tree, tmux) | 09:47'de kuyruğa girdi (önde dört iş); bekliyorum, TAHMİNİ bitiş 10:30 |
-| 6 | S8 A3 | 09:54'te kuyruğa girdi (sıra cat → sort → tree → sqlite3 → htop → zstd → mac/tmux → Debian tmux; tmux sonda ki P-b / G'nin tmux küçük sınaması önce bitsin; bir kural tutmazsa etkilenen ikililer yeniden koşulur); TAHMİNİ bitiş 11:00 |
+| 4b / 5b | Küçük sınamalar | bitti 09:53–10:22: P-a **tutmadı** (tmux), P-b ve G tuttu → `acik_donus` = P-b + G (`f4dc3c44`) |
+| 6 | S8 A3 (P-b + G) | bitti: koşu 10:31–10:49, ölçüm 10:49–10:58 |
+| 6b | Ek: P2 (`acik_donus_p2`) küçük sınama + S8 A4 | bitti: kod `c7c19d6d`, koşu 10:36–10:56, ölçüm 10:58–11:08 |
+| 7 | Bayt eşitliği (`kapali`, `acik`; cat, tree) | bitti, TUTTU |
+| 8 | Mutasyon | aşağıda |
+| 9 | Tam takım | bitti 09:51–10:07 (`eaec5f9e`, ürün kodu `054c5988`): **13 776 geçti / 73 atlandı / 0 kaldı** (938 sn, yük 12,9 → 15,5). Sonraki ürün değişiklikleri (`f4dc3c44`, `c7c19d6d`) yalnız `imza_isleme.py`'nin S-2b bölümü + iki sınama dosyası: ilgili beş dosya 154 geçti; tam takım yeniden koşulmadı |
+
+## İlk satır
+
+**Ürünün kendi çıktısıyla S8'de derlenen dosya (7 127), K → A → A2 → A3 (`acik_donus` = P-b + G): `onsoz` 1 945 → 2 007 → 2 011 → 2 005, `donusum` 2 869 → 3 049 → 3 092 → 3 087; ölçüm kolu (K4P / K5P `--hedef urun`) A3'te 2 005 / 3 087, ürün ↔ kol dosya dosya fark 0. Taban → A3 düşen: `[16]` 8 (onsoz 2 + donusum 6), tip uyuşmazlığı 14, argüman sayısı 0. Ek kol A4 (`acik_donus_p2`; kabul kolu değil): `onsoz` 2 028, `donusum` 3 090 (kol = ürün, fark 0); taban → A4 düşen `[16]` 8, tip 0, argüman 0.**
+
+## Hüküm 3 — kabul satırları (A3 = kabul kolu; A4 yanında)
+
+| Satır | Eşik | A3 (P-b + G) | A4 (P2) |
+|---|---|---|---|
+| taban → kol düşen `[16]` | 0 | **8 — tutmadı** (sort `q0` 2 kip, zstd 6) | **8 — tutmadı** (aynı sınıf: sort `q0` 2, zstd 6) |
+| taban → kol düşen tip uyuşmazlığı | 0 | **14 — tutmadı** (P-a A3'te yok) | **0 — tuttu** |
+| taban → kol düşen argüman sayısı | 0 | **0 — tuttu** | **0 — tuttu** |
+| `donusum` | ≥ 3 092 | **3 087 — tutmadı** | **3 090 — tutmadı** (2 eksik) |
+| `onsoz` | ≥ 2 011 | **2 005 — tutmadı** | **2 028 — tuttu** |
+| DWARF: doğru boya inen (149'dan) | ≥ 89 | **73 — tutmadı** | **102 — tuttu** |
+| `void` → değer doğru | 321 korunur | 321 / 321 — tuttu | 321 / 321 — tuttu |
+| meşru 16 bayt | 4 / 4 | 4 / 4 (K'nın 10'u 10 / 10) — tuttu | 4 / 4 — tuttu |
+| yeni yanlış sınıf | yok | yok (S-2'deki "8 ↔ kaynak 4" 6 → 25) — tuttu, sayı arttı | yok (28) — tuttu, sayı arttı |
+| ad hattı doğru → yanlış gevşek | ≤ 5 | **18 — tutmadı** | **17 — tutmadı** |
+| ad hattı doğru → yanlış tam | 0 | **1 — tutmadı** | **3 — tutmadı** |
+| değişen işlev adı | 0 | 0 — tuttu | 0 — tuttu |
 
 ## S8 A3 (`acik_donus` = P-b + G; ürün kodu `c7c19d6d` = `f4dc3c44` + yalnız yeni anahtarlar; koşu 10:31–10:49, üç zincir, yük altında 8,6 – 15,2)
 
@@ -137,6 +162,52 @@ Değişen işlev adı **0**; yeni kanal ateşlemesi 0. Doğruluk gevşek K 596 /
 
 - Rapor: aday 6, hepsinde `x1` = `sifir`; daraltılan 5 + **gövde kanıtıyla 1** (çağıransız `cagiran_yok` 1 → 0); süre 2,7 sn.
 - DWARF (`donus_genisligi_olc.py gkanit`): kanıtı tutan ve kaynakta 16 bayt dönen **0**; G'nin daralttığı işlev kaynakta 4 bayt (8'e indi: "daraltıldı ama boy yanlış" sınıfı; çağıran olmadığı için okuma boyu yok, kural 8 veriyor).
-| 7 | Bayt eşitliği (`kapali`, `acik`) | — |
-| 8 | Mutasyon | tanım hazır `c4cfeb36` (23); koşu ürün koşuları bitince (aynı worktree) |
-| 9 | Tam takım | — |
+
+## Kural başına etki (ölçülen)
+
+- **P-a (yansız `undefined<n>`):** tip uyuşmazlığını kesiyor (cat 6 → 0, tmux 1 → 0; P-a + P-b + G ile koşulan `s8_A3_hepsi`'nin sort'unda 6 → 0), ama daraltılanın işaretçi / `long` parametresi tanımda yine işaretçi yazıldığından önsöz kuralı (GK-C3 `derinlik_t_fazla` / `boy_bilinmiyor`) çelişki diyor ve bildirimi yazmıyor: eksik bildirim cat 1, tree 1, tmux 2 (`onsoz`) / 4 (`donusum`), sort 1. tmux'ta `onsoz` 468 → 465, `donusum` 700 → 692 → karar tablosunda tutmadı. zstd'nin 2 tip dosyası P-a ile de kaldı (`s8_A3_hepsi`; nedeni ayrılmadı), P-a2 ile kalktı.
+- **P-b (eşit argüman sayısı):** argüman sayısı sınıfını kesiyor (6 → 0), ama S8'de 53 işlevi daraltmadan bırakıyor (zstd 36: çağıranlar 0 / 1 argüman, işlev 4 parametre); bunlar 16 bayt kalıyor → `[16]` taban düşüşü 6 → 8, A2'nin 17 kazancı geri gidiyor, DWARF doğru boy 89 → 73.
+- **G (gövde kanıtı):** çağıransız 55'in 49'unu 8 bayta indiriyor; DWARF'a göre kanıtlı 16 bayt **0** (meşru 4 dokunulmadı); 49'un 29'u kaynakta 4 bayt (boy 8: geniş ama yanlış boy). Derlenebilirliğe tek başına etkisi tree / tmux'ta 0 (bu işlevlerin `[16]` bildirimi taban'da geçen dosyaları düşürmüyordu).
+- **P-a2 (işaretçi → `ulonglong`, tam kilit) + P-b2 (çağıran büyümez):** tip 0, argüman 0, eksik bildirim 0; `param_sayisi_farkli` 53 → 17; `onsoz` 2 028 (A2'nin 17 üstü); `donusum` 3 090 (A2'nin 2 altı); DWARF doğru boy 102. Bedel: daraltılan işlevin işaretçi parametresi tanımda `ulonglong` görünüyor (K'da `char *` idi; parametre tipi isabeti ÖLÇÜLMEDİ).
+
+## Kalan `[16]` işlevler (önsöz bildirimi; A3 88, A4 52; kaynak `ozet/rapor_A{3,4}.json`)
+
+| Neden | A3 | A4 |
+|---|---|---|
+| `param_sayisi_farkli` (P-b / P-b2 bıraktı) | 53 | 17 |
+| okuyan yok (çağıran var, dönüşü okuyan yok) | 9 | 9 |
+| üst yarı okunuyor (meşru adayı) | 9 | 9 |
+| parametre kanıtı tutarsız | 6 | 6 |
+| çağıransız, kanıt yok | 6 | 6 |
+| `q0` deposu | 5 | 5 |
+
+- **Q (`q0`, 5 işlev; kural yazılmadı):** sort `0010eba0`, `0010ec80`; htop `001323e0`, `0013c140`, `0013cb80`. DWARF'a göre **beşi de 8 bayt** (`double`; `ozet/q0_dwarf_A3.json`) — ön kayıt §0'daki "büyük olasılıkla `long double`" TAHMİNİ yanlıştı. Öneri: depo `q0:16` ve bütün çağıranlar alt 8 baytı okuyorsa dönüş `double` (d0) olarak daraltılsın; sort'un iki kipte düşen `FUN_0010ed8c.c`'si bu sınıftan.
+- Okuyan yok 9'un 8'inde G'nin kanıtı tutuyor (`gkanit_A3.json`): G'nin kapsamı bu sınıfa genişletilebilir (DWARF'a göre 7'si 4 bayt, 1'i 24 bayt — 24 baytlık olan x8 üzerinden yapı dönüşü; genişletme ayrı ön kayıtla ve DWARF denetimiyle).
+
+## K2 listeleri (`ozet/`; ana oturumun K2'si için; S-2'nin dört listesinin karşılıkları)
+
+- `k2_void_deger_K_A_A3.json` — K'da `void`, A3'te değer dönen **338** işlev (A2'de 338).
+- `k2_16_daraltilan_rapor_A3.json` — daraltma geçişinin daralttığı **137** işlev (`neden`: `daralt` 88, `daralt_govde` 49).
+- `k2_16_daraltilan_K_A_A3.json` — ham decompile'da A'da `[16]` olup A3'te olmayan **98** işlev; `k2_16_kalan_K_A_A3.json` — A'da yeni `[16]` olup A3'te kalan **51**.
+- A4 karşılıkları: `k2_void_deger_K_A_A4.json`, `k2_16_daraltilan_rapor_A4.json` (173), `k2_16_daraltilan_K_A_A4.json`, `k2_16_kalan_K_A_A4.json`.
+
+## Süre
+
+Daraltma geçişi ikili başına A3 2,2 – 23,9 sn, A4 1,6 – 25,2 sn (yük altında; S-2: 2,2 – 23,8). G'nin komut yürüyüşü bu sürenin içinde (ayrı ölçülmedi). Büyük ikilide bedel **TAHMİN**: geçiş bütün işlevleri bir kez daha decompile ediyor (zstd: 1 444 işlev ≈ 24 sn, bu yükte ~17 ms / işlev); 50 000 işlevlik bir ikilide 8 – 25 dakika (işlev boyuna bağlı; ürünün kendi decompile adımıyla aynı büyüklükte, yani decompile süresini kabaca ikiye katlar).
+
+## Öntanım önerisi ve bayrağın açılması
+
+**`stack_chk_imzasi` öntanımı `kapali` kalsın. Bu paketin kabul kolu A3 (P-b + G) S-2'nin altında kaldı; açılmaya hazır değil.**
+
+- A3 (P-b + G): argüman sayısı 0 ve G'nin güvenliği (DWARF 16 bayt 0) kazanıldı; ama P-b fazla tutucu (53 işlev 16 bayt kalıyor) ve P-a olmadan tip uyuşmazlığı 14 dosya; `donusum` 3 087 < 3 092.
+- **A4 (P2 = P-a2 + P-b2 + G) sonraki paketin öntanım adayıdır:** tip, argüman, eksik bildirim 0; `onsoz` 2 028; DWARF doğru boy 102; `void` → değer 321 / 321. Eksikleri: `donusum` 3 090 (2 eksik), taban → A4 `[16]` 8 (sort'un `q0` dosyası + zstd'nin 5'i), ad hattı gevşek doğru → yanlış 17 / tam 3.
+- Açılma için kalanlar (sıralı öneri): (1) `acik_donus`'u P2'ye çekip zstd'nin kalan `[16]` dosyalarını teşhis (P-b2'nin bıraktığı 7 işlev mi, okuyan yok / tutarsız mı); (2) Q kuralı (`q0` → `double`; 5 işlev, hepsi DWARF'a göre 8 bayt); (3) ad hattı: doğru → yanlış'ın 12'si (`type_based` 7, `dataflow` 5) daraltılan işlevlerin kendi parametrelerinde (GK-AD1 düzeneği; düzeltme c_namer'da, bu paketin dosyası değil); (4) ana oturumun K2 örneklemi (`k2_*`), özellikle G'nin 4 → 8 genişlettiği 29 işlev ve P-a2'nin `ulonglong` yaptığı parametreler; (5) tam takım ve bayt eşitliğinin S8'in kalan altı ikilisinde ölçümü.
+
+## Riskler
+
+- A3 üç zincirle aynı kökte eşzamanlı koştu (BSim önbelleği ve kök künyesi paylaşıldı); ikili başına künye kopyası eşzamanlı koşunun künyesi olabilir. Sekiz künyenin hepsi `isci_koku` = bu worktree, commit `ec36d34e` … `5623d09d` (ürün kodu `c7c19d6d` ile aynı; aradaki commit'ler belge / betik); zstd'ninkinde kirli dosya yalnız `mutation_specs_s2b.json`.
+- A3'ün ilk denemesi (P-a + P-b + G; cat, sort, zstd) karar tablosu sonucu durduruldu, `S2b/s8_A3_hepsi` adıyla ayrıldı (kol değil).
+- A4 kabul kolu değil: P2, P-a'nın küçük sınama sonucunu gördükten sonra tasarlandı (ek ön kayıt koşulardan önce commit'lendi, ama tasarım sonuçtan etkilendi). A4'ün eşik karşılaştırması öneri dayanağıdır, kabul hükmü değildir.
+- `f4dc3c44` → `c7c19d6d` arası ürün kodu A3 koşuları kuyruktayken değişti (yalnız yeni anahtarlar; `acik_donus`'un yolu aynı). Hiçbir A3 koşusu kirli ağaçta başlamadı (kuyruk kaydı ile denetlendi).
+- G 4 baytlık kaynağı 8 bayta indiriyor (29 / 49): derleniyor, davranışı K2 söyler. P-a2 işaretçi parametreyi tamsayı gösteriyor: derleniyor, okunabilirlik / tip isabeti düşebilir (ölçülmedi).
+- Ürün koşuları ayrı ürün ağacından değil bu worktree'den (ORTAK §6'nın izin verdiği yol; `git worktree add` denenmedi).
