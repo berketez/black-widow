@@ -69,10 +69,13 @@ def xtride_dosya_uygula(
 
     ``kip="eski"``: bugünkü davranış (bayt eşit). ``kip="olculmus"`` (T-1): genişlik kapısından geçen
     değişiklik ayrıca ölçülmüş tablonun kararından geçer (``xtride_typer.xtride_tip_karari``); geçmeyen
-    koda yazılmaz, ``oneriler``'e iner.
+    koda yazılmaz, ``oneriler``'e iner. ``kip="tutarli"`` (T-2): ``olculmus`` + kullanım tutarlılığı
+    (``xtride_typer.kullanim_tutarliligi``): tip ancak değişkenin gövdedeki bütün kullanımları yeni
+    tiple de geçerliyse bildirime yazılır; öneri kaydı ``neden`` alanı taşır (``olcum`` / ``kullanim``).
     """
     from karadul.reconstruction.xtride_typer import (
-        TIP_KAPISI_KIPLERI, TIP_KAPISI_OLCULMUS, xtride_tip_karari)
+        ONERI_NEDENI_KULLANIM, ONERI_NEDENI_OLCUM, TIP_KAPISI_KIPLERI, TIP_KAPISI_OLCULMUS,
+        TIP_KAPISI_TUTARLI, kullanim_tutarliligi, xtride_tip_karari)
     if kip not in TIP_KAPISI_KIPLERI:
         raise ValueError(f"tip_kapisi: bilinmeyen kip {kip!r}")
     cache = {} if pat_cache is None else pat_cache
@@ -109,6 +112,22 @@ def xtride_dosya_uygula(
                 oneriler.append({**kayit, "satir": karar["satir"], "olcum": karar["olcum"],
                                  "wilson_alt": karar["wilson_alt"]})
                 continue
+        elif kip == TIP_KAPISI_TUTARLI:
+            # T-2: iki ayrı ölçüt (isabet ↔ derlenebilirlik). Önce T-1'in isabet tablosu; geçen
+            # değişiklik ayrıca gövdedeki kullanımla tutarlı olmalı (metnin o anki hâlinde: önce
+            # kabul edilen bildirimler yazılmış). Tutarsız tip silinmez, öneri kaydına iner.
+            karar = xtride_tip_karari(m.group("old"), xinf.inferred_type)
+            oneri = {**kayit, "satir": karar["satir"], "olcum": karar["olcum"],
+                     "wilson_alt": karar["wilson_alt"]}
+            isabet_gecer = bool(karar["gecer"])
+            if not isabet_gecer:
+                oneriler.append({**oneri, "neden": ONERI_NEDENI_OLCUM})
+                continue
+            tutarlilik = kullanim_tutarliligi(new_code, xvar, xinf.inferred_type)
+            if not tutarlilik["tutarli"]:
+                oneriler.append({**oneri, "neden": ONERI_NEDENI_KULLANIM,
+                                 "kullanim": tutarlilik})
+                continue
         new = f"{m.group(1)}{xinf.inferred_type} {xvar}{m.group(3)}"
         # Eşleşmenin kendi konumunda değiştir (ilk metin geçişinde değil).
         new_code = new_code[:m.start()] + new + new_code[m.end():]
@@ -139,7 +158,8 @@ def run_xtride_typing(
         return
 
     from karadul.reconstruction.xtride_typer import (
-        TIP_KAPISI_OLCULMUS, XTRIDE_TIP_OLCUM_KAYNAGI, XTrideTyper, tip_kapisi_kipi)
+        KULLANIM_TUTARLI_KURAL_SURUMU, ONERI_NEDENI_KULLANIM, TIP_KAPISI_OLCULMUS,
+        TIP_KAPISI_TUTARLI, XTRIDE_TIP_OLCUM_KAYNAGI, XTrideTyper, tip_kapisi_kipi)
     # T-1: bilinmeyen kip açık hata (adım sessizce eski davranışa düşmez).
     kip = tip_kapisi_kipi(pc.config)
     try:
@@ -173,17 +193,26 @@ def run_xtride_typing(
         stats["xtride_type_improvements"] = xtride_improved
         stats["xtride_rejected_width_or_concrete"] = xtride_rejected
         stats["xtride_pattern_count"] = xtride.pattern_count
-        if kip == TIP_KAPISI_OLCULMUS:
+        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI):
             # T-1: eşik altı çıkarım silinmez; koda değil köken kaydına öneri olarak yazılır.
             n_oneri = sum(len(v) for v in oneriler.values())
             stats[f"xtride_tip_onerisi_iter{iter_index}"] = n_oneri
             stats[f"tip_kapisi_iter{iter_index}"] = kip
+            kayit_govdesi: dict[str, Any] = {
+                "sema": XTRIDE_ONERI_SEMASI, "kip": kip, "yineleme": iter_index,
+                "tablo_kaynagi": XTRIDE_TIP_OLCUM_KAYNAGI, "oneri_sayisi": n_oneri,
+                "dosyalar": {k: oneriler[k] for k in sorted(oneriler)}}
+            if kip == TIP_KAPISI_TUTARLI:
+                # T-2: kullanımı tutarsız olduğu için öneriye inen tip sayısı ve kuralın sürümü.
+                n_kullanim = sum(1 for v in oneriler.values() for o in v
+                                 if o.get("neden") == ONERI_NEDENI_KULLANIM)
+                stats[f"xtride_tip_onerisi_kullanim_iter{iter_index}"] = n_kullanim
+                kayit_govdesi["kullanim_kurali"] = KULLANIM_TUTARLI_KURAL_SURUMU
+                kayit_govdesi["kullanim_onerisi"] = n_kullanim
+                kayit_govdesi["bildirime_yazilan"] = xtride_improved
             yol = xtride_oneri_dosyasi(decompiled_dir, iter_index)
             yol.write_text(json.dumps(
-                {"sema": XTRIDE_ONERI_SEMASI, "kip": kip, "yineleme": iter_index,
-                 "tablo_kaynagi": XTRIDE_TIP_OLCUM_KAYNAGI, "oneri_sayisi": n_oneri,
-                 "dosyalar": {k: oneriler[k] for k in sorted(oneriler)}},
-                ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+                kayit_govdesi, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         logger.info(
             "  XTRIDE typing (iter %d): %d inferences, %d type improvements "
             "(%d files, %d patterns)",

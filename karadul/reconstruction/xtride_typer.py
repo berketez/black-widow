@@ -1253,7 +1253,9 @@ class XTrideTyper:
 # eşlemesi bildirim başına kapıya uymuyor; tasarım sorusu, ``gerikurma/T-1.md`` "kalan").
 TIP_KAPISI_ESKI = "eski"
 TIP_KAPISI_OLCULMUS = "olculmus"
-TIP_KAPISI_KIPLERI: tuple[str, ...] = (TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS)
+#: T-2: ``olculmus`` + kullanım tutarlılığı (dosyanın sonunda ``kullanim_tutarliligi``).
+TIP_KAPISI_TUTARLI = "tutarli"
+TIP_KAPISI_KIPLERI: tuple[str, ...] = (TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI)
 
 #: Tablonun kaynağı (ölçüm, sayım tanımı ve ham sayıların yeri).
 XTRIDE_TIP_OLCUM_KAYNAGI = (
@@ -1317,3 +1319,268 @@ def xtride_tip_karari(eski_tip: str, yeni_tip: str,
     alt = wilson_alt(olcum[0], olcum[1]) if olcum else None
     return {"satir": satir, "olcum": list(olcum) if olcum else None,
             "wilson_alt": None if alt is None else round(alt, 4), "gecer": satir_gecer(olcum)}
+
+
+# =====================================================================
+# T-2: kullanım tutarlılığı (``tip_kapisi = "tutarli"``)
+# =====================================================================
+# XTRIDE tipi yalnız BİLDİRİME yazar; gövde Ghidra'nın tamsayı tipiyle üretilmiştir. Bildirim
+# işaretçiye dönünce gövdedeki tamsayı kullanımı (``v = *(long *)(…)``, ``x = y - v``, çağrı
+# argümanı) derlemeyi kırar ("doğru ama kırıyor"; ``gerikurma/T-1.md`` §3). ``tutarli`` kipte tip
+# ancak değişkenin BÜTÜN kullanımları yeni tiple de geçerliyse bildirime yazılır; değilse öneri
+# kaydına iner (bilgi kaybolmaz). Kural yalnız yeni hata doğurmayacağı sözdiziminden belli olan
+# kullanımları kabul eder (tutucu; ölçüm ve derleyici hakemle uyuşma ``gerikurma/T-2.md``):
+#
+# * dönüşümlü toplam tabanı: ``(T *)(v ± tamsayı terimler)`` ya da ``(tamsayı tipi)(v ± …)``;
+# * doğrudan dönüşüm: ``(T *)v`` / ``(tamsayı tipi)v``;
+# * sıfır ataması: ``v = 0;``.
+#
+# Öbür her kullanım (tamsayı ataması, karşılaştırma, çağrı argümanı, çıplak aritmetik) tutarsızdır.
+# Toplamın öbür terimleri tamsayı olmalıdır (işaretçi + işaretçi geçersiz): sayı, tamsayı bildirimli
+# yerel / parametre, tamsayı dönüşümü, çarpım, bit işlemli parantez. Adımı 1 bayt olmayan işaretçi
+# tipinde (``sqlite3_stmt *``) ``v + k`` gösterilen adresi DEĞİŞTİRİR (derlenir ama davranış
+# farklıdır): o tipte terimli toplam tutarsızdır.
+KULLANIM_TUTARLI_KURAL_SURUMU = "t2/1"
+#: Öneri kaydında nedenin iki değeri: isabet tablosu (T-1) / kullanım tutarlılığı (T-2).
+ONERI_NEDENI_OLCUM = "olcum"
+ONERI_NEDENI_KULLANIM = "kullanim"
+
+_TAMSAYI_SOZCUKLERI = frozenset({"unsigned", "signed", "long", "int", "short", "char"})
+_TAMSAYI_TIP_ADLARI = frozenset({
+    "long", "ulong", "int", "uint", "short", "ushort", "char", "uchar", "byte", "sbyte", "bool",
+    "_Bool", "size_t", "ssize_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "int8_t", "int16_t",
+    "int32_t", "int64_t", "undefined", "undefined1", "undefined2", "undefined4", "undefined8",
+    "longlong", "ulonglong", "uintptr_t", "intptr_t", "ptrdiff_t", "off_t",
+})
+#: İşaretçi aritmetiğinin adımı 1 bayt olan gösterilen tipler (``void *`` GNU uzantısıyla 1).
+_BAYT_ADIMLI_TABANLAR = frozenset({"void", "char", "uchar", "byte", "sbyte", "uint8_t", "int8_t",
+                                   "undefined", "undefined1", "unsigned char", "signed char"})
+_SAYI_RE = re.compile(r"(?:0[xX][0-9a-fA-F]+|\d+)[uUlL]*\Z")
+_AD_TAM_RE = re.compile(r"[A-Za-z_]\w*\Z")
+_TIP_METNI_RE = re.compile(r"(?:const\s+|struct\s+|union\s+|enum\s+)*[A-Za-z_][\w \t]*?(?:\s*\*+)?\s*\Z")
+_DONUSUM_ONCE_RE = re.compile(
+    r"\(\s*(?P<tip>(?:const\s+|struct\s+)*[A-Za-z_][\w \t]*?(?:\s*\*+)?)\s*\)\s*\Z")
+_YEREL_BILDIRIM_RE = re.compile(
+    r"^[ \t]+(?P<tip>[A-Za-z_][\w \t]*?)[ \t]+(?P<ad>[A-Za-z_]\w*)[ \t]*;", re.MULTILINE)
+_IMZA_RE = re.compile(r"^[A-Za-z_][\w \t\*]*?\(([^(){};]*)\)\s*\{", re.MULTILINE)
+_PARAM_RE = re.compile(r"\s*(?P<tip>[A-Za-z_][\w \t]*?)[ \t]+(?P<ad>[A-Za-z_]\w*)\s*\Z")
+_ACAN, _KAPAYAN = "([", ")]"
+
+
+def _tamsayi_tipi(tip: str) -> bool:
+    """Tip metni yıldızsız bir tamsayı tipi mi (``ulong``, ``unsigned int``, ``uint32_t``)."""
+    t = " ".join(re.sub(r"\bconst\b", " ", tip).split())
+    if not t or "*" in t:
+        return False
+    return t in _TAMSAYI_TIP_ADLARI or all(w in _TAMSAYI_SOZCUKLERI for w in t.split())
+
+
+def _donusum_tipi_uygun(tip: str) -> bool:
+    """Bir işaretçinin açıkça dönüştürülebileceği tip: herhangi bir işaretçi ya da tamsayı."""
+    t = tip.strip()
+    return t.endswith("*") or _tamsayi_tipi(t)
+
+
+def bayt_adimli_isaretci(tip: str) -> bool:
+    """``tip`` tek yıldızlı ve gösterilen tipi 1 bayt adımlı mı (``void *``, ``char *``)."""
+    t = " ".join(re.sub(r"\bconst\b", " ", tip).split())
+    if t.count("*") != 1 or not t.endswith("*"):
+        return False
+    return t[:-1].strip() in _BAYT_ADIMLI_TABANLAR
+
+
+def tamsayi_adlari(maskeli: str) -> frozenset[str]:
+    """İşlev metninde tamsayı tipiyle bildirilmiş yerel ve parametre adları (örtülü metinde)."""
+    adlar = {m.group("ad") for m in _YEREL_BILDIRIM_RE.finditer(maskeli) if _tamsayi_tipi(m.group("tip"))}
+    for m in _IMZA_RE.finditer(maskeli):
+        for parca in m.group(1).split(","):
+            p = _PARAM_RE.match(parca)
+            if p and _tamsayi_tipi(p.group("tip")):
+                adlar.add(p.group("ad"))
+    return frozenset(adlar)
+
+
+def _kapanis(s: str, i: int) -> int:
+    """``s[i]`` açan ayraç; eşleşen kapananın konumu (yoksa -1)."""
+    derinlik = 0
+    for j in range(i, len(s)):
+        c = s[j]
+        if c in _ACAN:
+            derinlik += 1
+        elif c in _KAPAYAN:
+            derinlik -= 1
+            if derinlik == 0:
+                return j
+    return -1
+
+
+def _terimler(ifade: str) -> list[str] | None:
+    """Toplamı üst düzeyde ``+`` / ``-`` ile terimlere böl; saf toplam değilse None.
+
+    Üst düzeyde karşılaştırma, mantık, atama, virgül, üçlü, bit ya da kaydırma işleci varsa ifade
+    saf toplam değildir (``v + a & 3`` = ``(v + a) & 3``). ``*`` / ``/`` terimin içinde kalır.
+    """
+    terimler: list[str] = []
+    derinlik, bas, i, n = 0, 0, 0, len(ifade)
+    onceki = ""           # son anlamlı karakter (tekli / ikili işleç ayrımı)
+    while i < n:
+        c = ifade[i]
+        if c in _ACAN:
+            derinlik += 1
+        elif c in _KAPAYAN:
+            derinlik -= 1
+            if derinlik < 0:
+                return None
+        elif derinlik == 0:
+            if c in "<>=!?:,&|^%~;{}":
+                return None
+            if c in "+-":
+                if ifade[i:i + 2] in ("++", "--", "->"):
+                    return None
+                if onceki and (onceki.isalnum() or onceki in "_)]"):     # ikili işleç
+                    terimler.append(ifade[bas:i])
+                    bas = i + 1
+                    onceki = c
+                    i += 1
+                    continue
+        if not c.isspace():
+            onceki = c
+        i += 1
+    if derinlik != 0:
+        return None
+    terimler.append(ifade[bas:])
+    return [t.strip() for t in terimler]
+
+
+def _ikili_carpim(terim: str) -> bool:
+    """Terimin üst düzeyinde ikili ``*`` / ``/`` var mı (sol işleneni olan)."""
+    derinlik, onceki = 0, ""
+    for c in terim:
+        if c in _ACAN:
+            derinlik += 1
+        elif c in _KAPAYAN:
+            derinlik -= 1
+        elif derinlik == 0 and c in "*/" and onceki and (onceki.isalnum() or onceki in "_)]"):
+            return True
+        if not c.isspace():
+            onceki = c
+    return False
+
+
+def _bit_islemli(ifade: str) -> bool:
+    """Parantez içi ifadenin üst düzeyinde ikili bit / kaydırma / kalan işleci var mı."""
+    derinlik, onceki = 0, ""
+    for i, c in enumerate(ifade):
+        if c in _ACAN:
+            derinlik += 1
+        elif c in _KAPAYAN:
+            derinlik -= 1
+        elif derinlik == 0 and onceki and (onceki.isalnum() or onceki in "_)]"):
+            iki = ifade[i:i + 2]
+            if c in "^%" or iki in ("<<", ">>") or (c == "&" and iki != "&&") or (c == "|" and iki != "||"):
+                return True
+        if not c.isspace():
+            onceki = c
+    return False
+
+
+def terim_tamsayi(terim: str, tamsayilar: frozenset[str], _derinlik: int = 0) -> bool:
+    """Toplamın bir terimi kesinlikle tamsayı mı (bilinmeyen = hayır; tutucu)."""
+    t = terim.strip()
+    while t[:1] in ("-", "+"):
+        t = t[1:].strip()
+    if not t or _derinlik > 6:
+        return False
+    if _ikili_carpim(t):
+        return True
+    if _SAYI_RE.match(t):
+        return True
+    if _AD_TAM_RE.match(t):
+        return t in tamsayilar
+    if t[0] == "(":
+        j = _kapanis(t, 0)
+        if j < 0:
+            return False
+        ic, kalan = t[1:j].strip(), t[j + 1:].strip()
+        if kalan:                                  # ``(tip)işlenen``
+            return bool(_TIP_METNI_RE.match(ic)) and _tamsayi_tipi(ic)
+        if _bit_islemli(ic):
+            return True
+        alt = _terimler(ic)
+        return alt is not None and all(terim_tamsayi(x, tamsayilar, _derinlik + 1) for x in alt)
+    if t[0] == "*":                                # ``*(long *)(…)``: gösterilen tip tamsayıysa
+        govde = t[1:].strip()
+        if govde[:1] != "(":
+            return False
+        j = _kapanis(govde, 0)
+        if j < 0:
+            return False
+        ic, kalan = govde[1:j].strip(), govde[j + 1:].strip()
+        if ic.count("*") != 1 or not ic.endswith("*") or not _tamsayi_tipi(ic[:-1]):
+            return False
+        return bool(kalan) and (bool(_AD_TAM_RE.match(kalan))
+                                or (kalan[0] == "(" and _kapanis(kalan, 0) == len(kalan) - 1))
+    return False
+
+
+def kullanim_tutarliligi(metin: str, ad: str, yeni_tip: str) -> dict[str, Any]:
+    """``ad``'ın bildirimi ``yeni_tip`` (işaretçi) olursa gövdedeki bütün kullanımlar geçerli kalır mı.
+
+    Dönen: ``{"tutarli", "kullanim", "neden", "surum"}``. ``neden`` ilk tutarsız kullanımın sınıfı:
+    ``atama`` | ``toplam_terimi`` | ``adim_olcegi`` | ``baska_kullanim`` | ``kullanim_yok`` |
+    ``isaretci_degil``. ``metin`` işlev dosyasının o anki metnidir (önce kabul edilen değişiklikler
+    yazılmış); yorum ve dizgi içi sayılmaz; bildirim satırı kullanım değildir.
+    """
+    from karadul.reconstruction.c_type_recoverer import mask_noncode
+
+    def sonuc(tutarli: bool, n: int, neden: str | None) -> dict[str, Any]:
+        return {"tutarli": tutarli, "kullanim": n, "neden": neden, "surum": KULLANIM_TUTARLI_KURAL_SURUMU}
+
+    if not (yeni_tip or "").strip().endswith("*"):
+        return sonuc(False, 0, "isaretci_degil")
+    bayt_adimli = bayt_adimli_isaretci(yeni_tip)
+    m_kod = mask_noncode(metin)
+    tamsayilar = tamsayi_adlari(m_kod) - {ad}
+    bildirim = re.compile(
+        r"^[ \t]+[A-Za-z_][\w \t\*]*?[ \t\*]" + re.escape(ad) + r"[ \t]*;", re.MULTILINE)
+    b = bildirim.search(m_kod)
+    bildirim_araligi = (b.start(), b.end()) if b else (-1, -1)
+    n = 0
+    for m in re.finditer(r"(?<![\w.])" + re.escape(ad) + r"(?!\w)", m_kod):
+        if bildirim_araligi[0] <= m.start() < bildirim_araligi[1]:
+            continue
+        if m_kod[max(0, m.start() - 2):m.start()] == "->":
+            continue                                 # başka bir yapının aynı adlı alanı
+        n += 1
+        once, sonra = m_kod[:m.start()], m_kod[m.end():]
+        sonra_s = sonra.lstrip()
+        # (1) atama: yalnız sıfır
+        a = re.match(r"\s*=(?!=)\s*(?P<sag>[^;]*);", sonra)
+        if a:
+            if a.group("sag").strip() in ("0", "0x0", "NULL"):
+                continue
+            return sonuc(False, n, "atama")
+        # (2) doğrudan dönüşüm: ``(T *)v`` / ``(ulong)v``
+        d = _DONUSUM_ONCE_RE.search(once)
+        if d and _donusum_tipi_uygun(d.group("tip")) and sonra_s[:1] not in ("[", "(", ".") \
+                and sonra_s[:2] not in ("->", "++", "--"):
+            continue
+        # (3) dönüşümlü toplamın tabanı: ``(T *)(v ± tamsayı …)``
+        once_s = once.rstrip()
+        if once_s.endswith("("):
+            d = _DONUSUM_ONCE_RE.search(once_s[:-1])
+            if d and _donusum_tipi_uygun(d.group("tip")):
+                ac = len(once_s) - 1
+                kap = _kapanis(m_kod, ac)
+                if kap > 0:
+                    terimler = _terimler(m_kod[ac + 1:kap])
+                    if terimler is not None and terimler[0] == ad:
+                        if len(terimler) > 1 and not bayt_adimli:
+                            return sonuc(False, n, "adim_olcegi")
+                        if all(terim_tamsayi(t, tamsayilar) for t in terimler[1:]):
+                            continue
+                        return sonuc(False, n, "toplam_terimi")
+        return sonuc(False, n, "baska_kullanim")
+    if n == 0:
+        return sonuc(False, 0, "kullanim_yok")
+    return sonuc(True, n, None)
