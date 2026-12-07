@@ -659,6 +659,11 @@ class BinaryReconstructionConfig:
     # ölçülmüş tabloda A-14'ü sağlıyorsa koda yazılır; sağlamayan reconstructed/xtride_tip_onerileri*.json'a
     # öneri olarak iner (tablo: xtride_typer.XTRIDE_TIP_OLCUMU; ölçüm gerikurma/T-1.md). c_type_recoverer
     # tarafı bu kapıya henüz bağlı değil (küresel eşleme; tasarım sorusu, T-1.md "kalan").
+    # T-2 (2026-12-07): "tutarli" = "olculmus" + kullanım tutarlılığı: tip ancak değişkenin gövdedeki
+    # bütün kullanımları yeni tiple de geçerliyse bildirime yazılır (xtride_typer.kullanim_tutarliligi);
+    # değilse öneri kaydına ``neden: kullanim`` ile iner. yerel_ad_esigi="a14"ün derlenebilirlik
+    # önkoşulu (S8 K4P: a14 1 603, a14 + tutarli 1 962; ölçüm gerikurma/T-2.md). Değer denetimi
+    # xtride_typer.tip_kapisi_kipi'nde (bilinmeyen değer hata).
     tip_kapisi: str = "eski"
     enable_ngram_naming: bool = True          # v1.8.7: N-gram degisken isim tahmini (STRIDE/XTRIDE)
     ngram_confidence_threshold: float = 0.55  # v1.8.7: Minimum confidence (0.0-1.0)
