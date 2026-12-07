@@ -786,7 +786,7 @@ def komut_k2_girdi(args) -> int:
         if k["durum"] == "farkli":
             out.append({**k, "kume": "aday_once", "nesne_k2": k["nesne_once"]})
             out.append({**k, "kume": "aday_sonra", "nesne_k2": k["nesne_sonra"]})
-        elif k["durum"] == "bayt_esit" and k["aday"]:
+        elif k["durum"] == "bayt_esit" and k["aday"] and not args.esitsiz:
             out.append({**k, "kume": "aday_esit", "nesne_k2": k["nesne_once"]})
     havuz = sorted((k for k in islevler if k["durum"] == "bayt_esit" and not k["aday"]),
                    key=lambda k: (k["ikili"], k["dosya"], k["islev"]))
@@ -975,6 +975,7 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--nesne", required=True, type=Path, help="nesne_<ad>_kayit.json")
     q.add_argument("--n", type=int, default=30)
     q.add_argument("--tohum", type=int, default=20261207)
+    q.add_argument("--esitsiz", action="store_true", help="nesnesi bayt eşit aday işlevler K2'ye girmez")
     q = alt.add_parser("kol_fark")
     q.add_argument("--a", required=True, type=Path, help="ürün koşusu kökü (ör. eski kip)")
     q.add_argument("--b", required=True, type=Path, help="ürün koşusu kökü (ör. genislik kipi)")
