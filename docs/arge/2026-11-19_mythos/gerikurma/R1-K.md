@@ -132,3 +132,58 @@ Kollar: K `ANA/s8_taban_6e0d919d`; A `R1K/s8_A` (`a14`, `urun-6e0d919d`); B `R1K
 - **İçerik farklı 10:** 8'i rapor (`report.json` / `report.html`; süre ve yol dışında tek fark `bsim_shadow_functions` / `bsim_shadow_total` sayaçları: ORTAK §5'teki koşu sırasına bağlı BSim önbelleği), 2'si zstd'nin bilinen gürültüsü: `analysis/algorithms.md` (`@algorithm` adayının sırası: xxHash32 ↔ xxHash64) ve bir `.c` dosyasında geçici değişken numarası (`iVar11` ↔ `iVar12` yer değiştiriyor; Ghidra çıktısında iki kolda aynı, sonraki adımda değişiyor; c_namer'ın öneri kaydı da bu yüzden o işlevde farklı). R1-K'nın değiştirdiği bir `.c` / `.h` satırı yok → **KOD metni farkı 0 (8 / 8)**.
 - Ad kayıtları A ↔ B: `naming_map.json` (src, src_iter1) 8 / 8 bayt eşit; `param_naming_map.json` yalnız `gate` sayaçlarında farklı (`functions` eşit: R1 koda ad yazmıyor); R2 öneri dosyası 7 / 8 bayt eşit (zstd: yukarıdaki geçici değişken numarası); R1 öneri dosyası farklı (paketin işi).
 - **Ad hattı kapısı (`ad_bagi_olc.py`; `R1K/ozet/kapi/`):** `islev_adi` A → B **0**; K → B 1 = K → A 1 (mac/tmux; GK-AD4 §4'teki aynı imza kimlik kaydı, `kazanildi`). `yapisal` A → B: bütün sınıflar 0 (iki kolda da koda yazılan yerel ad yok); K → B `dustu` 38 632 = K → A. `dogruluk` K / A / B (Debian 7): A ve B'de koda yazılan yargılanacak bağ yok; K → A ve K → B geçişleri aynı (gevşek `doğru → yok` 596, `yanlış → yok` 7 414). Kodda yeni kanal ateşlemesi 0. Öneri düzeyindeki ad etkisi §8'de.
+
+## 10. Bayrak kapalı bayt eşitliği C ↔ K (hüküm 4; S8)
+
+C = bayrak kapalı + R1-K (`urun-ee42b02f`), K = `ANA/s8_taban_6e0d919d`.
+
+- **`out/` (`r1k_olc.py kod`):** Debian 7: 4 813 dosyanın 4 783'ü bayt eşit, 21 yalnız yol / zaman, 7 yalnız yol / zaman / satır sırası (`report.html`), 2 içerik farklı — ikisi de zstd'nin bilinen `@algorithm` gürültüsü (`analysis/algorithms.md`; `import_thunks_part2.c`'de `@algorithm zlib inflate` açıklamasının iki aynı adlı saplamadan hangisine düştüğü; GK-AD4 Y1 ve T-2 §8'de aynı fark, iki eski taban arasında da). mac/tmux: 2 639'un 2 635'i bayt eşit, 4 yalnız yol / zaman.
+- **Ad kayıtları:** `naming_map.json` (src, src_iter1) ve `param_naming_map.json` 8 / 8 bayt eşit; köken kaydı yalnız yol; öneri dosyaları iki kolda da yok.
+- **`scripts/arge/hiz/s8_esitlik.py --once K --sonra C`:** 8 / 8 "fark yok" (Ghidra çıktıları, decompile `.c`, ad haritaları; H3 / H4 8 / 8). `R1K/ozet/esitlik_K_C.md`.
+- R1 düzeyinde ayrıca Ghidra'sız oynatma (§4): eski ↔ yeni kod 8 / 8 eşit.
+- **Hüküm: 8 / 8 bayt eşit** (bilinen gürültü dışında).
+
+## 11. Derlenebilirlik K4P / K5P (S8; `urun_onsoz_olc.py --hedef urun`, `--is 4`)
+
+| Kol | K4P | K5P |
+|---|---|---|
+| A (`a14`) | 1 603 / 7 127 | 2 835 / 7 127 |
+| B (`a14` + R1-K) | **1 603 / 7 127** | **2 835 / 7 127** |
+
+İkili başına geçen dosya ve hata sayıları A ↔ B birebir aynı (`R1K/derle_A`, `derle_B` → özetler `R1K/ozet/derle/`). A'nın sayısı T-2'nin "`a14` tek başına 1 603" ölçümüyle aynı. `a14` + `tutarli` + R1-K kolu koşulmadı: R1-K kodu değiştirmediği için T-2'nin `a14` + `tutarli` sayısı (K4P 1 962, K5P 2 871) beklenir — **TAHMİN, ölçülmedi**.
+
+## 12. Ön kayıtla kıyas (R1–R11)
+
+| No | Ölçüt | Beklenen | Ölçülen | Hüküm |
+|---|---|---|---|---|
+| R1 | Y4 öneride / blokta | ≥ 585 / 596; blokta ≥ 575 | **596 / 596**; blokta 594 (A: 538 / 536) | tuttu |
+| R2 | Yayılım bağı A → B | 600 – 900 | 283 → **2 751** | **tutmadı** (yön doğru, büyüklük 3 kat: `a14`'te R1 her parametreye bakıyor, §8 gözlem) |
+| R3 | Yeni yayılım önerilerinin isabeti | K'nın yayılımının ±4 puanı | gevşek %7,6 ↔ K %10,2 (−2,6; GK-AD2 %6,5'e göre +1,1); tam %2,0 ↔ %1,9 | tuttu |
+| R4 | A → B geçişi | kazanç ≥ 40; kayıp ≤ 15 | kazanç 80 (`yok → doğru` 50 + `yanlış → doğru` 30); kayıp 15 (`doğru → yanlış` 15, `doğru → yok` 0) | tuttu (kayıp sınırda) |
+| R5 | Çelişkili kaynaklı pay | %15 – %45 | %34,4 (886 / 2 578); isabeti %2,6 | tuttu |
+| R6 | KOD metni A ↔ B | fark 0, 8 / 8 | 0, 8 / 8 (yalnız `@oneri` satırları; bilinen zstd / BSim gürültüsü) | tuttu |
+| R7 | K4P / K5P A ↔ B | eşit | 1 603 / 2 835 iki kolda | tuttu |
+| R8 | Bayrak kapalı C ↔ K | 8 / 8 | 8 / 8 (bilinen zstd `@algorithm` gürültüsü dışında) | tuttu |
+| R9 | Ad hattı kapısı | işlev adı A ↔ B 0; K ↔ B'de ek 0; kodda yeni kanal 0 | 0; K ↔ B 1 = K ↔ A 1; 0 | tuttu |
+| R10 | Mutasyon | hepsi ölür | yeni 15 / 15; eski 77 / 77; GK-AD4 28 / 28 | tuttu |
+| R11 | Küçük sınama | çıkış 0, kayıt > 0, kod eşit | 3 / 3, 11 / 31 / 317, eşit | tuttu |
+
+## 13. Öneri, riskler, kalan
+
+**Öntanım:** `a14`'ün öntanımı bu paketin kararı değil (A-50 madde 3). R1-K yeni ayar getirmedi; davranış `a14` kipinin içinde, kapalı kipte çıktı bayt eşit.
+
+**`a14` + `tutarli` + R1-K açılmaya hazır mı:** iki teknik önkoşul karşılandı — derlenebilirlik (T-2: `tutarli` ile K4P 1 962, düşen 0) ve yayılımın kaynağı (bu paket: K'nın 596 doğru adının 596'sı öneride, tam ölçütte 230 / 230; kodda değişiklik yok). **Açmadan önce kalan (önerim):**
+
+1. **R1'in `a14`'teki hedef kümesi (yeni paket, R1-K2 adayı; ön kayıtla):** K'da R1 yalnız kodda adı hâlâ Ghidra / jenerik olan parametreye bakıyordu; `a14`'te kodda bütün parametreler Ghidra adında, R1 R2'nin de öneri verdiği değişkenlere öneri üretiyor. Bu paketin ölçümünde yayılımın 1 853 / 2 578 kaydı (%72) callee'de R2 önerisi olan değişkende; 1 339'unda ad farklı ve isabet %3,7 (R2 önerisi olmayan değişkende %10,8). GK-AD4'te `type_heuristic` 69 → 2 415, `call_context` 4 → 612 aynı nedenden. Öneri: `a14`'te R1, callee'nin o değişkenine R2 önerisi varsa (K'da "R2 adı koddaysa") hiçbir kanaldan öneri üretmesin; beklenen: belge bloğunda aynı değişkene iki öneri (947 çift) azalır, Y4 değişmez (Y4'ün kaynağı çağıranın R2 önerisi, callee'ninki değil). Ölçülmeden açılmamalı.
+2. **Çelişkili kaynak:** çelişkili R2 kaydından yayılan önerinin isabeti %2,6 (çelişkisiz %10,4). "Çelişkili kaynakta yayılma" kaldırılırsa 886 öneri düşer; keşifteki 57 kurtarılabilir adın 6'sı çelişkili kaynaklı → Y4 TAHMİN 590 / 596. Karar ana oturumun (ön kayıt kazananı seçti; bu ölçüm sonradan görüldü, kural değiştirilmedi).
+3. Hedef seti ölçümü ve Berke'nin kararı (A-50 madde 3); ölçüm betiklerinin `yazim: oneri` ayrımı (GK-AD4 §1) hâlâ açık.
+
+**Riskler ve sınırlar:**
+
+- Belge bloğu büyür: öneri 28 228 → 29 682, blok satırı 25 733 → 27 048, sınıra (24) takılan işlev 203 → 210. Yayılım önerisi satırı "ölçülen isabet %6,5 (74 / 1 135)" gösterir (GK-AD2'nin K'daki yayılım satırı); bu paketin ölçtüğü yeni önerilerin isabeti %7,6 — satırın sayısı yanıltıcı değil.
+- K'nın 24 doğru adı çakışma ekliydi (`<ad>_2`); B'de aynı adlar callee'deki çakışma çözümüyle yine ek alabilir. Gevşek ölçüt bunu doğru sayıyor; tam ölçüt 230 / 230.
+- Kalan 1 kayıp iki adımlı kolun kaynağı (R1-K kapsamı dışı); B'de o DIE yine doğru (Y4 596 / 596: başka bir bağ doğru adı veriyor).
+- Bilinen gürültü (bu paketin dışı): zstd'de geçici değişken numarası (`iVar11` ↔ `iVar12`; c_namer'ın öneri kaydı da o işlevde farklı) ve `@algorithm` açıklamasının yeri; raporlarda BSim gölge sayaçları.
+- Sıra sapmaları: ön kayıt hüküm 1'den önce (§0); B / C kolları mutasyon takımı bitmeden kuyruğa girdi (ayrı ürün ağacı; mutasyon sonrası kod değişmedi).
+
+**Kalan:** R1-K2 (yukarıda 1); çelişkili kaynak kararı (2); `a14` + `tutarli` + R1-K'nın S8 ve hedef seti koşusu (K4P beklenen 1 962, ölçülmedi).
