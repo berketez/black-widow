@@ -6,12 +6,13 @@
 
 | Sıra | Kalem | Durum |
 |---|---|---|
-| 1 | Okuma | bitti 09:30–09:45 |
-| 2 | Hüküm 1 (keşif; kod değişmeden) | sürüyor |
-| 3 | Ön kayıt | — |
-| 4 | (P) + testler + küçük sınama | — |
-| 5 | (G) + testler + küçük sınama | — |
-| 6 | S8 A3 | — |
+| 1 | Okuma | bitti 09:30–09:40 |
+| 2 | Hüküm 1 (keşif; kod değişmeden) | cat / sort bitti (ön kayıt §0); tmux / zstd ana oturumun A2'si bitince |
+| 3 | Ön kayıt | bitti, `cb9b812b` |
+| 4 | (P-a, P-b) + testler | bitti, `054c5988` (G ile aynı commit; yeni test 38) |
+| 5 | (G) + testler | bitti, `054c5988` |
+| 4b / 5b | Küçük sınamalar (`acik_donus_pa`: cat, tree, tmux; `_pb`: tmux; `_g`: tree, tmux) | 09:47'de kuyruğa girdi (önde dört iş); bekliyorum, TAHMİNİ bitiş 10:30 |
+| 6 | S8 A3 | — (karar tablosu küçük sınamadan sonra) |
 | 7 | Bayt eşitliği (`kapali`, `acik`) | — |
-| 8 | Mutasyon | — |
+| 8 | Mutasyon | tanım hazır `c4cfeb36` (23); koşu ürün koşuları bitince (aynı worktree) |
 | 9 | Tam takım | — |
