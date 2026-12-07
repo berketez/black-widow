@@ -16,7 +16,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **S-2b → S-2c** (SÜRÜYOR, oturum 12: S-2c, S-2b'nin dalından; S-2b'nin kodu ana oturumca incelendi, G'nin iki boşluğu S-2c'ye verildi) | kabul kolu (P-b + G) tutmadı; ek kol P2: `onsoz` 2 028, `donusum` 3 090, tip / argüman düşüşü 0. Kalan: P2'nin incelenmesi ve kabul ölçümü, zstd'nin kalan `[16]` teşhisi, `q0` → `double` kuralı, ad hattı `type_based` / `dataflow` yanlışları, K2 örneklemi, son kodla tam takım | `stack_chk_imzasi` açılma önkoşulu | Opus |
+| **S-2d** (S-2c'nin devamı) | (1) `[16]` 5 dosya: sort q0 (Q'nun "okuyan yok" uzantısı: her dönüş yolunda `d0` / `s0` skaler yazımı), zstd'nin P-b2'nin bıraktığı sınıfı (19 işlev; kural adayı yok); (2) dar boy: dönüş yollarında 64 bitlik x0 yazımı varsa 8'in altına inme (Z2 / W'nin tersi; htop `00128e40`, tmux `00121ba0`); (3) **ad hattı: c_namer'da işlev başına GK-AD1 kapısı** (`stack_chk_donus.json`'daki `daralt*` adresleri; c_namer paketi); (4) **P-a2'nin parametre tipi bedeli** (%60 → %18): işaretçiyi `ulonglong` yapmadan çelişkiyi çözen yol; (5) A5'in tek ağaçtan temiz yeniden koşusu; K2 örneklemi (ana oturum) | S-2c main'de (7 Aralık), A5 `donusum` 3 107, bayrak kapalı | Opus |
 | GK-E5b'nin kalanları | (c-i) ve b-1 anahtarlarının öntanım kararı (N1 0, elle 13 / 13 temiz); b-2'nin V2 / V3 varsayımlarının ölçümü; K2 kör noktaları: `window_pane_add_ref` (GK-E3'ün iki taraf tuzak kuralı gerçek farkı örtüyor), `void` dönüşte tesadüfen eşit x0, kanal d, b-3, sqlite3 / redis N1 | GK-E5b main'de (7 Aralık), anahtarlar kapalı | Opus |
 | K-E | Ghidra'nın kısmi erişim yazımı (`x._14_2_`) → kaydırma + maske | zstd'de + 5 903 hata; ad hattı kapısı | Mythos |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |
@@ -66,11 +66,11 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `analysis.geri_kurma` | `kapali` (`onsoz` 1 945, `donusum` 2 869 dosya) | A-3, süre ölçümü, 119'luk sette geriye gitme yok; Berke |
 | `analysis.geri_kurma_veri` | `kapali` | 64 MiB eşiği, ELF bağlama |
 | `analysis.geri_kurma_isaret` | `kapali` | `geri_kurma` öntanımıyla birlikte (A-4); izin doğrusal olması ve ikili boy sınırı (V-İ riskleri) |
-| `analysis.stack_chk_imzasi` | `kapali`; `acik` (S-1) ve `acik_donus` (S-2) AÇILAMAZ | S-2b (parametre yayılımı, çağıransız işlev) + K2 örneklemi |
+| `analysis.stack_chk_imzasi` | `kapali`; `acik_donus` (A5: `donusum` 3 107) AÇILAMAZ | S-2d: `[16]` 5 dosya, dar boy sınıfı, ad hattı (c_namer işlev başına kapı), P-a2'nin tip isabeti bedeli; K2 örneklemi |
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
 | `binary_reconstruction.tip_kapisi` | `eski` | `tutarli` hazır (T-2: öntanım + `tutarli` K4P 1 962, düşen 0); `a14` ile birlikte açılır |
 | `yerel_ad_esigi` | `a14` AÇILAMAZ | derlenebilirlik T-2 ile karşılandı (`a14` + `tutarli` 1 962); kalan: R1 yayılımı (R1-K), hedef seti ölçümü, Berke (A-50) |
-| `binary_reconstruction.enable_anchored_reference_matching` | kapalı | sürüm merdiveni ölçümü, güven satırlarının ikinci programı, `yontem_kapisi` yaması |
+| `binary_reconstruction.enable_anchored_reference_matching` | kapalı | sürüm merdiveni ölçümü (PK-6b), güven satırlarının çok programlı değeri, sürüm uzaklığı kapısı (PK-9 + PK-9b), bayrak açık ürün ölçümü (üç program). `yontem_kapisi` yaması 5 Aralık'ta main'de |
 
 ## 7. Berke'den bekleyen kararlar
 
