@@ -19,7 +19,7 @@ Yük: bütün ölçümler yük altında (`uptime` 8–14 / 14 çekirdek; Ghidra 
 | 7 | K2 örneklemi + N1 | ke-1 14:39, ke-2 14:44 (Ghidra kuyruğu `KE k2:mac/tmux`) |
 | 8 | Ad hattı, bayt eşitliği | bayt eşitliği 8 / 8 (14:47); `ad_bagi_olc.py` koşulmadı |
 | 9 | Mutasyon | ke-1 tanımı 20 / 20; ke-2 tanımı **22 / 22** (14:47); gk_do1 23 / 23 |
-| 10 | Tam takım | bekliyor |
+| 10 | Tam takım | **13 871 geçti / 74 atlandı / 0 kaldı** (152 seçilmedi; 657,6 sn; 14:47–14:58, yük 4,2 → 3,1) |
 | 11 | Kapanış ve temizlik | ara ürün silindi 14:48 (`diskutil` 690,5 → 690,1 GB); `ozet/` 3,1 MB |
 
 ## Bağlama: neden yama, ölçüm nasıl
@@ -43,8 +43,8 @@ Bayrak açık "ürünün kendi çıktısı" bu yüzden **yamalı kodla** ölçü
 | E3 | zstd `uye_erisimi_tip` 8 937 → 300–2 500 | 8 937 → **192** (satır kırılımı düzeltmesinden önce 1 344) | **tutmadı** (beklenenden iyi; eşik yanlış konmuştu) |
 | E4 | yazılan ≥ 3 000; çeviri yüzünden geri alınan dosya ≤ 20 | çevrilen 3 711, yazılan **3 588**; geri alınan dosya **4** (`yakinsamadi`; 123 geçiş; çevirisiz yeniden denendi, dördü bayrak kapalıda da `yakinsamadi`) | tuttu |
 | E5 | çevrilmeyen yalnız `boy_c_tipi_yok` (105) | `boy_c_tipi_yok` **105**, `taban_ifade` 0, `ic_ice` 0 | tuttu |
-| E6 | K2: çeviriden kaynaklanan yeni `fark_var` 0 | ke-1: 4 işlevde `fark_var` 2, `fark_var_arayuz` 1, hükümsüz 1; **FUN_10002a218'in farkı çeviriden** (işaret) | **tutmadı** (ke-1) |
-| E7 | N1: 8 mutantın hepsi `fark_var` | `fark_var` 3, `fark_var_arayuz` 3, hükümsüz 2; ama 8'inin de ilk farkı **mutantsız çeviriyle aynı** (aynı girdi, olay, ayrıntı) | **tutmadı**: K2 bu örneklemde yanlış ofseti göremiyor (ilk fark onu örtüyor) |
+| E6 | K2: çeviriden kaynaklanan yeni `fark_var` 0 | ke-1: 4 işlevde `fark_var` 2, `fark_var_arayuz` 1, hükümsüz 1; **FUN_10002a218'in farkı çeviriden** (işaret). ke-2: `fark_var` 1 (FUN_10005fce4, tuzak sırası; N1 mutantlarına göre çeviriden bağımsız), `fark_var_arayuz` 2, hükümsüz 1 → çeviriye bağlanan 0 | **tutmadı** (ke-1); ke-2'de 0 (ön kayıttan sonra yapılan düzeltmeyle) |
+| E7 | N1: 8 mutantın hepsi `fark_var` | ke-1: `fark_var` 3, `fark_var_arayuz` 3, hükümsüz 2; 8'inin de ilk farkı mutantsız çeviriyle aynı. ke-2: aynı dağılım, ama FUN_10002a218'in mutantı `fark_var` ↔ mutantsız `fark_var_arayuz`: **ayırt edilen 1 / 8**, ilk fark örten 5, hükümsüz 2 | **tutmadı**: K2 yanlış ofseti yalnız ilk farkın geçişten önce olmadığı işlevde görüyor |
 | E8 | ad hattı 0 / 0 / 0 | `ad_bagi_olc.py` **koşulmadı** (gerçek ürün koşusu yok; Ghidra'lı S8 koşusu yapılmadı). Yerine: `out/src` (`geri_kurma/` dışı) dört yeniden oynatmada (kapalı, açık, kapalı-2, eski) S8 tabanıyla 8 / 8 bayt eşit; kod yolu yalnız `geri_kurma/birim/`'e yazıyor | **ölçülmedi** |
 | E9 | bayrak kapalı bayt eşit | benim kodum (`yeniden_kapali2`, ke-2) ↔ bugünkü ürün kodu (`~/karadul_olcum/urun-6e0d919d`, GK-M2'nin `yeniden_m2.py`'si; `yeniden_eski`): `geri_kurma/` **8 / 8 dosya dosya eşit** (138 … 4 056 dosya); tek fark `geri_kurma.json` `modul_surumleri`'nde `donusum.py`'nin sha256'sı; `compile_commands.json` yalnız `directory` (`ozet/agac_kiyas_yeniden_kapali2_yeniden_eski.json`) | tuttu |
 | E10 | ≥ 12 mutant hepsi ölür | ke-1 tanımı **20 / 20**; ke-2 tanımı **22 / 22** (satır kırılımı ve satır sonu mutantları eklendi); eski `gk_do1` (donusum.py) **23 / 23**; her koşudan sonra `git status` temiz | tuttu |
@@ -142,3 +142,31 @@ Bayrak açıkken yeni derlenen işlev yalnız 4 (hepsi mac/tmux). N1: bu 4 işle
 | FUN_10005fce4 | 2 | 4 → 0 | 4 | CONCAT44_ret |
 | FUN_1000a6368 | 2 | 40 → 32 | 8 | local_80 |
 | FUN_10006ad8c | 3 | 4 → 0 | 4 | uStack_78 |
+
+## Tam takım
+
+**13 871 geçti / 74 atlandı / 0 kaldı** (152 seçilmedi; 657,6 sn; 14:47–14:58, yük 4,2 → 3,1). Komut `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` (worktree, yamasız; veri bağları ana ağaca). Günlük `ozet/tam_takim.log`, yük `ozet/tam_takim_yuk_{bas,son}.txt`. Taban: main'in T-2 kapanışındaki 13 851 / 73 / 0 + bu paketin 21 sınaması (20 geçer, 1 yamasız atlanır) = 13 871 / 74 / 0; kalan yok.
+
+## Ayak izi ve kapanış (15:00)
+
+- Koşu kökü `KE/`: yalnız `ozet/` kaldı, **3,1 MB** (özet JSON / JSONL, günlükler, koşu betikleri `*.sh`, `betikler/`). Silinen ara ürün (14:48, tek deneme, başarılı): `yeniden_kapali`, `yeniden_kapali2`, `yeniden_acik`, `yeniden_eski` (S8 APFS klonları + `geri_kurma/`), `kod_yamali` (yamalı kod kopyası), `kol`, `k2nesne` (K2 / N1 nesneleri), `deneme`; `diskutil` "Volume Used" 690,5 → 690,1 GB.
+- Worktree veri bağları (7 sembolik bağ: `vendor`, `scripts/node_modules`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`) ORTAK §2 gereği bırakıldı; commit'lenmedi.
+- Ürün ağacı oluşturulmadı (`~/karadul_olcum/urun-6e0d919d` salt okunur kullanıldı).
+- Arka planda açık iş yok.
+- Paket bitmedi: "Kalan" bölümündeki 1–5 (yamaların uygulanması ve yamalı tam takım, ad hattı sayımı, gerçek ürün koşusu, ke-2'nin S8 tamamı, K2 örnekleminin büyütülmesi) açık. Gerçek ürün koşusu bayrak açıkken yalnız yamalı bir git ağacında yapılabilir (config alanı yoksa bayrak okunamaz); koordinatörün 14:42 kararıyla S8 koşusu başlatılmadı.
+
+## Commit'ler (taban `fbfd197d`)
+
+- `a826099a` Belge: K-E ilerleme dosyası açıldı (kısmi erişim x._O_S_ → geçerli C)
+- `0c2a2fc1` Belge: K-E ön kaydı (keşif sayımı, Ghidra kaynağından anlam, aday A seçimi, E1–E11 beklentileri)
+- `a10b4233` Ürün: K-E kısmi erişim çevirisi (kismi_erisim.py) ve dönüşüm katmanındaki çağrı yeri (bayrak geri_kurma_kismi, öntanım kapalı)
+- `5c95afbb` Yama: K-E bağlama yamaları (config alanı geri_kurma_kismi; birim.py DonusumAyari.kismi + kapı + sayaçlar; adım bayrağı okur)
+- `6a8aa80d` Belge: K-E ilerleme (kalem 1–5; bağlama yaması gerekçesi); birim yamasında kismi sayacı gecisli_dosya
+- `8e83a8c7` Test: K-E mutasyon tanımları (20 mutant: anlam, bulucu, dönüşüm katmanı; 20 / 20 öldü)
+- `df4b71f4` Düzeltme: K-E bulucusu satır kırılımlı geçişi tanır (x.\n _O_S_); mutasyon tanımı 22 mutant
+- `163648f9` Belge: K-E N1 mutant listesi (K2'den önce; 8 mutant, 4 işlev)
+- `d40cf488` Ölçüm: K-E ölçüm betiği kismi_erisim_olc.py (say, yeniden, derle, aday: K2 örneklemi + N1 mutantı)
+- `63bf5f80` Düzeltme: K-E parça tipi işaretli (ke-2; Ghidra'nın tipsiz parça öntanımı TYPE_INT); ölçüm koluna kol alt komutu
+- `01002b84` Belge: K-E ara sonuçlar (S8 iki kol 2 869 → 2 873, zstd uye_erisimi_tip 8 937 → 192; K2 ke-1 işaret hatası; N1 tutmadı)
+- `ba931912` Belge: K-E K2 ke-2 (FUN_10002a218'in dal ayrışması kalktı; çeviriye bağlanan yeni fark_var 0; N1 1 / 8 ayırt edildi)
+- `5ebf6b33` Belge: K-E sonuçları (E9 bayt eşit 8 / 8, ölçüm kolu 2 869 → 2 873, mutasyon 22 / 22, öntanım önerisi kapalı, kalanlar)
