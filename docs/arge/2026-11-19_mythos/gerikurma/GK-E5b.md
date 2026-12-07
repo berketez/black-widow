@@ -86,6 +86,25 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 - **Mutant:** 10 çekirdek + 7 bağlama = **17 / 17 öldü**.
 - **Hata onarımı (önceki ajanın, `1afbb7a8`):** P-code'u boş ipucu komutları (`nop`, `bti`, `paciasp`) "çözülemedi" sayılıyordu; bu yüzden B kayıtlarında b-2 hiç ateşlemiyordu (`B_g1` geçersiz).
 
+#### Ön kayıt beklentileri: tuttu / tutmadı (eşikler değişmedi; tutmayan silinmedi)
+
+| Beklenti | Önceden (TAHMİN) | Ölçülen | Sonuç |
+|---|---|---|---|
+| E-c1.1 / E-d.1 / E-d2.1 (N1 geçişi) | 0 | N1-a … N1-d: 0; N1-e: (bekleniyor) | tuttu (N1-e bekleniyor) |
+| E-c1.2 ateşlediği çift | Ölçüm 2: 3–20; VT3: 2–20; G1: 2–8; DÖ1: 3–8 | Ölçüm 2: (bekleniyor); VT3 3; G1 5; DÖ1 5 | VT3, G1, DÖ1 tuttu |
+| E-c1.2 `fark_var`'dan çıkan (tek:c1) | Ölçüm 2: 0–2; G1: 0–4; DÖ1: 2–6 | Ölçüm 2: (bekleniyor); G1 **5**; DÖ1 **0** | G1 ve DÖ1 TUTMADI (G1'de dört `xalloc_die` çifti bugünkü motorda kapanmamıştı; DÖ1'de ateşlenen 5 çift D-son'la zaten kapalı) |
+| E-c1.2 `hükümsüz` → hükümlü | 0–10 | 0 | tuttu |
+| E-c1.3 Ölçüm 1 | `fark_var` 0 / 200; değişen 0–5 | 0 / 200; değişen 0 | tuttu |
+| E-c1.4 / anahtar kapalı imzaları | olc2 `d266e91e`, olc1 `02bace4a`, VT3 `55659189` | olc1 ve VT3 eşit; olc2 (bekleniyor) | tuttu (olc2 bekleniyor) |
+| E-c1.5 / E-d.5 / E-d2.4 elle okuma | "eşdeğer değil" 0 | 10 / 10 eşdeğer (+ Ölçüm 2) | tuttu |
+| E-d.2 arayüzden çıkan (tek:d) | Ölçüm 2: 0–5; VT3: 0–4; V-İ: 2–8; G1: 2–6; toplam 6–20 | Ölçüm 2: (bekleniyor); VT3 3; V-İ 7; G1 **0** | VT3, V-İ tuttu; G1 TUTMADI (b-1 G1'de 10 çiftte ateşledi ama hiçbirinde çiftin bütün arayüz kayıtlarını silmedi: kanal d ya da yerel çağrılanın kanal b kaydı kaldı; tek tek incelenmedi) |
+| E-d.3 silinen kayıtta argüman yazmacı farkı | 0–5 | yapım gereği 0 (saf test + mutant `gke5b_d_arguman_da_silinir`); kayıt düzeyinde ayrıca sayılmadı | — |
+| E-d.4 Ölçüm 1 | `fark_var` 0, arayüz 0 | 0, 0 | tuttu |
+| E-d2.2 arayüzden çıkan (üç anahtar; (c-i)'nin arayüze taşıdıkları dahil) | G1: 4–10; Ölçüm 2: 4–15; VT3: 2–8; V-İ: 4–14 | G1 5; VT3 5; V-İ 11; Ölçüm 2 (bekleniyor) | G1, VT3, V-İ tuttu |
+| E-d2.3 `d2` tek başına `fark_var` değişimi | 0 | 0 | tuttu |
+| E-c2.1 tek taraf tuzak | Ölçüm 2: 6; G1: 2; DÖ1: 8–16; VT3: 2–5 | 8; 1 (araç) / 2 (ayrıntı); 8; 3 | Ölçüm 2 TUTMADI, G1 araçla TUTMADI; DÖ1, VT3 tuttu |
+| E-c2.2 / E-c2.3 | kural yok | kural yok | tuttu |
+
 #### Kanal d (dönüş yazmacı) — kural YOK
 
 Çağıran kanıtı (işlevin bütün çağrı yerlerinde dönüş sonrası canlılık) kurulmadı; hüküm `fark_var_arayuz` kalır (gönderim hükmü 4). Örnek: zstd `FUN_0018afe0` (c-i)'yle `fark_var`'dan çıkıp `x1,x1_32` dönüş farkıyla arayüzde durdu.
