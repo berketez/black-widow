@@ -324,6 +324,36 @@ Bu sayılar birbirleriyle ve Karadul'la doğrudan karşılaştırılamaz. Makale
 - Kontrol tarihi: 2026-10-15.
 - Ne değişebilir: SOTA sayıları, kıyas setleri, model boyutları.
 
+### 4.6b Güncel decompiler benchmark'ları: Hex-Rays (IDA) ve Ghidra sayıları (eklendi 2026-12-07)
+
+Berke'nin sorusu üzerine ("IDA Pro'nun ne kadar gerisindeyiz; benchmarklarla konuşalım"). Sayılar birincil kaynaktan, tablodan okundu.
+
+| Çalışma | Düzen | Hex-Rays (IDA) | Ghidra | Not |
+|---|---|---|---|---|
+| **DecompileBench**, Gao ve ark., ACL Findings 2025, arXiv 2505.11340, Tablo 3 (D) | 130 OSS-Fuzz programından 23 400 işlev; Clang 18, Ubuntu 22.04; x86-64 (Bölüm 6.4: özetten, düz metinde görülmedi); O0–O3, Os. İşlev özgün programa geri takılır. RSR = yeniden derlenme oranı; CER = tohum girdilerle dal kapsamı özgünle birebir aynı | RSR ort. **0,583** (O0 0,706 → O3 0,513); CER ort. **0,418** (O0 0,523 → O3 0,361) | RSR ort. **0,413**; CER ort. **0,278** | Binary Ninja 0,238 / 0,145; angr 0,221 / 0,140; RetDec 0,354 / 0,155; GPT-4o 0,559 / 0,346. Özetteki "Hex-Rays'te -O3'te %36,11 düşüş" cümlesi tabloyla uyuşmuyor (tablodan göreli düşüş ≈ %31; 0,361 O3 CER'in kendisi): etiket hatası olabilir |
+| **Decompile-Bench**, NeurIPS 2025, arXiv 2505.12668, Tablo 1–2 (D) | Linux x64, Clang 19, O0–O3; HumanEval / MBPP işlevleri; yeniden çalıştırılabilirlik (testleri geçen oran) | HumanEval ort. **%18,22**, MBPP ort. **%24,49**; okunabilirlik (R2I) ≈ 37–39 | tabloda yok | En iyi LLM (Claude Sonnet 4) %46,79 / %55,68 |
+| **Cao ve ark., "Evaluating the Effectiveness of Decompilers"**, ISSTA 2024, DOI 10.1145/3650212.3652144 (D, yalnız özet) | anlamsal tutarlılık | "hemen her iyileştirme düzeyinde yaklaşık **%55** doğruluk" | özette yok | ayrıntılı tablo okunmadı |
+| **SAILR**, USENIX Security 2024 (D) | yapılandırma: goto sayısı, kaynağa CFG düzenleme uzaklığı (GED) | 6 115 goto, GED 22,52 | — | SAILR 2 673 goto, GED 22,64 |
+| **Liu & Wang**, ISSTA 2020 (D) | dört decompiler'da hata tetikleyen girdi | 1 423 girdi (toplam; dağılım okunmadı) | — | — |
+
+Okuma (ana oturum):
+- Sektörün en iyisi bile işlev düzeyinde ortalamada her 10 işlevin yaklaşık 4'ünü (CER 0,418) özgünle aynı davranmayan ya da derlenmeyen biçimde veriyor; -O3'te yaklaşık 6'sını. Hangi işlevin yanlış olduğunu da söylemiyor. Ghidra (Karadul'un tabanı) daha düşük: CER 0,278.
+- Karadul'un güvenilirlik iddiası bu yüzden "her şeyi doğru vermek" değil, "nerede ne kadar emin olduğunu ölçülmüş olarak söylemek ve davranışı denetlemek" olmalı (ölçülmüş satır + Wilson alt sınırı; K2 hükmü; "sınandı" damgası).
+- Karadul'un bugünkü sayıları (S8, ARM64, GCC'li dağıtım ikilileri, dosya düzeyinde, özgün başlıklar olmadan kendi önsözüyle) bu tablolarla doğrudan karşılaştırılamaz: başka mimari, başka derleyici, başka birim (dosya ↔ işlev), başka ölçüt.
+- Doğrudan kıyasın yolu IDA satın almak değil: DecompileBench açık kaynak ve Hex-Rays sonuçlarını içeriyor; Karadul aynı işlevlerde aynı RSR / CER ile ölçülebilir. Bedeli: x86-64 + Linux derleme / çalıştırma ortamı (Docker) ve kendi derlediğimiz açık kaynak programların çalıştırılması (A-49 benzeri karar).
+
+IDA sürümleri (Hex-Rays sayfaları, 2026-12-07):
+- **IDA Free:** decompiler yalnız bulutta ve yalnız x86-32 / x86-64 (ARM64 YOK); IDAPython YOK; idalib (başsız çalışma) YOK; ticari olmayan kullanım. → Karadul'un ARM64 hedeflerinde ve toplu ölçümde IDA Pro'nun yerini tutmaz.
+- **IDA Home 9.5:** 11 bulut decompiler'ı (ARM-64 dahil), IDAPython ve idalib var, ticari olmayan. Üreticinin iddiası: "IDA Pro'yla aynı disassembler ve decompiler" (deney verisi yok).
+- **IDA Pro:** decompiler'lar yerel.
+
+Değişebilecek bilgi kutusu:
+- İddia: Hex-Rays'in işlev düzeyinde davranış denkliği ortalama ≈ %42 (DecompileBench CER), Ghidra ≈ %28; IDA Free ARM64 decompile etmez.
+- Kanıt: DecompileBench Tablo 3; Cao ve ark. 2024 (≈ %55, başka ölçüt); Hex-Rays ürün sayfaları.
+- Güven: benchmark sayıları için orta (tek çalışma, x86-64, Clang, OSS-Fuzz; ölçüt dal kapsamı); IDA sürüm özellikleri için yüksek (üretici sayfası).
+- Kontrol tarihi: 2026-12-07.
+- Ne değişebilir: IDA sürümleri ve sürüm özellikleri, yeni benchmark'lar, LLM decompiler sayıları.
+
 ### 4.7 Ölçülmüş sınırlar (Soru 4)
 
 **Doğrudan bir ölçüm bulunamadı.** Derlemenin sildiği bilgiyi bit cinsinden ölçen ya da isim kurtarmanın kuramsal tavanını (2.3'teki A*) doğrudan kestiren bir çalışma bu taramada bulunamadı. Bu, makale için açık bir boşluktur. Mevcut ölçümler dolaylıdır:

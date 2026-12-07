@@ -76,7 +76,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 1. Geri kurulmuş programın korumalı kabukta çalıştırılması (GK-V0 §9) ve ELF bağlayıcısı (`ld.lld`) kurulumu.
 2. Çöp defterinde bekleyen kalemler.
-3. IDA ile yan yana ölçüm (aynı ikililerde IDA Free / Pro, Ghidra, Karadul) için IDA kurulumu ve lisansı (7 Aralık önerisi).
+3. IDA kıyası: Berke (7 Aralık) "IDA Free paralıya benzer sonuç verirse mantıklı, vermezse gerek yok" → vermiyor (IDA Free ARM64 decompile etmiyor, IDAPython ve başsız çalışma yok): **IDA kurulmuyor.** Açık seçenek (karar Berke'nin, acelesi yok): Hex-Rays sonuçlarını içeren açık kaynak DecompileBench'te Karadul'u aynı ölçütle (RSR / CER) ölçmek; x86-64 + Linux ortamı ve kendi derlediğimiz programların çalıştırılmasını ister. Sayılar: `docs/arge/2026-10-15_makale/tersine_derleme_sinirlari.md` §4.6b.
 
 ## 8. Kapanış (A-52; Berke, 7 Aralık)
 
