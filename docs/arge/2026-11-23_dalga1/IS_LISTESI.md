@@ -16,8 +16,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **S-2** | 16 baytlık dönüş genişlemesi: `stack_chk_imzasi` açıkken 149 işlevde dönüş yanlışlıkla x0:x1 çiftine genişliyor (0 doğru), 34 dosya düşüyor | S-1'in açılma önkoşulu; + 180 dosyalık kazancın kapısı | Opus |
-| GK-E5b | K2'nin (c-i) yerel dönmez çıkarımı, (c-ii) tek taraf tuzak, (d) kanal b / d | sayım ve taslak GK-E5 ön kaydında; (c-ii)'de gerçek fark var: ilk N1 sınaması `screen_resize_cursor` | Mythos |
+| **S-2b** (çalışıyor, 7 Aralık) | S-2'nin yan etkileri: daraltılan işlevin parametre tipi / sayısı çağırana yayılıyor (21 dosya), çağıransız 55 işlev, kalan `[16]` | `stack_chk_imzasi` açılma önkoşulu | Opus |
+| GK-E5b | K2'nin (c-i) yerel dönmez çıkarımı, (c-ii) tek taraf tuzak, (d) kanal b / d | sayım ve taslak GK-E5 ön kaydında; (c-ii)'de gerçek fark var: ilk N1 sınaması `screen_resize_cursor` | YARIM (7 Aralık: dalında 16 commit, incelenmedi; Opus ile sürdür) |
 | K-E | Ghidra'nın kısmi erişim yazımı (`x._14_2_`) → kaydırma + maske | zstd'de + 5 903 hata; ad hattı kapısı | Mythos |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |
 | D-2 = GK-E6 | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i `hükümsüz`) | — | Mythos |
@@ -31,8 +31,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **T-2** | XTRIDE'da kullanım tutarlılığı: tip yalnız gövdedeki kullanımlar tutarlıysa bildirime; değilse öneriye (ya da tip korunup kullanımlara dönüşüm) | `a14`'ün önkoşulu (342 dosya); öntanımda da + 17 dosya | Mythos |
-| **T-3** | `c_type_recoverer` küresel eşlemesi: `undefined8` → `uint64_t` isabeti 70 / 574; düz `undefined` → `uint64_t` gösterilen genişliği 1 → 8 yapıyor (206 bildirim) | K1 / K2 ile | Mythos → Opus |
+| **T-2** | XTRIDE'da kullanım tutarlılığı: tip yalnız gövdedeki kullanımlar tutarlıysa bildirime; değilse öneriye (ya da tip korunup kullanımlara dönüşüm) | `a14`'ün önkoşulu (342 dosya); öntanımda da + 17 dosya | YARIM (7 Aralık: Mythos ajanı 529 ile düştü; dalında 13 commit, incelenmedi; Opus ile sürdür) |
+| **T-3** | `c_type_recoverer` küresel eşlemesi: `undefined8` → `uint64_t` isabeti 70 / 574; düz `undefined` → `uint64_t` gösterilen genişliği 1 → 8 yapıyor (206 bildirim) | K1 / K2 ile | YARIM (7 Aralık: dalında 1 commit; Opus ile baştan) |
 | B-2 kalanı | çelişkili / çağrı yerleri tutarsız değişkene ad yazmama; köken kaydına `api_param`'ın çağrılanı | küçük | Opus |
 | B-4 | Ad kayıtlarının depolama kimliğiyle anahtarlanması (yargılanamayan bağ payı %67–68) | tasarım | Mythos |
 | C-2, C-3 | İmza işleme: K ↔ EV ad ölçümünün yenilenmesi; büyük ikilide süre ve bellek | C-4'ün (öntanım) önkoşulları | ana oturum / Opus |
