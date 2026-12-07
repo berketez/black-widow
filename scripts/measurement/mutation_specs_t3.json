@@ -1,0 +1,85 @@
+{
+ "_comment": "T-3: c_type_recoverer'ın küresel undefined eşlemesinin kipi (binary_reconstruction.tip_esleme; ön kayıt gerikurma/T-3_on_kayit.md M1–M9 + M10). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_t3.json",
+ "mutants": [
+  {
+   "id": "t3_duzeltme_hedefi_64",
+   "desc": "M1: genislik kipinin düzeltmesi yine uint64_t yazar (onarım etkisiz)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "_GENISLIK_DUZELTMESI: dict[str, str] = {\"undefined\": \"uint8_t\"}",
+   "replace": "_GENISLIK_DUZELTMESI: dict[str, str] = {\"undefined\": \"uint64_t\"}"
+  },
+  {
+   "id": "t3_eski_duzeltmeyi_uygular",
+   "desc": "M2: eski kip de düzeltmeyi uygular (öntanımda bayt eşitlik bozulur)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "    if kip == TIP_ESLEME_ESKI:\n        return dict(_UNDEFINED_DEFAULTS)",
+   "replace": "    if kip == TIP_ESLEME_ESKI:\n        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI}"
+  },
+  {
+   "id": "t3_okuyucu_ontanim_genislik",
+   "desc": "M3: alan yokken (yamasız ağaç) okuyucu genislik'e düşer",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "    kip = getattr(br, \"tip_esleme\", TIP_ESLEME_ESKI) if br is not None else TIP_ESLEME_ESKI",
+   "replace": "    kip = getattr(br, \"tip_esleme\", TIP_ESLEME_GENISLIK) if br is not None else TIP_ESLEME_GENISLIK"
+  },
+  {
+   "id": "t3_gecersiz_denetimi_yok",
+   "desc": "M4: geçersiz kip değeri olduğu gibi döner (eski'ye düşmez, uyarı yok)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "    if kip not in TIP_ESLEME_KIPLERI:\n        logger.warning(",
+   "replace": "    if False and kip not in TIP_ESLEME_KIPLERI:\n        logger.warning("
+  },
+  {
+   "id": "t3_yayilim_kipi_yok_sayar",
+   "desc": "M5: _propagate_types_v2 kipi yok sayar (her zaman eski eşleme)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "        global_replacements.update(tip_eslemesi(tip_esleme_kipi(self.config)))",
+   "replace": "        global_replacements.update(_UNDEFINED_DEFAULTS)"
+  },
+  {
+   "id": "t3_alan_adi_yanlis",
+   "desc": "M6: ayar alanı yanlış adla okunur (yamalı ayarda kip hiç açılmaz)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "getattr(br, \"tip_esleme\", TIP_ESLEME_ESKI)",
+   "replace": "getattr(br, \"tip_eslem\", TIP_ESLEME_ESKI)"
+  },
+  {
+   "id": "t3_birlesim_sirasi_ters",
+   "desc": "M7: genislik kipinde birleşim sırası ters (düzeltme öntanımla ezilir)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI}",
+   "replace": "        return dict(_GENISLIK_DUZELTMESI, **_UNDEFINED_DEFAULTS)"
+  },
+  {
+   "id": "t3_kip_listesi_eksik",
+   "desc": "M8: geçerli kip listesinden genislik düşer (okuyucu onu geçersiz sayar)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK)",
+   "replace": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI,)"
+  },
+  {
+   "id": "t3_isci_ustune_yazmaz",
+   "desc": "M9: işçi öntanımları kipin eşlemesinin ÜSTÜNE yazar (kip işçiye ulaşmaz)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "    all_replacements = dict(_UNDEFINED_DEFAULTS)\n    all_replacements.update(replacements)",
+   "replace": "    all_replacements = dict(replacements)\n    all_replacements.update(_UNDEFINED_DEFAULTS)"
+  },
+  {
+   "id": "t3_genislik_dali_yok",
+   "desc": "M10: genislik dalı hiç seçilmez (genislik kipi hata verir)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3_tip_esleme.py",
+   "find": "    if kip == TIP_ESLEME_GENISLIK:\n        return",
+   "replace": "    if kip == TIP_ESLEME_GENISLIK and False:\n        return"
+  }
+ ]
+}
