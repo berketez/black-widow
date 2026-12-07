@@ -14,7 +14,7 @@
 | 6 | S8 kollar | A (`a14`, `urun-6e0d919d`), B (`a14` + R1-K), C (kapalı + R1-K) kuyrukta; B / C ürün ağacı `~/karadul_olcum/urun-ee42b02f` (bu dalın `ee42b02f`'si; ürün kodu dalın ucuyla aynı) |
 | 7 | Y4, yayılım, isabet, ad hattı kapısı, bayt eşitliği | bekliyor (betik `scripts/arge/gerikurma/r1k_olc.py`) |
 | 8 | Mutasyon | bitti (§2): yeni 15 / 15; eski 77 / 77 (dokunulan iki dosyaya bakanlar); GK-AD4 takımı 28 / 28; `p05c_k3` tanımı düzeltildi ve öldü (`c959b665`) |
-| 9 | Tam takım | 13:17'de başladı (arka planda; yük altında) |
+| 9 | Tam takım | bitti (§3): **13 878 geçti / 73 atlandı / 0 kaldı** (152 seçim dışı; 725 sn, yük altında) |
 | 10 | Kapanış ve temizlik | bekliyor |
 
 ## 0. Sıra notu
@@ -39,3 +39,7 @@ B / C kolları mutasyon takımından önce kuyruğa girdi (ORTAK §6 "kuyruğa k
 - **Eski tanımlar (dokunulan iki dosyaya bakanlar, `--id` ile):** `gk_ad4` 19, `p05` 18, `p05b` 24, `p05c` 16 → **77 / 77 öldü**, 0 hata (`R1K/ozet/eski_mutasyon/`). GK-AD4 takımının tamamı (c_namer ve belge bloğu dahil) ayrıca: **28 / 28**.
 - **`p05c_k3_bitisik_isaretci_yok`:** `replace` `find` ile aynı uzunluktaydı (37 / 37); `\s+` → `\s\s*` (aynı anlam, 39 karakter); yeniden koşuda öldü (`c959b665`).
 - Her koşudan sonra `git status`: izlenen dosyada değişiklik yok.
+
+## 3. Tam takım (13:17–13:29)
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, worktree `21ef8b42` (ürün kodu ve sınamalar `060b359e`'den beri aynı): **13 878 geçti / 73 atlandı / 0 kaldı**, 152 seçim dışı, 725 sn; `uptime` başta 7,52 / 9,50 / 9,47, sonda 6,07 / 7,19 / 8,08 (yük altında; süre kabulü yok). Beklenen: T-2 kapanışı (bugünkü main) 13 851 / 73 / 0 + R1-K'nın 27 sınaması = 13 878. Günlük `R1K/ozet/tam_takim.log`. Yamasız (config yaması yok).
