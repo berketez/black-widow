@@ -68,21 +68,30 @@ def kurallari_ayarla(durum: str) -> None:
 # ``kapali`` hepsini kapatır. Ortam değişkeni ``KARADUL_K2_E5`` bu betiği içe aktaran öbür ölçüm
 # betiklerinde (``donusum_olc.py k2``) aynı anahtarları ayarlar (öntanım: hepsi açık).
 E5_ANAHTARLARI = {"a": (O, "ADIM_BUTCELI"), "b": (Y, "VERI_ADI_ESLEME")}
+# GK-E5b: kabul yönlü kurallar (öntanım KAPALI): ``c1`` = yerel dönmez. Aynı ``--e5`` / ``KARADUL_K2_E5``
+# listesinde verilir; listede olmayan anahtar kapanır: ``--e5 a,b`` GK-E5'in motorunu verir (GK-E5'in kayıtlı
+# komutları değişmedi).
+E5B_ANAHTARLARI = {"c1": (O, "YEREL_DONMEZ_KURALI")}
 E5_ORTAM = "KARADUL_K2_E5"
 
 
 def e5_ayarla(deger: str) -> dict[str, bool]:
     acik = set() if deger == "kapali" else {x.strip() for x in deger.split(",") if x.strip()}
-    bilinmeyen = acik - set(E5_ANAHTARLARI)
+    hepsi = {**E5_ANAHTARLARI, **E5B_ANAHTARLARI}
+    bilinmeyen = acik - set(hepsi)
     if bilinmeyen:
-        raise SystemExit(f"bilinmeyen GK-E5 anahtarı: {sorted(bilinmeyen)} (geçerli: {sorted(E5_ANAHTARLARI)}, kapali)")
-    for ad, (modul, alan) in E5_ANAHTARLARI.items():
+        raise SystemExit(f"bilinmeyen GK-E5 anahtarı: {sorted(bilinmeyen)} (geçerli: {sorted(hepsi)}, kapali)")
+    for ad, (modul, alan) in hepsi.items():
         setattr(modul, alan, ad in acik)
     return e5_durumu()
 
 
 def e5_durumu() -> dict[str, bool]:
     return {alan: bool(getattr(modul, alan)) for modul, alan in E5_ANAHTARLARI.values()}
+
+
+def e5b_durumu() -> dict[str, bool]:
+    return {alan: bool(getattr(modul, alan)) for modul, alan in E5B_ANAHTARLARI.values()}
 
 
 if os.environ.get(E5_ORTAM):
@@ -294,7 +303,7 @@ def olc(a: argparse.Namespace, olcum: int) -> None:
                      "SAYFA_BUTCESI": O.SAYFA_BUTCESI, "SURE_BUTCESI_SN": O.SURE_BUTCESI_SN,
                      "KUYRUK_CAGRI_KURALI": O.KUYRUK_CAGRI_KURALI,
                      "DONMEZ_CAGRI_KURALI": O.DONMEZ_CAGRI_KURALI, "BELLEK_TUZAGI_KURALI": O.BELLEK_TUZAGI_KURALI,
-                     "CIFT_ADIM_BUTCESI": O.CIFT_ADIM_BUTCESI, **e5_durumu()},
+                     "CIFT_ADIM_BUTCESI": O.CIFT_ADIM_BUTCESI, **e5_durumu(), **e5b_durumu()},
         "girdi_imzasi_sha256": hashlib.sha256(json.dumps(
             [(k["cikti"], k["dosya"], k["islev"], k["girdi_sayisi"]) for k in kayitlar]).encode()).hexdigest(),
         "sure_nedenli_hukumsuz": sum(1 for k in kayitlar if k["hukum"] == O.HUKUMSUZ and k["neden"].startswith(O.SURE_NEDENI)),
@@ -321,7 +330,7 @@ def _kural_ayarla(kural: str, deger: bool) -> None:
     if kural == "kuyruk":
         O.KUYRUK_CAGRI_KURALI = deger
     elif kural.startswith("e5"):                # GK-E5: tek anahtar (e5a …); öbür anahtarlar öntanımda
-        modul, alan = E5_ANAHTARLARI[kural[2:]]
+        modul, alan = {**E5_ANAHTARLARI, **E5B_ANAHTARLARI}[kural[2:]]
         setattr(modul, alan, deger)
     elif kural == "e4a":                        # GK-E4a: üreteç + kapsam kapısı (GK-E3 kuralları açık kalır)
         O.uretec_ayarla("kapi" if deger else "once")
@@ -430,7 +439,8 @@ def main() -> None:
     m.add_argument("--kume", required=True)
     m.add_argument("--islev", type=int, default=100)
     m.add_argument("--cikti", required=True)
-    m.add_argument("--kural", choices=("kuyruk", "e3", "e4a", *(f"e5{x}" for x in E5_ANAHTARLARI)), default="kuyruk")
+    m.add_argument("--kural", choices=("kuyruk", "e3", "e4a", *(f"e5{x}" for x in (*E5_ANAHTARLARI, *E5B_ANAHTARLARI))),
+                   default="kuyruk")
     m.set_defaults(islem=n1)
     k = alt.add_parser("kiyas")
     k.add_argument("--once", required=True)

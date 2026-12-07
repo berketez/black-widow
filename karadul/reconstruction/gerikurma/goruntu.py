@@ -196,6 +196,114 @@ def elf_simge_adlari(v: bytes, basliklar: list[tuple]) -> tuple[frozenset[str], 
     return frozenset(veri), frozenset(hepsi)
 
 
+# ---------------------------------------------------------------- GK-E5b (c-i): yerel dönmez çıkarımı (saf)
+# Özgün ikilideki bir yerel işlevin (içe aktarılmayan kod) HİÇBİR yoldan dönmediğinin yapısal kanıtı:
+# girişten erişilebilen bütün komutlar taranır (öykünme yok). Yol ancak şunlarla biter: belgeli dönmez içe
+# aktarıma çağrı / dal (``karsilastir_komut.belgeli_donmez_ad``), aynı yolla dönmez bulunan yerel işleve
+# çağrı, tuzak (``brk`` / ``udf``). ``ret`` / ``br`` ailesi, ``svc``, tanınmayan dal öbeği komutu, kod dışına
+# taşma, çözülemeyen sayfa, komut sınırı → "döner" (kural ateşlemez). Bilinmeyen çağrı (``blr``, dönmezliği
+# gösterilemeyen işlev) dönüyor sayılır ve tarama çağrının ardından sürer: fazla yol yalnız reddettirir.
+DONMEZ_KOMUT_SINIRI = 4096      # bir işlevin taramasında en çok komut (aşılırsa "döner")
+DONMEZ_DERINLIK = 4             # çağrılanın dönmezliği için iç içe tarama derinliği (aşılırsa "döner")
+AKIS_DUZ, AKIS_BL, AKIS_B, AKIS_KOSULLU, AKIS_BLR, AKIS_TUZAK, AKIS_BILINMIYOR = (
+    "düz", "bl", "b", "koşullu", "blr", "tuzak", "bilinmiyor")
+
+
+def akis_turu(w: int) -> str:
+    """Komut sözcüğünün denetim akışı sınıfı. Dal / istisna / sistem öbeğinin (bit 28–26 = 101) tanınmayan
+    her üyesi ``bilinmiyor``dur (``ret`` / ``br`` ailesi, ``svc``, işaretçi doğrulamalı dallar, ``bc.koşul`` …)."""
+    if (w & 0xFFFF0000) == 0:
+        return AKIS_TUZAK                           # udf
+    if (w & 0x1C000000) != 0x14000000:
+        return AKIS_DUZ
+    if (w & 0xFC000000) == 0x94000000:
+        return AKIS_BL
+    if (w & 0xFC000000) == 0x14000000:
+        return AKIS_B
+    if (w & 0xFF000010) == 0x54000000 or (w & 0x7E000000) in (0x34000000, 0x36000000):
+        return AKIS_KOSULLU                         # b.koşul, cbz / cbnz, tbz / tbnz
+    if (w & 0xFFFFFC1F) == 0xD63F0000:
+        return AKIS_BLR
+    if (w & 0xFFE0001F) == 0xD4200000:
+        return AKIS_TUZAK                           # brk
+    if (w & 0xFFC00000) == 0xD5000000:
+        return AKIS_DUZ                             # sistem (ipucu, bariyer, msr / mrs, sys): akış değişmez
+    return AKIS_BILINMIYOR
+
+
+def dal_hedefi(w: int, pc: int) -> int:
+    """``b`` / ``bl`` (26 bit), ``b.koşul`` / ``cbz`` / ``cbnz`` (19 bit), ``tbz`` / ``tbnz`` (14 bit) hedefi."""
+    if (w & 0x7C000000) == 0x14000000:
+        imm, bit = w & 0x03FFFFFF, 26
+    elif (w & 0x7E000000) == 0x36000000:
+        imm, bit = (w >> 5) & 0x3FFF, 14
+    else:
+        imm, bit = (w >> 5) & 0x7FFFF, 19
+    imm -= (imm & (1 << (bit - 1))) << 1
+    return pc + 4 * imm
+
+
+def donmez_tara(oku: Callable[[int], int | None], saplama: Callable[[int], str | None],
+                donmez_ad: Callable[[str], bool], adres: int, kalici: dict[int, bool],
+                yolda: set[int] | None = None, derinlik: int = 0) -> tuple[bool, bool]:
+    """``(dönmez mi, kesin mi)``. ``oku(pc)`` kod sözcüğünü verir (kod değilse / okunamıyorsa ``None``);
+    ``saplama(pc)`` içe aktarılan adın saplamasıysa adı. "Kesin değil": derinlik sınırı ya da özyineleme
+    yüzünden bir çağrılan "döner" VARSAYILDI (temkinli yön); böyle bir ``False`` kalıcı belleğe yazılmaz,
+    sonuç sorgu sırasına bağlı olmasın diye. ``True`` her zaman kesindir (varsayım yalnız yol ekler)."""
+    if adres in kalici:
+        return kalici[adres], True
+    yolda = set() if yolda is None else yolda
+    if adres in yolda or derinlik > DONMEZ_DERINLIK:
+        return False, False
+    yolda.add(adres)
+    kesin, sonuc = True, True
+    is_listesi, gorulen = [adres], set()
+    while is_listesi:
+        pc = is_listesi.pop()
+        if pc in gorulen:
+            continue
+        gorulen.add(pc)
+        if len(gorulen) > DONMEZ_KOMUT_SINIRI:
+            sonuc = False
+            break
+        ad = saplama(pc)
+        if ad is not None:                          # içe aktarılana dal (kuyruk) ya da saplamaya düşme
+            if donmez_ad(ad):
+                continue
+            sonuc = False
+            break
+        w = oku(pc) if pc % 4 == 0 else None
+        if w is None:
+            sonuc = False
+            break
+        tur = akis_turu(w)
+        if tur == AKIS_TUZAK:
+            continue
+        if tur == AKIS_BILINMIYOR:
+            sonuc = False
+            break
+        if tur == AKIS_B:
+            is_listesi.append(dal_hedefi(w, pc))
+            continue
+        if tur == AKIS_BL:
+            hedef = dal_hedefi(w, pc)
+            h_ad = saplama(hedef)
+            if h_ad is not None:
+                biter = donmez_ad(h_ad)
+            else:
+                biter, k = donmez_tara(oku, saplama, donmez_ad, hedef, kalici, yolda, derinlik + 1)
+                kesin = kesin and (biter or k)
+            if biter:
+                continue
+        elif tur == AKIS_KOSULLU:
+            is_listesi.append(dal_hedefi(w, pc))
+        is_listesi.append(pc + 4)                   # düz, dönen bl, blr (dönüyor sayılır), koşullunun düşen yolu
+    yolda.discard(adres)
+    if sonuc or kesin:
+        kalici[adres] = sonuc
+    return sonuc, sonuc or kesin
+
+
 # ---------------------------------------------------------------- görüntü
 class Goruntu:
     """Bağlı ikilinin bölümleri, düzeltmeleri, saplamaları ve GOT yuvaları (öykünücü adresinde)."""
@@ -425,6 +533,22 @@ class Goruntu:
             y = self._bolum_baytlari(b)
             sonuc.append((bas, y[bas - b.bas:son - b.bas]))
         return sonuc
+
+    # -- GK-E5b (c-i): yerel dönmez
+    def kod_sozcugu(self, adres: int) -> int | None:
+        """Kod bölgesindeki komut sözcüğü; kod değilse, çözülemeyen yuvaya değiyorsa ya da okunamıyorsa ``None``."""
+        if self.sinif(adres) != KOD or self.hukumsuz_mu(adres, 4):
+            return None
+        b = self.baytlar(adres, 4)
+        return None if b is None else int.from_bytes(b, "little")
+
+    def yerel_donmez(self, adres: int) -> bool:
+        """``adres``teki YEREL işlev (saplama değil) hiçbir yoldan dönmüyor mu (``donmez_tara``; bellekli)."""
+        if adres in self.saplama or self.sinif(adres) != KOD:
+            return False
+        bicim = self.nesne.bicim
+        return donmez_tara(self.kod_sozcugu, self.saplama.get, lambda ad: kk.belgeli_donmez_ad(ad, bicim),
+                           adres, self.__dict__.setdefault("_donmez", {}))[0]
 
     def hukumsuz_mu(self, adres: int, n: int) -> bool:
         """[adres, adres + n) çözülemeyen bir yuvaya ya da sayfaya değiyor mu."""

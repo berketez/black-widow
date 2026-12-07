@@ -84,6 +84,13 @@ KUYRUK_CAGRI_KURALI = True
 DONMEZ_CAGRI_KURALI = True      # D-tablo (belgeli dönmez içe aktarım) + D-son (özgünün son sözcüğü ``bl X``)
 BELLEK_TUZAGI_KURALI = True     # iki taraf da bellek tuzağı: sınıf farkı fark sayılmaz (ayrı kanıt satırı)
 KURAL_D_TABLO, KURAL_D_SON, KURAL_TUZAK = "dönmez_tablo", "dönmez_son", "iki_taraf_tuzak"
+# GK-E5b (ön kayıt ``GK-E5b_on_kayit.md``): kabul yönlü kurallar, her biri ayrı anahtar; ÖNTANIM KAPALI
+# (kapalıyken motor GK-E5'in davranışını verir). Ateşlemeler ``KURAL_SAYACI``'nda sayılır (karşılaştırmaya
+# girmeyen girdiler dahil) ve çiftin ``kural`` kaydına yazılır.
+YEREL_DONMEZ_KURALI = False     # (c-i): özgün görüntüde dönmezliği yapısal olarak gösterilen YEREL işleve çağrı /
+#                                 kuyruk dalı izin sonudur (``goruntu.donmez_tara``); yalnız ürün yolunda
+KURAL_D_YEREL = "dönmez_yerel"
+KURAL_SAYACI: collections.Counter = collections.Counter()
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
 
@@ -476,6 +483,7 @@ class Gozlem:
     okunan: set = field(default_factory=set)    # okunan tembel / görüntü verisi sözcükleri (8 bayt hizalı)
     tuzak_sozcugu: int | None = None            # bellek tuzağının adresi (8 bayt hizalı)
     tuzak_adresi: int | None = None             # GK-E4a: bellek tuzağının tam adresi (işaretçi onarımı)
+    donmez_yerel: bool = False                  # GK-E5b (c-i): iz, yerel dönmez işleve çağrıda kesildi
 
 
 def donus_kayitlari(x0: int, x1: int, q0: int) -> tuple[tuple[str, int], ...]:
@@ -1409,6 +1417,18 @@ class Oykunucu:
             cagri += 1
             kosu.cagri_sonrasi()
 
+        def yerel_donmez(hedef: int) -> bool:
+            # GK-E5b (c-i): hedef özgün görüntüde yapısal olarak dönmez bulunan yerel işlev mi
+            return bool(YEREL_DONMEZ_KURALI and kosu.goruntu is not None and kosu.goruntu.yerel_donmez(hedef))
+
+        def donmez_yerel_bitir(hedef: int) -> Gozlem:
+            # çağrı da kuyruk dalı da aynı olaydır ("çağrı X" + "dönmez"): X dönmediği için sonrası yürümez
+            olay_ekle("çağrı", self._kimlik(hedef, yer, cozucu))
+            g.olaylar.append(Olay("dönmez", "", (), kosu.kesit_al()))
+            g.donmez_yerel = True
+            KURAL_SAYACI[KURAL_D_YEREL] += 1
+            return bitir("dönmez")
+
         def donus_kaydet() -> None:
             g.donus = donus_kayitlari(self.oku("x0"), self.oku("x1"), self.oku("q0"))
             kosu.kopya_denetle(g.donus[0][1])
@@ -1457,6 +1477,8 @@ class Oykunucu:
                     if s == OLAY_BLR and (w >> 5) & 31 == 31:
                         return bitir(HUKUMSUZ, "dolaylı çağrı xzr üstünden")
                     hedef = Y.dal26_hedef(w, pc) if s == OLAY_BL else self.oku(f"x{(w >> 5) & 31}")
+                    if yerel_donmez(hedef):
+                        return donmez_yerel_bitir(hedef)
                     olay_ekle("çağrı", self._kimlik(hedef, yer, cozucu))
                     cagri_uygula()
                     if govde and pc + 4 >= yer.son:
@@ -1475,6 +1497,8 @@ class Oykunucu:
                     surer = (yer.ozgun and s == OLAY_B and hedef not in yer.kuyruk_hedefleri
                              and kosu.goruntu is not None and kosu.goruntu.sinif(hedef) == G.KOD)
                     if not yer.taban <= hedef < yer.son and not surer:
+                        if yerel_donmez(hedef):
+                            return donmez_yerel_bitir(hedef)
                         olay_ekle("kuyruk", self._kimlik(hedef, yer, cozucu))
                         cagri_uygula()
                         donus_kaydet()
@@ -1546,6 +1570,7 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
     uretec = Uretec(sabitler) if yonlu else None
     global SON_KARSI_ORNEK
     SON_KARSI_ORNEK = None
+    sayac0 = dict(KURAL_SAYACI)                     # GK-E5b: bu çiftteki ateşlemeler (fark alınır)
 
     def kapsam_ekle(gozlemler) -> None:
         for k, gz in enumerate(gozlemler):
@@ -1650,6 +1675,9 @@ def cift_hukmu(oyk: Oykunucu, ya: Y.Yerlesim, yb: Y.Yerlesim, cozucu, n: int = N
             kapi.kapsam, kapi.kural, kapi.arayuz = h.kapsam, h.kural, h.arayuz
             kapi.girdi_sayisi, kapi.adim = h.girdi_sayisi, h.adim
             h = kapi
+    for ad, sayi in KURAL_SAYACI.items():           # GK-E5b: anahtarlar kapalıyken sayaç boş, kayıt değişmez
+        if sayi - sayac0.get(ad, 0):
+            h.kural[ad] = sayi - sayac0.get(ad, 0)
     h.sure_sn = time.monotonic() - t0
     return h
 
