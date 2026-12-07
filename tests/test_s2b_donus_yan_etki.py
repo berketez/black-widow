@@ -447,3 +447,29 @@ def test_yansiz_kayit(sahte_ghidra):  # noqa: F811
                               ("v", k.parametreler[2][1], "x2")]
     assert sayac == {"yansiz": 2, "korunan": 1}
     assert y.adres == "0a" and k.parametreler[0][1].ad == "char *"   # özgün kayıt değişmedi
+
+
+# --- (5) ek ölçüm değeri acik_donus_p2: P-a2 (işaretçi → ulonglong) + P-b2 (çağıran büyümez) -------------
+def test_cagiran_buyumez():
+    assert I.cagiran_buyumez([(2, 0), (2, 5)], 2)          # hepsi eşit
+    assert I.cagiran_buyumez([(0, 6), (6, 1)], 6)          # eksik geçiren çağıranın kendi 6 parametresi var
+    assert not I.cagiran_buyumez([(3, 3), (4, 4)], 8)      # S-2'nin tmux örneği: çağıran 3 → 8 büyürdü
+    assert not I.cagiran_buyumez([], 2)
+    assert not I.cagiran_buyumez([(2, 2)], None)
+
+
+def test_p2_degeri_ve_isaretci_tamsayi(gecis_sahtesi, monkeypatch):
+    assert I.donus_kurallari("acik_donus_p2") == {I.KURAL_PA2, I.KURAL_PB2, I.KURAL_G}
+    cagrilan = []
+
+    def tamsayi(kayit, sayac):
+        cagrilan.append(kayit.adres)
+        return kayit
+
+    monkeypatch.setattr(I, "_isaretci_tamsayi_kayit", tamsayi)
+    monkeypatch.setattr(I, "_yansiz_kayit", lambda k, s: pytest.fail("P-a2'de P-a çağrılmaz"))
+    monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func: (I.X1_GIRIS,))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_p2"))
+    liste = {x["adres"]: x for x in r["islevler"]}
+    assert liste["0a"]["neden"] == I.NEDEN_DARALT
+    assert cagrilan == ["0a", "0a"]   # iki işlemede

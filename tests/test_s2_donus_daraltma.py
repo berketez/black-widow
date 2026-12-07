@@ -65,7 +65,8 @@ def test_bayrak_degerleri():
     assert I.STACK_CHK_DONUS_DEGERI == "acik_donus"
     # S-2b: kapıyı ``kapali`` dışındaki her geçerli değer açar (``acik_donus_s2`` = S-2'nin davranışı).
     assert I.STACK_CHK_KAPI_DEGERLERI == ("acik", "acik_donus", "acik_donus_s2", "acik_donus_pa",
-                                          "acik_donus_pb", "acik_donus_p", "acik_donus_g", "acik_donus_hepsi")
+                                          "acik_donus_pb", "acik_donus_p", "acik_donus_g", "acik_donus_hepsi",
+                                          "acik_donus_p2")
     assert I.DONUS_DARALTMA_RAPORU == "stack_chk_donus.json"
     assert I.DONUS_DARALTMA_RAPORU not in ("imza_isleme.json", "ghidra_imza_isleme.json")
 

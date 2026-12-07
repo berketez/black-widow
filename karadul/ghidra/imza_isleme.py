@@ -891,6 +891,12 @@ KURAL_PA = "pa"
 KURAL_PB = "pb"
 #: (G) çağıransız işlevde gövde kanıtı: bütün dönüş yollarında x1'e son yazan ``mov x1,#0x0``.
 KURAL_G = "g"
+#: (P-a2; ek, yalnız ölçüm) işaretçi tipli parametre aynı boyda tam kilitli tamsayı (``ulonglong``); öbürü V1'in
+#: tipi. Yansız ``undefined8`` tanımın işaretçisiyle önsözde çelişiyordu (GK-C3 ``derinlik_t_fazla``).
+KURAL_PA2 = "pa2"
+#: (P-b2; ek, yalnız ölçüm) daraltma, argüman sayısı farklı her çağıranın kendi parametre sayısı işlenecek
+#: sayıyı karşılıyorsa (çağıran büyümez); P-b'nin eşitlik koşulunun gevşeği.
+KURAL_PB2 = "pb2"
 #: S-2'nin ölçülen davranışını yeniden üreten değer (kuralsız daraltma).
 STACK_CHK_DONUS_S2_DEGERI = "acik_donus_s2"
 #: ``analysis.stack_chk_imzasi``'nın geçerli değerleri → daraltma kuralları (None: daraltma yok).
@@ -907,6 +913,7 @@ STACK_CHK_DEGERLERI: dict[str, frozenset[str] | None] = {
     "acik_donus_p": frozenset({KURAL_PA, KURAL_PB}),
     "acik_donus_g": frozenset({KURAL_G}),
     "acik_donus_hepsi": frozenset({KURAL_PA, KURAL_PB, KURAL_G}),
+    "acik_donus_p2": frozenset({KURAL_PA2, KURAL_PB2, KURAL_G}),
 }
 #: S-1'in kapısını açan değerler (``kapali`` dışındaki her geçerli değer).
 STACK_CHK_KAPI_DEGERLERI: tuple[str, ...] = tuple(d for d in STACK_CHK_DEGERLERI if d != BAYRAK_KAPALI)
@@ -960,6 +967,17 @@ X1_EN_COK_BLOK = 256
 def parametre_sayisi_ortak(gelen_arg_n: list[int], param_n: int | None) -> bool:
     """(P-b; saf) Bütün doğrudan çağıranlar ``param_n`` argüman mı geçiriyor? Çağıran yoksa hayır."""
     return param_n is not None and bool(gelen_arg_n) and set(int(n) for n in gelen_arg_n) == {int(param_n)}
+
+
+def cagiran_buyumez(gelen: list[tuple[int, int]], param_n: int | None) -> bool:
+    """(P-b2; saf) ``gelen``: her doğrudan çağrının (argüman sayısı, çağıranın kendi parametre sayısı).
+
+    Tutar: en az bir çağrı var ve her çağrıda ya argüman sayısı ``param_n``'e eşit ya da çağıranın kendi
+    parametre sayısı ``param_n``'den küçük değil (eksik argüman yazmaçları zaten çağıranın parametresi).
+    """
+    if param_n is None or not gelen:
+        return False
+    return all(int(a) == int(param_n) or int(c) >= int(param_n) for a, c in gelen)
 
 
 def govde_kaniti(sonuclar: tuple[str, ...] | list[str]) -> bool:
@@ -1253,6 +1271,33 @@ def _yansiz_kayit(kayit: IslevKaydi, sayac: dict[str, int]) -> IslevKaydi:
     return dataclasses.replace(kayit, parametreler=yeni)
 
 
+def _isaretci_tamsayi_kayit(kayit: IslevKaydi, sayac: dict[str, int]) -> IslevKaydi:
+    """(P-a2) Kaydın kopyası: işaretçi tipli parametre 8 baytlık ``ulonglong`` (tam kilit); öbürü aynen."""
+    import dataclasses
+
+    from ghidra.program.model.data import Pointer, UnsignedLongLongDataType
+
+    yeni = []
+    for ad, dt, depo in kayit.parametreler:
+        try:
+            isaretci = isinstance(dt, Pointer) and int(dt.getLength()) == ALT_YARI_BOY
+        except Exception:  # noqa: BLE001
+            isaretci = False
+        if isaretci:
+            sayac["tamsayi"] = sayac.get("tamsayi", 0) + 1
+            yeni.append((ad, UnsignedLongLongDataType.dataType, depo))
+        else:
+            yeni.append((ad, dt, depo))
+    return dataclasses.replace(kayit, parametreler=yeni)
+
+
+def _p_kaydi(kayit: IslevKaydi, sayac: dict[str, int], kurallar: frozenset[str]) -> IslevKaydi:
+    """P-a2 açıksa ``_isaretci_tamsayi_kayit``, değilse (P-a) ``_yansiz_kayit``."""
+    if KURAL_PA2 in kurallar:
+        return _isaretci_tamsayi_kayit(kayit, sayac)
+    return _yansiz_kayit(kayit, sayac)
+
+
 def _donus_boyu(kayit: IslevKaydi) -> int | None:
     if kayit.durum != "tamam" or kayit.donus_tipi is None or kayit.donus_void:
         return None
@@ -1308,6 +1353,12 @@ def donus_daraltma_gecisi(program: Any, config: Any,
             gelen_okuma.setdefault(hedef, []).append((boy, oku))
     ozetler = {k.adres: k.ozet() for k in kayitlar}
     harita = K.cagri_haritasi(ozetler.values())
+    # (P-b2) çağrılan → [(argüman sayısı, çağıranın kendi parametre sayısı)].
+    cagiran_sayisi: dict[str, list[tuple[int, int]]] = {}
+    for k in kayitlar:
+        if k.durum == "tamam":
+            for c in k.cagrilar:
+                cagiran_sayisi.setdefault(c.hedef, []).append((int(c.arg_n), len(k.parametreler)))
 
     if kurallar is None:
         kurallar = donus_kurallari(stack_chk_bayragi(config)) or frozenset()
@@ -1344,9 +1395,11 @@ def donus_daraltma_gecisi(program: Any, config: Any,
             elif KURAL_PB in kurallar and not parametre_sayisi_ortak(
                     [c.arg_n for c in gelen_cagri], pk.param_n):
                 neden, boy = NEDEN_PARAM_SAYISI, None
+            elif KURAL_PB2 in kurallar and not cagiran_buyumez(cagiran_sayisi.get(k.adres, []), pk.param_n):
+                neden, boy = NEDEN_PARAM_SAYISI, None
             else:
                 kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, NEDEN_DARALT, donus_boy=boy)
-                if KURAL_PA in kurallar:
+                if KURAL_PA in kurallar or KURAL_PA2 in kurallar:
                     yansiz.add(k.adres)
         elif neden == NEDEN_CAGIRAN_YOK and KURAL_G in kurallar and govde_kaniti(x1):
             # (G) çağıran yok: yayılacak çağıran da yok; parametreler V1'in tipleriyle (P-a uygulanmaz).
@@ -1379,7 +1432,7 @@ def donus_daraltma_gecisi(program: Any, config: Any,
             if kr is None:
                 continue
             try:
-                kk = _yansiz_kayit(k, yansiz_sayac) if k.adres in yansiz else k
+                kk = _p_kaydi(k, yansiz_sayac, kurallar) if k.adres in yansiz else k
                 _isle_v1_yedekli(program, funcs[k.adres], kk, kr, hatalar)
                 islenen.append(k)
             except Exception as exc:  # noqa: BLE001 — işlev işlenmez, sayılır
@@ -1412,7 +1465,7 @@ def donus_daraltma_gecisi(program: Any, config: Any,
                 sayi_degisti += 1
                 continue
             try:
-                kk2 = _yansiz_kayit(k2, yansiz_sayac) if k2.adres in yansiz else k2
+                kk2 = _p_kaydi(k2, yansiz_sayac, kurallar) if k2.adres in yansiz else k2
                 _isle_v1_yedekli(program, funcs[k2.adres], kk2, kr, hatalar2, ikinci=True,
                                  sayac=v1_sayac)
                 isl2 += 1
