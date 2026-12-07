@@ -69,14 +69,14 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 
 - **Kanıt koşulu** (ön kayıt §2, değişmedi): aynı hedef = iki tarafta aynı özgün ADRES (`değer:<adres>`; aday başvurusu `UrunCozucu.dis_adres` ile özgün adrese çözülür, ad eşlemesi yok); hedef özgünün kod bölgesinde ve saplama değil; dönmezlik yalnız ÖZGÜN ikiliden, öykünmesiz `goruntu.donmez_tara` ile (her yol belgeli dönmez içe aktarıma, dönmez yerel işleve ya da `brk` / `udf`'e varır; `ret` / `br` ailesi / `svc` / tanınmayan / kod dışı / 4 096 komut / derinlik 4 / özyineleme → "döner"; `blr` ve dönmezliği gösterilemeyen çağrı dönüyor sayılır). Decompiler'ın "dönmez" bilgisi kullanılmaz.
 - **Geçiş (tek:c1 kolu, kapalı → açık):** GK-G1 `fark_var` → arayüz 5; GK-DÖ1 31: değişim 0 (5 çiftte ateşledi; o çiftler bugünkü motorda D-son'la zaten kapanmış); VT3: 0 (3 çiftte ateşledi); V-İ: `fark_var` → arayüz 2; Ölçüm 1: ateşleme 0; Ölçüm 2: (bekleniyor); N1-d / N1-e: ateşleme 0 (nesne ↔ nesne, yapım gereği). **(c-i) tek başına hiçbir kümede `fark_yok` üretmedi**: kestiği iz, yerel dönmez çağrının kendisindeki artık yazmaç (kanal b) yüzünden arayüzde kalıyor; kabule b-2 (ve bir çiftte b-1) ile birlikte varıyor (elle okunan 1–4, 9, 10).
-- **N1:** N1-a `screen_resize_cursor` `fark_var` kaldı (beş kolda); N1-b 13 kimlik: değişim 0 (11 `fark_var`, 1 `fark_yok` D-son, 1 `fark_yok:iki_taraf_tuzak`: aşağıda kör nokta); N1-c 23 / 23 `fark_var` kaldı; N1-d 0 / 160 `fark_yok`, imza `5a295570…` = GK-E5; N1-e (bekleniyor). **Geçiş 0.**
+- **N1:** N1-a `screen_resize_cursor` `fark_var` kaldı (beş kolda); N1-b 13 kimlik: değişim 0 (11 `fark_var`, 1 `fark_yok` D-son, 1 `fark_yok:iki_taraf_tuzak`: aşağıda kör nokta); N1-c 23 / 23 `fark_var` kaldı; N1-d 0 / 160 `fark_yok`, imza `5a295570…` = GK-E5; N1-e 180 / 180 hücre birebir (92 / 30 / 12 / 46), imza `7764cf51…` = GK-E5'in tree N1 kaydı (aynı formülle), üç koşuda (`B`, `D`, `E`). **Geçiş 0.**
 - **Mutant:** 9 saf + 2 öykünücülü = **11 / 11 öldü**.
 
 #### (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları — anahtar `oykun.ARAYUZ_B_KURALI` (`d`)
 
 - **Kanıt koşulu** (ön kayıt §3): çağrılanın belgeli imzası (imza tablosu, D-tablo'yla tek tanım); değişken argümanlı, takma ad, kayan parametreli, > 8 parametreli, tek yazmaçlık listesi dışında tipli ya da nesnede tanımlı ad kuralı kapatır; yalnız x(n)…x7 ve d0…d7 silinir; argüman yazmacındaki fark kayıtta kalır.
 - **Geçiş (tek:d):** GK-G1 0; DÖ1 0; VT3 arayüz → `fark_yok` 1, → `hükümsüz` 2; V-İ arayüz → `fark_yok` 2, → `hükümsüz` 5; Ölçüm 1 ateşleme 0; Ölçüm 2 (bekleniyor); N1-d 11 ateşleme, hüküm değişimi 0 (imza eşit). `hükümsüz`'e geçişler kapsam kapısıdır (kayıt silinince hüküm `fark_yok` olacaktı ama dal kapsamı < 0,75: kabul yönünde değil).
-- **N1:** N1-a … N1-d geçiş 0 (yukarıdaki gibi); N1-e (bekleniyor).
+- **N1:** N1-a … N1-e geçiş 0 (yukarıdaki gibi; N1-e'de b-1 hiç ateşlemedi).
 - **Elle:** tek başına geçen 3 çift (6, 7, 8) + birlikte geçen 2 (3, 4): hepsi eşdeğer; silinen her kayıt argüman sayısının ötesindeki yazmaçta.
 - **Mutant:** **8 / 8 öldü**.
 
@@ -93,7 +93,7 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 
 | Beklenti | Önceden (TAHMİN) | Ölçülen | Sonuç |
 |---|---|---|---|
-| E-c1.1 / E-d.1 / E-d2.1 (N1 geçişi) | 0 | N1-a … N1-d: 0; N1-e: (bekleniyor) | tuttu (N1-e bekleniyor) |
+| E-c1.1 / E-d.1 / E-d2.1 (N1 geçişi) | 0 | N1-a … N1-e: 0 | tuttu |
 | E-c1.2 ateşlediği çift | Ölçüm 2: 3–20; VT3: 2–20; G1: 2–8; DÖ1: 3–8 | Ölçüm 2: (bekleniyor); VT3 3; G1 5; DÖ1 5 | VT3, G1, DÖ1 tuttu |
 | E-c1.2 `fark_var`'dan çıkan (tek:c1) | Ölçüm 2: 0–2; G1: 0–4; DÖ1: 2–6 | Ölçüm 2: (bekleniyor); G1 **5**; DÖ1 **0** | G1 ve DÖ1 TUTMADI (G1'de dört `xalloc_die` çifti bugünkü motorda kapanmamıştı; DÖ1'de ateşlenen 5 çift D-son'la zaten kapalı) |
 | E-c1.2 `hükümsüz` → hükümlü | 0–10 | 0 | tuttu |
