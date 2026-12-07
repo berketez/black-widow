@@ -13,8 +13,8 @@
 | 5 | Küçük sınama (`cat`, `tree`, htop) | B kolunun ilk üç ikilisi (kuyrukta) |
 | 6 | S8 kollar | A (`a14`, `urun-6e0d919d`), B (`a14` + R1-K), C (kapalı + R1-K) kuyrukta; B / C ürün ağacı `~/karadul_olcum/urun-ee42b02f` (bu dalın `ee42b02f`'si; ürün kodu dalın ucuyla aynı) |
 | 7 | Y4, yayılım, isabet, ad hattı kapısı, bayt eşitliği | bekliyor (betik `scripts/arge/gerikurma/r1k_olc.py`) |
-| 8 | Mutasyon | yeni 15 / 15 öldü (`16d7610e`); `p05c_k3` tanımı düzeltildi ve öldü (`c959b665`); GK-AD4 ve eski `semantic_namer` takımları bekliyor |
-| 9 | Tam takım | bekliyor |
+| 8 | Mutasyon | bitti (§2): yeni 15 / 15; eski 77 / 77 (dokunulan iki dosyaya bakanlar); GK-AD4 takımı 28 / 28; `p05c_k3` tanımı düzeltildi ve öldü (`c959b665`) |
+| 9 | Tam takım | 13:17'de başladı (arka planda; yük altında) |
 | 10 | Kapanış ve temizlik | bekliyor |
 
 ## 0. Sıra notu
@@ -32,3 +32,10 @@ B / C kolları mutasyon takımından önce kuyruğa girdi (ORTAK §6 "kuyruğa k
   - `_yerel_ad_kapisi`: R1 öneri kaydına `kaynak_oneri` alanı (gerekçe eşleşirse).
 - Kapalı kipte harita boş: `elif` hiç ateşlemez, gerekçe eki boş; davranış ve çıktı aynı (sınama: `test_rename_kapali_oneri_dosyasi_okunmaz_cikti_ayni`, alan yokken `test_rename_alan_yokken_yedek_ontanim_kapali`).
 - Bayatlayan eski sınama: yok (GK-AD4, P05, P05b, P05c, `semantic_naming` adımı: 151 / 151 değişmeden yeşil). GK-AD4 mutant tanımlarında bayatlayan `find` yok (`find`'ler dosyada aynen; takım yeniden koşulacak).
+
+## 2. Mutasyon (13:06–13:17; worktree'de sıralı, ürün koşuları ayrı ağaçtan)
+
+- **Yeni:** `scripts/measurement/mutation_specs_r1k.json`, 15 mutant (kapalı kipte harita kurulur; öneri kolu hiç ateşlemez; bildirim şartı yok; ilk görülen kuralı bozulur; dosya adı yerine işlev adıyla arama; rename işlev → dosya adı eşlemesini vermez; Ghidra biçimi süzgeci yok; uzunluk süzgeci yok; köken alanı yazılmaz; köken gerekçe eşlemesi yok; köken kazanmayan seçenekte de yazılır; gerekçe eki yok; köken sıfırlanmaz; yardımcıda ilk yineleme kazanır; yardımcıda son kayıt kazanır). **15 / 15 öldü**, ilk koşuda (iki mutant için önce sınama eklendi: `060b359e`; ölçüm sırasında değil, tanım yazılırken). Günlük `R1K/ozet/mutasyon_r1k.log`.
+- **Eski tanımlar (dokunulan iki dosyaya bakanlar, `--id` ile):** `gk_ad4` 19, `p05` 18, `p05b` 24, `p05c` 16 → **77 / 77 öldü**, 0 hata (`R1K/ozet/eski_mutasyon/`). GK-AD4 takımının tamamı (c_namer ve belge bloğu dahil) ayrıca: **28 / 28**.
+- **`p05c_k3_bitisik_isaretci_yok`:** `replace` `find` ile aynı uzunluktaydı (37 / 37); `\s+` → `\s\s*` (aynı anlam, 39 karakter); yeniden koşuda öldü (`c959b665`).
+- Her koşudan sonra `git status`: izlenen dosyada değişiklik yok.
