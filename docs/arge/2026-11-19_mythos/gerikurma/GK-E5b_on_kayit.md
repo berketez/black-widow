@@ -68,3 +68,37 @@ Dört saklı kayıtta 187 arayüz hükümlü çift (Ölçüm 2: 50, kaydı ilk 8
 - **E-c1.4 (anahtar kapalı):** Ölçüm 2 imzası `d266e91e8d1eda5d`, Ölçüm 1 `02bace4a3caf069a`, GK-VT3 (V-İ kapalı) `55659189d0b35b63` (GK-E5'in kayıtları).
 - **E-c1.5 (elle okuma):** `fark_var` / arayüz / `hükümsüz` → `fark_yok` geçen çiftlerden tohum `20261207` ile en az 10'u (10'dan azsa hepsi): özgün komutlar ↔ aday kaynak; "eşdeğer değil" çıkan 1 çift kuralı reddettirir.
 - **Mutantlar (≥ 5):** `ret`'in "bilinmiyor" sayılması; koşullu dalın alınan yolunun taranması; dönen içe aktarılana kuyruk dalında red; komut sınırı; özyinelemede "döner" varsayımı; saplamanın yerel sayılmaması; anahtar kapalıyken ateşlememe; kuyruk dalında kural.
+
+## 3. Kural (d) — arayüz kanalı b, belgeli içe aktarılan (anahtar `oykun.ARAYUZ_B_KURALI`; ölçüm betiğinde `d`; öntanım KAPALI)
+
+Bu bölüm (c-i)'nin ölçümü sürerken, (d)'nin hiçbir "sonra" ölçümü yapılmadan yazıldı (09:4x). Görülen veri: §0.2'nin keşif sayımı.
+
+**Gözlem modelinde kanal b ve d (`GK-E1.md`; `oykun._farklar`).** Kanal b: bir çağrı / kuyruk olayında, olayın türü ve hedefi iki tarafta eşitken, çağrı anındaki 16 argüman yazmacından (x0–x7, d0–d7) en az biri farklı. Kanal d: iki taraf da döndüğünde dönüş yazmaçlarından (x0, x1, v0 ve alt yarıları) en az biri farklı. İkisi de KESİN değildir (`fark_var_arayuz`): K2 çağrılanın imzasını ve işlevin dönüş tipini bilmez; farklı yazmaç gerçek bir argüman / dönüş değeri olabilir de, kullanılmayan artık değer de.
+
+**Hangi alt sınıf davranış farkı değildir ve kanıtı nereden gelir (tasarım):**
+
+| Alt sınıf | Davranış farkı olmamasının koşulu | Kanıtın kaynağı | Bu pakette |
+|---|---|---|---|
+| b-1: belgeli, değişken argümansız İÇE AKTARILAN çağrılan; fark argüman sayısının ötesindeki yazmaçta | çağrılan o yazmacı okumaz (ABI + belgeli imza) | **imza tablosu** (`imza_tablosu`; D-tablo'nun kullandığı kayıtlar); çağıran kanıtı gerekmez | **kural yazılır** |
+| b-2: YEREL çağrılan; fark çağrılanın okumadığı yazmaçta | çağrılanın girişinden her yolda yazmaç okunmadan önce yazılır ya da hiç okunmaz (çağrılanın çağırdıkları dahil) | **çağrılanın özgün kodu** (canlılık çözümlemesi); çağırandan gelmez | yazılmaz: kullanım / tanım çözümlemesi ister (kalan) |
+| b-3: değişken argümanlı ya da belgesiz içe aktarılan | — | kanıt yok | `fark_var_arayuz` kalır |
+| d-1: dönüşte yalnız x1 (ya da `void` işlevde x0, tamsayı dönen işlevde v0) farklı | işlevin HİÇBİR çağıranı dönüşten sonra o yazmacı yazmadan okumaz | **çağıranlar** (özgün ikilide bütün çağrı yerleri + dönüş sonrası canlılık; adresi alınan, dışa verilen ya da kuyruk dalıyla ulaşılan işlevde çağıranlar bilinemez) | yazılmaz: çağıran kanıtı kurulmadı; **hüküm `fark_var_arayuz` kalır** (gönderim hükmü 4) |
+
+**Kural (b-1; dar).** Bir çağrı / kuyruk olayında (tür ve hedef iki tarafta eşit) hedef, belgeli bir içe aktarılan işlevse farkın yalnız ARGÜMAN yazmaçlarındaki kısmı kanal b kaydı olur; argüman dışı yazmaçlardaki fark kayda girmez. Koşulların hepsi:
+
+1. çiftin nesne biçimi biliniyor (ELF / Mach-O); hedef adı iki nesnenin birinde TANIMLI değil (nesne ↔ nesne kipi; D-tablo'nun koşulu). Ürün yolunda adlı hedef yalnız içe aktarılandır (yerel işlev `değer:<adres>` olarak görünür);
+2. ad imza tablosunda (`IT.ara`; Mach-O'da `_` + C adı); kayıt değişken argümanlı DEĞİL, takma ad DEĞİL, parametre sayısı ≤ 8, kayan noktalı parametresi yok (`oykun._belgeli_yazmaclar`: D-tablo'yla tek tanım);
+3. her parametre tek tamsayı yazmacına sığan tipte: işaretçi ya da beyaz listedeki tamsayı / tek yazmaçlık tip (`TEK_YAZMAC_TIPLERI`); listede olmayan tip adı kuralı kapatır.
+
+Argüman yazmaçları x0 … x(n−1); x(n) … x7 ve d0 … d7 argüman dışıdır. Argüman yazmacındaki fark `fark_var`'a ÇEVRİLMEZ (çerçeve yerleşimi farkı yığın işaretçisi argümanını değiştirebilir; ret yönlü değişiklik bu paketin dışı).
+
+**N1 (§1) ve yapay olumsuzlar.** Saf testler: argüman yazmacında fark kalır; değişken argümanlı (`printf` ailesi), belgesiz, takma ad, kayan parametreli, beyaz liste dışı tipli ve nesnede tanımlı ad kuralı kapatır; biçim bilinmiyorsa kural yok; kanal d'ye dokunulmaz; anahtar kapalıyken kayıt değişmez.
+
+**Beklentiler.**
+
+- **E-d.1 (N1):** N1-a … N1-e'de `fark_var` → `fark_yok` **0**. N1-d'de (tanıklı) `fark_yok` **0 / 160** (arayüz → `fark_yok` da ihlal sayılır). N1-e'de arayüz → `fark_yok` geçişi varsa hepsi elle okunur.
+- **E-d.2 (geçiş; TAHMİN):** `fark_var_arayuz`'dan çıkan çift (→ `fark_yok` ya da kapsam kapısıyla `hükümsüz`) — Ölçüm 2: 0–5; GK-VT3 V-İ kapalı: 0–4; V-İ `kanit`: 2–8; GK-G1: 2–6 (`__errno_location` / `___error` çiftleri); toplam 6–20. Keşifteki üst sınır 16 / 187'ydi (kanal d kayıtları ve yerel çağrılanlar çiftin çoğunu arayüzde tutar).
+- **E-d.3:** kuralın sildiği kayıtlarda argüman yazmacı farkı taşıyan belgeli içe aktarılan çağrısı: TAHMİN 0–5 kayıt (keşifte 0).
+- **E-d.4 (Ölçüm 1):** `fark_var` 0 / 200; `fark_var_arayuz` 0 / 200 kalır.
+- **E-d.5 (elle okuma):** `fark_yok`'a geçen çiftlerden tohum `20261207` ile en az 10'u (azsa hepsi).
+- **Mutantlar (≥ 5):** argüman yazmacının da silinmesi; değişken argümanlıda uygulanması; tanımlı adda uygulanması; beyaz listenin atlanması; anahtar kapalıyken uygulanması; kayan parametrelide uygulanması.
