@@ -54,6 +54,7 @@ Belirlenimcilik: aynı girdiden aynı metin (bildirimler ada göre sıralı).
 """
 from __future__ import annotations
 
+import collections
 import dataclasses
 import re
 from dataclasses import dataclass
@@ -814,7 +815,242 @@ def veri_kararlari_kur(birimler: Mapping[str, str], evren: Evren,
         istekler = [v.deger > 0 or (dizin_deger and v.dizin > 0) for v in kullanimlar[ad]]
         sonuc[ad] = veri_karari(ad, veri_dokumu, indeks, evren.bilinen_tipler, any(istekler),
                                 karisik=any(istekler) and not all(istekler))
+    isaret = isaret_girdisi(veri_dokumu)
+    if isaret is not None and veri_dokumu.get("durum") == "tamam":
+        kanit = isaret_kanitlari(birimler, isaret.get("yuvalar") or {})
+        for ad in sorted(sonuc):
+            sonuc[ad] = isaret_uygula(sonuc[ad], indeks, kanit, evren.bilinen_tipler)
     return sonuc
+
+
+# ---------------------------------------------------------------------------
+# V-İ: `dokum_boylu` veri bildiriminin işareti (ön kayıt gerikurma/V-I_on_kayit.md §2)
+# ---------------------------------------------------------------------------
+#: Çağıranın (``geri_kurma`` adımı, ölçüm kolu) veri dökümüne eklediği anahtar: ``{"kip": ..., "yuvalar": ...}``.
+#: Anahtar yoksa (öntanım) önsöz bugünküyle bayt eşittir. ``yuvalar``: GOT / ``__got`` yuva adresi → hedef adres
+#: (``veri_birimi.ikili_oku``'nun program içi yuvaları); yoksa yalnız doğrudan adresleme izlenir.
+ISARET_ANAHTARI = "_vi_isaret"
+ISARET_KAPALI = "kapali"
+ISARET_KANIT = "kanit"
+ISARET_DEGERLERI = (ISARET_KAPALI, ISARET_KANIT)
+KAYNAK_DOKUM_ISARETLI = "dokum_boylu_isaretli"   # `undefinedN` → işaretli N baytlık tip (makine kanıtıyla)
+KURAL_ISARETLI = "3i"
+#: `undefinedN`'in işaretli karşılığı (types.h'de tanımlı olmalı; değilse kural ateşlemez).
+ISARETLI_KARSILIK = {"undefined1": "int8_t", "undefined2": "int16_t", "undefined4": "int32_t", "undefined8": "int64_t"}
+ISARETLI = "isaretli"
+ISARETSIZ = "isaretsiz"
+KARISIK = "karisik"
+IZSIZ = "izsiz"
+
+_DOKUM_BASI = "// --- DISASSEMBLY"
+_KOMUT_RE = re.compile(r"^// [0-9a-fA-F]{6,16}  (\S+)(?:[ \t]+(.*?))?[ \t]*$", re.MULTILINE)
+_ISARETLI_KOSUL = frozenset({"gt", "le", "lt", "ge"})
+_ISARETSIZ_KOSUL = frozenset({"hi", "ls", "hs", "lo", "cs", "cc"})
+_KOSULLU_SECIM = frozenset({"cset", "csetm", "csel", "csinc", "csinv", "csneg", "ccmp", "ccmn", "cinc", "cneg"})
+_YAZMAC_RE = re.compile(r"^([wx])(\d+)$")
+_SAYI_RE = r"(-?(?:0x[0-9a-fA-F]+|\d+))"
+_YUKLEME_RE = re.compile(r"^([wx])(\d+),\[x(\d+)(?:,#" + _SAYI_RE + r")?\]$")
+_ADD_RE = re.compile(r"^x(\d+),x(\d+),#" + _SAYI_RE + r"$")
+_ADRP_RE = re.compile(r"^x(\d+),(0x[0-9a-fA-F]+)$")
+#: Yükleme komutu → genişletmenin işareti (``ldr`` / ``ldur``: genişletme yok, kanıt değil).
+_YUKLEMELER = {"ldr": None, "ldur": None, "ldrsw": ISARETLI, "ldrsb": ISARETLI, "ldrsh": ISARETLI,
+               "ldursw": ISARETLI, "ldursb": ISARETLI, "ldursh": ISARETLI,
+               "ldrb": ISARETSIZ, "ldrh": ISARETSIZ, "ldurb": ISARETSIZ, "ldurh": ISARETSIZ}
+#: Kaynak yazmacı işaretle yorumlayan komutlar (hedef yazmacı yazar).
+_ISARETLI_ISLEM = {"asr": ISARETLI, "sdiv": ISARETLI, "sxtw": ISARETLI, "sxtb": ISARETLI, "sxth": ISARETLI,
+                   "scvtf": ISARETLI, "smull": ISARETLI, "smulh": ISARETLI,
+                   "lsr": ISARETSIZ, "udiv": ISARETSIZ, "uxtb": ISARETSIZ, "uxth": ISARETSIZ,
+                   "ucvtf": ISARETSIZ, "umull": ISARETSIZ, "umulh": ISARETSIZ}
+#: Hedef yazmaç yazmayan komutlar (ilk işlenen okunur).
+_YAZMAYAN = frozenset({"cmp", "cmn", "tst", "cbz", "cbnz", "tbz", "tbnz", "ccmp", "ccmn", "prfm", "b", "bl", "br",
+                       "blr", "ret", "nop", "paciasp", "autiasp", "bti", "hint", "dmb", "dsb", "isb"})
+_CAGRI_BOZAR = tuple(range(19))   # AAPCS64: x0–x18 çağrıda bozulur
+
+
+def isaret_girdisi(veri_dokumu: Mapping | None) -> Mapping | None:
+    """Döküme eklenen V-İ girdisi; kip ``kanit`` değilse None (kural kapalı)."""
+    if not veri_dokumu:
+        return None
+    g = veri_dokumu.get(ISARET_ANAHTARI)
+    if not isinstance(g, Mapping) or g.get("kip") != ISARET_KANIT:
+        return None
+    return g
+
+
+def _sayi(metin: str) -> int:
+    return -int(metin[1:], 0) if metin.startswith("-") else int(metin, 0)
+
+
+def kosul_sinifi(komut: str, islenen: str) -> str | None:
+    """Koşullu komutun işaret sınıfı (ARM64): işaretli / işaretsiz / None (eşitlik, koşulsuz, başka)."""
+    if komut.startswith("b."):
+        k = komut[2:]
+    elif komut in _KOSULLU_SECIM:
+        k = islenen.rsplit(",", 1)[-1] if islenen else ""
+    else:
+        return None
+    if k in _ISARETLI_KOSUL:
+        return ISARETLI
+    if k in _ISARETSIZ_KOSUL:
+        return ISARETSIZ
+    return None
+
+
+def komut_dokumu(metin: str) -> list[list[tuple[str, str]]]:
+    """Birimin `// --- DISASSEMBLY` bloklarındaki komutlar (blok başına liste; işlenen boşluksuz)."""
+    bloklar: list[list[tuple[str, str]]] = []
+    parcalar = metin.split(_DOKUM_BASI)
+    for parca in parcalar[1:]:
+        komutlar = []
+        for satir in parca.splitlines()[1:]:
+            m = _KOMUT_RE.match(satir.strip())
+            if m is None:
+                if satir.strip() and not satir.lstrip().startswith("//"):
+                    break   # blok bitti (kod satırı)
+                continue
+            komutlar.append((m.group(1).lower(), (m.group(2) or "").replace(" ", "").lower()))
+        bloklar.append(komutlar)
+    return bloklar
+
+
+def blok_kanitlari(komutlar: list[tuple[str, str]], yuvalar: Mapping[int, int]) -> list[tuple[int, str]]:
+    """Tek komut bloğu: (veri adresi, işaret sınıfı) kanıtları — doğrusal yazmaç izi (ARM64).
+
+    İzlenen: ``adrp`` / ``add #`` ile kurulan adres, GOT yuvasından yüklenen işaretçi (``yuvalar``), o adresten
+    yüklenen değer. Kanıt: değerin ``cmp`` / ``cmn`` sonrası koşullu komutu, işaret bitinin sınanması
+    (``tbz`` / ``tbnz`` #31 / #63), işaretle genişleten / sıfırla genişleten yükleme, işaretli / işaretsiz işlem.
+    Çağrı x0–x18'i, koşulsuz dal değer yazmaçlarını siler."""
+    adres: dict[int, int] = {}    # yazmaç → gösterdiği adres
+    deger: dict[int, int] = {}    # yazmaç → değerini taşıdığı veri adresi
+    kanit: list[tuple[int, str]] = []
+
+    def sil(n: int) -> None:
+        adres.pop(n, None)
+        deger.pop(n, None)
+
+    def yazmac(x: str) -> int | None:
+        m = _YAZMAC_RE.match(x)
+        return int(m.group(2)) if m else None
+
+    for i, (k, isl) in enumerate(komutlar):
+        ops = isl.split(",") if isl else []
+        if k == "adrp":
+            m = _ADRP_RE.match(isl)
+            if m:
+                sil(int(m.group(1)))
+                adres[int(m.group(1))] = int(m.group(2), 16)
+                continue
+        if k == "add":
+            m = _ADD_RE.match(isl)
+            if m:
+                hedef, kaynak, ek = int(m.group(1)), int(m.group(2)), _sayi(m.group(3))
+                taban = adres.get(kaynak)
+                sil(hedef)
+                if taban is not None:
+                    adres[hedef] = taban + ek
+                continue
+        if k in _YUKLEMELER:
+            m = _YUKLEME_RE.match(isl)
+            if m:
+                hedef, taban_y = int(m.group(2)), int(m.group(3))
+                taban = adres.get(taban_y)
+                sil(hedef)
+                if taban is not None:
+                    a = taban + (_sayi(m.group(4)) if m.group(4) else 0)
+                    if k == "ldr" and m.group(1) == "x" and a in yuvalar:
+                        adres[hedef] = yuvalar[a]
+                    else:
+                        deger[hedef] = a
+                        if _YUKLEMELER[k] is not None:
+                            kanit.append((a, _YUKLEMELER[k]))
+                continue
+        if k in ("cmp", "cmn") and len(ops) >= 2:
+            sinif = kosul_sinifi(*komutlar[i + 1]) if i + 1 < len(komutlar) else None
+            if sinif is not None:
+                for x in ops[:2]:
+                    n = yazmac(x)
+                    if n is not None and n in deger:
+                        kanit.append((deger[n], sinif))
+            continue
+        if k in ("tbz", "tbnz") and len(ops) >= 2:
+            n = yazmac(ops[0])
+            if n is not None and n in deger and ops[1] in ("#0x1f", "#31", "#0x3f", "#63"):
+                kanit.append((deger[n], ISARETLI))
+            continue
+        if k in ("bl", "blr"):
+            for n in _CAGRI_BOZAR:
+                sil(n)
+            continue
+        if k in ("b", "br", "ret"):
+            deger.clear()
+            continue
+        if k == "mov" and len(ops) == 2:
+            h, s = yazmac(ops[0]), yazmac(ops[1])
+            if h is not None:
+                kopya_a, kopya_d = adres.get(s) if s is not None else None, deger.get(s) if s is not None else None
+                sil(h)
+                if kopya_a is not None:
+                    adres[h] = kopya_a
+                if kopya_d is not None:
+                    deger[h] = kopya_d
+            continue
+        if k in _ISARETLI_ISLEM and len(ops) >= 2:
+            for x in ops[1:3]:
+                n = yazmac(x)
+                if n is not None and n in deger:
+                    kanit.append((deger[n], _ISARETLI_ISLEM[k]))
+        if k in _YAZMAYAN or k.startswith("b.") or k.startswith("st"):
+            continue
+        # öbür komutlar: ilk işlenen (ve `ldp` ikincisi) yazılır
+        for x in ops[: 2 if k.startswith("ldp") else 1]:
+            n = yazmac(x)
+            if n is not None:
+                sil(n)
+    return kanit
+
+
+def isaret_kanitlari(birimler: Mapping[str, str], yuvalar: Mapping[int, int]) -> dict[int, collections.Counter]:
+    """Projenin bütün birimlerinin komut dökümlerinden veri adresi → {işaretli: n, işaretsiz: n}."""
+    sonuc: dict[int, collections.Counter] = {}
+    yuva = {int(a): int(h) for a, h in yuvalar.items()}
+    for anahtar in sorted(birimler):
+        for blok in komut_dokumu(birimler[anahtar]):
+            for a, s in blok_kanitlari(blok, yuva):
+                sonuc.setdefault(a, collections.Counter())[s] += 1
+    return sonuc
+
+
+def isaret_karari(sayac: Mapping[str, int] | None) -> str:
+    """Karar tablosu (ön kayıt §2, kural (a)): kanıtın hepsi işaretli → işaretli; hepsi işaretsiz → işaretsiz;
+    ikisi de → karışık (bugünkü yazım kalır); kanıt yok → izsiz (bugünkü yazım kalır)."""
+    i = (sayac or {}).get(ISARETLI, 0)
+    u = (sayac or {}).get(ISARETSIZ, 0)
+    if i and u:
+        return KARISIK
+    if i:
+        return ISARETLI
+    if u:
+        return ISARETSIZ
+    return IZSIZ
+
+
+def isaret_uygula(karar: VeriKarari, indeks: Mapping[str, list[Mapping]], kanit: Mapping[int, Mapping[str, int]],
+                  tipler: frozenset[str]) -> VeriKarari:
+    """Kural 3 (`dokum_boylu`, değer olarak kullanılan tekil bildirim) kararını makine kanıtıyla işaretliye çevir.
+
+    Yalnız kanıtın hepsi işaretliyse ve işaretli karşılık tip kipte tanımlıysa; öbür her durumda karar aynen."""
+    if karar.kural != "3" or karar.deger_kaynagi != KAYNAK_DOKUM_BOYLU or karar.eslesme != ESLESME_BIREBIR:
+        return karar
+    _, kayit = dokum_kaydi(karar.ad, indeks)
+    adres = _onaltilik(str((kayit or {}).get("adres", "")))
+    tip = ISARETLI_KARSILIK.get(str(karar.tip))
+    if adres is None or tip is None or tip not in tipler:
+        return karar
+    if isaret_karari(kanit.get(adres)) != ISARETLI:
+        return karar
+    satir = veri_satiri(tip, karar.ad, False)
+    return dataclasses.replace(karar, kural=KURAL_ISARETLI, deger_satiri=satir, deger_kaynagi=KAYNAK_DOKUM_ISARETLI,
+                               adres_satiri=satir, adres_kaynagi=KAYNAK_DOKUM_ISARETLI)
 
 
 def _islev_karari(

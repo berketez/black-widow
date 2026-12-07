@@ -181,13 +181,52 @@ def veri_yaz(proje: Path, dosyalar: dict[str, str]) -> None:
         hedef.write_text(dosyalar[rel], encoding="utf-8")
 
 
-def agaci_yaz(proje: Path, statik: Path, ham: Path, ayar: Any, veri: str) -> dict:
+# ---------------------------------------------------------------------------
+# V-İ: ``analysis.geri_kurma_isaret`` = ``kapali`` (öntanım; önsöz bayt eşit) | ``kanit``
+# ---------------------------------------------------------------------------
+ISARET_KAPALI = "kapali"
+ISARET_KANIT = "kanit"
+ISARET_DEGERLERI = (ISARET_KAPALI, ISARET_KANIT)
+
+
+def isaret_bayragi(config: Any) -> str:
+    """``analysis.geri_kurma_isaret``; alan yoksa (yamasız config) ``kapali``. Bilinmeyen değer hata."""
+    deger = getattr(getattr(config, "analysis", None), "geri_kurma_isaret", ISARET_KAPALI)
+    if deger not in ISARET_DEGERLERI:
+        raise ValueError(f"analysis.geri_kurma_isaret bilinmeyen değer: {deger!r} (izinli: {ISARET_DEGERLERI})")
+    return deger
+
+
+def isaret_girdisi_ekle(girdi: Any, ham: Path, statik: Path, isaret: str) -> Any:
+    """Bayrak ``kanit``'ta önsöze V-İ girdisi: veri dökümüne ``bildirim.ISARET_ANAHTARI`` (kip + özgün ikilinin
+    program içi GOT yuvaları → hedef). Döküm yoksa ya da bayrak kapalıysa girdi aynen."""
+    if isaret != ISARET_KANIT or girdi.veri_dokumu is None:
+        return girdi
+    import dataclasses
+
+    from karadul.reconstruction.gerikurma import bildirim as B
+    from karadul.reconstruction.gerikurma import veri_birimi as VB
+
+    yuvalar: dict[int, int] = {}
+    yol = ozgun_ikili_bul(ham, statik)
+    if yol is not None:
+        try:
+            yuvalar = {a: y.hedef for a, y in VB.ikili_oku(yol.read_bytes(), str(yol)).yuvalar.items()
+                       if y.hedef is not None}
+        except Exception as exc:  # okunamayan ikili: yalnız doğrudan adresleme izlenir
+            logger.info("geri_kurma: işaret kanıtı için yuvalar okunamadı: %s", exc)
+    dokum = {**girdi.veri_dokumu, B.ISARET_ANAHTARI: {"kip": B.ISARET_KANIT, "yuvalar": yuvalar}}
+    return dataclasses.replace(girdi, veri_dokumu=dokum)
+
+
+def agaci_yaz(proje: Path, statik: Path, ham: Path, ayar: Any, veri: str, isaret: str = ISARET_KAPALI) -> dict:
     """``geri_kurma/`` ağacı: ``birim.yaz`` (önsöz / dönüşüm) + bayrak ``bolum``'da veri ve saplama birimi.
 
-    Adımın ``run``'ı ve Ghidra'sız yeniden oynatma bunu çağırır (tek yol)."""
+    Adımın ``run``'ı ve Ghidra'sız yeniden oynatma bunu çağırır (tek yol). ``isaret`` (V-İ): ``kanit``'ta
+    `dokum_boylu` veri bildirimi makine kanıtı hepsi işaretliyse işaretli yazılır."""
     from karadul.reconstruction.gerikurma import birim
 
-    girdi = birim.girdi_oku(proje, statik)
+    girdi = isaret_girdisi_ekle(birim.girdi_oku(proje, statik), ham, statik, isaret)
     if veri != VERI_BOLUM:
         return birim.yaz(proje, girdi, ayar)
     dosyalar, kayitlar, bolum = veri_hazirla(girdi, ham, statik, birim.hedef_uclusu(girdi), proje)
@@ -224,12 +263,13 @@ class GeriKurmaStep(Step):
         t0 = time.monotonic()
         try:
             veri = veri_bayragi(pc.config)      # bilinmeyen değer: yarım ağaç yazılmadan hata
+            isaret = isaret_bayragi(pc.config)
             ayar = None
             if bayrak(pc.config) == BAYRAK_DONUSUM:
                 ayar = birim.DonusumAyari(derleyici=birim.derleyici_bul(derleyici_ayari(pc.config)))
             statik = pc.workspace.get_stage_dir("static")
             ham = pc.workspace.get_stage_dir("raw")
-            kayit = agaci_yaz(Path(project_dir), Path(statik), Path(ham), ayar, veri)
+            kayit = agaci_yaz(Path(project_dir), Path(statik), Path(ham), ayar, veri, isaret)
         except Exception as exc:  # adım hattı durdurmaz; neden kayda geçer
             logger.warning("geri_kurma: %s", exc)
             ctx.errors.append(f"geri_kurma: {type(exc).__name__}: {exc}")
