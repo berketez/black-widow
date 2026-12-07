@@ -24,7 +24,7 @@
    "desc": "acik_donus S-1'in kapısını açmaz",
    "module": "karadul/ghidra/headless.py",
    "test": "tests/test_s2_donus_daraltma.py::test_bayrak_degeri",
-   "find": "stack_chk_acik = _stack_chk_degeri in _imza_isleme.STACK_CHK_KAPI_DEGERLERI",
+   "find": "stack_chk_acik = _imza_isleme.stack_chk_kapi_acik(_stack_chk_degeri)",
    "replace": "stack_chk_acik = _stack_chk_degeri == \"acik\"",
    "expect": "killed"
   },

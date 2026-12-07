@@ -55,14 +55,14 @@ def test_yansiz_boy(boy, beklenen):
 
 
 def test_bayrak_kurallari():
-    # Ön kayıtlı karar tablosu: P-a tmux küçük sınamasında tutmadı → acik_donus = P-b + G.
-    assert I.donus_kurallari("acik_donus") == {I.KURAL_PB, I.KURAL_G}
-    assert I.donus_kurallari("acik_donus_hepsi") == {I.KURAL_PA, I.KURAL_PB, I.KURAL_G}
+    # S-2c: acik_donus = A5; S-2b'nin A3'ü / A4'ü adlı değerle; ölçüm kümeleri acik_donus_olcum: ile.
+    assert I.donus_kurallari("acik_donus") == I.STACK_CHK_DONUS_KURALLARI
+    assert I.donus_kurallari("acik_donus_s2b") == {I.KURAL_PB, I.KURAL_G_S2B}
+    assert I.donus_kurallari("acik_donus_olcum:pa+pb+g_s2b") == {I.KURAL_PA, I.KURAL_PB, I.KURAL_G_S2B}
     assert I.donus_kurallari("acik_donus_s2") == frozenset()
-    assert I.donus_kurallari("acik_donus_pa") == {I.KURAL_PA}
-    assert I.donus_kurallari("acik_donus_pb") == {I.KURAL_PB}
-    assert I.donus_kurallari("acik_donus_p") == {I.KURAL_PA, I.KURAL_PB}
-    assert I.donus_kurallari("acik_donus_g") == {I.KURAL_G}
+    assert I.donus_kurallari("acik_donus_olcum:pa") == {I.KURAL_PA}
+    assert I.donus_kurallari("acik_donus_olcum:pb") == {I.KURAL_PB}
+    assert I.donus_kurallari("acik_donus_olcum:g") == {I.KURAL_G}
     assert I.donus_kurallari("kapali") is None and I.donus_kurallari("acik") is None
     assert "kapali" not in I.STACK_CHK_KAPI_DEGERLERI
     assert set(I.STACK_CHK_KAPI_DEGERLERI) == set(I.STACK_CHK_DEGERLERI) - {"kapali"}
@@ -99,10 +99,10 @@ def test_s2_degeri_s2_davranisi(gecis_sahtesi, yansiz_sahtesi):
 
 
 def test_kurallar_bayraktan_okunur(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
-    monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func: (I.X1_GIRIS,))
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus"))
-    assert r["kurallar"] == ["g", "pb"]
-    assert yansiz_sahtesi == [] and r["yansiz"] == 0   # acik_donus'ta P-a yok
+    monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func, **kw: (I.X1_GIRIS,))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_s2b"))
+    assert r["kurallar"] == ["g_s2b", "pb"]
+    assert yansiz_sahtesi == [] and r["yansiz"] == 0   # A3'te P-a yok
     # Açık ``kurallar`` bayrağı ezer.
     r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus"), kurallar=frozenset())
     assert r["kurallar"] == []
@@ -110,7 +110,7 @@ def test_kurallar_bayraktan_okunur(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
 
 def test_pb_cagiranlarin_sayisi_esitse_daraltir(gecis_sahtesi, yansiz_sahtesi):
     # 0a: iki çağıran da 2 argüman; parametre kararı 2 → daraltılır.
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_pb"))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_olcum:pb"))
     liste = {x["adres"]: x for x in r["islevler"]}
     assert liste["0a"]["neden"] == I.NEDEN_DARALT and liste["0a"]["boy"] == 8
     assert liste["0a"]["arg_n"] == [2] and liste["0a"]["param_n"] == 2
@@ -121,7 +121,7 @@ def test_pb_farkli_sayida_daraltmaz(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
     cagrilar = {k: list(v) for k, v in _CAGRILAR.items()}
     cagrilar["21"][0] = ("0a", 1, 4, ("tam:COPY",))   # bir çağıran 1 argüman geçiriyor (öbürü 2)
     monkeypatch.setattr(sys.modules["tests.test_s2_donus_daraltma"], "_CAGRILAR", cagrilar)
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_pb"))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_olcum:pb"))
     liste = {x["adres"]: x for x in r["islevler"]}
     assert liste["0a"]["neden"] == I.NEDEN_PARAM_SAYISI and liste["0a"]["boy"] is None
     assert liste["0a"]["arg_n"] == [1, 2]
@@ -133,7 +133,7 @@ def test_pb_farkli_sayida_daraltmaz(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
 
 
 def test_pa_iki_islemede_yansiz(gecis_sahtesi, yansiz_sahtesi):
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_pa"))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_olcum:pa"))
     assert r["yansiz"] == 1
     assert yansiz_sahtesi == ["0a", "0a"]   # işleme 1 ve işleme 2
     isl = gecis_sahtesi["isle"]
@@ -154,7 +154,7 @@ def test_g_cagiransizi_govde_kanitiyla_daraltir(gecis_sahtesi, yansiz_sahtesi, m
         return kanit[func.getEntryPoint()]
 
     monkeypatch.setattr(I, "x1_son_yazanlar", yazanlar)
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_g"))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_olcum:g"))
     liste = {x["adres"]: x for x in r["islevler"]}
     assert liste["0c"]["neden"] == I.NEDEN_DARALT_GOVDE and liste["0c"]["boy"] == I.ALT_YARI_BOY
     assert liste["0c"]["x1"] == [I.X1_SIFIR]
@@ -172,7 +172,7 @@ def test_g_cagiransizi_govde_kanitiyla_daraltir(gecis_sahtesi, yansiz_sahtesi, m
 def test_g_kanit_tutmazsa_cagiransiz_dokunulmaz(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
     for x1 in [(I.X1_SIFIR, I.X1_GIRIS), ("yazan:mov",), (I.X1_CAGRI,), ()]:
         monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func, _x=x1: _x)
-        r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_g"))
+        r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_olcum:g"))
         assert {x["adres"]: x for x in r["islevler"]}["0c"]["neden"] == I.NEDEN_CAGIRAN_YOK
 
 
@@ -181,14 +181,14 @@ def test_g_kanit_okunamazsa_sinir(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
         raise RuntimeError("sahte")
 
     monkeypatch.setattr(I, "x1_son_yazanlar", patla)
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_g"))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_olcum:g"))
     c = {x["adres"]: x for x in r["islevler"]}["0c"]
     assert c["neden"] == I.NEDEN_CAGIRAN_YOK and c["x1"] == [I.X1_SINIR] and c["x1_hata"] == "RuntimeError"
 
 
 def test_g_ve_pa_birlikte_govde_daraltilani_yansiz_degil(gecis_sahtesi, yansiz_sahtesi, monkeypatch):
     monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func: (I.X1_SIFIR,))
-    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_hepsi"))
+    r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_olcum:pa+pb+g"))
     liste = {x["adres"]: x for x in r["islevler"]}
     assert liste["0c"]["neden"] == I.NEDEN_DARALT_GOVDE and liste["0a"]["neden"] == I.NEDEN_DARALT
     assert sorted(set(yansiz_sahtesi)) == ["0a"]   # çağıransız 0c'nin parametreleri V1'in tipleriyle
@@ -415,13 +415,18 @@ def test_x1_ret_yok_ve_sinir(blok_modeli):
 
 
 def test_x1_dongu_ve_dis_kaynak(blok_modeli):
-    """Kendine dönen blok sonsuz döngüye girmez; işlev dışından gelen akış (çağrı) yol sayılmaz."""
+    """Kendine dönen blok sonsuz döngüye girmez. Giriş dışı bloğa işlev dışından gelen akış (çağrı):
+    S-2b'nin eski yürüyüşünde yol sayılmaz; S-2c G'de ``dis_akis`` (kanıtı bozar)."""
     e, d, r = _B(0, 0), _B(4, 8), _B(12, 12)
     d.kaynaklar = [_Ref(e, 0), _Ref(d, 8), _Ref(_B(900, 900), 900, _FT(cagri=True))]
     r.kaynaklar = [_Ref(d, 8)]
     p = _XProgram([_Ins(0, "mov x1,#0x0", ["x1"]), _Ins(4, "add x0,x0,#0x1", ["x0"]),
                    _Ins(8, "b.ne 0x4", akis=_FT(atlama=True), hedefler=[4]), _Ins(12, "ret", akis=_RET)],
                   [e, d, r])
+    assert I.x1_son_yazanlar(p, _islev(12), tutucu=False) == (I.X1_SIFIR,)
+    assert I.x1_son_yazanlar(p, _islev(12)) == (I.X1_DIS_AKIS, I.X1_SIFIR)
+    # Dış kaynak yokken iki yürüyüş aynı.
+    d.kaynaklar = [_Ref(e, 0), _Ref(d, 8)]
     assert I.x1_son_yazanlar(p, _islev(12)) == (I.X1_SIFIR,)
 
 
@@ -459,7 +464,7 @@ def test_cagiran_buyumez():
 
 
 def test_p2_degeri_ve_isaretci_tamsayi(gecis_sahtesi, monkeypatch):
-    assert I.donus_kurallari("acik_donus_p2") == {I.KURAL_PA2, I.KURAL_PB2, I.KURAL_G}
+    assert I.donus_kurallari("acik_donus_p2") == {I.KURAL_PA2, I.KURAL_PB2, I.KURAL_G_S2B}
     cagrilan = []
 
     def tamsayi(kayit, sayac):
@@ -468,7 +473,7 @@ def test_p2_degeri_ve_isaretci_tamsayi(gecis_sahtesi, monkeypatch):
 
     monkeypatch.setattr(I, "_isaretci_tamsayi_kayit", tamsayi)
     monkeypatch.setattr(I, "_yansiz_kayit", lambda k, s: pytest.fail("P-a2'de P-a çağrılmaz"))
-    monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func: (I.X1_GIRIS,))
+    monkeypatch.setattr(I, "x1_son_yazanlar", lambda program, func, **kw: (I.X1_GIRIS,))
     r = I.donus_daraltma_gecisi(_GProgram(sorted(_ISLEVLER)), _ayar("acik_donus_p2"))
     liste = {x["adres"]: x for x in r["islevler"]}
     assert liste["0a"]["neden"] == I.NEDEN_DARALT

@@ -1140,10 +1140,11 @@ class GhidraHeadless:
                 # S-1: yalnız __stack_chk_fail'e belgeli dönmez void (void) (öntanım "kapali").
                 # S-2 / S-2b: "acik_donus*" = S-1'in kapısı + analizden sonra 16 baytlık (x0:x1)
                 # dönüşün daraltılması (kurallar değere göre). "acik" yalnız S-1'in kapısıdır.
-                # Bilinmeyen değer ValueError: sessizce kapalı sayılmaz (S-2b hüküm 7).
+                # Bilinmeyen değer ValueError: sessizce kapalı sayılmaz (S-2b hüküm 7). S-2c: ölçüm
+                # değerleri ("acik_donus_olcum:<kural>+…") de kapıyı açar.
                 from karadul.ghidra import imza_isleme as _imza_isleme
                 _stack_chk_degeri = _imza_isleme.stack_chk_bayragi(self.config)
-                stack_chk_acik = _stack_chk_degeri in _imza_isleme.STACK_CHK_KAPI_DEGERLERI
+                stack_chk_acik = _imza_isleme.stack_chk_kapi_acik(_stack_chk_degeri)
                 stack_chk_donus = _imza_isleme.donus_kurallari(_stack_chk_degeri) is not None
                 imza_raporu: dict[str, Any] = {}
                 if imza_tablosu_acik:

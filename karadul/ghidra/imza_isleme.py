@@ -897,40 +897,85 @@ KURAL_PA2 = "pa2"
 #: (P-b2; ek, yalnız ölçüm) daraltma, argüman sayısı farklı her çağıranın kendi parametre sayısı işlenecek
 #: sayıyı karşılıyorsa (çağıran büyümez); P-b'nin eşitlik koşulunun gevşeği.
 KURAL_PB2 = "pb2"
+# S-2c (``gerikurma/S-2c_on_kayit.md``): kalan ``[16]`` sınıfları.
+#: (G; S-2b'nin eski yürüyüşü) yalnız S-2b'nin kollarını yeniden üretmek için: gövde dışı akış ve hesaplanan
+#: atlama yolları düşürülüyordu (ana oturumun incelemesi, 7 Aralık). ``g`` düzeltilmiş yürüyüşü (G') kullanır.
+KURAL_G_S2B = "g_s2b"
+#: (Q) dönüş deposu ``q0`` (16 bayt) ve okuyan çağıranlar yalnız alt 8 baytı (``d0``) okuyor → ``double``.
+KURAL_Q = "q"
+#: (G+) çağıran var ama dönüşü okuyan yok, gövde kanıtı tutuyor, x8 girdisi yok → 8 bayt.
+KURAL_G_ARTI = "g_arti"
+#: (W) daraltılan işlevin bütün dönüş yollarında x0'a son yazan 32 bitlik (``w0``) ve okunan ≤ 4 → 4 bayt.
+KURAL_W = "w"
+#: (Z1) üst yarıyı okuyan çağıran var ama gövde kanıtı tutuyor (x1 her dönüş yolunda sıfır) → 8 bayt.
+KURAL_Z_UST = "z_ust"
+#: (Z2) parametre kararı tutarsız ama gövde kanıtı tutuyor → işlevin kendi (geçiş 1) sayısı, P-b2 koşuluyla.
+KURAL_Z_TUTARSIZ = "z_tutarsiz"
+#: ``acik_donus_olcum:`` ile istenebilecek kural belirteçleri.
+KURAL_BELIRTECLERI = frozenset({KURAL_PA, KURAL_PB, KURAL_G, KURAL_PA2, KURAL_PB2, KURAL_G_S2B, KURAL_Q,
+                                KURAL_G_ARTI, KURAL_W, KURAL_Z_UST, KURAL_Z_TUTARSIZ})
+#: Gövde kanıtını (x1 yürüyüşü) isteyen kurallar.
+X1_KURALLARI = frozenset({KURAL_G, KURAL_G_S2B, KURAL_G_ARTI, KURAL_Z_UST, KURAL_Z_TUTARSIZ})
 #: S-2'nin ölçülen davranışını yeniden üreten değer (kuralsız daraltma).
 STACK_CHK_DONUS_S2_DEGERI = "acik_donus_s2"
-#: ``analysis.stack_chk_imzasi``'nın geçerli değerleri → daraltma kuralları (None: daraltma yok).
-#: ``acik_donus`` = S-2b'nin ön kayıtlı karar tablosundan geçen kurallar (P-b + G; P-a tmux'ta tutmadı:
-#: ``gerikurma/S-2b.md``); ``acik_donus_s2`` = S-2; ``acik_donus_<kural>`` ve ``acik_donus_hepsi`` (P-a + P-b
-#: + G) yalnız ölçüm içindir. Bilinmeyen değer ``ValueError`` (sessizce kapalı sayılmaz).
+#: Yalnız ölçüm: ``acik_donus_olcum:<belirteç>+<belirteç>…`` (istenen kural kümesi).
+STACK_CHK_OLCUM_ONEKI = "acik_donus_olcum:"
+#: ``acik_donus`` (S-2c'nin kabul kolu A5): ön kayıtlı karar tablosunun seçtiği kurallar.
+STACK_CHK_DONUS_KURALLARI = frozenset({KURAL_PA2, KURAL_PB2, KURAL_G, KURAL_Q, KURAL_G_ARTI, KURAL_W,
+                                       KURAL_Z_UST, KURAL_Z_TUTARSIZ})
+#: ``analysis.stack_chk_imzasi``'nın adlı değerleri → daraltma kuralları (None: daraltma yok).
+#: ``acik_donus`` = A5; ``acik_donus_s2`` = S-2; ``acik_donus_s2b`` = S-2b'nin A3'ü (P-b + eski G);
+#: ``acik_donus_p2`` = S-2b'nin A4'ü (P-a2 + P-b2 + eski G). Ölçüm kümeleri ``acik_donus_olcum:`` ile
+#: (S-2b'nin ``_pa``, ``_pb``, ``_p``, ``_g``, ``_hepsi`` değerleri onunla yeniden üretilir).
+#: Bilinmeyen değer ``ValueError`` (sessizce kapalı sayılmaz).
 STACK_CHK_DEGERLERI: dict[str, frozenset[str] | None] = {
     BAYRAK_KAPALI: None,
     BAYRAK_ACIK: None,
-    STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PB, KURAL_G}),
+    STACK_CHK_DONUS_DEGERI: STACK_CHK_DONUS_KURALLARI,
     STACK_CHK_DONUS_S2_DEGERI: frozenset(),
-    "acik_donus_pa": frozenset({KURAL_PA}),
-    "acik_donus_pb": frozenset({KURAL_PB}),
-    "acik_donus_p": frozenset({KURAL_PA, KURAL_PB}),
-    "acik_donus_g": frozenset({KURAL_G}),
-    "acik_donus_hepsi": frozenset({KURAL_PA, KURAL_PB, KURAL_G}),
-    "acik_donus_p2": frozenset({KURAL_PA2, KURAL_PB2, KURAL_G}),
+    "acik_donus_s2b": frozenset({KURAL_PB, KURAL_G_S2B}),
+    "acik_donus_p2": frozenset({KURAL_PA2, KURAL_PB2, KURAL_G_S2B}),
 }
-#: S-1'in kapısını açan değerler (``kapali`` dışındaki her geçerli değer).
+#: S-1'in kapısını açan adlı değerler (``kapali`` dışındaki her adlı değer; ölçüm değerleri de açar:
+#: ``stack_chk_kapi_acik``).
 STACK_CHK_KAPI_DEGERLERI: tuple[str, ...] = tuple(d for d in STACK_CHK_DEGERLERI if d != BAYRAK_KAPALI)
+
+
+def _olcum_kurallari(deger: str) -> frozenset[str] | None:
+    """``acik_donus_olcum:a+b`` → {a, b}; önek yoksa None. Boş küme ya da bilinmeyen belirteç ``ValueError``."""
+    if not deger.startswith(STACK_CHK_OLCUM_ONEKI):
+        return None
+    belirtecler = deger[len(STACK_CHK_OLCUM_ONEKI):].split("+")
+    if any(b not in KURAL_BELIRTECLERI for b in belirtecler):
+        raise ValueError("analysis.stack_chk_imzasi ölçüm değerinde bilinmeyen kural: %r (izinli: %s)"
+                         % (deger, ", ".join(sorted(KURAL_BELIRTECLERI))))
+    return frozenset(belirtecler)
 
 
 def stack_chk_bayragi(config: Any) -> str:
     """``analysis.stack_chk_imzasi``; alan yoksa ``kapali``. Bilinmeyen değer ``ValueError`` (V-İ düzeni)."""
     deger = getattr(getattr(config, "analysis", None), "stack_chk_imzasi", BAYRAK_KAPALI)
+    if isinstance(deger, str) and _olcum_kurallari(deger) is not None:
+        return deger
     if not isinstance(deger, str) or deger not in STACK_CHK_DEGERLERI:
-        raise ValueError("analysis.stack_chk_imzasi bilinmeyen değer: %r (izinli: %s)"
-                         % (deger, ", ".join(STACK_CHK_DEGERLERI)))
+        raise ValueError("analysis.stack_chk_imzasi bilinmeyen değer: %r (izinli: %s, %s<kural>+…)"
+                         % (deger, ", ".join(STACK_CHK_DEGERLERI), STACK_CHK_OLCUM_ONEKI))
     return deger
+
+
+def stack_chk_kapi_acik(deger: str) -> bool:
+    """S-1'in kapısı açık mı (``kapali`` dışındaki her geçerli değer)? Değer ``stack_chk_bayragi``'ndan gelir."""
+    return deger != BAYRAK_KAPALI
 
 
 def donus_kurallari(deger: str) -> frozenset[str] | None:
     """Bayrak değerinin daraltma kuralları; daraltma yoksa None. Değer ``stack_chk_bayragi``'ndan gelir."""
+    olcum = _olcum_kurallari(deger)
+    if olcum is not None:
+        return olcum
     return STACK_CHK_DEGERLERI[deger]
+
+
 #: Daraltma geçişinin raporu (``ghidra_output/`` altında; ``ghidra_imza_isleme.json``'a YAZILMAZ: GK-AD1).
 DONUS_DARALTMA_RAPORU = "stack_chk_donus.json"
 DONUS_DARALTMA_SEMA = "karadul-stack-chk-donus/1"
@@ -962,6 +1007,50 @@ X1_YAZAN_ONEKI = "yazan:"     # başka bir komut yazıyor (``yazan:<komut>``)
 X1_SIFIR_KOMUTLARI = frozenset({"movx1,#0x0", "movzx1,#0x0"})
 #: Gövde yürüyüşünde ziyaret edilen en çok temel blok (aşılırsa ``sinir``: kanıt yok).
 X1_EN_COK_BLOK = 256
+#: S-2c (G'): giriş olmayan bloğa gövde dışından akış ya da gövde içinde kaynağı olmayan giriş dışı blok
+#: (``.cold`` parçasından dönüş, çözülmemiş switch hedefi): o yolun yazmacı bilinmez, kanıtı bozar.
+X1_DIS_AKIS = "dis_akis"
+#: S-2c (W): x0'a son yazan komutun genişlik sınıfları (yol başına; öbür sınıflar x1'inkilerle aynı).
+X0_W = "w0"                   # ilk işlenen ``w0``: 32 bitlik yazım (üst yarı sıfırlanır)
+X0_X = "x0"                   # 64 bitlik ya da ilk işleneni x0 / w0 olmayan yazım
+#: S-2c: yeni daraltma nedenleri (karar ``daralt`` dalından geçer; parametreler aynı kurallarla).
+NEDEN_DARALT_Q = "daralt_q"                      # (Q) q0 → double
+NEDEN_DARALT_OKUYANSIZ = "daralt_okuyansiz"      # (G+) okuyan yok + kanıt
+NEDEN_DARALT_UST_KANIT = "daralt_ust_kanit"      # (Z1) üst yarı okunuyor + kanıt
+NEDEN_DARALT_TUTARSIZ_KANIT = "daralt_tutarsiz_kanit"   # (Z2) parametre kararı tutarsız + kanıt
+#: (Q) çift duyarlı dönüşün deposu: tek yazmaç ``q0`` (16 bayt).
+Q0_YAZMACI = "q0"
+#: (W) 4 bayta inen dönüş boyu.
+W_BOY = 4
+
+
+def x0_genislik_sinifi(ilk_islenen: str) -> str:
+    """(W; saf) x0'a yazan komutun ilk işleneninin yazımından genişlik sınıfı: ``w0`` ya da ``x0``."""
+    return X0_W if "".join(str(ilk_islenen).lower().split()) == "w0" else X0_X
+
+
+def w_kaniti(sonuclar: tuple[str, ...] | list[str]) -> bool:
+    """(W; saf) Bütün dönüş yollarında x0'a son yazan 32 bitlik (``w0``) mı (en az bir yol)?"""
+    return bool(sonuclar) and set(sonuclar) == {X0_W}
+
+
+def w_boyu(boy: int | None, okunan: int, sonuclar: tuple[str, ...] | list[str]) -> int | None:
+    """(W; saf) Daraltılan dönüşün W'den sonraki boyu: kanıt tutuyor ve okunan ≤ 4 ise 4, değilse ``boy``."""
+    if boy is None or int(boy) <= W_BOY or int(okunan) > W_BOY or not w_kaniti(sonuclar):
+        return boy
+    return W_BOY
+
+
+def q_karari(gelen: list[tuple[int, tuple[str, ...]]]) -> tuple[str, int | None]:
+    """(Q; saf) ``q0`` deposunda: en az bir okuyan ve hiçbir okuma 8 baytı aşmıyorsa ``(daralt_q, 8)``."""
+    if not gelen:
+        return NEDEN_CAGIRAN_YOK, None
+    sinirlar = [okunan_ust_sinir(b, o) for b, o in gelen]
+    if any(s > ALT_YARI_BOY for s in sinirlar):
+        return NEDEN_UST_YARI_OKUNUYOR, None
+    if not any(s > 0 for s in sinirlar):
+        return NEDEN_OKUYAN_YOK, None
+    return NEDEN_DARALT_Q, ALT_YARI_BOY
 
 
 def parametre_sayisi_ortak(gelen_arg_n: list[int], param_n: int | None) -> bool:
@@ -993,14 +1082,19 @@ def x1_komut_sinifi(komut: str) -> str:
     return X1_YAZAN_ONEKI + (str(komut).split()[0].lower() if str(komut).split() else "?")
 
 
-def _x1_yaziyor_mu(ins: Any) -> bool:
+def _yazmac_yaziyor_mu(ins: Any, yazmac: str) -> bool:
+    """Komutun sonuç nesnelerinden birinin taban yazmacı ``yazmac`` mı (``w1`` → ``x1``)?"""
     for o in ins.getResultObjects():
         try:
-            if str(o.getBaseRegister().getName()) == "x1":
+            if str(o.getBaseRegister().getName()) == yazmac:
                 return True
         except Exception:  # noqa: BLE001 — yazmaç değil
             continue
     return False
+
+
+def _x1_yaziyor_mu(ins: Any) -> bool:
+    return _yazmac_yaziyor_mu(ins, "x1")
 
 
 def _donmez_cagri_mi(program: Any, ins: Any) -> bool:
@@ -1018,13 +1112,29 @@ def _donmez_cagri_mi(program: Any, ins: Any) -> bool:
     return True
 
 
-def x1_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK) -> tuple[str, ...]:
-    """(G) İşlevin her dönüş yolunda x1'e son yazan komutun sınıfı (sıralı, tekrarsız; komut düzeyi).
+def _ilk_islenen(ins: Any) -> str:
+    """Komut yazımının (``str(ins)``: ``mov w0,#0x1``) ilk işleneni (``w0``); yoksa boş."""
+    parca = str(ins).split(None, 1)
+    return parca[1].split(",")[0].strip() if len(parca) > 1 else ""
+
+
+def _x0_sinifi(ins: Any) -> str:
+    return x0_genislik_sinifi(_ilk_islenen(ins))
+
+
+def son_yazanlar(program: Any, func: Any, yazmac: str, sinifla: Any, en_cok_blok: int = X1_EN_COK_BLOK,
+                 tutucu: bool = True) -> tuple[str, ...]:
+    """İşlevin her dönüş yolunda ``yazmac``'a (taban yazmacı) son yazan komutun sınıfı (sıralı, tekrarsız).
 
     Dönüş komutları: gövdedeki ``ret``. Kuyruk çağrısı (``isTerminal`` çağrı, dönmez değil) ya da
     gövde dışına atlama → ``kuyruk``. Her ``ret``'ten geriye: önce kendi temel bloğu (``BasicBlockModel``),
     blok başına varılırsa gövde içindeki bütün önceki bloklar (her biri sonundan); işlev girişine
-    varılırsa ``giris``, x1'den önce çağrı → ``cagri``, x1'e yazan komut → ``x1_komut_sinifi``.
+    varılırsa ``giris``, yazmaçtan önce çağrı → ``cagri``, yazan komut → ``sinifla(komut)``.
+
+    ``tutucu`` (S-2c G'; ana oturumun incelemesi): (1) giriş olmayan bloğa gövde dışından (ya da çağrıyla)
+    gelen akış ve (2) giriş olmayan, gövde içinde kaynağı olmayan blok → ``dis_akis``; (3) hedefi
+    çözülmemiş ya da gövde dışına giden hesaplanan atlama → ``kuyruk``. ``tutucu=False`` S-2b'nin eski
+    yürüyüşüdür (bu yollar sessizce düşer; yalnız S-2b'nin kollarını yeniden üretmek için).
     Salt okur; hiçbir şey yürütülmez.
     """
     from ghidra.program.model.block import BasicBlockModel
@@ -1055,6 +1165,10 @@ def x1_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK) 
         elif ft.isJump() and not ft.isComputed():
             if any(not govde.contains(h) for h in ins.getFlows()):
                 sonuclar.add(X1_KUYRUK)
+        elif tutucu and ft.isJump() and ft.isComputed():
+            hedefler = list(ins.getFlows())
+            if not hedefler or any(not govde.contains(h) for h in hedefler):
+                sonuclar.add(X1_KUYRUK)   # (G' 3) br xN: hedefsiz ya da gövde dışı → çıkış yolu
     if not ret_var and not sonuclar:
         return (X1_RET_YOK,)
     ziyaret = 0
@@ -1066,24 +1180,27 @@ def x1_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK) 
                 sonuclar.add(X1_CAGRI)
                 bulundu = True
                 break
-            if _x1_yaziyor_mu(ins):
-                sonuclar.add(x1_komut_sinifi(str(ins)))
+            if _yazmac_yaziyor_mu(ins, yazmac):
+                sonuclar.add(sinifla(ins))
                 bulundu = True
                 break
             ins = listing.getInstructionBefore(ins.getAddress())
         if bulundu:
             continue
-        # Blok başı: işlev girişiyse x1 gelen argümandır; önceki bloklar ayrıca yürünür.
-        if blok.contains(giris) and blok.getFirstStartAddress().equals(giris):
+        # Blok başı: işlev girişiyse yazmaç gelen değerdir; önceki bloklar ayrıca yürünür.
+        giris_blogu = bool(blok.contains(giris) and blok.getFirstStartAddress().equals(giris))
+        if giris_blogu:
             sonuclar.add(X1_GIRIS)
+        ic_kaynak = 0
         it = blok.getSources(mon)
         while it.hasNext():
             ref = it.next()
             kaynak = ref.getSourceBlock()
-            if kaynak is None or not govde.contains(ref.getReferent()):
-                continue   # işlevin dışından gelen akış (çağrı): giriş yukarıda sayıldı
-            if ref.getFlowType().isCall():
-                continue
+            if kaynak is None or not govde.contains(ref.getReferent()) or ref.getFlowType().isCall():
+                if tutucu and not giris_blogu:
+                    sonuclar.add(X1_DIS_AKIS)   # (G' 1) giriş dışı bloğa gövde dışından / çağrıyla akış
+                continue   # girişe gelen dış akış (çağrı): giriş yukarıda sayıldı
+            ic_kaynak += 1
             anahtar = str(kaynak.getFirstStartAddress())
             if anahtar in gorulen:
                 continue
@@ -1094,7 +1211,38 @@ def x1_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK) 
                 yigin.clear()
                 break
             yigin.append((kaynak, listing.getInstructionContaining(kaynak.getMaxAddress())))
+        if tutucu and not giris_blogu and ic_kaynak == 0:
+            sonuclar.add(X1_DIS_AKIS)   # (G' 2) gövde içinde kaynağı olmayan giriş dışı blok
     return tuple(sorted(sonuclar))
+
+
+def x1_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK,
+                    tutucu: bool = True) -> tuple[str, ...]:
+    """(G / G') Her dönüş yolunda x1'e son yazan komutun sınıfı (``son_yazanlar``; ``x1_komut_sinifi``)."""
+    return son_yazanlar(program, func, "x1", lambda ins: x1_komut_sinifi(str(ins)), en_cok_blok, tutucu)
+
+
+def x0_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK) -> tuple[str, ...]:
+    """(W) Her dönüş yolunda x0'a son yazan komutun genişlik sınıfı (``w0`` / ``x0``; G'nin tutucu yürüyüşü)."""
+    return son_yazanlar(program, func, "x0", _x0_sinifi, en_cok_blok, True)
+
+
+def x8_girdisi_var_mi(program: Any, func: Any) -> bool:
+    """(G+) Gövde komutlarında (adres sırası) x8 yazılmadan önce bir komutun girdisi mi (doğrusal)?
+
+    AAPCS64'te x8 dolaylı sonuç adresidir (16 bayttan büyük yapı dönüşü): girişte okunan x8, dönüşün
+    x0:x1'de değil bellekte olduğunu gösterir (S-2c keşfi: 220 adayda yalnız 24 baytlık dönüş). Salt okur.
+    """
+    for ins in program.getListing().getInstructions(func.getBody(), True):
+        for o in ins.getInputObjects():
+            try:
+                if str(o.getBaseRegister().getName()) == "x8":
+                    return True
+            except Exception:  # noqa: BLE001 — yazmaç değil
+                continue
+        if _yazmac_yaziyor_mu(ins, "x8"):
+            return False
+    return False
 
 
 def okunan_ust_sinir(cikis_boy: int, okumalar: tuple[str, ...] | list[str]) -> int:
@@ -1189,6 +1337,41 @@ def depo_x0x1_mi(program: Any, depo: Any) -> bool:
             return False
         adlar.add(str(r.getName()))
     return adlar == X0X1_YAZMACLARI
+
+
+def depo_q0_mi(program: Any, depo: Any) -> bool:
+    """(Q) Dönüş deposu tek yazmaç ``q0`` mı (16 bayt; AArch64'te çift duyarlı / SIMD dönüşün yazmacı)?"""
+    try:
+        vns = list(depo.getVarnodes())
+    except Exception:  # noqa: BLE001 — okunamayan depo: değil
+        return False
+    if len(vns) != 1 or not vns[0].isRegister() or int(vns[0].getSize()) != GENIS_DONUS_BOY:
+        return False
+    r = program.getRegister(vns[0].getAddress(), int(vns[0].getSize()))
+    return r is not None and str(r.getName()) == Q0_YAZMACI
+
+
+def _q_kaydi(program: Any, kayit: IslevKaydi) -> IslevKaydi:
+    """(Q) Kaydın kopyası: dönüş ``double``, depo çağrı düzeninin ``double`` için verdiği (``d0``).
+
+    Depo bulunamazsa ``ValueError("v1_donus: …")`` (``_isle_v1_yedekli`` gibi sayılır, işlev işlenmez).
+    """
+    import dataclasses
+
+    import jpype
+    from ghidra.program.model.data import DataType, DoubleDataType
+
+    cspec = program.getCompilerSpec()
+    model = cspec.getCallingConvention(kayit.model) if kayit.model else None
+    if model is None:
+        model = cspec.getDefaultCallingConvention()
+    if model is None:
+        raise ValueError("v1_donus: çağrı düzeni yok")
+    dt = DoubleDataType.dataType
+    yerler = model.getStorageLocations(program, jpype.JArray(DataType)([dt]), False)
+    if len(yerler) < 1 or yerler[0] is None or yerler[0].isUnassignedStorage():
+        raise ValueError("v1_donus: double dönüş deposu yok")
+    return dataclasses.replace(kayit, donus_tipi=dt, donus_depolama=yerler[0], donus_void=False)
 
 
 def _daraltma_gecis_1(program: Any, kayitlar: list[IslevKaydi], funcs: dict[str, Any], sure: int,
@@ -1298,6 +1481,19 @@ def _p_kaydi(kayit: IslevKaydi, sayac: dict[str, int], kurallar: frozenset[str])
     return _yansiz_kayit(kayit, sayac)
 
 
+def _w_uygula(program: Any, func: Any, boy: int, gelen: list[tuple[int, tuple[str, ...]]],
+              aday: dict[str, Any]) -> int:
+    """(W) x0 yürüyüşü (``aday['x0']``'a yazılır) ve ``w_boyu``; okunamayan gövde: kanıt yok (``sinir``)."""
+    okunan = max([okunan_ust_sinir(b, o) for b, o in gelen] or [0])
+    try:
+        x0 = x0_son_yazanlar(program, func)
+    except Exception as exc:  # noqa: BLE001
+        x0 = (X1_SINIR,)
+        aday["x0_hata"] = type(exc).__name__
+    aday["x0"] = list(x0)
+    return w_boyu(boy, okunan, x0)
+
+
 def _donus_boyu(kayit: IslevKaydi) -> int | None:
     if kayit.durum != "tamam" or kayit.donus_tipi is None or kayit.donus_void:
         return None
@@ -1323,6 +1519,13 @@ def donus_daraltma_gecisi(program: Any, config: Any,
     (P-a) çağıranlı daraltılanın parametreleri iki işlemede de yansız ``undefined<n>``; (P-b) daraltma
     ancak bütün doğrudan çağıranların argüman sayısı işlenecek sayıya eşitse; (G) çağıransız işlev,
     bütün dönüş yollarında x1'e son yazan ``mov x1,#0x0`` ise 8 bayta (``x1_son_yazanlar``).
+
+    S-2c kuralları (``gerikurma/S-2c_on_kayit.md``): (G') yürüyüş gövde dışı akışı ve hesaplanan atlamayı
+    kanıtı bozan yol sayar (``g_s2b`` eski yürüyüş); (Q) ``q0`` deposu + okuyanlar yalnız ``d0`` → ``double``;
+    (G+) okuyan yok + kanıt + x8 girdisi yok → 8 bayt; (Z1) üst yarı okunuyor + kanıt → 8 bayt; (Z2)
+    parametre kararı tutarsız + kanıt → işlevin kendi sayısı (çağıran büyümez); (W) bütün dönüş yollarında
+    x0'a son yazan ``w0`` ve okunan ≤ 4 → 4 bayt. Q / G+ / Z'nin parametreleri daraltılanlarınki gibi
+    (P-a2 / P-b2).
     """
     from karadul.config import CPU_PERF_CORES
 
@@ -1366,6 +1569,7 @@ def donus_daraltma_gecisi(program: Any, config: Any,
     neden_say: dict[str, int] = {}
     kararlar: dict[str, K.Karar] = {}
     yansiz: set[str] = set()   # (P-a) parametreleri yansız işlenecek daraltılanlar
+    q_islev: set[str] = set()  # (Q) dönüşü double işlenecekler
     adaylar: list[dict[str, Any]] = []
     for k in kayitlar:
         if k.atlama is not None:
@@ -1378,18 +1582,50 @@ def donus_daraltma_gecisi(program: Any, config: Any,
         aday: dict[str, Any] = {"adres": k.adres}
         neden, boy = daraltma_karari(boy16, x0x1.get(k.adres, False), gelen)
         x1: tuple[str, ...] = ()
-        if KURAL_G in kurallar and x0x1.get(k.adres, False):
-            # (G) kanıt bütün x0:x1 adaylarında yazılır (DWARF denetimi); karar yalnız çağıransızda.
+        if kurallar & X1_KURALLARI and x0x1.get(k.adres, False):
+            # (G) kanıt bütün x0:x1 adaylarında yazılır (DWARF denetimi); karar kurala göre.
             try:
-                x1 = x1_son_yazanlar(program, funcs[k.adres])
+                if KURAL_G_S2B in kurallar:
+                    x1 = x1_son_yazanlar(program, funcs[k.adres], tutucu=False)
+                else:
+                    x1 = x1_son_yazanlar(program, funcs[k.adres])
             except Exception as exc:  # noqa: BLE001 — okunamayan gövde: kanıt yok
                 x1 = (X1_SINIR,)
                 aday["x1_hata"] = type(exc).__name__
             aday["x1"] = list(x1)
+        kanit = govde_kaniti(x1)
+        daralt_nedeni = NEDEN_DARALT
+        if neden == NEDEN_DEPO_X0X1_DEGIL and KURAL_Q in kurallar and depo_q0_mi(program, k.donus_depolama):
+            # (Q) q0 deposu: okuyanlar yalnız alt 8 baytı (d0) okuyorsa double.
+            aday["q0"] = True
+            neden, boy = q_karari(gelen)
+            if boy is not None:
+                daralt_nedeni = NEDEN_DARALT_Q
+        elif neden == NEDEN_OKUYAN_YOK and KURAL_G_ARTI in kurallar and kanit:
+            # (G+) okuyan yok + kanıt; x8 girdisi (dolaylı yapı dönüşü) kesin dışlanır.
+            try:
+                x8 = x8_girdisi_var_mi(program, funcs[k.adres])
+            except Exception:  # noqa: BLE001 — okunamayan gövde: dışla
+                x8 = True
+            aday["x8"] = bool(x8)
+            if not x8:
+                boy, daralt_nedeni = ALT_YARI_BOY, NEDEN_DARALT_OKUYANSIZ
+        elif neden == NEDEN_UST_YARI_OKUNUYOR and KURAL_Z_UST in kurallar and kanit:
+            # (Z1) x1 her dönüş yolunda sıfır: üst yarının okunması bilgi taşımaz.
+            boy, daralt_nedeni = ALT_YARI_BOY, NEDEN_DARALT_UST_KANIT
         if boy is not None:
             pk = K.karar_ver(ozetler[k.adres], gelen_cagri, K.POLITIKA_KANIT)
             aday["param_n"] = pk.param_n
             aday["arg_n"] = sorted({int(c.arg_n) for c in gelen_cagri})
+            kendi_n = ozetler[k.adres].param_n
+            if (pk.eylem == K.EYLEM_ISLENMEZ and pk.neden == K.NEDEN_TUTARSIZ and KURAL_Z_TUTARSIZ in kurallar
+                    and kanit and kendi_n is not None
+                    and cagiran_buyumez(cagiran_sayisi.get(k.adres, []), kendi_n)):
+                # (Z2) kanıtlı dönüşte parametre sayısı işlevin kendi sayısı (çağıran büyümez).
+                pk = K.Karar(K.EYLEM_ISLE, kendi_n, True, NEDEN_DARALT_TUTARSIZ_KANIT)
+                aday["param_n"] = kendi_n
+                if daralt_nedeni == NEDEN_DARALT:
+                    daralt_nedeni = NEDEN_DARALT_TUTARSIZ_KANIT
             if pk.eylem == K.EYLEM_ISLENMEZ:
                 neden, boy = "param_" + pk.neden, None
             elif KURAL_PB in kurallar and not parametre_sayisi_ortak(
@@ -1398,10 +1634,16 @@ def donus_daraltma_gecisi(program: Any, config: Any,
             elif KURAL_PB2 in kurallar and not cagiran_buyumez(cagiran_sayisi.get(k.adres, []), pk.param_n):
                 neden, boy = NEDEN_PARAM_SAYISI, None
             else:
-                kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, NEDEN_DARALT, donus_boy=boy)
+                if KURAL_W in kurallar and daralt_nedeni != NEDEN_DARALT_Q:
+                    boy = _w_uygula(program, funcs[k.adres], boy, gelen, aday)
+                neden = daralt_nedeni
+                kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, neden,
+                                            donus_boy=None if neden == NEDEN_DARALT_Q else boy)
+                if neden == NEDEN_DARALT_Q:
+                    q_islev.add(k.adres)
                 if KURAL_PA in kurallar or KURAL_PA2 in kurallar:
                     yansiz.add(k.adres)
-        elif neden == NEDEN_CAGIRAN_YOK and KURAL_G in kurallar and govde_kaniti(x1):
+        elif neden == NEDEN_CAGIRAN_YOK and kurallar & {KURAL_G, KURAL_G_S2B} and kanit:
             # (G) çağıran yok: yayılacak çağıran da yok; parametreler V1'in tipleriyle (P-a uygulanmaz).
             pk = K.karar_ver(ozetler[k.adres], gelen_cagri, K.POLITIKA_KANIT)
             aday["param_n"] = pk.param_n
@@ -1409,6 +1651,8 @@ def donus_daraltma_gecisi(program: Any, config: Any,
                 neden = "param_" + pk.neden
             else:
                 neden, boy = NEDEN_DARALT_GOVDE, ALT_YARI_BOY
+                if KURAL_W in kurallar:
+                    boy = _w_uygula(program, funcs[k.adres], boy, gelen, aday)
                 kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, NEDEN_DARALT_GOVDE,
                                             donus_boy=boy)
         neden_say[neden] = neden_say.get(neden, 0) + 1
@@ -1433,6 +1677,8 @@ def donus_daraltma_gecisi(program: Any, config: Any,
                 continue
             try:
                 kk = _p_kaydi(k, yansiz_sayac, kurallar) if k.adres in yansiz else k
+                if k.adres in q_islev:
+                    kk = _q_kaydi(program, kk)
                 _isle_v1_yedekli(program, funcs[k.adres], kk, kr, hatalar)
                 islenen.append(k)
             except Exception as exc:  # noqa: BLE001 — işlev işlenmez, sayılır
@@ -1442,7 +1688,7 @@ def donus_daraltma_gecisi(program: Any, config: Any,
         program.endTransaction(tx, True)
     boylar: dict[str, int] = {}
     for k in islenen:
-        b = str(kararlar[k.adres].donus_boy)
+        b = "q" if k.adres in q_islev else str(kararlar[k.adres].donus_boy)
         boylar[b] = boylar.get(b, 0) + 1
     rapor["isleme_1"] = {"sure_sn": round(time.monotonic() - t0, 3), "islenen": len(islenen),
                          "boy": dict(sorted(boylar.items())), "hata": dict(sorted(hatalar.items()))}
@@ -1466,6 +1712,8 @@ def donus_daraltma_gecisi(program: Any, config: Any,
                 continue
             try:
                 kk2 = _p_kaydi(k2, yansiz_sayac, kurallar) if k2.adres in yansiz else k2
+                if k2.adres in q_islev:
+                    kk2 = _q_kaydi(program, kk2)
                 _isle_v1_yedekli(program, funcs[k2.adres], kk2, kr, hatalar2, ikinci=True,
                                  sayac=v1_sayac)
                 isl2 += 1
