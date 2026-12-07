@@ -51,7 +51,7 @@
    "desc": "P-a işleme 1'de uygulanmaz",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2b_donus_yan_etki.py::test_pa_iki_islemede_yansiz",
-   "find": "kk = _yansiz_kayit(k, yansiz_sayac) if k.adres in yansiz else k",
+   "find": "kk = _p_kaydi(k, yansiz_sayac, kurallar) if k.adres in yansiz else k",
    "replace": "kk = k",
    "expect": "killed"
   },
@@ -60,7 +60,7 @@
    "desc": "P-a işleme 2'de uygulanmaz",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2b_donus_yan_etki.py::test_pa_iki_islemede_yansiz",
-   "find": "kk2 = _yansiz_kayit(k2, yansiz_sayac) if k2.adres in yansiz else k2",
+   "find": "kk2 = _p_kaydi(k2, yansiz_sayac, kurallar) if k2.adres in yansiz else k2",
    "replace": "kk2 = k2",
    "expect": "killed"
   },
@@ -78,8 +78,8 @@
    "desc": "P-a kuralı işaretlenmez",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2b_donus_yan_etki.py::test_pa_iki_islemede_yansiz",
-   "find": "                if KURAL_PA in kurallar:\n                    yansiz.add(k.adres)",
-   "replace": "                if KURAL_PA in kurallar and False:\n                    yansiz.add(k.adres)",
+   "find": "                if KURAL_PA in kurallar or KURAL_PA2 in kurallar:\n                    yansiz.add(k.adres)",
+   "replace": "                if KURAL_PA2 in kurallar:\n                    yansiz.add(k.adres)",
    "expect": "killed"
   },
   {
