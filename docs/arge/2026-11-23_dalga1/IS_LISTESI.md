@@ -75,5 +75,16 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 ## 7. Berke'den bekleyen kararlar
 
 1. Geri kurulmuş programın korumalı kabukta çalıştırılması (GK-V0 §9) ve ELF bağlayıcısı (`ld.lld`) kurulumu.
-2. Uygulamanın bir kez derlenip Mac'e kurulması önerisi (3 Aralık'tan beri).
-3. Çöp defterinde bekleyen kalemler.
+2. Çöp defterinde bekleyen kalemler.
+3. IDA ile yan yana ölçüm (aynı ikililerde IDA Free / Pro, Ghidra, Karadul) için IDA kurulumu ve lisansı (7 Aralık önerisi).
+
+## 8. Kapanış (A-52; Berke, 7 Aralık)
+
+Ara kurulum yok: uygulama tam çalışır hâlde bir kez kurulur, ardından Karadul kapanır. Sıra:
+
+1. **Kalan planlar** (§2–§5): her bayrak (§6) ölçümle açılır ya da açıkça kapalı kalma kararı alır; karar bayrak başına tek satır.
+2. **Geri kurmanın uçtan ucu:** en az bir küçük programın (ör. `cat`, `tree`) bütün dosyaları derlenir, bağlanır, davranışı denetlenir (K2; §7.1'in kararına göre korumalı kabuk).
+3. **Hata avı (ayrı aşama):** uygulamanın bütünü gerçek programlarda: arayüz, komut satırı, boru hattı, KaradulLM, birkaç GB'lık ikili. Bulunan her hata kayda girer ve kapanır.
+4. **Paketleme sınaması** (kurulum değil; ayrı dizinde; son derleme 22 Temmuz, sürüm 1.20-pre, 3,6 GB) → **kurulum** Berke'nin Mac'ine → büyük gerçek uygulamada uçtan uca deneme.
+5. **Kapanış:** README ve son belgeler, arşiv, çöp defteri.
+
