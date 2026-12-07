@@ -21,7 +21,7 @@
 | 5 Hüküm 3: grup hükümleri (`derleyici_surumu`, `mimari`) | bekliyor | — |
 | 6 Hüküm 4: sürüm uzaklığı ↔ kesinlik, `surum.py` okuma kapsamı (`merdiven_olc.py`) | betik bitti (`63230dee`); ölçüm koşular bitince | `63230dee` |
 | 7 Hüküm 5: güven satırları önerisi | bekliyor | — |
-| 8 Sınamalar, mutasyon, tam takım | sınama 41 geçti; mutant 10 / 10 öldü; tam takım sonda | `63230dee` |
+| 8 Sınamalar, mutasyon, tam takım | sınama 41 geçti; mutant 10 / 10 öldü; **tam takım 13 798 geçti / 73 atlandı / 0 kaldı** (`036991bf`) | `63230dee` |
 
 ## Hüküm 1 — küçük sınama (12:35–12:40)
 
@@ -95,3 +95,9 @@
   `ozet/isler_b.txt` (14 coreutils işi A listesinden taşındı; A ile kesişmez, 40 iş tekil denetlendi), günlük
   `surucu_b.log`. Her ikili yine ayrı kuyruk çağrısı; aynı anda en çok iki biletim olur.
 - TAHMİNİ bitiş 14:15–15:00 (yük 8–10). 15:00'te bitmeyen işler varsa hükümler `--kismi` ile hazırlanır.
+
+## Tam takım (12:45:53–12:58:54, commit `036991bf`, yük 6,7–7,6 altında)
+
+- `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` (worktree kökü, ORTAK §2'nin yedi veri bağı
+  kurulu): **13 798 geçti / 73 atlandı / 0 kaldı** (152 seçim dışı; 779 sn). Günlük `ozet/tam_takim.log`.
+  Bu commit'ten sonra değişen dosyalar belge ve (gerekirse) `merdiven_olc.py`; ürün kodu değişmedi.
