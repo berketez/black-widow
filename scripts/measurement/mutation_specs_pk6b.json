@@ -80,6 +80,14 @@
    "test": "tests/test_pk6b_merdiven.py",
    "find": "        out.append(int(m.group(0)) if m else 0)",
    "replace": "        out.append(int(m.group(0)) if m else 1)"
+  },
+  {
+   "id": "pk6b_m11_lto_gimple",
+   "desc": "yapılandırma: LTO ölçütü GIMPLE birimi yerine her C birimi olur (her derleme LTO sayılır)",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "    return {\"uretici\": len(u), \"lto\": any(x.startswith(\"GNU GIMPLE\") for x in u),",
+   "replace": "    return {\"uretici\": len(u), \"lto\": any(x.startswith(\"GNU C\") for x in u),"
   }
  ]
 }

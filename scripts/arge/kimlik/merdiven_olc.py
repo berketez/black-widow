@@ -296,6 +296,68 @@ def derleyici_surumu(ikili: Path, dbgsym_kokleri: Iterable[Path] = ()) -> tuple[
     return None, "okunamadı"
 
 
+def uretici_ozeti(ureticiler: Iterable[str]) -> dict[str, Any]:
+    """DWARF ``DW_AT_producer`` dizgilerinden derleme yapılandırması özeti (ölçüm sonrası betimsel alan; ön kayıtta yok).
+
+    ``lto``: LTO bölme birimi (``GNU GIMPLE …``) var mı; ``cerceve_isaretcisi``: ``-fno-omit-frame-pointer`` ya da
+    ``-mno-omit-leaf-frame-pointer``; ``eniyileme``: görülen ``-O`` düzeyleri."""
+    u = list(ureticiler)
+    return {"uretici": len(u), "lto": any(x.startswith("GNU GIMPLE") for x in u),
+            "cerceve_isaretcisi": any(("-fno-omit-frame-pointer" in x or "-mno-omit-leaf-frame-pointer" in x)
+                                      for x in u),
+            "eniyileme": sorted({m.group(0) for x in u for m in re.finditer(r"(?<!\S)-O[0-3sgz]?(?!\S)", x)})}
+
+
+def _debug_dizgileri(yol: Path) -> Optional[bytes]:
+    """``.debug_str`` içeriği (``SHF_COMPRESSED`` ise zlib açılır; başka sıkıştırmada ``None``)."""
+    import struct
+    import zlib
+    import lief
+    lief.logging.disable()
+    b = lief.parse(str(yol))
+    s = b.get_section(".debug_str") if b is not None else None
+    if s is None:
+        return None
+    ham = bytes(s.content)
+    if s.flags & 0x800:                      # SHF_COMPRESSED: Elf64_Chdr (24 bayt) + veri
+        if struct.unpack("<I", ham[:4])[0] != 1:
+            return None
+        ham = zlib.decompress(ham[24:])
+    return ham
+
+
+def hata_ayiklama_dosyasi(ikili: Path, dbgsym_kokleri: Iterable[Path]) -> Optional[Path]:
+    bid = _build_id(ikili)
+    if not bid:
+        return None
+    for kok in dbgsym_kokleri:
+        y = kok / "usr" / "lib" / "debug" / ".build-id" / bid[:2] / f"{bid[2:]}.debug"
+        if y.is_file():
+            return y
+    return None
+
+
+_URETICI = re.compile(rb"GNU (?:C|GIMPLE|C\+\+)[0-9]* [0-9.]+[^\x00]*")
+
+
+def yapilandirma(ikili: Path, dbgsym_kokleri: Iterable[Path]) -> dict[str, Any]:
+    """İkilinin hata ayıklama dosyasındaki üretici dizgileri; dosyada yoksa (dwz ile ortak dosyaya taşınmışsa) paketin
+    ``.dwz`` dosyası (paket geneli; künyede ayrıca yazılır). Üretici dizgisi bulunamazsa ``okunamadı`` (sessiz yanlış yok)."""
+    kokler = list(dbgsym_kokleri)
+    y = hata_ayiklama_dosyasi(ikili, kokler)
+    ham = _debug_dizgileri(y) if y is not None else None
+    u = {m.group(0).decode("latin-1") for m in _URETICI.finditer(ham)} if ham else set()
+    if u:
+        return dict(uretici_ozeti(sorted(u)), durum="dbgsym .debug_str")
+    for kok in kokler:
+        for dwz in sorted((kok / "usr" / "lib" / "debug" / ".dwz").glob("**/*.debug")):
+            h = _debug_dizgileri(dwz)
+            u |= {m.group(0).decode("latin-1") for m in _URETICI.finditer(h)} if h else set()
+    if u:
+        return dict(uretici_ozeti(sorted(u)), durum="dbgsym .dwz (paket geneli)")
+    return {"durum": "okunamadı"}
+
+
 def dbgsym_kokleri(kok: str, paket: str) -> list[Path]:
     d = _d0()
     if kok == "d13arm":
@@ -353,7 +415,9 @@ def komut_envanter(a) -> dict[str, Any]:
                       "sorgu_derleyici": derleyici_surumu(yq, dbgsym_kokleri(kok, paket))[0],
                       "sorgu_derleyici_kaynagi": derleyici_surumu(yq, dbgsym_kokleri(kok, paket))[1],
                       "basvuru_derleyici": derleyici_surumu(yr, dbgsym_kokleri("d13arm", paket))[0],
-                      "basvuru_derleyici_kaynagi": derleyici_surumu(yr, dbgsym_kokleri("d13arm", paket))[1]})
+                      "basvuru_derleyici_kaynagi": derleyici_surumu(yr, dbgsym_kokleri("d13arm", paket))[1],
+                      "sorgu_yapilandirma": yapilandirma(yq, dbgsym_kokleri(kok, paket)),
+                      "basvuru_yapilandirma": yapilandirma(yr, dbgsym_kokleri("d13arm", paket))})
     return {"cift": len(satir), "satirlar": satir}
 
 

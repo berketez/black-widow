@@ -207,3 +207,16 @@ def test_comment_gcc_surumu_en_buyugu():
     assert M.comment_gcc_surumu("GCC: (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0") == "13.3.0"
     assert M.comment_gcc_surumu("clang version 17.0.6") is None
     assert M.comment_gcc_surumu("") is None
+
+
+def test_uretici_ozeti_lto_cerceve_eniyileme():
+    u = ["GNU C17 13.2.0 -mno-omit-leaf-frame-pointer -mlittle-endian -g -O2 -flto=auto",
+         "GNU GIMPLE 13.2.0 -mlittle-endian -O2"]
+    o = M.uretici_ozeti(u)
+    assert o == {"uretici": 2, "lto": True, "cerceve_isaretcisi": True, "eniyileme": ["-O2"]}
+    o2 = M.uretici_ozeti(["GNU C17 12.2.0 -mlittle-endian -g -O2 -fstack-protector-strong",
+                          "GNU C++11 12.2.0 -g -Os -std=c++11 -fno-omit-frame-pointer"])
+    assert o2["lto"] is False and o2["cerceve_isaretcisi"] is True and o2["eniyileme"] == ["-O2", "-Os"]
+    # sözcük sınırı: -Ofast ya da yol parçası düzey sayılmaz
+    assert M.uretici_ozeti(["GNU C17 14.2.0 -I/x-O2y -Ofast"])["eniyileme"] == []
+    assert M.uretici_ozeti([]) == {"uretici": 0, "lto": False, "cerceve_isaretcisi": False, "eniyileme": []}
