@@ -20,7 +20,7 @@ ve ikililerin baytları).
 | 7 hüküm 3 ve 4 | bitti: dört çiftte 1 doğru (`farkli`), 3 `bilinmiyor`, 0 yanlış; uzaklık ↔ kesinlik tablosu | `9100d3b5` |
 | 8 yama `PK9__kanal.py.patch` | bitti (`git apply --check` geçti; yamalı kopyada 331 sınama geçti) | `873bc83c` |
 | 9 mutasyon | bitti: 14 / 14 öldü | `873bc83c` |
-| 10 tam takım | sürüyor (08:35'te başladı) | — |
+| 10 tam takım | bitti: **13 648 geçti / 73 atlandı / 0 kaldı** (152 seçilmedi) | — |
 
 ## Ne yapıldı (kod)
 
@@ -159,6 +159,14 @@ sürüm sonu sınırı, ad önü sınırı, B'de ad ↔ program karşılaştırm
 C dizgisinin NUL başı, karşılaştırmanın hep `ayni` demesi, en kısa dizgi eşiği. Eski mutasyon tanımlarında
 `kimlik/__init__.py`'ye bakan `find` yok.
 
+## Tam takım
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, worktree `e8491f9b` (yamasız; ORTAK §2'nin yedi
+veri bağıyla), 08:35–08:52, 1 030 sn, yük altında (yük ortalaması başta 15,1, sonda 11,5 / 14 çekirdek): **13 648 geçti /
+73 atlandı / 0 kaldı**. Taban (`21583a47`) 13 595 / 74 / 0; fark +53 geçen = 52 (PK-9) + 1, atlanan −1: bir sınamanın
+atlanmaktan geçmeye dönmesinin nedeni ayrılmadı (ölçülmedi; bu paketin dosyalarına bakmıyor olması beklenir). Günlük
+`ozet/tam_takim.log`.
+
 ## Ürün çıktısı ve kapılar
 
 - Ürün koduna dokunulmadı (yeni modül + `__all__`; `kanal.py` yalnız yama). Bayrak yok (gönderim: kitaplık + yama).
@@ -193,3 +201,16 @@ C dizgisinin NUL başı, karşılaştırmanın hep `ayni` demesi, en kısa dizgi
 - Ölçüm A'da Mac / GCC / Homebrew / V1 GT sürümleri künyede değil belgelerde (`surum_olc.py` `BELGE_SURUMU`, satır başına
   kaynak belge; V1 için `kimlik_v1/v1_veri.json`).
 - (iii) / (iv)'te başvuru, soyulmuş kopyanın static dökümü (sembollü analiz PK-4'te silindi).
+
+## Disk ve ayak izi
+
+- Disk (Volume Used) 08:33'te 685,3 GB; bu paket 5 GB'ın çok altında kaldı.
+- Koşu kökünde `ozet/` dışı silindi (tek deneme, hemen döndü): `agac.tar` (67 MB, `git archive`) ve `yama_dogrula/`
+  (71 MB, yamalı ağaç kopyası). Kalan `ozet/` 244 KB (özet JSON'lar, tam takım günlüğü, `betik/kos.sh`,
+  `betik/yama_kanal_olc.py`).
+- Worktree'deki yedi veri bağı (`vendor`, `scripts/node_modules`, `sigs`, `signatures_homebrew.json`,
+  `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`) ORTAK §2 gereği SİLİNMEDİ; izlenmeyen
+  dosya olarak duruyor, commit'lenmedi.
+- Scratchpad'de keşif betikleri ve yamanın taslak kopyası (`…/scratchpad/pk9/`, < 100 KB).
+
+## PAKET BİTTİ
