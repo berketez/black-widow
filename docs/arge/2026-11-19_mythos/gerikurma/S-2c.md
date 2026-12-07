@@ -67,6 +67,11 @@ Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu
 - **Sonuç (Q için ilk karar):** A5 = Q'suz küme (`pa2+pb2+g+g_arti+w+z_ust+z_tutarsiz`). q0 adayı yalnız sort ve htop'ta var; bu ikisi Q'suz değerle ayrı köke yeniden koşuluyor (`S2c/s8_A5nq`, 13:05'te kuyrukta). Öbür altı ikilide Q'nun kodu hiçbir karara girmiyor (q0 adayı yok: raporlarla denetlenecek), A5 adayı zincirinin koşuları A5 sayılır; tek fark raporun `kurallar` alanında `q`.
 - Öneri (sonraki paket, ek ölçüm): q0'da da gövde kanıtı — her dönüş yolunda v0'a son yazan komutun ilk işleneni `d0` / `s0` ise (AArch64'te skaler yazım üst 64 biti sıfırlar) okuyan olmasa da `double`. Bu paketin A5'ine girmez (küçük sınamadan sonra tasarlandı).
 
+## Bayt eşitliği (hüküm 6; `scripts/arge/hiz/s8_esitlik.py`) — TUTTU
+
+- **`kapali` ↔ `ANA/s8_taban_6e0d919d`, S8'in sekiz ikilisi** (koşu 12:40–13:42, ürün ağacı `urun-934c71f0` = S-2b'nin kodu; `kapali` yolu bu paketin son kodunda aynı: bayrak `kapali` iken daraltma geçişine ve S-1 kapısına girilmez, `stack_chk_bayragi("kapali")` değişmedi): **8 / 8 ikilide fark yok** — JSON 0 / 25, `.c` 0 / dosya, ad haritası 0 / 3, `ghidra_status` 0 (BSim dahil; bilinen gürültü bu koşuda çıkmadı). `ozet/esit_K_6e0d919d.{json,md}`.
+- **`acik` ↔ ana oturumun A kolu (`ANA/dogrulama/s1_s8/s8_A`), cat / tree / sort** (ürün ağacı `urun-bd96febe`): `.c` ve ad haritası 0 fark; JSON farkı yalnız bilinen gürültü — `stack_chk_imzasi.json:sure_sn` (üçünde) ve BSim sırası (tree, sort: 31 birim). `ozet/esit_A_s1A.{json,md}`.
+
 ## (AD) Ad hattı onarımının tasarımı (kod bu paketin değil: `karadul/reconstruction/c_namer.py`)
 
 **Düzenek:** daraltma geçişi daraltılan işlevin parametre tiplerini veritabanına işliyor (Ghidra'da dönüş tek başına kilitlenemiyor: `voidinputlock`). c_namer `type_based` ve `dataflow` parametre dallarında işlenmiş tipten ad üretiyor (`value_3`, `raw_value_3`, `base_ptr`); bu adlar otomatik ad olmadığından R1 `call_graph_propagation` (K'da doğru adı veren kanal) o parametreyi atlıyor. GK-AD1'in kapısı (bu iki dalda ad yerine kanıt satırı) yalnız `static/ghidra_imza_isleme.json` varken ve bütün işlevlere açılıyor; daraltma geçişinin raporu bilerek `ghidra_output/stack_chk_donus.json`'a yazılıyor.
