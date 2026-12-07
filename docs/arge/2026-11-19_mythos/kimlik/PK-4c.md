@@ -92,6 +92,17 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
   yolunun `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın (PK-4: aynı
   hedeflerde 0,929 / 0,954, o da tek programdan satır); Mach-O ← Mach-O yönü iki program daha ölçülene dek aynı kapıda.
 
+## Hüküm 7 — ad hattı kapısı
+
+- Başvurusuz koşu: yol çalışmaz; S8'in ad haritaları tabanla bayt eşit (aşağıda, B9) → değişen işlev adı 0.
+- Başvurulu koşu: `ad_bagi_olc.py` koşulmadı (gönderimin izniyle); yerine hüküm 4'ün kod düzeyi sayımı (`fark*.json`,
+  `kod` alanı): değişen işlev adının HEPSİ bu yolun adreslerinde (tmux 100, htop 22, sort 5, Mac tmux 285), başka kanal 0,
+  doğru → yanlış 0. Gerekçe: onarım decompile metnine yalnız bu yolun koyduğu işlev adlarıyla dokunur; o adlar burada
+  adres adres sayıldı. **Ölçülmeyen yan etki:** yerel / parametre ad kanalları işlev adlarını girdi alır (PK-4'te
+  `R1:call_graph_propagation`); `reconstructed/param_naming_map.json` kaba sayımı (yalnız kayıt sayısı, doğruluk değil):
+  Debian tmux 1 716 = 1 716 kayıt, değeri değişen 0 (6 anahtar yeniden adlandı: işlev adı anahtarda), htop 656 → 674
+  (+18 yeni, 7 değeri değişen). Bu bağların doğruluğu ölçülmedi.
+
 ## Hüküm 6 — `olc()` öntanımı ve haritayı okuyan betikler (`69802ac0`)
 
 - **Seçim: "çağıranlara açık parametre".** Betikler `olc()`'u değil `haritayi_oku`'yu doğrudan çağırıyordu; `olc()`'un
