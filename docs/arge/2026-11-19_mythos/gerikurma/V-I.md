@@ -38,3 +38,26 @@ Kural (a) seçildi (keşif ölçütüyle (b) elendi: "çıplak = işaretli" kür
 
 - S8 `onsoz` (ürünün kendi yolu, `geri_kurma.agaci_yaz` yeniden oynatması; taban `ANA/s8_taban_46847c4f`): main kodu (`~/karadul_olcum/urun-21583a47`, `stack_chk_olc.py urun`) **1 945 / 7 127**; V-İ kodu bayrak kapalı ↔ main: önsöz 0 fark, birim kopyası 0 fark, `compile_commands.json` kök yolu dışında eşit (8 / 8), kayıt (`geri_kurma.json`) yalnız `modul_surumleri.bildirim.py` özetinde farklı (8 / 8); bayrak `kanit`: **1 945 / 7 127, düşen 0, kazanılan 0**; işareti çevrilen ad **28** (E1 = 28 tuttu); önsözü değişen birim 403 (zstd 370).
 - K2 önce kolu (GK-E5'in saklı nesneleri): imza `55659189d0b35b63` (GK-E5'le aynı). Sonra kolu koşuyor.
+
+## Hüküm 7 — DWARF isabeti (Debian 7; 08:38)
+
+Araç `VI/ozet/dwarf_isaret.py` (koşu kökünde; `imza_isleme_olc`'un DIE ayrıştırıcısı + dwz ek dosyası; genel veri `DW_TAG_variable` + `DW_OP_addr`, Ghidra adresi = DWARF + 0x100000; typedef / niteleyici zinciri taban tipe; `DW_ATE_signed*` işaretli, `DW_ATE_unsigned*` / `boolean` işaretsiz). Çıktı `VI/ozet/dwarf_isaret.json` (kaynak adları yalnız sha1 öneki).
+
+| `dokum_boylu` tekil, Debian 7 ikili | DWARF işaretli | DWARF işaretsiz | yargılanamaz (yapı / dizi / işaretçi / enum / float) | DWARF'ta yok |
+|---|---|---|---|---|
+| **işareti çevrilen (bayrak `kanit`; 24 ad)** | **21** | **0** | 2 (yapının ilk alanı) | 1 |
+| çevrilmeyen, yazmaç izi hepsi işaretsiz | 0 | 71 | 8 | 11 |
+| çevrilmeyen, karışık | 2 | 0 | 0 | 0 |
+| çevrilmeyen, kanıtsız | 58 | 52 | 184 | 136 |
+
+- **Yargılanabilen çevrilen bildirimlerin 21 / 21'i (%100) kaynakta işaretli** (E8: ≥ %90 tuttu). Yargılanabilen pay 21 / 24.
+- Yazmaç izinin işaretsiz dediği 71 / 71 yargılanabilen veri kaynakta da işaretsiz: kanıtın iki yönü de kaynakla çelişmiyor.
+- Karışık 2 ad kaynakta işaretli (kural tutucu: çevirmedi). Kanıtsız adlarda kaynak işareti yarı yarıya (58 / 52): küresel öntanımın (b) neden seçilmediğinin bağımsız teyidi.
+
+## Hüküm 1 (iv) — yerel değişken ve parametre (yalnız sayım; T-3 için; 08:37)
+
+Araç `VI/ozet/yerel_say.py` (P-code `vars`'ında tipi `undefinedN` olan yerel / parametre → ürünün C bildirimi → C'de sabitle karşılaştırma ve aynı sabitle `cmp` + koşullu komutun işareti; mekanik iz, yazmaç izi değil). Çıktı `VI/ozet/yerel_say.json`.
+
+- S8'de P-code'da `undefinedN` tipli yerel / parametre **13 339**; ürün C'de bunları `uintN_t` ailesi 8 526, `intN_t` ailesi 1 576 yazıyor; 3 236'sı C metninde bulunamadı (yeniden adlandırılmış ya da elenmiş).
+- Bunların karşılaştırması yalnız **31** (sabitle olan 8); "C'de işaretsiz + çıplak + özgünde işaretli dal" **1**; işaretli karşılaştırma 9 kez `(int)` dönüşümüyle yazılmış (Ghidra `undefinedN` yereli işaretsiz sayıyor ve işaretli kullanımda dönüşüm yazıyor). **Yerel / parametrede bu kayıp küçük (≤ 1 iz).**
+- Karşılaştırma tabanı (Ghidra'nın kendi `int`/`uint`/… tipli yerelleri): C'de işaretli + çıplak + özgünde işaretsiz dal 16, C'de işaretsiz + çıplak + işaretli dal 1 (mekanik iz; ürünün tip yeniden yazımı mı gürültü mü AYRILMADI — T-3'e not).
