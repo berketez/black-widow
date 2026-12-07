@@ -73,6 +73,17 @@ Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu
 - Gövde daraltması (G') ikili başına A4 ↔ A5: sort 1 / 1, tree 1 / 1, htop 1 / 1, Debian tmux 26 / 26, zstd 16 / 16 (sqlite3 aşağıda). **G' yürüyüş düzeltmesi bu beş ikilide hiçbir gövde daraltmasını değiştirmedi**; kanıt sınıfı değişen çağıranlı işlevler (cat `001041c8`, tmux `00156000`: `kuyruk` / `dis_akis`) zaten çağıran yoluyla daraltılıyordu.
 - Süre (yük altında, `uptime` 5 – 13): ürün koşusu cat 66 sn, sort 74, tmux ≈ 200, zstd 209 (A5 son değeri); daraltma geçişi ikili başına 2,3 – 20,1 sn (S-2b A4: 1,6 – 25,2).
 
+## Hüküm 1 (e) — P-a2'nin parametre tipi isabeti (ilk kısım: cat, tree, Debian tmux; `ozet/kesif/h1e_A5_kisim1.json`; S8'in tamamı ölçüm betiğinde)
+
+Daraltılan işlevlerin `param_N` parametreleri, K ↔ A5, DWARF parametresi depolama yerinden eşlenerek (T-1'in `isabet` yolu; `ozet/betikler/h1e_param_tip.py`):
+
+| grup | yargılanan | sınıf doğru K → A5 | geçiş |
+|---|---|---|---|
+| çağıranlı (P-a2 uygulanır) | 156 | **89 → 35** | işaretçi → tamsayı **54** (kaynakta 54'ü de işaretçi); yanlış → doğru 0 |
+| gövde (G; P-a2 yok) | 42 | 15 → 15 | değişim yok |
+
+**Bulgu:** P-a2 derlenebilirliği tip isabeti pahasına alıyor: çağıranlı daraltılanlarda K'da doğru (işaretçi) olan parametrelerin **54 / 89'u** A5'te `ulonglong`. Ön kaydın C12 beklentisi (10 … 30 puan düşüş) **tutmadı**: düşüş 35 puan (%57 → %22). K2'nin okunabilirlik / davranış değerlendirmesine girmeli; bayrağın açılması için ayrı bir karar konusu (aşağıda öneri).
+
 ## Bayt eşitliği (hüküm 6; `scripts/arge/hiz/s8_esitlik.py`) — TUTTU
 
 - **`kapali` ↔ `ANA/s8_taban_6e0d919d`, S8'in sekiz ikilisi** (koşu 12:40–13:42, ürün ağacı `urun-934c71f0` = S-2b'nin kodu; `kapali` yolu bu paketin son kodunda aynı: bayrak `kapali` iken daraltma geçişine ve S-1 kapısına girilmez, `stack_chk_bayragi("kapali")` değişmedi): **8 / 8 ikilide fark yok** — JSON 0 / 25, `.c` 0 / dosya, ad haritası 0 / 3, `ghidra_status` 0 (BSim dahil; bilinen gürültü bu koşuda çıkmadı). `ozet/esit_K_6e0d919d.{json,md}`.
