@@ -363,8 +363,11 @@ def cift_yildiz_kullanimi(metin: str, ad: str) -> dict[str, int]:
     }
 
 
+# ``(undefined *)x + k``: dönüşüm işlenene bağlanır, toplama dönüşümün sonucuna uygulanır (adım değişir).
+# ``(undefined *)x[i]`` adım DEĞİLDİR: sonek indis dönüşümden önce bağlanır (ilk sürüm bunu aday
+# sayıyordu; nesne kodu mac/tmux ``FUN_100062e50``'de bayt eşit çıktı).
 _DONUSUM_ARITMETIK = re.compile(
-    r"\(\s*undefined\s*(\*+)\s*\)\s*(?:[A-Za-z_]\w*|\((?:[^()]|\([^()]*\))*\))\s*(?:[+\-](?![>=+\-])|\[)")
+    r"\(\s*undefined\s*(\*+)\s*\)\s*(?:[A-Za-z_]\w*|\((?:[^()]|\([^()]*\))*\))\s*[+\-](?![>=+\-])")
 
 
 def davranis_adayi(g: dict, metin: str, bs: list[tuple]) -> tuple[str, bool]:
