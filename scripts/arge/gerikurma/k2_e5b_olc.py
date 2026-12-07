@@ -201,6 +201,14 @@ def tuzak_kokeni(tuzak_adresi: int, girdi, iz, alt: int, ust: int) -> tuple[str,
     return KOKEN_BILINMIYOR, None
 
 
+def onceki_fark_var(yol: Path) -> set[tuple[str, str, str]]:
+    """Önceki bir ölçüm kaydında (``k2_aday_olc`` ya da bu betiğin ``olc`` çıktısı; kapalı kol) `fark_var`
+    hükümlü çiftlerin kimlikleri. Aynı motorda `fark_var` olmayan çift tek taraf tuzak sınıfına giremez."""
+    d = json.loads(Path(yol).read_text(encoding="utf-8"))
+    return {(k["cikti"], k["dosya"], k["islev"]) for k in d["kayitlar"]
+            if (k.get("kapali") or k)["hukum"] == "fark_var"}
+
+
 def tuzak(a: argparse.Namespace) -> int:
     """GK-E5'in motoruyla (``a,b``) `fark_var` veren çiftlerden "tek taraf bellek tuzağı" olanların mekanik
     alt sınıfı: tuzağa düşen taraf, tuzak sınıfı, adresin kökeni, öbür tarafın aynı olay sırasındaki olayı,
@@ -212,9 +220,12 @@ def tuzak(a: argparse.Namespace) -> int:
     oyk = O.Oykunucu()
     nesneler: dict[str, object] = {}
     kayitlar = []
+    secili = onceki_fark_var(a.onceki) if a.onceki else None
     for kimlik, yol, c, goruntu in ciftleri_kur(a, K2):
         if not yol or not Path(yol).is_file():
             continue
+        if secili is not None and (kimlik["cikti"], kimlik["dosya"], kimlik["islev"]) not in secili:
+            continue                                # süre: yalnız önceki kayıtta `fark_var` olan çiftler
         if str(yol) not in nesneler:
             nesneler[str(yol)] = K2.kk.Nesne.oku(yol)
         cozucu = Y.UrunCozucu(goruntu, c.ad_adresi, c.onek)
@@ -276,6 +287,9 @@ def main(argv: list[str] | None = None) -> int:
         o.add_argument("--n", type=int, default=100, help="tür olc1 / olc2: grup başına örneklem")
         o.add_argument("--ilk", type=int, default=0, help="ilk k çift (küçük sınama)")
         o.add_argument("--cikti", required=True)
+        if ad == "tuzak":
+            o.add_argument("--onceki", type=Path, default=None,
+                           help="önceki ölçüm kaydı: yalnız orada `fark_var` olan çiftler koşulur")
         if ad == "olc":
             o.add_argument("--anahtar", required=True, help="açık kolda eklenen GK-E5b anahtarları (virgüllü: c1,…)")
             o.add_argument("--tam-kapali", action="store_true", help="kapalı kolu her çiftte ayrıca koş")
