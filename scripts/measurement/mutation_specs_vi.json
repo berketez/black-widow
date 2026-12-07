@@ -1,0 +1,122 @@
+{
+ "_comment": "V-İ — dokum_boylu veri bildiriminin işareti (bildirim.isaret_* ve geri_kurma adımının bayrağı). Saf testlerle ölür (tests/test_vi_isaret.py; hiçbir şey çalıştırılmaz). Ön kayıt gerikurma/V-I_on_kayit.md §4.",
+ "mutants": [
+  {
+   "id": "vi_karar_karisik_isaretli",
+   "desc": "karar tablosu: karışık kanıt işaretli sayılır",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_karar_tablosu",
+   "find": "    if i and u:\n        return KARISIK",
+   "replace": "    if i and u and 0:\n        return KARISIK",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_kosul_gt_isaretli_degil",
+   "desc": "`gt` işaretli koşul kümesinden düşer",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_kosul_sinifi",
+   "find": "_ISARETLI_KOSUL = frozenset({\"gt\", \"le\", \"lt\", \"ge\"})",
+   "replace": "_ISARETLI_KOSUL = frozenset({\"le\", \"lt\", \"ge\"})",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_got_cozulmez",
+   "desc": "GOT yuvasından yüklenen işaretçi hedefe çözülmez",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_got_yuvasi_cozulur_yuvasiz_kanit_yok",
+   "find": "if k == \"ldr\" and m.group(1) == \"x\" and a in yuvalar:",
+   "replace": "if k == \"ldr\" and m.group(1) == \"x\" and a in ():",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_cagri_silmez",
+   "desc": "çağrı x0–x18'i silmez",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_cagri_x0_x18_siler_x19_kalir",
+   "find": "            for n in _CAGRI_BOZAR:\n                sil(n)\n",
+   "replace": "            pass\n",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_kosulsuz_dal_silmez",
+   "desc": "koşulsuz dal değer yazmaçlarını silmez",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_kosulsuz_dal_deger_yazmaclarini_siler_adresi_tutar",
+   "find": "            deger.clear()\n",
+   "replace": "            pass\n",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_kural3_denetimi_yok",
+   "desc": "isaret_uygula kural 3 dışında (kural 5 `[]`) da uygular",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_yalniz_adres_kullanimi_kural5_degismez",
+   "find": "if karar.kural != \"3\" or karar.deger_kaynagi != KAYNAK_DOKUM_BOYLU or karar.eslesme != ESLESME_BIREBIR:",
+   "replace": "if karar.eslesme != ESLESME_BIREBIR:",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_tip_kumesi_denetimi_yok",
+   "desc": "işaretli karşılık tip kipte tanımlı olmasa da yazılır",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_isaretli_tip_kipte_yoksa_ve_boy_kapsam_disi_degismez",
+   "find": "if adres is None or tip is None or tip not in tipler:",
+   "replace": "if adres is None or tip is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_girdi_kip_denetimi_yok",
+   "desc": "döküm anahtarının kipi `kapali` iken de kural uygulanır",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_anahtar_yokken_ve_kip_kapaliyken_onsoz_bayt_esit",
+   "find": "if not isinstance(g, Mapping) or g.get(\"kip\") != ISARET_KANIT:",
+   "replace": "if not isinstance(g, Mapping):",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_ldrsb_isaretsiz",
+   "desc": "işaretle genişleten bayt yüklemesi işaretsiz sayılır",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_yukleme_ve_islem_isaretleri",
+   "find": "\"ldrsw\": ISARETLI, \"ldrsb\": ISARETLI, \"ldrsh\": ISARETLI,",
+   "replace": "\"ldrsw\": ISARETLI, \"ldrsb\": ISARETSIZ, \"ldrsh\": ISARETLI,",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_isaret_biti_her_bit",
+   "desc": "tbz / tbnz her bitte işaret sınaması sayılır",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_yukleme_ve_islem_isaretleri",
+   "find": "ops[1] in (\"#0x1f\", \"#31\", \"#0x3f\", \"#63\")",
+   "replace": "ops[1] != \"\"",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_karsilik_isaretsiz",
+   "desc": "`undefined4`'ün karşılığı işaretsiz tip olur",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_vi_isaret.py::test_kanitta_hepsi_isaretli_int32_t",
+   "find": "\"undefined4\": \"int32_t\"",
+   "replace": "\"undefined4\": \"uint32_t\"",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_bayrak_ontanimi_kanit",
+   "desc": "alan yokken bayrak öntanımı `kanit` olur",
+   "module": "karadul/pipeline/steps/geri_kurma.py",
+   "test": "tests/test_vi_isaret.py::test_bayrak_alan_yokken_kapali_bilinmeyen_hata",
+   "find": "deger = getattr(getattr(config, \"analysis\", None), \"geri_kurma_isaret\", ISARET_KAPALI)",
+   "replace": "deger = getattr(getattr(config, \"analysis\", None), \"geri_kurma_isaret\", ISARET_KANIT)",
+   "expect": "killed"
+  },
+  {
+   "id": "vi_adim_kapaliyken_girdi_ekler",
+   "desc": "adım bayrak kapalıyken de döküme V-İ girdisini ekler",
+   "module": "karadul/pipeline/steps/geri_kurma.py",
+   "test": "tests/test_vi_isaret.py::test_girdi_ekle_kapaliyken_aynen_kanitta_anahtar",
+   "find": "if isaret != ISARET_KANIT or girdi.veri_dokumu is None:",
+   "replace": "if girdi.veri_dokumu is None:",
+   "expect": "killed"
+  }
+ ]
+}
