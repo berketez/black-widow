@@ -145,3 +145,7 @@
 - **(d)** desteklenmiyor (x86-64 yuvası okunmuyor; değişmedi). A-14 tekil: 3 649 / 7 ve 3 716 / 7 öğe (alt 0,996).
 - Kısmi sonuçla kıyas (17 / 19 → 19 / 19): (a) aynı (hat hedefi; 6 / 6 → 8 / 8 program); **(b) "sayı yetmedi" →
   "destek buldu"**; (d) aynı.
+- 14:28: 33 / 40 koşu bitti (`derleyici_surumu` 31 / 38). Kalan 7 coreutils işi (nice d12, users ×2, sha1sum d12,
+  chmod d12, df ×2) üç zincirde sırada; TAHMİNİ bitiş 14:40–14:50. Son ölçüm betiği hazır
+  (`ozet/betik/son_olcum.sh`: üç grup paralel `d0_olc`, sonra `merdiven_olc` envanter / okuma / merdiven / güven ve
+  `rapor.py`). Kesme 15:00 (kalan olursa `--kismi`).
