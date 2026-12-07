@@ -72,7 +72,11 @@ Kural (a) seçildi (keşif ölçütüyle (b) elendi: "çıplak = işaretli" kür
 
 ### Mutasyon (09:03)
 
-`scripts/measurement/mutation_specs_vi.json`: **13 / 13 öldü** (0 yaşayan, 0 hata); bitince `git diff` temiz (ürün dosyası değişmedi). Eski tanım dosyalarında `bildirim.py` ve `geri_kurma.py`'ye bakan bütün mutantların `find` metni hâlâ tekil (düzeltme gerekmedi).
+`scripts/measurement/mutation_specs_vi.json`: ilk koşu 13 / 13; adımın `run` sınaması eklendikten sonra (09:22) **14 / 14 öldü** (0 yaşayan, 0 hata); bitince `git diff` temiz. Eski tanım dosyalarında `bildirim.py` ve `geri_kurma.py`'ye bakan bütün mutantların `find` metni hâlâ tekil (düzeltme gerekmedi).
+
+### Tam takım (09:04 – 09:20; yük 10–14, "yük altında")
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` (worktree, yama UYGULANMADAN, veri bağları kurulu): **13 643 geçti / 73 atlandı / 0 kaldı** (922,7 sn; günlük `VI/ozet/gunluk/tam_takim.log`). Taban 13 595 / 74 / 0: +47 yeni sınama (`tests/test_vi_isaret.py`'nin o anki hâli) ve atlanan 74 → 73 (bir sınama bu ortamda atlanmadı; hangisi olduğu AYRILMADI, bu paketin dosyalarına bağlı değil). Takım başladıktan sonra eklenen 4 adım sınaması ayrıca koşuldu: `tests/test_vi_isaret.py` 51 / 51. Var olan testlere dokunulmadı.
 
 ### K2 kabulü (hüküm 4; 08:35 – 08:46, yük 15–22)
 
@@ -101,7 +105,7 @@ Kural (a) seçildi (keşif ölçütüyle (b) elendi: "çıplak = işaretli" kür
 | E6 | bayrak kapalı 8 / 8 bayt eşit | önsöz + birim kopyası 8 / 8 bayt eşit; `compile_commands.json` yalnız koşu kökü yolunda, kayıt yalnız `modul_surumleri["bildirim.py"]`'de farklı | tuttu (kayıttaki modül özeti tanım gereği değişir) |
 | E7 | ad hattı fark 0 | `src/`, `include/`, ad haritaları 0 fark | tuttu |
 | E8 | çevrilenlerde DWARF ≥ %90 işaretli | **21 / 21** yargılanabilen (pay 21 / 24) | tuttu |
-| E9 | ≥ 8 mutant, hepsi ölür | (aşağıda) | |
+| E9 | ≥ 8 mutant, hepsi ölür | **14 / 14** (listedeki 10 + 4) | tuttu |
 
 E2 / E4'ün tutmaması: işaret ayrışması kalkınca öykünme daha ileri gidiyor ve çoğu çift `fark_var_arayuz`'da (kanal b / d: argüman olmayan yazmaçta değer farkı) ya da başka bir modelleme sınırında duruyor; `fark_yok`'a varan yalnız 2. Ön kayıttaki 15 TAHMİN'i arayüz kanalının bu çiftlerde zaten var olduğunu hesaba katmamıştı: `fark_var_arayuz`'a geçen 11 izli çiftin **9'unda önce kolunda da kanal b / d kaydı vardı** (kanal a'nın arkasında; 4'ünde sonraki kayıtlar öncekilerin alt kümesi), 2'sinde yeni (`FUN_001ab22c`, `FUN_001ab52c`; öykünme işaret dalını geçip yeni bir çağrıya vardı). Araç `VI/ozet/k2_arayuz_once.py`.
 
@@ -155,3 +159,7 @@ Araç `VI/ozet/yerel_say.py` (P-code `vars`'ında tipi `undefinedN` olan yerel /
 - S8'de P-code'da `undefinedN` tipli yerel / parametre **13 339**; ürün C'de bunları `uintN_t` ailesi 8 526, `intN_t` ailesi 1 576 yazıyor; 3 236'sı C metninde bulunamadı (yeniden adlandırılmış ya da elenmiş).
 - Bunların karşılaştırması yalnız **31** (sabitle olan 8); "C'de işaretsiz + çıplak + özgünde işaretli dal" **1**; işaretli karşılaştırma 9 kez `(int)` dönüşümüyle yazılmış (Ghidra `undefinedN` yereli işaretsiz sayıyor ve işaretli kullanımda dönüşüm yazıyor). **Yerel / parametrede bu kayıp küçük (≤ 1 iz).**
 - Karşılaştırma tabanı (Ghidra'nın kendi `int`/`uint`/… tipli yerelleri): C'de işaretli + çıplak + özgünde işaretsiz dal 16, C'de işaretsiz + çıplak + işaretli dal 1 (mekanik iz; ürünün tip yeniden yazımı mı gürültü mü AYRILMADI — T-3'e not).
+
+Kapanış 09:23; arka planda süreç bırakılmadı.
+
+## PAKET BİTTİ
