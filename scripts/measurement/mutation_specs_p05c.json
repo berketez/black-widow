@@ -119,7 +119,7 @@
       "module": "karadul/reconstruction/engineering/semantic_namer.py",
       "test": "tests/test_p05c_imza.py::test_bitisik_isaretci",
       "find": "    r\"[A-Za-z_]\\w*(?:\\s*\\*+\\s*|\\s+)\"\n",
-      "replace": "    r\"[A-Za-z_]\\w*(?:\\s*\\*+\\s+|\\s+)\"\n"
+      "replace": "    r\"[A-Za-z_]\\w*(?:\\s*\\*+\\s\\s*|\\s+)\"\n"
     },
     {
       "id": "p05c_k3_eski_tip_listesi",
