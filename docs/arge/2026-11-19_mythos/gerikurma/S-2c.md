@@ -4,6 +4,29 @@
 
 Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu dalda cherry-pick'le yeni hash aldılar.
 
+## İlk satır
+
+**Ürünün kendi çıktısıyla S8'de derlenen dosya (7 127), K → A2 → A4 → A5 (`acik_donus` = P-a2 + P-b2 + G' + G+ + W + Z2): `onsoz` 1 945 → 2 011 → 2 028 → 2 037, `donusum` 2 869 → 3 092 → 3 090 → 3 107; ölçüm kolu (K4P / K5P `--hedef urun`) aşağıda. Taban → A5 düşen: `[16]` 5 (sort `FUN_0010ed8c.c` iki kipte; zstd `FUN_00126ba0.c`, `FUN_00126c50.c`, `FUN_001ab22c.c` `donusum`), tip uyuşmazlığı 0, argüman sayısı 0, eksik bildirim 0. A4 → A5: kazanılan `onsoz` 9 / `donusum` 17, düşen 0.**
+
+## Hüküm 3 — kabul satırları (A5; A4 yanında)
+
+| Satır | Eşik | A4 (S-2b, P2) | **A5** |
+|---|---|---|---|
+| taban → kol düşen `[16]` | 0 | 8 | **5 — TUTMADI** (sort q0 2 kip: Q tutmadı; zstd 3: P-b2'nin bıraktığı `001243e4` 2 dosya, Z1'in hedefi `001aa960` P-b2'ye takıldı 1 dosya) |
+| düşen tip uyuşmazlığı | 0 | 0 | **0 — tuttu** |
+| düşen argüman sayısı | 0 | 0 | **0 — tuttu** |
+| düşen eksik bildirim | 0 | 0 | **0 — tuttu** |
+| `donusum` | ≥ 3 092 | 3 090 | **3 107 — tuttu** |
+| `onsoz` | ≥ 2 011 | 2 028 | **2 037 — tuttu** |
+| DWARF: doğru boya inen (A'da yanlış 16 bayt olan 149'dan) | ≥ 89 | 102 | **130 — tuttu** |
+| `void` → değer doğru | 321 korunur | 321 | **321 / 321 — tuttu** (320'sinde tip A ile aynı) |
+| meşru 16 bayt | zstd 4 / 4, K'nın 10'u 10 / 10 | 4 / 4, 10 / 10 | **4 / 4, 10 / 10 — tuttu** |
+| kanıtlı daraltma ↔ kaynakta 16+ bayt | 0 | 0 | **0 — tuttu** (daraltılan 181'in hiçbiri kaynakta 8 bayttan geniş değil; x8'li 24 baytlık zstd `001aaf90` dışlandı) |
+| yeni yanlış sınıf | yok | yok (8 ↔ 4: 24) | **TUTMADI — 1**: "dar boy" (4 ↔ kaynak 8) htop `00128e40` (Z2'nin daralttığı; çağıranlar 4 bayt okuyor, x0 yazımı 64 bit). "8 ↔ 4" 24 → 3, "8 ↔ 1" 3 |
+| ad hattı doğru → yanlış gevşek | ≤ 5 | 17 | **17 — TUTMADI** (`type_based` 7, `dataflow` 5, `call_graph_propagation` 2, `api_param` / `body_param` / `local_var` 1'er) |
+| ad hattı doğru → yanlış tam | 0 | 3 | **3 — TUTMADI** |
+| değişen işlev adı | 0 | 0 | **0 — tuttu** |
+
 ## Durum
 
 | Sıra | Kalem | Durum |
