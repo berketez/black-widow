@@ -17,7 +17,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
 | **S-2b → S-2c** (SÜRÜYOR, oturum 12: S-2c, S-2b'nin dalından; S-2b'nin kodu ana oturumca incelendi, G'nin iki boşluğu S-2c'ye verildi) | kabul kolu (P-b + G) tutmadı; ek kol P2: `onsoz` 2 028, `donusum` 3 090, tip / argüman düşüşü 0. Kalan: P2'nin incelenmesi ve kabul ölçümü, zstd'nin kalan `[16]` teşhisi, `q0` → `double` kuralı, ad hattı `type_based` / `dataflow` yanlışları, K2 örneklemi, son kodla tam takım | `stack_chk_imzasi` açılma önkoşulu | Opus |
-| GK-E5b | K2'nin (c-i) yerel dönmez çıkarımı, (c-ii) tek taraf tuzak, (d) kanal b / d | sayım ve taslak GK-E5 ön kaydında; (c-ii)'de gerçek fark var: ilk N1 sınaması `screen_resize_cursor` | SÜRÜYOR (oturum 12, Opus; dalın 16 commit'inden) |
+| GK-E5b'nin kalanları | (c-i) ve b-1 anahtarlarının öntanım kararı (N1 0, elle 13 / 13 temiz); b-2'nin V2 / V3 varsayımlarının ölçümü; K2 kör noktaları: `window_pane_add_ref` (GK-E3'ün iki taraf tuzak kuralı gerçek farkı örtüyor), `void` dönüşte tesadüfen eşit x0, kanal d, b-3, sqlite3 / redis N1 | GK-E5b main'de (7 Aralık), anahtarlar kapalı | Opus |
 | K-E | Ghidra'nın kısmi erişim yazımı (`x._14_2_`) → kaydırma + maske | zstd'de + 5 903 hata; ad hattı kapısı | Mythos |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |
 | D-2 = GK-E6 | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i `hükümsüz`) | — | Mythos |
