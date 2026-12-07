@@ -1,8 +1,28 @@
 # K-E — Ghidra'nın kısmi erişim yazımının (`x._O_S_`) geçerli C'ye çevrilmesi
 
 Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/KE.md`. Ajan: Opus. Başlangıç: 2026-12-07 14:06. Sert son: 17:15.
-Taban: main `fbfd197d` (ürün kodu `6e0d919d`). Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/KE/`.
+Taban: main `fbfd197d` (ürün kodu `6e0d919d`). Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/KE/` (özet `ozet/`).
+Ön kayıt: `K-E_on_kayit.md` → `0c2a2fc1` (14:21; bayrak açık kol ölçülmeden önce).
 
-## İlerleme
+## Durum
 
-- 14:06 — worktree `git merge --ff-only main` → `fbfd197d`. Okuma başladı.
+| Sıra | Kalem | Durum |
+|---|---|---|
+| 1 | Okuma | bitti 14:12 |
+| 2 | Hüküm 1 (keşif sayımı) + hüküm 2 (anlam, Ghidra kaynağı) | bitti 14:20 (ön kayıt §1, §2) |
+| 3 | Tasarım + ön kayıt | `0c2a2fc1` |
+| 4 | Kural + testler | `a10b4233` (`kismi_erisim.py`, `donusum.py` çağrı yeri ve bayrak okuması, 19 sınama) |
+| 4b | Yamalar | `5c95afbb` (`KE__config.py.patch`, `KE__birim.py.patch`, `KE__geri_kurma.py.patch`) |
+| 5 | Yeniden oynatma + küçük sınama (`cat`) | kapalı kol 14:15–14:17 (S8), açık kol `cat` 14:23 tuttu (4 / 4 geçiş çevrildi, `src` eşit) |
+| 6 | S8 iki kol | açık kol koşuyor (14:23–) |
+| 7 | K2 örneklemi + N1 | bekliyor |
+| 8 | Ad hattı, bayt eşitliği | bekliyor |
+| 9 | Mutasyon | bekliyor |
+| 10 | Tam takım | bekliyor |
+| 11 | Kapanış ve temizlik | bekliyor |
+
+## Bağlama: neden yama, ölçüm nasıl
+
+Gönderim "çağrı yeri ve bayrak okuması `donusum.py`'de" diyor; bunlar orada (`turlu_donustur(…, kismi=)`, `kismi_bayragi`). Ama ürün yolunda `turlu_donustur`'u yalnız `birim.birim_donustur` çağırıyor ve yalnız birimin kendi satırında `-Wint-conversion` varsa; `DonusumAyari` da `birim.py`'de; bayrağı adım (`pipeline/steps/geri_kurma.py`) okuyor. Üç dosya da "Dokunma" listesinde → ORTAK §3 gereği yama (`KE__birim.py.patch`, `KE__geri_kurma.py.patch`; config için `KE__config.py.patch`). Kendi ağacıma uygulanmadı (`git apply --check` geçiyor).
+
+Bayrak açık "ürünün kendi çıktısı" bu yüzden **yamalı kodla** ölçülüyor: koşu kökünde benim dalımın `karadul/`'unun APFS klonu (`KE/kod_yamali/`) + üç yama; ürün adımının çağırdığı `birim.yaz` Ghidra'sız yeniden oynatmayla (GK-M2'nin `yeniden_m2.py` düzeni; GK-M2 M10: yeniden oynatma = gerçek koşu, bayt eşit). Bayrak kapalı kol benim worktree'mden (yamasız).

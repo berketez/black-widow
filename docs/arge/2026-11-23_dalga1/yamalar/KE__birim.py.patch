@@ -49,7 +49,7 @@
 +        for k in km:
 +            durum.update(k["durum"])
 +        kismi = {"kismi": {
-+            "surum": DN.KE.KISMI_SURUMU, "denenen_dosya": len(km),
++            "surum": DN.KE.KISMI_SURUMU, "gecisli_dosya": sum(1 for k in km if k["gecis"]),
 +            "gecis": sum(k["gecis"] for k in km), "cevrilen": sum(k["cevrilen"] for k in km),
 +            "durum": dict(sorted(durum.items())),
 +            "geri_alinan_dosya": dict(sorted(collections.Counter(
