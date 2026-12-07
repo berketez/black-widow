@@ -521,7 +521,9 @@ def komut_rapor(args) -> int:
             top["tip_kilidi"] += (r.get("isleme_2") or {}).get("v1_tip_kilidi", 0)
             top["hata_1"] += sum(((r.get("isleme_1") or {}).get("hata") or {}).values())
             top["hata_2"] += sum(((r.get("isleme_2") or {}).get("hata") or {}).values())
-            o["daraltilan"] = [x for x in r.get("islevler", []) if x.get("neden") == "daralt"]
+            # S-2b: G'nin gövde kanıtıyla daralttıkları (``daralt_govde``) da daraltılandır.
+            o["daraltilan"] = [x for x in r.get("islevler", []) if x.get("neden") in ("daralt", "daralt_govde")]
+            o["kurallar"] = r.get("kurallar")
         top["imza_isleme_raporu_var"] += o["imza_isleme_raporu_var"]
         sonuc["ikili"][a] = o
         print(a, {k: o.get(k) for k in ("durum", "aday_16", "neden", "sure_sn")}, flush=True)
@@ -529,6 +531,57 @@ def komut_rapor(args) -> int:
     print("TOPLAM", sonuc["toplam"], flush=True)
     cikti.mkdir(parents=True, exist_ok=True)
     (cikti / f"rapor_{args.ad}.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+def komut_gkanit(args) -> int:
+    """S-2b (G) ↔ DWARF: raporların x0:x1 adaylarında ``x1`` kanıtı (``islevler[].x1``) ile kaynağın dönüş boyu.
+
+    Her Debian ikilisinde aday başına: kanıt tutuyor mu (yalnız ``sifir``), daraltıldı mı (neden), DWARF'a göre
+    dönüş boyu / ``void``. Hüküm: kanıtı tutan ve DWARF'a göre 16 bayt dönen aday sayısı (0 olmalı).
+    """
+    S = _stack_chk_olc()
+    kok = args.kok.expanduser().resolve()
+    cikti = _cikti_denetle(args.cikti, kok)
+    sonuc: dict = {"kunye": kunye(), "kok": str(kok), "ikili": {}}
+    top = collections.Counter()
+    liste = []
+    for a in args.yalniz or S.S8:
+        st = S.statik_dizin(kok, a)
+        if st is None:
+            continue
+        rap = st / "ghidra_output" / "stack_chk_donus.json"
+        if not rap.is_file():
+            continue
+        r = json.loads(rap.read_text(encoding="utf-8"))
+        adaylar = [x for x in r.get("islevler", []) if "x1" in x]
+        dw = _dwarf(a, {int(x["adres"], 16) for x in adaylar}) if a.startswith("debian/") else None
+        say = collections.Counter()
+        for x in adaylar:
+            tutar = x["x1"] == ["sifir"]
+            g = dw.get(int(x["adres"], 16)) if dw is not None else None
+            if dw is None:
+                dsinif = "dwarf_yok_ikili"
+            elif g is None:
+                dsinif = "dwarf_yok"
+            elif g.get("void") is None:
+                dsinif = "dwarf_kopuk"
+            elif g["void"]:
+                dsinif = "kaynak_void"
+            else:
+                dsinif = "kaynak_%s" % g.get("boy")
+            anahtar = "%s|%s|%s" % ("kanit" if tutar else "kanit_yok", x.get("neden"), dsinif)
+            say[anahtar] += 1
+            top[anahtar] += 1
+            liste.append({"ikili": a, "adres": x["adres"], "x1": x["x1"], "neden": x.get("neden"),
+                          "boy": x.get("boy"), "dwarf": dsinif})
+        sonuc["ikili"][a] = dict(sorted(say.items()))
+    sonuc["toplam"] = dict(sorted(top.items()))
+    sonuc["kanit_ve_kaynak_16"] = sum(v for k, v in top.items() if k.startswith("kanit|") and k.endswith("kaynak_16"))
+    sonuc["liste"] = liste
+    print(json.dumps({k: sonuc[k] for k in ("toplam", "kanit_ve_kaynak_16")}, ensure_ascii=False, indent=1))
+    cikti.mkdir(parents=True, exist_ok=True)
+    (cikti / f"gkanit_{args.ad}.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
 
 
@@ -543,11 +596,12 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--cikti", type=Path, required=True)
         p.add_argument("--ad", required=True)
         p.add_argument("--yalniz", action="append", default=None)
-    p = alt.add_parser("rapor")
-    p.add_argument("--kok", type=Path, required=True)
-    p.add_argument("--cikti", type=Path, required=True)
-    p.add_argument("--ad", required=True)
-    p.add_argument("--yalniz", action="append", default=None)
+    for ad in ("rapor", "gkanit"):
+        p = alt.add_parser(ad)
+        p.add_argument("--kok", type=Path, required=True)
+        p.add_argument("--cikti", type=Path, required=True)
+        p.add_argument("--ad", required=True)
+        p.add_argument("--yalniz", action="append", default=None)
     p = alt.add_parser("kesif")
     p.add_argument("--ikili", type=Path, required=True)
     p.add_argument("--kol", choices=("K", "A", "A2"), required=True)
@@ -558,7 +612,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cikti", type=Path, required=True)
     args = ap.parse_args(argv)
     return {"kesif": komut_kesif, "ozet": komut_ozet, "tablo": komut_tablo, "korunan": komut_korunan,
-            "rapor": komut_rapor}[args.komut](args)
+            "rapor": komut_rapor, "gkanit": komut_gkanit}[args.komut](args)
 
 
 if __name__ == "__main__":
