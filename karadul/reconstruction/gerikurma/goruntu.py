@@ -304,6 +304,89 @@ def donmez_tara(oku: Callable[[int], int | None], saplama: Callable[[int], str |
     return sonuc, sonuc or kesin
 
 
+# ---------------------------------------------------------------- GK-E5b (d) b-2: çağrılan girişinde canlılık (saf)
+# Soru: özgün ikilideki YEREL bir işlev (ve çağırdıkları), bir argüman yazmacının GİRİŞTEKİ değerini herhangi bir
+# yoldan okuyabilir mi? "Okumaz" kanıtı: girişten erişilebilen her yolda yazmaç okunmadan önce tümüyle yazılır,
+# ya da yol biter (``ret``, tuzak, belgeli içe aktarılana — yazmacı argüman almayan — çağrı / kuyruk dalı).
+# Komutun okuduğu / yazdığı yazmaçlar ``kullanim(w)`` ile verilir (ürün yolunda P-code'dan; ``oykun``).
+# Temkinli yön "okur"dur: ``blr``, ``br`` ailesi, ``svc``, tanınmayan komut, çözülemeyen komut, kod dışına taşma,
+# değişken argümanlı / belgesiz içe aktarılan, komut sınırı, derinlik sınırı, özyineleme.
+# Dış (içe aktarılan) çağrıdan sonra çağıran-kaydeden yazmaç giriş değerini taşımaz sayılır (ABI: derleyici o
+# değere güvenemez); YEREL çağrıdan sonra tarama SÜRER (derleyici çağrılanın bozmadığı yazmacı kullanabilir).
+CANLILIK_KOMUT_SINIRI = 4096
+CANLILIK_DERINLIK = 4
+
+
+def canlilik_tara(oku: Callable[[int], int | None], saplama: Callable[[int], str | None],
+                  kullanim: Callable[[int], tuple[frozenset, frozenset] | None],
+                  ice_arguman: Callable[[str], tuple[str, ...] | None], adres: int, yazmac: str,
+                  kalici: dict[tuple[int, str], bool], yolda: set | None = None,
+                  derinlik: int = 0) -> tuple[bool, bool]:
+    """``(giriş değeri okunabilir mi, kesin mi)``. ``kullanim(w)``: komutun (okuduğu, TÜMÜYLE yazdığı) yazmaç
+    adları ya da ``None`` (çözülemedi). ``ice_arguman(ad)``: belgeli içe aktarılanın argüman yazmaçları ya da
+    ``None`` (bilinmiyor). "Kesin değil" yalnız özyineleme / derinlik varsayımıyla verilen "okur"dur ve kalıcı
+    belleğe yazılmaz; "okumaz" her zaman kesindir (varsayımlar yalnız "okur" üretir)."""
+    anahtar = (adres, yazmac)
+    if anahtar in kalici:
+        return kalici[anahtar], True
+    yolda = set() if yolda is None else yolda
+    if anahtar in yolda or derinlik > CANLILIK_DERINLIK:
+        return True, False
+    yolda.add(anahtar)
+    canli, kesin = False, True
+    is_listesi, gorulen = [adres], set()
+    while is_listesi and not canli:
+        pc = is_listesi.pop()
+        if pc in gorulen:
+            continue
+        gorulen.add(pc)
+        if len(gorulen) > CANLILIK_KOMUT_SINIRI:
+            canli = True
+            break
+        ad = saplama(pc)
+        if ad is not None:                          # içe aktarılana kuyruk dalı (ya da saplamaya düşme)
+            arguman = ice_arguman(ad)
+            canli = arguman is None or yazmac in arguman
+            continue
+        w = oku(pc) if pc % 4 == 0 else None
+        k = None if w is None else kullanim(w)
+        if k is None or yazmac in k[0]:
+            canli = True
+            break
+        tur = akis_turu(w)
+        if tur == AKIS_TUZAK:
+            continue
+        if tur == AKIS_BILINMIYOR:
+            canli = (w & 0xFFFFFC1F) != 0xD65F0000   # ret: çağrılan döndü, giriş değeri okunmadı; öbürü bilinmiyor
+            continue
+        if yazmac in k[1]:
+            continue                                # tümüyle yazıldı: giriş değeri bu yolda öldü
+        if tur == AKIS_BLR:
+            canli = True
+            break
+        if tur == AKIS_B:
+            is_listesi.append(dal_hedefi(w, pc))
+            continue
+        if tur == AKIS_BL:
+            hedef = dal_hedefi(w, pc)
+            h_ad = saplama(hedef)
+            if h_ad is not None:
+                arguman = ice_arguman(h_ad)
+                canli = arguman is None or yazmac in arguman
+                continue                            # okumuyorsa: dış çağrıdan sonra giriş değeri taşınmaz (ABI)
+            c, ks = canlilik_tara(oku, saplama, kullanim, ice_arguman, hedef, yazmac, kalici, yolda, derinlik + 1)
+            if c:
+                canli, kesin = True, ks
+                break
+        elif tur == AKIS_KOSULLU:
+            is_listesi.append(dal_hedefi(w, pc))
+        is_listesi.append(pc + 4)                   # düz, koşullunun düşen yolu, okumayan yerel çağrının ardı
+    yolda.discard(anahtar)
+    if not canli or kesin:
+        kalici[anahtar] = canli
+    return canli, (not canli) or kesin
+
+
 # ---------------------------------------------------------------- görüntü
 class Goruntu:
     """Bağlı ikilinin bölümleri, düzeltmeleri, saplamaları ve GOT yuvaları (öykünücü adresinde)."""
