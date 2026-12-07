@@ -13,7 +13,9 @@ ile denetlenir); ``KARADUL_CACHE_DIR=<D>/cache`` (koşuya özel); ``PYTHONHASHSE
 İşaretler: ``BITTI`` (çıkış 0 ya da 3: tam / kısmi), ``HATA`` (başka çıkış), ``ZAMAN_ASIMI``. İşaretli iş yeniden
 koşulmaz. Girdi sha256'sı künyedekiyle uyuşmazsa iş ``HATA`` (girdi_degismis) olur, koşulmaz.
 
-Kullanım (worktree kökünden): ``python scripts/arge/kimlik/d0_kos.py --isler <liste> [--zaman-asimi 1800]``
+Kullanım (worktree kökünden): ``python scripts/arge/kimlik/d0_kos.py --isler <liste> [--zaman-asimi 1800]
+[--paket KIMLIK] [--agac <ürün ağacı>] [--ayar <yaml>]``. Koşu kökü ``d0_veri.KOK`` (``KIMLIK_D0_KOK`` ortam
+değişkeni; öntanım Dalga 0'ın kökü).
 """
 from __future__ import annotations
 
@@ -62,7 +64,8 @@ def isaretli(d: Path) -> bool:
     return any((d / i).exists() for i in ISARETLER)
 
 
-def kos(kimlik: str, agac: Path, zaman_asimi: int, gunluk: Path, ayar: Path | None = None) -> dict:
+def kos(kimlik: str, agac: Path, zaman_asimi: int, gunluk: Path, ayar: Path | None = None,
+        paket: str = KUYRUK_PAKETI) -> dict:
     d = d0_veri.KOSU / kimlik
     d.mkdir(parents=True, exist_ok=True)
     ikili, beklenen = d0_veri.girdi(kimlik)
@@ -74,7 +77,7 @@ def kos(kimlik: str, agac: Path, zaman_asimi: int, gunluk: Path, ayar: Path | No
         return dict(kayit, durum="girdi_degismis")
     ortam = dict(os.environ, PYTHONHASHSEED="0", PYTHONDONTWRITEBYTECODE="1", KARADUL_CACHE_DIR=str(d / "cache"),
                  GHIDRA_INSTALL_DIR=str(GHIDRA), PYTHONPATH=str(agac))
-    komut = [str(KUYRUK), KUYRUK_PAKETI, f"D0:{kimlik}", TIMEOUT, "-k", "30", str(zaman_asimi),
+    komut = [str(KUYRUK), paket, f"D0:{kimlik}", TIMEOUT, "-k", "30", str(zaman_asimi),
              sys.executable, "-m", "karadul", "analyze", str(ikili), "--skip-dynamic", "--stage", "static",
              "--output-dir", str(d / "ws"), "--output", str(d / "out")]
     if ayar is not None:
@@ -106,6 +109,7 @@ def main(argv=None) -> int:
     ap.add_argument("--isler", type=Path, required=True)
     ap.add_argument("--agac", type=Path, default=AGAC)
     ap.add_argument("--zaman-asimi", type=int, default=1800)
+    ap.add_argument("--paket", default=KUYRUK_PAKETI, help="ghidra_kuyruk.sh paket adı (öntanım KIMLIK)")
     ap.add_argument("--ayar", type=Path, default=None,
                     help="analyze --config YAML (ör. capa kapalı: binary_reconstruction: {enable_capa: false})")
     a = ap.parse_args(argv)
@@ -123,7 +127,7 @@ def main(argv=None) -> int:
             return 0
         k = bekleyen[0]
         print(f"{time.strftime('%H:%M:%S')} başlıyor {k} (kalan {len(bekleyen)})", flush=True)
-        r = kos(k, agac, a.zaman_asimi, gunluk, a.ayar.resolve() if a.ayar else None)
+        r = kos(k, agac, a.zaman_asimi, gunluk, a.ayar.resolve() if a.ayar else None, a.paket)
         print(f"{time.strftime('%H:%M:%S')} {k} {r['durum']} {r.get('sure_sn_kuyruk_dahil')} sn", flush=True)
 
 

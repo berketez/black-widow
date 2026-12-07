@@ -36,10 +36,14 @@ import kimlik_ciftler as kc  # noqa: E402
 import veri  # noqa: E402
 
 OLCUM = Path.home() / "karadul_olcum"
-KOK = OLCUM / "runs" / "dalga0-2026-11-20" / "KIMLIK"        # bu paketin bütün koşu çıktıları
+DALGA0_KOK = OLCUM / "runs" / "dalga0-2026-11-20" / "KIMLIK"   # Dalga 0'ın kökü (PK-6b'den beri salt okunur)
+# Koşu kökü: öntanım Dalga 0'ınki; başka paket kendi kökünü ``KIMLIK_D0_KOK`` ortam değişkeniyle verir (PK-6b,
+# 2026-12-07: ``runs/dalga1-2026-11-23/PK6b``). Değişken süreç başında okunur; ``kosu/``, ``gt_indir/``,
+# ``olcum/`` (``d0_olc``) ve ``kos.jsonl`` (``d0_kos``) bu kökün altındadır.
+KOK = Path(os.environ["KIMLIK_D0_KOK"]).expanduser() if os.environ.get("KIMLIK_D0_KOK") else DALGA0_KOK
 KOSU = KOK / "kosu"                                            # Ghidra koşuları: KOSU/<kimlik>/
 GT_INDIR = KOK / "gt_indir"
-V1 = KOK / "v1"                                                # V1 derlemeleri: V1/<gcc|clang>/{korpus.json,ozgun,corpus}
+V1 = DALGA0_KOK / "v1"                                         # V1 derlemeleri (Dalga 0): V1/<gcc|clang>/{korpus.json,ozgun,corpus}
 N2 = OLCUM / "n2_tabaka"
 TABAKA_VERI = N2 / "tabaka_veri.json"
 KITAPLIK_VERI = N2 / "kitaplik" / "kitaplik_veri.json"

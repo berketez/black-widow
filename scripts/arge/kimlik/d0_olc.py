@@ -341,7 +341,8 @@ def kunye() -> dict[str, Any]:
     betik["kimlik_ciftler.py"] = sha(Path(kc.__file__))
     ak = d0_veri.KOK / "agac_kunyesi.json"
     return {"betikler": betik, "urun_agaci": json.loads(ak.read_text(encoding="utf-8")) if ak.is_file() else None,
-            "debian13_tarafi": str(veri.TABAN) + " (ürün a62f15e, tam boru hattı; yeni koşular b6aceb9 --stage static)",
+            "debian13_tarafi": str(veri.TABAN) + " (ürün a62f15e, tam boru hattı; yeni koşular urun_agaci'ndaki ürünle"
+                               " --stage static)", "kosu_koku": str(d0_veri.KOK),
             "noktalar": {k: {"T": p.T, "marj": p.marj, "kutle": p.kutle, "turler": list(p.turler)}
                          for k, p in esle.NOKTALAR.items()}, "AD_ESIGI": AD_ESIGI}
 
