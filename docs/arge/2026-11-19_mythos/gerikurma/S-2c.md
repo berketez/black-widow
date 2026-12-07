@@ -37,6 +37,21 @@ Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu
 - (d) ad hattı: gevşek doğru → yanlışın 12'si daraltılan işlevin kendi parametresinde (`type_based` 7, `dataflow` 5); neden c_namer'ın GK-AD1 kapısının daraltma geçişinde açılmaması (tasarım aşağıda).
 - (e) A5'te ölçülecek.
 
+## Küçük sınamalar ve karar tablosu (ön kayıt §2; A5 adayı = `acik_donus_olcum:pa2+pb2+g+q+g_arti+w+z_ust+z_tutarsiz`, ürün ağacı `urun-bd96febe`; yeniden oynatma `ozet/kucuk_A5.sh`)
+
+| ikili | kip | K (taban) | A4 | A5 adayı | taban → aday düşen | A4 → aday düşen |
+|---|---|---|---|---|---|---|
+| cat | `onsoz` | 47 | 50 | **50** | 0 | 0 |
+| cat | `donusum` | 59 | 61 | **61** | 0 | 0 |
+| sort | `onsoz` | 102 | 109 | **109** | 1: `FUN_0010ed8c.c` `[16]` | 0 |
+| sort | `donusum` | 125 | 133 | **133** | 1: `FUN_0010ed8c.c` `[16]` | 0 |
+
+- cat: daraltılan 2 (`daralt`), DWARF 8 / 1 bayt (A4 ile aynı). Not: G' yürüyüşünde cat `001041c8`'in x1 kanıtı artık tutmuyor (A4'te `sifir`); çağıranlı olduğu için kararı değişmedi.
+- sort: `daralt` 6, `daralt_govde` 1 (W ile **4 bayt**, DWARF 4), `daralt_q` 1 (`0010eba0` → `double`, DWARF 8), `okuyan_yok` 1 (**`0010ec80`, `q0`, tek çağıranı dönüşü okumuyor**), P-b2'nin bıraktığı 1, tutarsız 1 (`0010dec0`; x1 kanıtlı ama Z2'nin "çağıran büyümez" koşulu tutmadı).
+- **Q — karar tablosu TUTMADI (13:04):** sort'un `FUN_0010ed8c.c`'si iki kipte de `[16]` ile düşüyor; bildirimi yazılan işlev `0010ec80`: deposu `q0`, çağıranı var ama **dönüşü okumuyor** → Q'nun "en az bir okuyan" koşulu dışında. Ön kayıtlı satır: Q A5'e **girmez**. (Q'nun daralttığı `0010eba0`'ın DWARF'ı 8 bayt: doğru, ama tablo koşulu dosyanın derlenmesiydi.) Q'nun etkisi htop'ta A5 adayı zincirindeki koşudan (`s8_A5`'in htop'u) ek olarak okunur.
+- **Sonuç:** A5 = Q'suz küme (`pa2+pb2+g+g_arti+w+z_ust+z_tutarsiz`). q0 adayı yalnız sort ve htop'ta var; bu ikisi Q'suz değerle ayrı köke yeniden koşuluyor (`S2c/s8_A5nq`, 13:05'te kuyrukta). Öbür altı ikilide Q'nun kodu hiçbir karara girmiyor (q0 adayı yok: raporlarla denetlenecek), A5 adayı zincirinin koşuları A5 sayılır; tek fark raporun `kurallar` alanında `q`.
+- Öneri (sonraki paket, ek ölçüm): q0'da da gövde kanıtı — her dönüş yolunda v0'a son yazan komutun ilk işleneni `d0` / `s0` ise (AArch64'te skaler yazım üst 64 biti sıfırlar) okuyan olmasa da `double`. Bu paketin A5'ine girmez (küçük sınamadan sonra tasarlandı).
+
 ## (AD) Ad hattı onarımının tasarımı (kod bu paketin değil: `karadul/reconstruction/c_namer.py`)
 
 **Düzenek:** daraltma geçişi daraltılan işlevin parametre tiplerini veritabanına işliyor (Ghidra'da dönüş tek başına kilitlenemiyor: `voidinputlock`). c_namer `type_based` ve `dataflow` parametre dallarında işlenmiş tipten ad üretiyor (`value_3`, `raw_value_3`, `base_ptr`); bu adlar otomatik ad olmadığından R1 `call_graph_propagation` (K'da doğru adı veren kanal) o parametreyi atlıyor. GK-AD1'in kapısı (bu iki dalda ad yerine kanıt satırı) yalnız `static/ghidra_imza_isleme.json` varken ve bütün işlevlere açılıyor; daraltma geçişinin raporu bilerek `ghidra_output/stack_chk_donus.json`'a yazılıyor.
