@@ -303,3 +303,51 @@ def test_rename_her_kosuda_sifirlanir(tmp_path):
     assert namer._r1k_oneriler == {} and namer._r1k_koken == {}
     r1 = json.loads((rec / Y.ONERI_DOSYASI_R1).read_text(encoding="utf-8"))
     assert "FUN_00103000" not in r1["islevler"]
+
+
+def test_rename_a14_islev_adi_kodda_dosya_adindan_farkli(tmp_path):
+    """İşlev adı koda yazılmış (dosya adı Ghidra adı): öneri R1'in işlev → dosya adı eşlemesiyle bulunur."""
+    rec = tmp_path / "reconstructed"
+    dec = rec / "struct_recovered"
+    dec.mkdir(parents=True)
+    (dec / "FUN_00102000.c").write_text(_CAGIRAN.replace("FUN_00102000", "cagiran_main"),
+                                        encoding="utf-8")
+    (dec / "FUN_00103000.c").write_text(_CAGRILAN, encoding="utf-8")
+    (rec / "src").mkdir()
+    Y.oneri_dosyasi_yaz(rec / "src" / Y.ONERI_DOSYASI, "c_namer", R2, list(R2))
+    fj = tmp_path / "f.json"
+    fj.write_text(json.dumps({"functions": []}), encoding="utf-8")
+    cg = tmp_path / "cg.json"
+    cg.write_text(json.dumps({
+        "nodes": {"a": {"address": "00102000", "name": "cagiran_main"},
+                  "b": {"address": "00103000", "name": "FUN_00103000"}},
+        "edges": [{"from": "00102000", "to": "00103000"}]}), encoding="utf-8")
+    namer = SemanticParameterNamer(_cfg("a14"))
+    namer.rename(dec, fj, cg, rec / "semantic_named")
+    r1 = json.loads((rec / Y.ONERI_DOSYASI_R1).read_text(encoding="utf-8"))
+    kayit = {k["ghidra_adi"]: k for k in r1["islevler"]["FUN_00103000"]}["param_1"]
+    assert kayit["ad"] == "count"
+    assert kayit[sem.R1K_KOKEN_ALANI]["cagiran"] == "cagiran_main"
+
+
+def test_koken_yalniz_kazanan_yayilim_onerisiyse_yazilir():
+    """Köken, kazanan adın gerekçesi yayılımın öneri koluyla aynıysa kayda geçer."""
+    namer = SemanticParameterNamer(_cfg("a14"))
+    namer._r1k_koken[("g", "param_1")] = {"cagiran": "FUN_a", "ghidra_adi": "param_1",
+                                          "ad": "count", "kanal": "body_param", "sinif": "tek",
+                                          "gerekce": "kaynak öneri gerekçesi"}
+
+    def _sn(ad: str, gerekce: str) -> sem.SemanticName:
+        return sem.SemanticName(original_name="param_1", semantic_name=ad, function_name="g",
+                                confidence=0.7, source="call_graph_propagation", reason=gerekce,
+                                domain="generic")
+    for sn, beklenen in ((_sn("count", "kaynak öneri gerekçesi"), True),
+                         (_sn("width", "başka gerekçe"), False)):
+        oneriler: dict = {}
+        namer._gate_accepted = [{"function": "g", "param": "param_1", "name": sn.semantic_name}]
+        kod = namer._yerel_ad_kapisi([sn], True, set(), oneriler, {"g": "FUN_00103000"})
+        assert kod == []
+        kayit = oneriler["FUN_00103000"][0]
+        assert (sem.R1K_KOKEN_ALANI in kayit) is beklenen
+        if beklenen:
+            assert "gerekce" not in kayit[sem.R1K_KOKEN_ALANI]
