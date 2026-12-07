@@ -109,6 +109,23 @@ Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31
 
 Çağıran kanıtı (işlevin bütün çağrı yerlerinde dönüş sonrası canlılık) kurulmadı; hüküm `fark_var_arayuz` kalır (gönderim hükmü 4). Örnek: zstd `FUN_0018afe0` (c-i)'yle `fark_var`'dan çıkıp `x1,x1_32` dönüş farkıyla arayüzde durdu.
 
+#### Anahtarların öntanımı için öneri
+
+- **(c-i) `YEREL_DONMEZ_KURALI`: AÇIK önerilir.** Kanıt tümüyle özgünden ve yapısal; N1 geçişi 0; ateşlediği her yerde elle okunan çift eşdeğer; tek başına kabul üretmiyor (yalnız kanal a'daki "kuyruk ↔ çağrı / dönüş ↔ dönmez" yanlış alarmını arayüze indiriyor).
+- **(d) b-1 `ARAYUZ_B_KURALI`: AÇIK önerilir.** Dar (imza tablosunun kayıtlarıyla, D-tablo'yla tek tanım); N1 geçişi 0; tek başına geçen 3 çift eşdeğer. Varsayımı V1 (belgeli işlev belgeli parametrelerinin ötesini okumaz) libc için güvenli.
+- **(d) b-2 `ARAYUZ_YEREL_KURALI`: AÇIK önerilir, varsayımları künyeye yazılarak.** N1 geçişi 0; okunan 7 çiftte silinen yazmaç çağrılanda okunmadan yazılıyor. Geçerliliği V2'ye (dış çağrıdan sonra çağıran-kaydeden yazmaç giriş değerini taşımaz: elle yazılmış çevirici kodunda tutmayabilir) ve V3'e (P-code işlenen kümesi doğru) bağlı; ikisi de bu pakette ölçülmedi.
+- Öneri ana oturumundur; K2 ürüne bağlı değil (gönderim hükmü 8): anahtarlar açılsa bile ürün çıktısı değişmez, yalnız ölçüm betiklerinin K2 hükmü değişir. Açık iki kural sonrası ölçümler (K2 imzaları) yeni tabandır; GK-E5'in imzalarıyla karşılaştırma kapalı kolla yapılır.
+
+#### K2'nin kalan kör noktaları (bu paketten sonra)
+
+1. **mac/tmux `window_pane_add_ref` (N1-b):** GK-DÖ1'in elle incelemesinde gerçek fark (eksik değişken argüman), bugünkü motor anahtarlar KAPALIYKEN `fark_yok:iki_taraf_tuzak` veriyor (GK-E3'ün iki taraf bellek tuzağı kuralı: tuzak sınıfı farkı fark sayılmıyor). Bu paketin kurallarından bağımsız; GK-E3 kuralının N1'i bu çifti kapsamıyordu. Önerilen iş: iki taraf tuzakta tuzaktan ÖNCEKİ çağrı argümanlarının (değişken argümanlı çağrı) ayrıca karşılaştırılması.
+2. **Kaynak sözleşmesi farkı nesnede görünmüyor:** elle okunan 1–4'te aday kaynağın dönüş tipi `void`, özgün işaretçi döndürüyor; derlenmiş adayda x0 tesadüfen aynı değeri taşıdığı için K2 `fark_yok` diyor. K2 nesneyi yargılar; başka derleyici / seçenekle bozulabilecek kaynak düzeyi kusuru göremez.
+3. **(c-ii) tek taraf tuzak:** 20 (+1) çift `fark_var`; "kesin değil" sınıfını gerçek farktan ayıran mekanik kanıt yok (kural yok).
+4. **Kanal d ve b-3** (dönüş yazmacı; değişken argümanlı / belgesiz içe aktarılanın argüman dışı yazmaçları): hüküm arayüzde kalır.
+5. **Kapsam kapısı:** kuralların sildiği kayıtlardan sonra arayüz hükümlü çiftlerin bir kısmı `fark_yok` yerine `hükümsüz`'e geçti (çoğu dal kapsamı < 0,75, birkaçı değişmez veri kopyası; üç anahtar açık: VT3 4, V-İ 7, Ölçüm 2 (bekleniyor)): kabul yönünde güvenli, ama bu çiftler için K2 hüküm vermiyor.
+6. **N1 ölçülmeyen tanıklar:** sqlite3 ve redis (GK-Z1 / GK-Z2) tanıkları saklı değil; bu pakette yeni tanık üretilmedi: N1 o tanıklarda ölçülmedi (kalan).
+7. **Keşif aracı:** `k2_e5b_olc.py tuzak` son karşı örneğe dayanıyor; hükmün ayrıntısıyla tutarsız olabiliyor (`screen_resize_cursor`).
+
 Görev metni `docs/arge/2026-11-23_dalga1/gonderim/GKE5b.md`; ön kayıt `GK-E5b_on_kayit.md` (bölüm bölüm; commit'leri aşağıda). Bağlayıcı kararlar A-46, A-47, A-48, A-49.
 
 ## Künye
