@@ -524,6 +524,33 @@ def komut_k2hazirla(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# kol: ölçüm kolu (urun_onsoz_olc.py olc --kol K4P / K5P --hedef urun), bayrak kapalı / kanıt
+# ---------------------------------------------------------------------------
+def komut_kol(args) -> int:
+    """``urun_onsoz_olc.py olc``'u (değiştirmeden) koşar; ``kanit``'ta veri dökümüne ürünün yoluyla
+    (``geri_kurma.isaret_girdisi_ekle``) V-İ girdisi eklenir (``UO.veri_dokumu`` sarmalanır)."""
+    UO = _betik("urun_onsoz_olc")
+    if args.isaret == GK.ISARET_KANIT:
+        orjinal = UO.veri_dokumu
+        sahte_tip = dataclasses.make_dataclass("G", [("veri_dokumu", object)], frozen=True)
+        onbellek: dict[str, object] = {}
+
+        def veri_dokumu(g):
+            anahtar = str(g.statik)
+            if anahtar not in onbellek:
+                d = orjinal(g)
+                onbellek[anahtar] = None if d is None else GK.isaret_girdisi_ekle(
+                    sahte_tip(d), g.statik.parent / "raw", g.statik, GK.ISARET_KANIT).veri_dokumu
+            return onbellek[anahtar]
+        UO.veri_dokumu = veri_dokumu
+    argv = ["olc", "--kol", args.kol, "--ana", str(DALGA1 / "ANA"), "--s8-taban", str(args.kok.expanduser().resolve()),
+            "--cikti", str(cikti_denetle(args.cikti, args.kok)), "--hedef", "urun", "--ad", args.ad]
+    for y in args.yalniz or ():
+        argv += ["--yalniz", y]
+    return UO.main(argv)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -540,12 +567,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--b", type=Path, required=True)
     p = alt.add_parser("k2hazirla")
     p.add_argument("--kok", type=Path, required=True, help="nesnelerin ve önsözlerin yazılacağı kök (kendi koşu kökün)")
+    p = alt.add_parser("kol")
+    p.add_argument("--kok", type=Path, required=True, help="S8 tabanı (urun_onsoz_olc --s8-taban)")
+    p.add_argument("--kol", choices=("K4P", "K5P"), required=True)
+    p.add_argument("--isaret", choices=GK.ISARET_DEGERLERI, required=True)
     for q in alt.choices.values():
         q.add_argument("--cikti", type=Path, required=True)
         q.add_argument("--ad", required=True)
         q.add_argument("--yalniz", action="append", default=None)
     args = ap.parse_args(argv)
-    return {"say": komut_say, "urun": komut_urun, "fark": komut_fark, "k2hazirla": komut_k2hazirla}[args.komut](args)
+    return {"say": komut_say, "urun": komut_urun, "fark": komut_fark, "k2hazirla": komut_k2hazirla,
+            "kol": komut_kol}[args.komut](args)
 
 
 if __name__ == "__main__":
