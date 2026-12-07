@@ -164,6 +164,52 @@ def test_kanal_surum_esli_ise_esli_satirlar(iki_alan):
     assert s2.kunye["surum"]["durum"] == KN.SURUM_BILINMIYOR
 
 
+def _pk9_sahte(hukum, hedef=None, basvuru=None):
+    return lambda *a, **k: {"kaynak": "pk9", "hukum": hukum,
+                            "hedef": {"program": "prog", "durum": "tamam" if hedef else "yok", "surum": hedef,
+                                      "kural": None, "celisen": 0},
+                            "basvuru": {"program": "prog", "durum": "tamam" if basvuru else "yok", "surum": basvuru,
+                                        "kural": None, "celisen": 0}}
+
+
+def test_kanal_pk9_etiketi_kunyede_ve_ontanimda_bilinmiyor(iki_alan):
+    """PK-9 yaması (ana oturum, 7 Aralık): künye ``surum_pk9`` taşır; sürüm okunamayan alanda eski davranış."""
+    hs, ref = iki_alan
+    bs, bi, _ = KN.basvuru_konumu(ref)
+    s = KN.basvuru_esle(hs, None, bs, bi)
+    assert s.kunye["surum_pk9"]["kaynak"] == "pk9" and s.kunye["surum_pk9"]["hukum"] == "bilinmiyor"
+    assert s.kunye["basvuru_surumu_farkli_olabilir"] is True
+    assert s.kunye["surum"] == {"durum": KN.SURUM_BILINMIYOR, "hedef": None, "basvuru": None}
+
+
+def test_kanal_pk9_ayni_etiketi_dusurur_satir_secimini_degistirmez(iki_alan, monkeypatch):
+    hs, ref = iki_alan
+    bs, bi, _ = KN.basvuru_konumu(ref)
+    once = KN.basvuru_esle(hs, None, bs, bi)
+    monkeypatch.setattr(KN._surum, "surum_etiketi", _pk9_sahte("ayni", "3.8", "3.8"))
+    s = KN.basvuru_esle(hs, None, bs, bi)
+    assert s.kunye["basvuru_surumu_farkli_olabilir"] is False
+    assert s.kunye["surum"] == {"durum": KN.SURUM_BILINMIYOR, "hedef": "3.8", "basvuru": "3.8"}
+    # ölçülmüş satır seçimi (yöntem → güven) çağıranın ``surum_esli`` bayrağına bağlı kalır: adlar ve yöntemler aynı
+    assert _adlar(s) == _adlar(once)
+    assert _adlar(s)["FUN_00001000"][1] != KN.YONTEM_ESLI_DIZGI
+    assert [a.guven for a in s.adlar] == [a.guven for a in once.adlar]
+
+
+def test_kanal_pk9_farkli_ve_bilinmiyor(iki_alan, monkeypatch):
+    hs, ref = iki_alan
+    bs, bi, _ = KN.basvuru_konumu(ref)
+    monkeypatch.setattr(KN._surum, "surum_etiketi", _pk9_sahte("farkli", "3.5a", "3.8"))
+    s = KN.basvuru_esle(hs, None, bs, bi)
+    assert s.kunye["basvuru_surumu_farkli_olabilir"] is True
+    assert s.kunye["surum"] == {"durum": KN.SURUM_FARKLI, "hedef": "3.5a", "basvuru": "3.8"}
+    # hüküm bilinmiyorsa PK-9'un tek taraflı okuması künyedeki sürüm dizgilerinin yerine GEÇMEZ
+    monkeypatch.setattr(KN._surum, "surum_etiketi", _pk9_sahte("bilinmiyor", "3.5a", None))
+    s2 = KN.basvuru_esle(hs, None, bs, bi)
+    assert s2.kunye["surum"] == {"durum": KN.SURUM_BILINMIYOR, "hedef": None, "basvuru": None}
+    assert s2.kunye["basvuru_surumu_farkli_olabilir"] is True
+
+
 def test_kanal_esik_alti_yontem_kanit_satiri(iki_alan, monkeypatch):
     hs, ref = iki_alan
     tablo = dict(nl.MEASURED_PRE_NAME_PRECISION)

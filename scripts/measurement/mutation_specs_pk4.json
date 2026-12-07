@@ -94,8 +94,8 @@
    "desc": "m12: basvuru_surumu_farkli_olabilir ters yazılır",
    "module": "karadul/reconstruction/kimlik/kanal.py",
    "test": "tests/test_pk4_basvuru_kanali.py",
-   "find": "                 \"basvuru_surumu_farkli_olabilir\": not esli}",
-   "replace": "                 \"basvuru_surumu_farkli_olabilir\": esli}"
+   "find": "                 \"basvuru_surumu_farkli_olabilir\": not esli and pk9[\"hukum\"] != _surum.AYNI}",
+   "replace": "                 \"basvuru_surumu_farkli_olabilir\": esli and pk9[\"hukum\"] != _surum.AYNI}"
   },
   {
    "id": "pk4_m13_kapali_kolda_kanal",
@@ -120,6 +120,30 @@
    "test": "tests/test_pk4_basvuru_kanali.py",
    "find": "        if (static / \"ghidra_functions.json\").is_file():\n            return static\n",
    "replace": "        if (static / \"ghidra_functions.json\").is_file() and False:\n            return static\n"
+  },
+  {
+   "id": "pk4_m16_pk9_ayni_ters",
+   "desc": "m16 (PK-9 yaması): AYNI hükmü etiketi düşürmez, öbürleri düşürür",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "not esli and pk9[\"hukum\"] != _surum.AYNI}",
+   "replace": "not esli and pk9[\"hukum\"] == _surum.AYNI}"
+  },
+  {
+   "id": "pk4_m17_pk9_bilinmiyor_ters",
+   "desc": "m17 (PK-9 yaması): sürüm dizgileri hüküm bilinmiyorken PK-9'dan alınır",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "    if pk9[\"hukum\"] != _surum.BILINMIYOR:",
+   "replace": "    if pk9[\"hukum\"] == _surum.BILINMIYOR:"
+  },
+  {
+   "id": "pk4_m18_pk9_kunyede_yok",
+   "desc": "m18 (PK-9 yaması): künyeye surum_pk9 yazılmaz",
+   "module": "karadul/reconstruction/kimlik/kanal.py",
+   "test": "tests/test_pk4_basvuru_kanali.py",
+   "find": "                 \"surum_pk9\": pk9,\n",
+   "replace": ""
   }
  ]
 }
