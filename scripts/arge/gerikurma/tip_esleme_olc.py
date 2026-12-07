@@ -15,6 +15,8 @@ tipse geçiş "eşlemenin" sayılır (işlev başına değişimin önce değişt
 Alt komutlar
 ------------
 * ``say``     : beş satır için geçiş sayısı, bağlam, genişlik / işaret değişimi (hüküm 1).
+* ``davranis``: düz ``undefined`` geçişlerinin davranış sınıfı (genişlik 1 → 8 koda yansır mı; metin
+  düzeyi, aday sayımı; kesin hüküm nesne kodu ve K2'den).
 * ``isabet``  : T-1'in DWARF yargılarından satır satır isabet (sınıf, genişlik + işaret).
 * ``oynat``   : son çıktının (``out/src``) verilen kipteki hâli gölge kökte (derleme ölçümünün girdisi).
 * ``kiyasla`` : yeniden oynatılan ``typed`` ↔ ürün koşusunun ``typed``'ı (oynatmanın doğrulaması).
@@ -300,6 +302,131 @@ def say_ozeti(kayit: list[dict]) -> dict:
     }
 
 
+# ---------------------------------------------------------------------------
+# davranış adayı: düz ``undefined`` geçişinin genişlik değişimi davranışa ulaşır mı (metin düzeyi)
+# ---------------------------------------------------------------------------
+def _onceki_anlamli(metin: str, k: int) -> str:
+    k -= 1
+    while k >= 0 and metin[k] in " \t":
+        k -= 1
+    return metin[k] if k >= 0 else ""
+
+
+def bildirimsiz(metin: str, ad: str) -> str:
+    """``ad``'ın bildirim satırları çıkarılmış metin (bildirimdeki ``*`` kullanım sayılmaz)."""
+    return "\n".join(s for s in metin.splitlines()
+                     if not ((b := TA.bildirim_coz(s)) is not None and b[0] == ad))
+
+
+def tekli_deref(metin: str, ad: str) -> int:
+    """``*v`` (tekli yıldız; çarpma değil) sayısı; ``**v`` ayrıca sayılır, buraya girmez."""
+    metin = bildirimsiz(metin, ad)
+    n = 0
+    for m in re.finditer(r"\*\s*" + re.escape(ad) + r"\b(?!\s*\[)", metin):
+        o = _onceki_anlamli(metin, m.start())
+        if o == "*" or o.isalnum() or o in "_)]":
+            continue   # ``**v`` ya da çarpma
+        n += 1
+    return n
+
+
+def cift_yildiz_kullanimi(metin: str, ad: str) -> dict[str, int]:
+    """``undefined **v`` değişkeninde gösterilen (1 bayt) türün adımına / genişliğine ulaşan kullanım."""
+    v = re.escape(ad)
+    metin = bildirimsiz(metin, ad)
+    return {
+        "cift_deref": len(re.findall(r"\*\s*\*\s*" + v + r"\b", metin)),
+        "indis_deref": sum(1 for m in re.finditer(r"\*\s*" + v + r"\s*\[", metin)
+                           if not (_onceki_anlamli(metin, m.start()).isalnum()
+                                   or _onceki_anlamli(metin, m.start()) in "_)]*")),
+        "deref_indis": len(re.findall(r"\(\s*\*\s*" + v + r"\s*\)\s*\[", metin)),
+        "deref_aritmetik": len(re.findall(r"\(\s*\*\s*" + v + r"\s*\)\s*[+\-](?![>=+\-])", metin)),
+    }
+
+
+_DONUSUM_ARITMETIK = re.compile(
+    r"\(\s*undefined\s*(\*+)\s*\)\s*(?:[A-Za-z_]\w*|\((?:[^()]|\([^()]*\))*\))\s*(?:[+\-](?![>=+\-])|\[)")
+
+
+def davranis_adayi(g: dict, metin: str, bs: list[tuple]) -> tuple[str, bool]:
+    """Bir düz ``undefined`` geçişinin davranış sınıfı ve adayı (genişlik 1 → 8 koda yansır mı)."""
+    bg, yildiz = g["baglam"], g["yildiz"]
+    if bg == "sizeof":
+        return "sizeof", True
+    if bg == "yerel_dizi":
+        return "dizi_boyu", True
+    if bg == "bellek_erisimi":
+        i = g["i"]
+        k = i - 2      # ``(`` öncesi
+        deref = 0
+        while k >= 0 and bs[k][0] == "*":
+            deref += 1
+            k -= 1
+        if deref >= yildiz:
+            return "erisim_genisligi", True
+        return "isaretci_yukleme", False
+    if bg == "yerel_isaretci" and g.get("ad"):
+        if yildiz == 1:
+            kul = TA.adim_kullanimi(metin, g["ad"])
+            if sum(kul.values()):
+                return "yerel_adim", True
+            if tekli_deref(metin, g["ad"]):
+                return "yerel_deref", True
+            return "yerel_aktarim", False
+        ck = cift_yildiz_kullanimi(metin, g["ad"])
+        if sum(ck.values()):
+            return "yerel_cift_deref", True
+        return "yerel_cift_aktarim", False
+    if bg == "parametre" and g.get("ad") and yildiz == 1:
+        kul = TA.adim_kullanimi(metin, g["ad"])
+        if sum(kul.values()) or tekli_deref(metin, g["ad"]):
+            return "parametre_kullanim", True
+        return "parametre_aktarim", False
+    if bg == "donusum_isaretci":
+        bas = bs[g["i"] - 1][1]
+        m = _DONUSUM_ARITMETIK.match(metin, bas)
+        if m and len(m.group(1)) == 1:
+            return "donusum_adim", True
+        return "donusum_deger", False
+    return bg, False
+
+
+def ikili_davranis(kok: Path, anahtar: str) -> list[dict]:
+    ws = TA.calisma_alani(kok, anahtar)
+    if ws is None:
+        raise SystemExit(f"çalışma alanı yok: {kok}/{anahtar}")
+    kayit = []
+    for sp in sorted((ws / "reconstructed" / "src").glob("*.c")):
+        src = sp.read_text(encoding="utf-8", errors="replace")
+        if "undefined" not in src:
+            continue
+        gs, bs = gecisler(src, {"undefined": "uint64_t"})
+        for g in gs:
+            sinif, aday = davranis_adayi(g, src, bs)
+            kayit.append({"ikili": anahtar, "dosya": sp.stem, "satir": g["satir"] + 1, "baglam": g["baglam"],
+                          "yildiz": g["yildiz"], "ad": g["ad"], "sinif": sinif, "aday": aday})
+    return kayit
+
+
+def komut_davranis(args) -> int:
+    kok = Path(args.kok)
+    kayit = []
+    for a in (args.yalniz or S8):
+        kayit.extend(ikili_davranis(kok, a))
+    adaylar = [k for k in kayit if k["aday"]]
+    ozet = {
+        "kok": str(kok), "gecis": len(kayit), "dosya": len({(k["ikili"], k["dosya"]) for k in kayit}),
+        "sinif": dict(collections.Counter(k["sinif"] for k in kayit).most_common()),
+        "baglam_yildiz": dict(collections.Counter(f"{k['baglam']}:{k['yildiz']}" for k in kayit).most_common()),
+        "aday_gecis": len(adaylar), "aday_dosya": len({(k["ikili"], k["dosya"]) for k in adaylar}),
+        "aday_ikili": dict(collections.Counter(k["ikili"] for k in adaylar)),
+    }
+    _yaz(Path(args.cikti) / f"davranis_{args.ad}.json", ozet)
+    _yaz(Path(args.cikti) / f"davranis_{args.ad}_kayit.json", kayit)   # dosya / değişken: yalnız koşu kökünde
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
+    return 0
+
+
 def komut_say(args) -> int:
     kok = Path(args.kok)
     kayit = []
@@ -477,6 +604,8 @@ def parser() -> argparse.ArgumentParser:
     alt = ap.add_subparsers(dest="komut", required=True)
     q = alt.add_parser("say")
     q.add_argument("--kok", required=True, type=Path, help="S8 ürün koşusu kökü (src, typed, out)")
+    q = alt.add_parser("davranis")
+    q.add_argument("--kok", required=True, type=Path, help="S8 ürün koşusu kökü (src)")
     q = alt.add_parser("isabet")
     q.add_argument("--yargi", required=True, type=Path, help="T-1'in isabet_<ad>_yargi.json'ı")
     q = alt.add_parser("oynat")
@@ -495,7 +624,7 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
-    return {"say": komut_say, "isabet": komut_isabet, "oynat": komut_oynat,
+    return {"say": komut_say, "davranis": komut_davranis, "isabet": komut_isabet, "oynat": komut_oynat,
             "kiyasla": komut_kiyasla}[args.komut](args)
 
 
