@@ -25,7 +25,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | E-4 | `bool` dönüş, çağıran-kaydeden yazmaç, ifade sırası | tasarım | Mythos |
 | F hattı | Derlenmeyen dosyaların ilk hata sınıfları; kalan `NAN` / `ABS` (kayan nokta aileleri); saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F | Opus |
 | G hattı | ELF'te bağlama denemesi; 64 MiB veri eşiği; `-dead_strip` son bağlamada | `ld.lld` kurulumu Berke'de | Opus |
-| R1 yayılımının kaynağı | yayılım öneri adlarını da kaynak okusun | `a14`'ün ikinci önkoşulu — **R1-K SÜRÜYOR (oturum 12)** | Opus |
+| **R1-K2** | `a14`'te R2'nin öneri verdiği değişkende R1 hiçbir kanaldan öneri üretmesin (R1-K yayılımı 283 → 2 751; 947 aynı çift; `type_heuristic` / `call_context` patlaması); çelişkili kaynakta yayılma kararı (886 öneri); `a14` + `tutarli` + R1-K'nin S8'i | R1-K main'de (7 Aralık; Y4 596 / 596) | Opus |
 
 ## 3. Ad / analiz doğruluğu (bir yuva)
 
@@ -43,7 +43,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| Sürüm merdiveninde kanal kesinliği (PK-6'nın devamı) — **PK-6b SÜRÜYOR (oturum 12)** | çapalı kanalın kesinliği sürüm uzaklığıyla nasıl değişiyor: Debian 12, Ubuntu 24.04, Debian 13 verisi diskte; PK-9'da n = 4'te küçük sürüm farkı kesinliği sıralıyor (yön gösterici) | PK-4 bayrağının asıl açılma önkoşulu; Ghidra kuyruğu ağır | Opus |
+| PK-6c: platform farklı merdiven | Debian ↔ Mac en az 3 programda çapalı kanalın kesinliği (PK-4'ün asıl kullanımı); yapılandırması eşlenmiş LTO deneyi; `naming_labels`'a aynı platform satırları (PK-6b önerisi: dizgi 0,972, yayılım 0,964); ürünün "aynı sürüm" tanıması | PK-6b main'de (7 Aralık): aynı platformda havuz 0,957, program 5 / 8; uzaklık sıralamıyor | Opus |
 | PK-9b: tmux ve coreutils sürüm kuralları | ESC ile başlayan biçim dizgisi (`tmux %s`), `GNU <paket>` bağlamı; sqlite3, redis-tools | PK-9 kapsamı 48 / 493; etiket dört çiftin birinde okuyor | Opus, küçük |
 | Eski `BinaryDiffer` yolunun ölçülmüş satırı (PK-4c'nin devamı) | onarımdan sonra ELF hedef ← Mach-O başvuru 113 / 119 (Wilson alt 0,894 < 0,909): bu yönde `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın; Mach-O ← Mach-O iki program daha ölçülsün; eski yol Ghidra adlı işlevleri yeniden adlandırabiliyor mu | bugünkü öntanımda başvuru verilince yazılan ad | Opus, küçük |
 | `urun_olc.olc()` öntanımı `son` | `test_urun_olc.py` (9 sınama) ve `test_olcum_araci_d0` (1) birlikte güncellenmeli | ölçüm araçlarının kör noktası | Opus, küçük |
@@ -70,8 +70,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
 | `binary_reconstruction.tip_kapisi` | `eski` | `tutarli` hazır (T-2: öntanım + `tutarli` K4P 1 962, düşen 0); `a14` ile birlikte açılır |
 | `binary_reconstruction.tip_esleme` | `eski` | `genislik` kabul edildi (T-3: K2 `fark_var` 4 → 0, derlenebilirlik ve ad hattı değişmedi); açılmadan önce birleşik ağaçta S8 + 119 ölçümü |
-| `yerel_ad_esigi` | `a14` AÇILAMAZ | derlenebilirlik T-2 ile karşılandı (`a14` + `tutarli` 1 962); kalan: R1 yayılımı (R1-K), hedef seti ölçümü, Berke (A-50) |
-| `binary_reconstruction.enable_anchored_reference_matching` | kapalı | sürüm merdiveni ölçümü (PK-6b), güven satırlarının çok programlı değeri, sürüm uzaklığı kapısı (PK-9 + PK-9b), bayrak açık ürün ölçümü (üç program). `yontem_kapisi` yaması 5 Aralık'ta main'de |
+| `yerel_ad_esigi` | `a14` AÇILAMAZ | derlenebilirlik (T-2) ve yayılımın kaynağı (R1-K: Y4 596 / 596) karşılandı; kalan: R1-K2 (öneri patlaması), `a14` + `tutarli` + R1-K'nin S8'i, hedef seti ölçümü, Berke (A-50) |
+| `binary_reconstruction.enable_anchored_reference_matching` | kapalı | PK-6c (platform farklı merdiven, LTO, güven satırları), bayrak açık ürün ölçümü (üç program). Sürüm uzaklığı kapısı PK-6b'yle zayıfladı (ρ +0,39) |
 
 ## 7. Berke'den bekleyen kararlar
 
