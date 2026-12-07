@@ -90,7 +90,16 @@ KURAL_D_TABLO, KURAL_D_SON, KURAL_TUZAK = "dönmez_tablo", "dönmez_son", "iki_t
 YEREL_DONMEZ_KURALI = False     # (c-i): özgün görüntüde dönmezliği yapısal olarak gösterilen YEREL işleve çağrı /
 #                                 kuyruk dalı izin sonudur (``goruntu.donmez_tara``); yalnız ürün yolunda
 KURAL_D_YEREL = "dönmez_yerel"
-E5B_KURALLARI = (KURAL_D_YEREL,)    # GK-E5b kurallarının kayıt adları (ölçüm betiği: hangi çiftte ateşledi)
+ARAYUZ_B_KURALI = False         # (d) b-1: belgeli, değişken argümansız içe aktarılana çağrıda argüman DIŞI
+#                                 yazmaçtaki fark kanal b kaydı olmaz (imza tablosu; ``belgeli_arguman_yazmaclari``)
+KURAL_ARAYUZ_B = "arayüz_b_belgeli"
+E5B_KURALLARI = (KURAL_D_YEREL, KURAL_ARAYUZ_B)   # GK-E5b kurallarının kayıt adları (ölçüm: hangi çiftte ateşledi)
+# (d) b-1: tek tamsayı yazmacına sığan parametre tipleri (işaretçiler ayrıca kabul edilir). Listede olmayan tip
+# adı (yapı, 128 bit, kayan …) kuralı kapatır: parametrenin kaç yazmaç tuttuğu bilinmeden "argüman dışı" denemez.
+TEK_YAZMAC_TIPLERI = frozenset({
+    "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int", "long",
+    "unsigned long", "long long", "unsigned long long", "size_t", "ssize_t", "off_t", "mode_t", "uid_t", "gid_t",
+    "pid_t", "time_t", "nl_item", "nfds_t", "clockid_t", "wchar_t", "va_list", "jmp_buf"})
 KURAL_SAYACI: collections.Counter = collections.Counter()
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
@@ -519,15 +528,16 @@ def gozlem_karsilastir(a: Gozlem, b: Gozlem, baglam: KuralBaglami | None = None,
     if DONMEZ_CAGRI_KURALI:
         k, kural = _donmez_noktasi(a, b, baglam)
         if k is not None:
-            ham = _farklar(a, b, False, None)
+            ham = _farklar(a, b, False, None, baglam)
             if any(f.olay >= k for f in ham):
                 if kurallar is not None:
                     kurallar.append(kural)
                 return [f for f in ham if f.olay < k]
-    return _farklar(a, b, BELLEK_TUZAGI_KURALI, kurallar)
+    return _farklar(a, b, BELLEK_TUZAGI_KURALI, kurallar, baglam)
 
 
-def _farklar(a: Gozlem, b: Gozlem, tuzak: bool, kurallar: list | None) -> list[Fark]:
+def _farklar(a: Gozlem, b: Gozlem, tuzak: bool, kurallar: list | None,
+             baglam: KuralBaglami | None = None) -> list[Fark]:
     farklar: list[Fark] = []
     for i, (oa, ob) in enumerate(zip(a.olaylar, b.olaylar)):
         if (oa.tur, oa.hedef) != (ob.tur, ob.hedef) and not kuyruk_cagri_es(a, b, i):
@@ -540,6 +550,12 @@ def _farklar(a: Gozlem, b: Gozlem, tuzak: bool, kurallar: list | None) -> list[F
             return farklar + [Fark("c", i, f"{len(oa.yazmalar)} ↔ {len(ob.yazmalar)} bayt")]
         ya, yb = dict(oa.argumanlar), dict(ob.argumanlar)
         fark = [r for r in ya if ya[r] != yb.get(r)]
+        if fark and ARAYUZ_B_KURALI and oa.tur in _CAGRI_TURLERI:
+            # GK-E5b (d) b-1: belgeli içe aktarılan argüman dışı yazmaçları okumaz; yalnız argüman farkı kayıttır
+            arguman = belgeli_arguman_yazmaclari(oa.hedef, baglam)
+            if arguman is not None and any(r not in arguman for r in fark):
+                KURAL_SAYACI[KURAL_ARAYUZ_B] += 1
+                fark = [r for r in fark if r in arguman]
         if fark:
             farklar.append(Fark("b", i, f"{oa.hedef}:" + ",".join(fark)))
     if len(a.olaylar) != len(b.olaylar) or a.son != b.son:
@@ -603,6 +619,21 @@ def _belgeli_yazmaclar(ad: str, bicim: str) -> tuple[str, ...] | None:
     if any(t in p for p in kayit.parametreler for t in _KAYAN_TIPLER):
         return None
     return ARGUMAN_X[:kayit.parametre_sayisi]
+
+
+def belgeli_arguman_yazmaclari(hedef: str, baglam: KuralBaglami | None) -> tuple[str, ...] | None:
+    """GK-E5b (d) b-1: ``hedef`` belgeli, değişken argümansız bir İÇE AKTARILAN işlevse argüman yazmaçları
+    (``x0``…``x(n−1)``); kural uygulanamıyorsa ``None`` (biçim bilinmiyor, ad nesnede tanımlı, tabloda yok,
+    değişken argümanlı / takma ad / kayan parametreli / 8'den çok parametreli, tek yazmaçlık olmayan tip)."""
+    if baglam is None or not baglam.bicim or hedef in baglam.tanimli:
+        return None
+    yazmaclar = _belgeli_yazmaclar(hedef, baglam.bicim)
+    if yazmaclar is None:
+        return None
+    kayit = IT.ara(hedef, kk._NESNE_IMZA_BICIMI.get(baglam.bicim))
+    if kayit is None or not all("*" in p or p in TEK_YAZMAC_TIPLERI for p in kayit.parametreler):
+        return None
+    return yazmaclar
 
 
 def donmez_tablo_es(oa: Olay, ob: Olay, baglam: KuralBaglami | None) -> bool:
