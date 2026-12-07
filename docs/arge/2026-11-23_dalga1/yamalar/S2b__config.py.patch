@@ -1,6 +1,6 @@
 --- a/karadul/config.py	2026-12-07 09:46:56
-+++ b/karadul/config.py	2026-12-07 10:26:20
-@@ -433,6 +433,11 @@
++++ b/karadul/config.py	2026-12-07 11:17:38
+@@ -433,6 +433,12 @@
      # çağıran, hiçbir çağıran x1'i okumuyor, en az biri dönüşü okuyor; boy okuyanların en genişi;
      # GK-AS2'nin V1 düzeneği). İmza işleme ya da tablo kolu açıkken daraltma atlanır. Rapor
      # ``ghidra_output/stack_chk_donus.json``. Okuyan: imza_isleme.donus_daraltma_gecisi.
@@ -8,7 +8,8 @@
 +    # sayısı işlenen sayıya eşitse; (G) çağıransız işlev, her dönüş yolunda x1'e son yazan ``mov x1,#0x0``
 +    # ise 8 bayta. "acik_donus_s2": S-2'nin ölçülen davranışı (kuralsız). Yalnız ölçüm: "acik_donus_pa"
 +    # (P-a: çağıranlı daraltılanın parametreleri yansız ``undefined<n>``; küçük sınamada tutmadı),
-+    # "_pb", "_p", "_g", "_hepsi" (P-a + P-b + G). Bilinmeyen değer hata (imza_isleme.stack_chk_bayragi).
++    # "_pb", "_p", "_g", "_hepsi" (P-a + P-b + G), "_p2" (P-a2: işaretçi parametre ``ulonglong``; P-b2: çağıran
++    # büyümez; + G; sonraki paketin öntanım adayı). Bilinmeyen değer hata (imza_isleme.stack_chk_bayragi).
      stack_chk_imzasi: str = "kapali"
      # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
      # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
