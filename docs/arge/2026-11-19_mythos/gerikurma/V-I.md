@@ -67,6 +67,22 @@ Kural (a) seçildi (keşif ölçütüyle (b) elendi: "çıplak = işaretli" kür
 - Bayrak açıkken hâlâ `fark_var` olan 7 izli çiftin hepsinde karşılaştırılan veri artık `int32_t` bildiriliyor (`k2_kalan_iz.json`); kalan ayrışmanın biçimi başka: `dönüş ↔ tuzak:eşlenmemiş` 2, `dönüş ↔ dönmez` 2, `dönmez ↔ tuzak:eşlenmemiş` 1, `çağrı:putc ↔ kuyruk:putc` 1 (GK-E5'in ayrı sınıfı: çağrı ↔ kuyruk çağrısı), `çağrı:open ↔ çağrı:strcmp` 1. Bu 7 çift tek tek İNCELENMEDİ (TAHMİN: işaretle ilgisiz, öykünme işaret dalını geçince başka bir modelleme sınırına varıyor).
 - Yeni `fark_var_arayuz` 15 çiftin kanal b kayıtları (ör. `FUN_0012d928`: `FUN_0012a508` çağrısında x2; `x1,x1_32`) incelenmedi; küçük sınamada okunan tek çiftte farklı yazmaç çağrılanın argümanı değil.
 
+## Ön kaydın hükmü (`237a8490`)
+
+| # | beklenti | ölçülen | hüküm |
+|---|---|---|---|
+| E1 | işareti değişen bildirim 28 (24–32) | **28** | tuttu |
+| E2 | 23 izli çiftin 15'i (8–23) `fark_yok` | **2** `fark_yok` (16 / 23 `fark_var`'dan çıktı: arayüz 11, hükümsüz 3, `fark_yok` 2) | **tutmadı** |
+| E3 | N1 = 0 | **0 / 9** | tuttu |
+| E4 | 27 `fark_var`'ın ≤ 8'i kalır | **10** kalır (7 izli + 3 kanal c) | **tutmadı** |
+| E5 | S8 `onsoz` 1 945 → 1 945, `donusum` 2 869 → 2 869, düşen 0 | 1 945 → 1 945, 2 869 → 2 869, düşen 0 | tuttu |
+| E6 | bayrak kapalı 8 / 8 bayt eşit | önsöz + birim kopyası 8 / 8 bayt eşit; `compile_commands.json` yalnız koşu kökü yolunda, kayıt yalnız `modul_surumleri["bildirim.py"]`'de farklı | tuttu (kayıttaki modül özeti tanım gereği değişir) |
+| E7 | ad hattı fark 0 | `src/`, `include/`, ad haritaları 0 fark | tuttu |
+| E8 | çevrilenlerde DWARF ≥ %90 işaretli | **21 / 21** yargılanabilen (pay 21 / 24) | tuttu |
+| E9 | ≥ 8 mutant, hepsi ölür | (aşağıda) | |
+
+E2 / E4'ün tutmaması: işaret ayrışması kalkınca öykünme daha ileri gidiyor ve çoğu çift `fark_var_arayuz`'da (kanal b / d: argüman olmayan yazmaçta değer farkı) ya da başka bir modelleme sınırında duruyor; `fark_yok`'a varan yalnız 2. Ön kayıttaki 15 TAHMİN'i arayüz kanalının bu çiftlerde zaten var olduğunu hesaba katmamıştı: `fark_var_arayuz`'a geçen 11 izli çiftin **9'unda önce kolunda da kanal b / d kaydı vardı** (kanal a'nın arkasında; 4'ünde sonraki kayıtlar öncekilerin alt kümesi), 2'sinde yeni (`FUN_001ab22c`, `FUN_001ab52c`; öykünme işaret dalını geçip yeni bir çağrıya vardı). Araç `VI/ozet/k2_arayuz_once.py`.
+
 ## Hüküm 7 — DWARF isabeti (Debian 7; 08:38)
 
 Araç `VI/ozet/dwarf_isaret.py` (koşu kökünde; `imza_isleme_olc`'un DIE ayrıştırıcısı + dwz ek dosyası; genel veri `DW_TAG_variable` + `DW_OP_addr`, Ghidra adresi = DWARF + 0x100000; typedef / niteleyici zinciri taban tipe; `DW_ATE_signed*` işaretli, `DW_ATE_unsigned*` / `boolean` işaretsiz). Çıktı `VI/ozet/dwarf_isaret.json` (kaynak adları yalnız sha1 öneki).
