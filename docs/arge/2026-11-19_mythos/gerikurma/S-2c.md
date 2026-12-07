@@ -18,7 +18,7 @@ Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu
 | 7 | S8 A5 | kuyrukta (aynı zincir; kalan dört ikili küçük sınamaların ardından) |
 | 8 | Bayt eşitliği | `kapali` S8 zinciri 12:40'ta başladı (ürün ağacı `urun-934c71f0` = S-2b'nin kodu; `kapali` yolu bu paketin kodunda aynı: daraltma geçişine girmez, bayrak çözümü `kapali` için değişmedi); `acik` bekliyor |
 | 9 | Mutasyon | bitti 12:51–12:58: **129 / 129 öldü** — yeni `mutation_specs_s2c.json` 25 / 25; yeniden: s2b 26 / 26, s2 20 / 20, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26; sonra `git status` temiz (`ozet/mutasyon_*.log`) |
-| 10 | Tam takım | 12:58'de başladı (arka planda; `ozet/tam_takim.log`) |
+| 10 | Tam takım | bitti 12:57–13:11 (kod `3d3ca031`; yük altında, `uptime` 14,5 → 11,5): **13 836 geçti / 73 atlandı / 0 kaldı** (152 seçilmedi; 818,8 sn; `ozet/tam_takim.log`). Karar tablosundan sonraki `acik_donus` değişikliği (Q'nun çıkması) için ilgili dosyalar ayrıca koşulur |
 | 11 | Kapanış ve temizlik | bekliyor |
 
 **Bekleyen (12:50):** A5 zinciri (sekiz ikili, tek zincir, kuyruk kalabalık: tahmini bitiş 13:40–14:10) ve `kapali` zinciri (tahmini bitiş 13:30).
