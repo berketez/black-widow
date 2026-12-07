@@ -445,6 +445,12 @@ class AnalysisConfig:
     # ve ``veri_haritasi.json`` yazılır; ``compile_commands.json``'a iki kayıt. Ürün nesne derlemez;
     # öz denetim derleyicisiz. Okuyan: pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
     geri_kurma_veri: str = "kapali"
+    # V-İ (A-41): `dokum_boylu` (`undefinedN`) veri bildiriminin işareti. "kapali" (öntanım): önsöz bugünküyle
+    # bayt eşit. "kanit": yalnız ``geri_kurma != "kapali"`` iken etkili; değer olarak kullanılan `undefinedN`
+    # bildiriminde, birimlerin özgün komut dökümündeki yazmaç izinin hepsi işaretliyse bildirim ``intN_t``
+    # yazılır (``reconstruction/gerikurma/bildirim.py`` ``isaret_uygula``; karar tablosu
+    # ``gerikurma/V-I_on_kayit.md`` §1). Okuyan: pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
+    geri_kurma_isaret: str = "kapali"
     # GK-AD4 (A-14, A-50 madde 3): yerel değişken / parametre adı kapısı. "kapali" (öntanım): çıktı
     # bugünküyle bayt eşit. "a14": ölçülmüş satırı (core/yerel_ad_olcumu.py; GK-AD2 tablosu) A-14'ü
     # sağlamayan yerel / parametre adı koda yazılmaz, işlevin belge bloğuna öneri satırı olarak iner.
