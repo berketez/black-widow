@@ -69,6 +69,17 @@ Kayıtlar önceki ajanın keşif koşusundan (`ozet/olcum/tuzak_{olc2,g1,do31,vt
 
 Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31`), GK-VT3 V-İ kapalı (131; `D/E_vt3`), V-İ `kanit` (131 / 130 derlenmiş; `D/E_vi`), Ölçüm 1 (200; `D/E_olc1`), Ölçüm 2 (200; `D/E_olc2`), N1-d zstd tanıkları (160 hücre; B4 + `D_zstd`), N1-e tree mutantları (180 hücre; `B_n1e` + `D/E_n1e`). Hepsi `ozet/olcum/`; özet `ozet/devam_ozet.json` (`ozet/devam_ozet.py`).
 
+**Toplam hüküm geçişi (altı kümede, 737 çift; N1-d / N1-e hücreleri hariç; kapalı → kol):**
+
+| Kol | `fark_var` → `fark_yok` | `fark_var` → arayüz | arayüz → `fark_yok` | arayüz → `hükümsüz` | N1 geçişi |
+|---|---|---|---|---|---|
+| (c-i) tek | 1 | 8 | 0 | 0 | 0 |
+| b-1 tek | 0 | 0 | 4 | 8 | 0 |
+| b-2 tek | 0 | 0 | 1 | 2 | 0 |
+| üçü birlikte | 7 | 2 | 6 | 12 | 0 |
+
+`fark_yok`'a geçen 13 çiftin 13'ü elle okundu: eşdeğer. Hiçbir kolda `hükümsüz` → hükümlü ya da hükümlü → `fark_var` geçişi yok.
+
 #### (c-i) yerel dönmez — anahtar `oykun.YEREL_DONMEZ_KURALI` (ölçümde `c1`)
 
 - **Kanıt koşulu** (ön kayıt §2, değişmedi): aynı hedef = iki tarafta aynı özgün ADRES (`değer:<adres>`; aday başvurusu `UrunCozucu.dis_adres` ile özgün adrese çözülür, ad eşlemesi yok); hedef özgünün kod bölgesinde ve saplama değil; dönmezlik yalnız ÖZGÜN ikiliden, öykünmesiz `goruntu.donmez_tara` ile (her yol belgeli dönmez içe aktarıma, dönmez yerel işleve ya da `brk` / `udf`'e varır; `ret` / `br` ailesi / `svc` / tanınmayan / kod dışı / 4 096 komut / derinlik 4 / özyineleme → "döner"; `blr` ve dönmezliği gösterilemeyen çağrı dönüyor sayılır). Decompiler'ın "dönmez" bilgisi kullanılmaz.
