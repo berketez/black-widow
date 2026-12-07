@@ -460,7 +460,7 @@ def komut_merdiven(a) -> dict[str, Any]:
                 raise RuntimeError(f"{prog}/{dag}: birimde tek U yok: {us}")
             hv = pr["havuz_iki_yon"]
             birimler.append({"program": prog, "dagitim": dag, "U": list(us.pop()),
-                             "ikili": len(pr["ikililer"]), "dogru": hv["dogru"], "yanlis": hv["yanlis"],
+                             "ikili": len([k for k in pr["ikililer"] if not k.startswith("debian/")]), "dogru": hv["dogru"], "yanlis": hv["yanlis"],
                              "kesinlik": hv["kesinlik"]["oran"], "zayif_yon_alt": pr["zayif_yon_alt"],
                              "a": pr["a"], "esik_alti": (pr["zayif_yon_alt"] is not None
                                                          and pr["zayif_yon_alt"] < AD_ESIGI),
