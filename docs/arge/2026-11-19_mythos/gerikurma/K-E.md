@@ -15,12 +15,12 @@ Yük: bütün ölçümler yük altında (`uptime` 8–14 / 14 çekirdek; Ghidra 
 | 4 | Kural + testler | `a10b4233`; düzeltmeler `df4b71f4` (satır kırılımı), `63bf5f80` (işaretli tip, ke-2) |
 | 4b | Yamalar | `5c95afbb` (+ `6a8aa80d` sayaç adı) |
 | 5 | Yeniden oynatma + küçük sınama (`cat`) | bitti (aşağıda) |
-| 6 | S8 iki kol (Ghidra'sız yeniden oynatma, ürün komutlarıyla derleme) | bitti 14:38 (ke-1); ke-2 yalnız mac/tmux'ta yinelendi |
-| 7 | K2 örneklemi + N1 | ke-1 bitti 14:39; ke-2 koşuyor |
-| 8 | Ad hattı, bayt eşitliği | aşağıda |
-| 9 | Mutasyon | ke-1: 20 / 20; gk_do1 23 / 23; ke-2 tanımıyla yineleme bekliyor |
+| 6 | S8 iki kol (Ghidra'sız yeniden oynatma, ürün komutlarıyla derleme) + ölçüm kolu | bitti 14:38 (ke-1); ke-2 yalnız mac/tmux'ta yinelendi (14:44); ölçüm kolu `kol` (ke-2) 14:47 |
+| 7 | K2 örneklemi + N1 | ke-1 14:39, ke-2 14:44 (Ghidra kuyruğu `KE k2:mac/tmux`) |
+| 8 | Ad hattı, bayt eşitliği | bayt eşitliği 8 / 8 (14:47); `ad_bagi_olc.py` koşulmadı |
+| 9 | Mutasyon | ke-1 tanımı 20 / 20; ke-2 tanımı **22 / 22** (14:47); gk_do1 23 / 23 |
 | 10 | Tam takım | bekliyor |
-| 11 | Kapanış ve temizlik | bekliyor |
+| 11 | Kapanış ve temizlik | ara ürün silindi 14:48 (`diskutil` 690,5 → 690,1 GB); `ozet/` 3,1 MB |
 
 ## Bağlama: neden yama, ölçüm nasıl
 
@@ -32,7 +32,7 @@ Bayrak açık "ürünün kendi çıktısı" bu yüzden **yamalı kodla** ölçü
 
 ## Sonuçlar (ke-1 S8; ke-2 farkı ayrıca)
 
-**İlk satır:** S8'de derlenen dosya, ürünün kendi çıktısıyla (`geri_kurma = donusum`, ürünün `compile_commands.json` komutları, `-fsyntax-only`): bayrak kapalı **2 869** → açık **2 873** (+4, hepsi mac/tmux; düşen 0). zstd `uye_erisimi_tip` **8 937 → 192**. K2'de çeviriden kaynaklanan yeni `fark_var`: ke-1'de **1** (işaret; aşağıda), ke-2 ölçülüyor.
+**İlk satır:** S8'de derlenen dosya (K5P karşılığı, `geri_kurma = donusum`, ürünün `compile_commands.json` komutları, `-fsyntax-only`, hedef üçlüsü ürününki): **ürünün kendi çıktısı** bayrak kapalı **2 869** → açık **2 873** (+4, hepsi mac/tmux; düşen 0); **ölçüm kolu** (`kismi_erisim_olc.py kol`: kapalı çıktının metnine yalnız `cevir`, ürünün birim / kapı / geri alma yolundan bağımsız) **2 869 → 2 873**, aynı 4 dosya. K4P (önsöz kipi): bayrak orada etkisiz (dönüşüm katmanı yok), kod yolu değişmedi; ölçülmedi. zstd `uye_erisimi_tip` **8 937 → 192** (ölçüm kolunda 57: kol geri alma yapmıyor). K2 örnekleminde (4 işlev, hepsi) çeviriye bağlanan yeni `fark_var`: ke-2'de **0** (ke-1'de 1: işaret; düzeltildi).
 
 ### Ön kayıt ölçütleri
 
@@ -45,9 +45,9 @@ Bayrak açık "ürünün kendi çıktısı" bu yüzden **yamalı kodla** ölçü
 | E5 | çevrilmeyen yalnız `boy_c_tipi_yok` (105) | `boy_c_tipi_yok` **105**, `taban_ifade` 0, `ic_ice` 0 | tuttu |
 | E6 | K2: çeviriden kaynaklanan yeni `fark_var` 0 | ke-1: 4 işlevde `fark_var` 2, `fark_var_arayuz` 1, hükümsüz 1; **FUN_10002a218'in farkı çeviriden** (işaret) | **tutmadı** (ke-1) |
 | E7 | N1: 8 mutantın hepsi `fark_var` | `fark_var` 3, `fark_var_arayuz` 3, hükümsüz 2; ama 8'inin de ilk farkı **mutantsız çeviriyle aynı** (aynı girdi, olay, ayrıntı) | **tutmadı**: K2 bu örneklemde yanlış ofseti göremiyor (ilk fark onu örtüyor) |
-| E8 | ad hattı 0 / 0 / 0 | `ad_bagi_olc.py` koşulmadı (aşağıda); `out/src` (geri_kurma dışı) yeniden oynatmada 8 / 8 bayt eşit | ölçülmedi (yerine bayt eşitliği) |
-| E9 | bayrak kapalı bayt eşit | bekliyor (kapalı kol bugünkü kod çıktı; benim kodumla yineleme gerekli) | — |
-| E10 | ≥ 12 mutant hepsi ölür | ke-1 tanımı **20 / 20**; ke-2 tanımı (22) bekliyor | — |
+| E8 | ad hattı 0 / 0 / 0 | `ad_bagi_olc.py` **koşulmadı** (gerçek ürün koşusu yok; Ghidra'lı S8 koşusu yapılmadı). Yerine: `out/src` (`geri_kurma/` dışı) dört yeniden oynatmada (kapalı, açık, kapalı-2, eski) S8 tabanıyla 8 / 8 bayt eşit; kod yolu yalnız `geri_kurma/birim/`'e yazıyor | **ölçülmedi** |
+| E9 | bayrak kapalı bayt eşit | benim kodum (`yeniden_kapali2`, ke-2) ↔ bugünkü ürün kodu (`~/karadul_olcum/urun-6e0d919d`, GK-M2'nin `yeniden_m2.py`'si; `yeniden_eski`): `geri_kurma/` **8 / 8 dosya dosya eşit** (138 … 4 056 dosya); tek fark `geri_kurma.json` `modul_surumleri`'nde `donusum.py`'nin sha256'sı; `compile_commands.json` yalnız `directory` (`ozet/agac_kiyas_yeniden_kapali2_yeniden_eski.json`) | tuttu |
+| E10 | ≥ 12 mutant hepsi ölür | ke-1 tanımı **20 / 20**; ke-2 tanımı **22 / 22** (satır kırılımı ve satır sonu mutantları eklendi); eski `gk_do1` (donusum.py) **23 / 23**; her koşudan sonra `git status` temiz | tuttu |
 | E11 | anlam sınaması kalan 0 | **0** (UBSan, -O0 / -O2; 123 (taban, O, S) × 4 kullanım) | tuttu |
 
 ### Ön kayıt §1'in sayım düzeltmesi (ölçüt değil)
@@ -99,6 +99,34 @@ mac/tmux açık kolu ke-2 koduyla yeniden oynatıldı ve derlendi (14:43–14:44
 - **FUN_10006ad8c `fark_var_arayuz`:** kanal b, `x2,d0–d3` (artık yazmaç); ke-1 ile aynı.
 - **E6 (ke-2): çeviriye bağlanan yeni `fark_var` 0** (yukarıdaki çekinceyle). ke-1'de 1'di (işaret).
 - **N1 (ke-2):** FUN_10002a218'in mutantı (O 4 → 0) **`fark_var`** (girdi 67, dal ayrışması) verdi; mutantsız çeviri `fark_var_arayuz` → K2 bu mutantı **ayırt etti** (1 / 8). FUN_10005fce4'ün 2 ve FUN_10006ad8c'nin 3 mutantı mutantsız çeviriyle birebir aynı ilk farkı veriyor (ilk fark örtüyor: ayırt edilemedi, 5 / 8); FUN_1000a6368'in 2 mutantı hükümsüz (adım bütçesi). **E7 tutmadı:** K2 yanlış ofseti yalnız ilk farkın çeviri geçişinden önce olmadığı işlevde görebiliyor.
+
+### Ölçüm kolu (`ozet/kol.json`, ke-2, 14:47)
+
+| İkili | geçen kapalı → kol | `uye_erisimi_tip` kapalı → kol |
+|---|---|---|
+| cat | 59 → 59 | 6 → 2 |
+| sort | 125 → 125 | 122 → 18 |
+| tree | 68 → 68 | 64 → 31 |
+| sqlite3 | 118 → 118 | 222 → 35 |
+| htop | 221 → 221 | 178 → 90 |
+| debian/tmux | 636 → 636 | 315 → 154 |
+| zstd | 538 → 538 | 8 937 → 57 |
+| mac/tmux | 1 104 → **1 108** | 440 → 157 |
+
+Ürün ile kol aynı 4 dosyayı kazanıyor. `uye` farkı (sqlite3 105 ↔ 35, zstd 192 ↔ 57): ürün, çeviri sonrası GK-DÖ1 turu yakınsamayan 4 birimi geri alıp çevirisiz yazıyor; kol geri almıyor.
+
+## Öntanım önerisi
+
+**`kapali` kalsın.** Gerekçe: kazanç S8'de +4 dosya; davranış kanıtı dar (K2'de 4 işlev; N1 yanlış ofseti 8 mutanttan yalnız 1'inde ayırt etti); parça tipinin işareti tek bir K2 bulgusuyla düzeltildi ve Ghidra'nın tipi BİLİNEN parçalarda (işaretsiz `uint` vb.) işaretli seçim yanlış olabilir. Açmadan önce: (1) önsözdeki "dizi dönen işlev" bildirimi düzelince zstd'nin SIMD dosyalarıyla K2 örneklemini büyütmek; (2) parça tipini Ghidra'nın kendi çıktısından (yüksek değişken tipi) okumak.
+
+## Kalan (bir sonraki ajan / ana oturum)
+
+1. **Yamalar** (ana oturum): `yamalar/KE__config.py.patch` (alan `geri_kurma_kismi`), `KE__birim.py.patch`, `KE__geri_kurma.py.patch`. Üçü `git apply --check` geçiyor; yamalı kopyada ilgili sınamalar geçti, **yamalı tam takım koşulmadı**. Yama uygulanınca `tests/test_ke_kismi_erisim.py::test_urun_bayrak_acik_kopya_derlenir_src_degismez` atlanmaz.
+2. **Ad hattı (E8):** gerçek ürün koşusu (Ghidra, bayrak açık) + `ad_bagi_olc.py`. Kod yolu `out/src`'ye yazmıyor (bayt eşitliği ölçüldü) ama sayım yapılmadı.
+3. **Ke-2'nin S8 tamamı:** açık kol ke-2 koduyla yalnız mac/tmux'ta yinelendi; öbür yedi ikilide sayılar ke-1 kodundan (işaret derlenebilirliği değiştirmez varsayımı ölçülmedi; mac/tmux'ta değişmedi, ölçüm kolu ke-2 ile aynı sayıları verdi).
+4. **Gerçek ürün koşusu** (Ghidra, bayrak açık; en az `cat` ve zstd'nin bir SIMD dosyası): yapılmadı (yeniden oynatma GK-M2 M10'a dayanıyor).
+5. **K2 örneklemi küçük** (4 işlev): FUN_10005fce4'ün `fark_var`'ı çeviriye kesin bağlanmadı (3 geçişten 2'si mutasyonla sınandı); nesne kodu kanıtı yalnız FUN_10002a218'de elle.
+6. **Sonraki engeller** (yeni paket adayı): önsözde dizi dönen işlev bildirimi (`uint8_t [16] FUN_…(…)`; mac/tmux'ta en az 12 geçişli dosya yalnız bununla kalıyor), SIMD değişkenine dizi ataması (`NEON_sri_ret = NEON_sri(...)`), S ∉ {1, 2, 4, 8, 16} geçişleri (105; bayt bayt kopya ya da `memcpy` biçimi), geçişli dosyaların ilk hatası `cagri_tip` 108 / `deger_tip_uyusmazligi` 88.
 
 ## N1 mutant listesi (K2'den ÖNCE yazıldı, 14:40; `KE/ozet/ke1_n1_liste.json`, tohum `ke-n1-20261207`)
 
