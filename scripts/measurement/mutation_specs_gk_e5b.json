@@ -1,5 +1,5 @@
 {
- "_comment": "GK-E5b — K2'nin kabul yönlü kuralları: (c-i) yerel dönmez çıkarımı, (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları, (d) b-2 çekirdeği (çağrılan girişinde canlılık). Saf testlerle ölür (öykünücü gerekmez).",
+ "_comment": "GK-E5b — K2'nin kabul yönlü kuralları: (c-i) yerel dönmez çıkarımı, (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları, (d) b-2 yerel çağrılanın okumadığı yazmaç (çekirdek + bağlama). Saf testlerle ölür (öykünücü gerekmez).",
  "mutants": [
   {
    "id": "gke5b_c1_ret_duz",
@@ -242,6 +242,69 @@
    "test": "tests/test_gk_e5b_canlilik.py::test_okur_hizasiz_giris_ve_komut_siniri",
    "find": "if len(gorulen) > CANLILIK_KOMUT_SINIRI:",
    "replace": "if len(gorulen) > CANLILIK_KOMUT_SINIRI * 1000:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_anahtar",
+   "desc": "yerel çağrılan kuralı anahtar kapalıyken de uygulanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_yerel_kural_kapanir",
+   "find": "        if (fark and ARAYUZ_YEREL_KURALI and oa.tur in _CAGRI_TURLERI and baglam is not None",
+   "replace": "        if (fark and oa.tur in _CAGRI_TURLERI and baglam is not None",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_okunan_silinir",
+   "desc": "okunabilen yazmaç silinir, okunmayan kalır (koşul ters)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_yerel_okumayan_yazmac_kayit_olmaz",
+   "find": "            kalan = [r for r in fark if baglam.yerel_canli(adres, r)]\n",
+   "replace": "            kalan = [r for r in fark if not baglam.yerel_canli(adres, r)]\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_ontanim",
+   "desc": "yerel çağrılan kuralı öntanımda açık",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_yerel_ontanim_kapali_ve_kimlik_oneki",
+   "find": "ARAYUZ_YEREL_KURALI = False     # (d) b-2",
+   "replace": "ARAYUZ_YEREL_KURALI = bool(1)     # (d) b-2",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_goruntu_yok",
+   "desc": "özgün görüntü yokken (nesne ↔ nesne) de canlılık sorgusu bağlanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_canlilik_bagla_urun_yolu_kosullari",
+   "find": "    if goruntu is None or not baglam.bicim or kullanim is None:\n        return baglam\n",
+   "replace": "    if not baglam.bicim or kullanim is None:\n        return baglam\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_cozucu_yok",
+   "desc": "P-code çözücüsü yokken de canlılık sorgusu bağlanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_canlilik_bagla_urun_yolu_kosullari",
+   "find": "    if goruntu is None or not baglam.bicim or kullanim is None:\n        return baglam\n",
+   "replace": "    if goruntu is None or not baglam.bicim:\n        return baglam\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_sayac",
+   "desc": "yerel çağrılan kuralının ateşlemesi sayılmaz",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_yerel_okumayan_yazmac_kayit_olmaz",
+   "find": "                KURAL_SAYACI[KURAL_ARAYUZ_YEREL] += 1\n",
+   "replace": "                pass  # mutant\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_saplama_okumaz",
+   "desc": "saplama / kod olmayan adres 'okumaz' sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_goruntu_yerel_canli_saplama_ve_kod_disi_okur",
+   "find": "        if adres in self.saplama or self.sinif(adres) != KOD:\n            return True\n",
+   "replace": "        if adres in self.saplama or self.sinif(adres) != KOD:\n            return False\n",
    "expect": "killed"
   }
  ]

@@ -127,3 +127,21 @@ def test_ozyineleme_ve_derinlik_okur_varsayilir_ve_bellege_yazilmaz():
 def test_yazmaclar_bagimsiz():
     kod = _kod((T, [MOVZ_X2, MOV_X0_X1, STR_X2, RET]))
     assert [_canli(kod, r)[0] for r in ("x0", "x1", "x2", "x3")] == [False, True, False, False]
+
+
+def test_goruntu_yerel_canli_saplama_ve_kod_disi_okur():
+    class _Gor(G.Goruntu):
+        def __init__(self, kod):                    # yalnız yerel_canli'nin okuduğu alanlar
+            self.saplama, self._kod = dict(CANLILIK_SAPLAMALARI), kod
+
+        def sinif(self, adres):
+            return G.KOD if adres in self._kod or adres in self.saplama else None
+
+        def kod_sozcugu(self, adres):
+            return self._kod.get(adres)
+
+    g = _Gor(_kod((T, [MOVZ_X1, MOV_X0_X1, RET])))
+    sor = lambda adres, r: g.yerel_canli(adres, r, _kullanim, CANLILIK_ICE_ARGUMANLARI.get)  # noqa: E731
+    assert sor(T, "x1") is False and sor(T, "x5") is False and g._canlilik[(T, "x1")] is False   # bellekli
+    assert sor(S_FREE, "x5") is True                # saplama: içe aktarılan (b-1'in sahası), yerel kanıt yok
+    assert sor(0x7000, "x5") is True                # kod değil (dolaylı çağrının rastgele değeri)
