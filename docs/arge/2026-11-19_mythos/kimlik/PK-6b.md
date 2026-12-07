@@ -313,3 +313,48 @@ havuzunun Wilson alt sınırı):
 | 4 okuma 8–14 / 38, yanlış 0–2 | — | 14 / 0, tuttu |
 | 5 dizgi (alt 0,93–0,98; sıkı 4–7) | — | tuttu |
 | 5 yayılım (alt 0,89–0,95; gevşek kararsız; sıkı 2–5) | — | **tutmadı** (daha iyi: 0,962; sağlar; 6) |
+
+## Sapmalar
+
+- **Beş sürücü zinciri:** kuyruk kalabalıktı (13–14 bilet; bir yuva uzun tam koşularla tutuluyordu); tek zincirle
+  15:45'e yetişmiyordu. Liste A'dan B (12:54), C (13:14), D (14:11), E (14:34) zincirleri ayrıldı; her an en çok üç
+  biletim vardı (D açılırken kısa süre dört). Her ikili yine ayrı kuyruk çağrısı; listeler her taşımada kesişmezlik ve
+  40 tekil iş için denetlendi; `kos.jsonl`'da 40 tekil kimlik, çift koşu yok.
+- **`mimari`'de iki ürün kuşağı:** 17 çift Dalga 0 klonu (b6aceb9; ilk 28 koşu capa öntanımla), 2 çift bugünkü ağaç.
+  Dayanak: hüküm 1'in beş çiftlik eşitliği ve klonların Dalga 0 sonucunu birebir vermesi.
+- **Ön kayıtta olmayan alan:** derleme yapılandırması (LTO, çerçeve işaretçisi, `-O`) ölçüm sırasında envantere
+  eklendi (`c29c8e56`); hükme girmedi, "ortak özellik" satırında betimsel. coreutils ve redis-benchmark'ın bir kısmında
+  üretici dizgisi ikilinin hata ayıklama dosyasında değil paketin `.dwz` dosyasında: o satırlar "paket geneli".
+- **Tam takım** `036991bf`'de koşuldu (12:46–12:59); sonra `merdiven_olc.py` iki kez değişti (`6beaea16`, `c29c8e56`)
+  ve sınama dosyası büyüdü (41 → 42). Bu dosyaları yalnız `tests/test_pk6b_merdiven.py` içe aktarıyor; o dosya
+  yeniden koşuldu (42 geçti), mutasyon yeniden koşuldu (11 / 11). Ürün kodu hiç değişmedi.
+- Yama bırakılmadı (`naming_labels.py` önerisi yalnız tablo).
+
+## Riskler
+
+- Uzaklık ↔ kesinlik hükmü 16 birimle "kararsız"; işaret pozitif. Uzaklık ölçüsü (küçük sürüm numarası farkı)
+  programlar arasında karşılaştırılabilir değil (sqlite3'te 6 küçük sürüm ↔ coreutils'te 6 küçük sürüm farklı
+  zaman / değişiklik miktarı); program içi kıyas yalnız iki noktalı (D12 / U24) ve dağıtım (derleyici + LTO) ile
+  karışık.
+- coreutils birimi 11 ikiliyi havuzluyor; ikililer gnulib'i paylaşır, bağımsız değil. Çift düzeyinde coreutils'in
+  17 çifti "n yetmez".
+- LTO gözlemi yön gösterici: yapılandırması eşlenmiş deney yok; LTO ile Ubuntu'nun öbür farkları (GCC 13, çerçeve
+  işaretçisi, Ubuntu yamaları) ayrılmadı.
+- Güven satırı önerisi aynı platform verisinden; PK-4'ün kullanım biçimi (Debian ↔ Mac) için geçerliliği ölçülmedi.
+
+## Disk ve ayak izi
+
+- Disk (Volume Used): başlangıç 690,4 GB (12:30), koşular bitince 699,5 GB (14:40; ortak makine, öbür paketler dahil),
+  ara ürün silindikten sonra 690,8 GB (14:46).
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/PK6b/`: `kosu/` (40 koşunun Ghidra çalışma alanları + 17 Dalga 0
+  klonu; `du` 1,6 GB, klonlar ~0,3 GB'ı) ve `gt_indir/` (bağlar) **silindi** (14:46, tek deneme, `rm -rf`, çıkış 0).
+  Kalan yalnız `ozet/` (**14 MB**): `olcum/` (d0_olc çıktıları), hüküm JSON'ları, envanter, okuma, merdiven, güven,
+  `rapor_son.md`, iş listeleri, sürücü / koşu günlükleri, `agac_kunyesi.json`, `capa_kapali.yaml`, tam takım günlüğü,
+  betikler (`betik/son_olcum.sh`, `betik/rapor.py`). Not: `son_olcum.sh` `kosu/` olmadan yeniden koşulamaz (Ghidra
+  koşuları gerekir); `d0_olc` çıktıları `ozet/olcum/`'a taşındı.
+- Worktree'de ORTAK §2'nin yedi veri bağı (`vendor`, `scripts/node_modules`, `sigs`, `signatures_homebrew.json`,
+  `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`; ana ağaca bağ, ~0 bayt) duruyor;
+  silinmedi.
+- Ürün ağacı açılmadı (var olan `~/karadul_olcum/urun-6e0d919d` kullanıldı).
+
+## PAKET BİTTİ
