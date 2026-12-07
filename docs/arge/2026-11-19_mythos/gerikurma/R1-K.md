@@ -79,3 +79,43 @@ B / C kolları mutasyon takımından önce kuyruğa girdi (ORTAK §6 "kuyruğa k
 - **İki adımlı kayıp (1):** K'da kaynak R1'in o koşuda verdiği ad; A'da çağıranın aynı argümanına R1 önerisi yok.
 - **İki adımlı kolun `a14`'te okuduğu:** `known_names` = R1'in bu koşudaki bütün kararları (öneriye inenler dahil; GK-AD4'ten beri `all_names` öneri adlarını sonuna kadar taşır). A'nın köken kaydında yayılım gerekçeleri (hepsi `yazim: oneri`): çağıranın değişkeni 218 (koddaki ad: R2 dışı kanalların yazdığı adlar), iki adımlı 65 (kaynak R1'in kendi önerisi). K'da: çağıranın değişkeni 781, iki adımlı 17.
 - **Sonuç:** kural (ön kayıt §1–§2) kayıpların 57 / 58'ini hedefliyor; kalan 1 iki adımlı kolun kaynağı (R1-K'nın kapsamı dışı). Ön kayıttaki kural değişmedi.
+
+## 8. Hüküm 3 — S8 ürün koşusu, Debian 7 (A ↔ B; 14:35)
+
+Kollar: K `ANA/s8_taban_6e0d919d`; A `R1K/s8_A` (`a14`, `urun-6e0d919d`); B `R1K/s8_B` (`a14` + R1-K, `urun-ee42b02f`, `isci_koku` künyede). Betik `r1k_olc.py olc` (Y4 ve bağlar `yerel_ad_esigi_olc.py` → `ad_bagi_olc.py`; gevşek = `match_lenient`, tam = `harf_tam`); çıktı `R1K/ozet/olcum/olcum.json`.
+
+| Nicelik (Debian 7) | K | A (`a14`) | B (`a14` + R1-K) |
+|---|---|---|---|
+| **Y4: K'nın 596 doğru adı (DIE, gevşek) öneride** | 596 (kodda) | 538 | **596** |
+| Y4 belge bloğunda (sınır 24) | – | 536 | 594 (2'si sınırla kesildi) |
+| Y4 tam ölçüt (K'nın 230'u) öneride | 230 | 219 | **230** |
+| Yayılım bağı (`R1:call_graph_propagation`, öneri kolu) | 798 (kodda) | 283 | **2 751** |
+| … bunlardan `kaynak_oneri`'li | – | 0 | 2 578 |
+| R1 `type_heuristic` / `call_context` bağı (öneri) | 69 / 4 | 2 415 / 612 | 1 599 / 414 |
+| Öneri toplamı (R2 + R1) / belge bloğu satırı | – | 28 228 / 25 733 | 29 682 / 27 048 |
+| Çelişkili (`rakip_ad`'lı) öneri kaydı | – | 9 135 | 9 135 |
+| Aynı değişkende aynı (Ghidra adı, ad) çifti iki kanaldan | – | 635 | 947 |
+
+İkili başına Y4 (A → B): cat 13 → 13, sort 28 → 28, tree 9 → 11, sqlite3 54 → 58, htop 38 → 52, tmux 136 → 145, zstd 260 → 289 (her ikilide K'nınkine eşit; `doğru → yok` ve `doğru → yanlış` B'de 0).
+
+**İsabet (DIE'ye eşlenen bağ; gevşek / tam):**
+
+| Küme | n (eşlenen) | gevşek doğru | tam doğru |
+|---|---|---|---|
+| K'nın yayılımı | 577 | 59 (%10,2) | 11 (%1,9) |
+| A'nın yayılımı | 213 | 21 (%9,9) | 16 (%7,5) |
+| B'nin yayılımı | 2 177 | 167 (%7,7) | 48 (%2,2) |
+| B'de yeni (A'da olmayan bağ) | 1 964 | 150 (%7,6) | 40 (%2,0) |
+| B'de adı değişen | 85 | 6 | 0 |
+| `kaynak_oneri`'li | 2 040 | 156 (%7,6) | 41 (%2,0) |
+| … kaynak kaydı çelişkisiz (`tek` / `ayni_ad`) | 1 312 | 137 (%10,4) | 29 (%2,2) |
+| … kaynak kaydı çelişkili (`celiski`) | 728 | 19 (%2,6) | 12 (%1,6) |
+| … callee'de aynı değişkene R2 önerisi yok | 526 | 57 (%10,8) | 11 |
+| … R2 önerisi var, ad aynı | 409 | 58 (%14,2) | 20 |
+| … R2 önerisi var, ad farklı | 1 105 | 41 (%3,7) | 10 |
+
+**A → B geçişi (öneri kolu, DIE başına):** gevşek `yok → doğru` 50, `yanlış → doğru` 30, `doğru → yanlış` 15, `doğru → yok` 0, `yok → yanlış` 410; tam `yok → doğru` 10, `yanlış → doğru` 10, `doğru → yanlış` 11, `yok → yanlış` 450.
+
+**Çelişkili kaynak:** `kaynak_oneri.sinif = celiski` 886 / 2 578 (%34,4); isabeti çelişkisiz kaynaklının dörtte biri (%2,6 ↔ %10,4).
+
+**Gözlem (ön kayıtta öngörülmedi):** yayılım K'nın üç katından fazla ateşliyor. Nedeni: K'da R1 yalnız adı koddaki hâliyle hâlâ Ghidra / jenerik olan parametreye bakıyordu (R2'nin adlandırdığı parametreyi atlıyordu); `a14`'te kodda bütün parametreler Ghidra adında, R1 hepsine bakıyor. Yeni kayıtların 1 853 / 2 578'i (%72) callee'de R2'nin de öneri verdiği bir değişkende; bunların 1 339'unda ad farklı ve isabet %3,7. Bu, belge bloğunda aynı değişkene iki farklı öneri demek (R1 kaydı `rakip_ad` taşımadığı için "çelişkili" işareti basılmaz).
