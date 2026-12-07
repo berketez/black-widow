@@ -6,6 +6,7 @@ Kalıp sınamaları yapay dizgilerle (üçüncü taraf ikili ya da ondan çıkar
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -226,3 +227,45 @@ def _olc_modulu():
 ])
 def test_ust_surum(paket, beklenen):
     assert _olc_modulu().ust_surum(paket) == beklenen
+
+
+# ---------------------------------------------------------------- PK-4 köken kaydı etiketi
+def _alan(kok: Path, ad: str, ghidra: list[str], bayt: bytes):
+    st = kok / ad / "static"
+    st.mkdir(parents=True)
+    (st / "ghidra_strings.json").write_text(json.dumps({"strings": [{"value": v} for v in ghidra]}),
+                                            encoding="utf-8")
+    raw = kok / ad / "raw"
+    raw.mkdir()
+    ikili = raw / "prog"
+    ikili.write_bytes(bayt)
+    return st, ikili
+
+
+def test_calisma_alani_dizgileri_iki_kaynak(tmp_path):
+    st, ik = _alan(tmp_path, "h", ["prog %s"], b"\x00\x003.5a\x00x\x00")
+    assert S.calisma_alani_dizgileri(st, ik) == ["prog %s", "3.5a"]
+    assert S.calisma_alani_dizgileri(tmp_path / "yok", tmp_path / "yok2") == []
+    assert S.calisma_alani_dizgileri(None, None) == []
+
+
+def test_surum_etiketi_farkli_ve_ayni(tmp_path):
+    hs, hi = _alan(tmp_path, "h", ["prog %s"], b"\x003.5a\x00")
+    bs, bi = _alan(tmp_path, "b", [], b"\x00prog v3.8 by x\x00")
+    e = S.surum_etiketi(hs, hi, bs, bi)
+    assert e["hukum"] == S.FARKLI and e["kaynak"] == S.ETIKET_KAYNAGI
+    assert (e["hedef"]["surum"], e["hedef"]["kural"], e["hedef"]["program"]) == ("3.5a", S.KURAL_YB, "prog")
+    assert (e["basvuru"]["surum"], e["basvuru"]["kural"]) == ("3.8", S.KURAL_B)
+    cs, ci = _alan(tmp_path, "c", ["prog 3.5a"], b"")
+    assert S.surum_etiketi(hs, hi, cs, ci)["hukum"] == S.AYNI
+
+
+def test_surum_etiketi_bilinmiyor(tmp_path):
+    hs, hi = _alan(tmp_path, "h", ["prog %s"], b"\x003.8\x006.6\x00")      # iki yalın sürüm: belirsiz
+    bs, bi = _alan(tmp_path, "b", [], b"\x00prog 3.8\x00")
+    e = S.surum_etiketi(hs, hi, bs, bi)
+    assert e["hukum"] == S.BILINMIYOR
+    assert (e["hedef"]["durum"], e["hedef"]["celisen"]) == (S.OKUMA_BELIRSIZ, 2)
+    # ikili yoksa program adı yok: yalnız V kuralı
+    e2 = S.surum_etiketi(hs, None, bs, None)
+    assert e2["hedef"]["program"] is None and e2["hukum"] == S.BILINMIYOR

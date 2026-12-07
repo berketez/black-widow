@@ -24,14 +24,17 @@ karakter; fonksiyon bağı biliniyorsa yalnız tek fonksiyonda geçen = "tekil" 
 sayısı. Hedefin program sürümü biliniyor ve tek bir adayınkiyle aynıysa o aday doğrudan seçilir (``surum``).
 En iyi ile ikinci arasındaki çapa farkı ``SECIM_MARJI``'nın altındaysa ``belirsiz``.
 
-Saf modül: dosya okumaz, süreç başlatmaz. Dizgiler çağırandan gelir (Ghidra ``ghidra_strings.json`` dökümü ya
-da ``c_dizgileri`` ile ikilinin baytları).
+Kurallar ve seçici saftır: dosya okumaz, süreç başlatmaz; dizgiler çağırandan gelir (Ghidra ``ghidra_strings.json``
+dökümü ya da ``c_dizgileri`` ile ikilinin baytları). Tek okuyan yer ``calisma_alani_dizgileri`` /
+``surum_etiketi`` (PK-4 köken kaydının etiketi; ikili çalıştırılmaz, yalnız okunur). Ad kararını etkilemez.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 
 SURUM_DESENI = r"\d+\.\d+(?:\.\d+)?[a-z]?"
@@ -235,3 +238,49 @@ def basvuru_sec(hedef: DizgiOlgusu, adaylar: Sequence[DizgiOlgusu]) -> Secim:
     if payda == 0 or capalar[en_iyi.kimlik] == 0:
         return Secim(None, 0.0, ikinci_p, SECIM_BELIRSIZ, capalar, puanlar)
     return Secim(en_iyi.kimlik, puanlar[en_iyi.kimlik], ikinci_p, durum, capalar, puanlar)
+
+
+# ---------------------------------------------------------------- PK-4 köken kaydı etiketi (okuyan tek yer)
+ETIKET_KAYNAGI = "pk9"
+
+
+def calisma_alani_dizgileri(static: Optional[Path | str], ikili: Optional[Path | str]) -> list[str]:
+    """Çalışma alanının Ghidra dizgi dökümü (``static/ghidra_strings.json``) + ikilinin C dizgileri.
+
+    Ölçüm A'nın "Ghidra + bayt" girdisi. Okunamayan parça atlanır (hata yükseltmez; boş liste olabilir).
+    """
+    out: list[str] = []
+    if static is not None:
+        try:
+            out += dizgi_degerleri(json.loads((Path(static) / "ghidra_strings.json")
+                                              .read_text(encoding="utf-8", errors="replace")))
+        except (OSError, ValueError):
+            pass
+    if ikili is not None:
+        try:
+            out += c_dizgileri(Path(ikili).read_bytes())
+        except OSError:
+            pass
+    return out
+
+
+def _okuma_kaydi(ps: ProgramSurumu, program: Optional[str]) -> dict[str, Any]:
+    return {"program": program, "durum": ps.durum, "surum": ps.surum, "kural": ps.kural,
+            "celisen": len(ps.adaylar)}
+
+
+def surum_etiketi(hedef_static: Optional[Path | str], hedef_ikili: Optional[Path | str],
+                  basvuru_static: Optional[Path | str], basvuru_ikili: Optional[Path | str]) -> dict[str, Any]:
+    """İki tarafın program sürümü ve hükmü (``AYNI`` / ``FARKLI`` / ``BILINMIYOR``): PK-4 köken kaydına etiket.
+
+    Program adı ikilinin dosya adıdır (ikili yoksa ad yok: yalnız V kuralı). Ad kararını etkilemez.
+    """
+    taraflar = []
+    for st, ik in ((hedef_static, hedef_ikili), (basvuru_static, basvuru_ikili)):
+        program = Path(ik).name if ik is not None else None
+        taraflar.append((program_surumu(calisma_alani_dizgileri(st, ik), program), program))
+    (ph, hp), (pb, bp) = taraflar
+    hukum = surum_karsilastir(ph.surum if ph.durum == OKUMA_TAMAM else None,
+                              pb.surum if pb.durum == OKUMA_TAMAM else None)
+    return {"kaynak": ETIKET_KAYNAGI, "hukum": hukum, "hedef": _okuma_kaydi(ph, hp),
+            "basvuru": _okuma_kaydi(pb, bp)}
