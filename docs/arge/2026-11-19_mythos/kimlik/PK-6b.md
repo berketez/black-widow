@@ -18,7 +18,7 @@
 | 2 Sürücü kök / paket parametresi (`d0_veri`, `d0_kos`) | bitti | `14201ed8` |
 | 3 Hüküm 1: küçük sınama (`tabB12/tree/tree` yeniden koşu, Dalga 0 ile eşitlik) | bitti: **eşit** (8 yön × nokta, 3 aşama × 6 alan; yükleyici 129 / 106) | (bu commit) |
 | 4 Eksik koşular (33 + 2) ve Dalga 0'ın 5 çiftinin bugünkü ağaçla yeniden koşusu | sürüyor (sürücü 12:38'de başladı) | — |
-| 5 Hüküm 3: grup hükümleri (`derleyici_surumu`, `mimari`) | bekliyor | — |
+| 5 Hüküm 3: grup hükümleri (`derleyici_surumu`, `mimari`) | `mimari` bitti (19 / 19); `derleyici_surumu` koşular bitince | (bu commit) |
 | 6 Hüküm 4: sürüm uzaklığı ↔ kesinlik, `surum.py` okuma kapsamı (`merdiven_olc.py`) | betik bitti (`63230dee`); ölçüm koşular bitince | `63230dee` |
 | 7 Hüküm 5: güven satırları önerisi | bekliyor | — |
 | 8 Sınamalar, mutasyon, tam takım | sınama 41 geçti; mutant 10 / 10 öldü; **tam takım 13 798 geçti / 73 atlandı / 0 kaldı** (`036991bf`) | `63230dee` |
@@ -131,3 +131,17 @@
   ve çerçeve işaretçili** (`GNU GIMPLE` birimi; `-mno-omit-leaf-frame-pointer`): coreutils, htop, sqlite3, tmux, tree,
   zstd; openssl ve redis-cli LTO'suz. Debian 12 ve 13 derlemelerinde LTO yok. `merdiven_olc` envanterine eklendi
   (`c29c8e56`); hükümde "ortak özellik" satırına girer.
+
+## Hüküm 3a — `mimari` (19 / 19 çift; son hâl, 14:11)
+
+- `KIMLIK_D0_KOK=<kök> d0_olc.py hepsi --grup mimari --etiket mimari_son` (kısmi değil) → `olcum/hukum_mimari_son.{md,json}`.
+  17 çift Dalga 0 klonu (b6aceb9), `tabA/openssl` ve `tabA/zstd` bugünkü ağaç (6e0d919d; capa kapalı). `tabA/tmux`
+  Dalga 0'da süre sınırına takılmıştı (capa adımı), Ghidra çıktısı `success`.
+- `kural`: iki yön havuzu **8 377 / 14 = 0,998**, zayıf yön alt **0,997** → **(a) hat hedefi tuttu**; `tutucu` 8 091 / 6
+  (alt 0,998). Program (`kural`, zayıf yön alt): coreutils 0,994, tmux 0,998, openssl 0,993, zstd 0,980, sqlite3 0,983,
+  redis 0,976, htop 0,970, tree 0,955 → **8 / 8 hat hedefi**.
+- **(b)** tek taraflı 0 / 14 yanlış (pay 0) → **destek buldu** (Dalga 0 kısmi: 4 yanlışla "sayı yetmedi"; değişen hüküm).
+  Sınıflar: satır içi 3, komşu 3, aile 6, diğer 2.
+- **(d)** desteklenmiyor (x86-64 yuvası okunmuyor; değişmedi). A-14 tekil: 3 649 / 7 ve 3 716 / 7 öğe (alt 0,996).
+- Kısmi sonuçla kıyas (17 / 19 → 19 / 19): (a) aynı (hat hedefi; 6 / 6 → 8 / 8 program); **(b) "sayı yetmedi" →
+  "destek buldu"**; (d) aynı.
