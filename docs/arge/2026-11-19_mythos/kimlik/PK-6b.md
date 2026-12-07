@@ -111,3 +111,13 @@
   Üç liste kesişmiyor (40 tekil iş). Aynı anda en çok üç biletim olur; büyük işler (tmux, openssl, zstd, tabA) yalnız
   A zincirinde.
 - 13:15'te 12 / 40 iş bitti. TAHMİNİ bitiş 14:30–15:10. 15:00'te bitmeyen iş varsa hükümler `--kismi` ile verilir.
+
+## Ara durum (13:38)
+
+- 16 / 40 koşu bitti (`tabB12/coreutils/printenv` 13:16 → 13:36: 20 dk sıra). Kuyrukta yuvalardan biri uzun tam
+  koşularla (GKE5b) tutuluyor; iş başına sıra beklemesi 10–20 dk. Genişlik işleri (`tabB12/tmux` sırada, `tabB12/openssl`,
+  `tabB24/openssl` sırada, `tabB24/tmux`, `tabB12/zstd`, `tabA/openssl`, `tabA/zstd` sırada) üç zincire yayıldı;
+  coreutils kalanları ve `redis-benchmark` sonda. **Kesme saati 15:00**: o saatte bitmemiş koşu "kalan" olur,
+  hükümler `--kismi` ile verilir.
+- Ara ölçüm (15 çift, KISMİ, keşif — hüküm değil; `olcum/hukum_ara2*`): havuz `kural` 2 561 / 123 = 0,954, zayıf yön
+  alt 0,941. 11 birimde Spearman ρ = +0,29 [−0,39, 0,77] (ön kayıtta beklenen yön negatifti).
