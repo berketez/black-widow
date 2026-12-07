@@ -110,6 +110,15 @@
    "expect": "killed"
   },
   {
+   "id": "vi_adim_bayragi_gecirmez",
+   "desc": "adımın run'ı bayrağı agaci_yaz'a geçirmez (her zaman öntanım)",
+   "module": "karadul/pipeline/steps/geri_kurma.py",
+   "test": "tests/test_vi_isaret.py::test_adim_bayragi_agaci_yaza_gecirir",
+   "find": "            kayit = agaci_yaz(Path(project_dir), Path(statik), Path(ham), ayar, veri, isaret)\n",
+   "replace": "            kayit = agaci_yaz(Path(project_dir), Path(statik), Path(ham), ayar, veri)\n",
+   "expect": "killed"
+  },
+  {
    "id": "vi_adim_kapaliyken_girdi_ekler",
    "desc": "adım bayrak kapalıyken de döküme V-İ girdisini ekler",
    "module": "karadul/pipeline/steps/geri_kurma.py",

@@ -273,6 +273,44 @@ def test_agaci_yaz_ontanimi_kapali():
     assert inspect.signature(GK.agaci_yaz).parameters["isaret"].default == GK.ISARET_KAPALI
 
 
+def _adim_baglami(tmp_path, analysis):
+    from unittest.mock import MagicMock
+
+    from karadul.pipeline.context import StepContext
+
+    pc = MagicMock()
+    pc.config = SimpleNamespace(analysis=analysis)
+    statik = tmp_path / "ws" / "static"
+    pc.workspace.get_stage_dir = MagicMock(side_effect=lambda ad: {"static": statik, "raw": tmp_path / "ws" / "raw"}[ad])
+    ctx = StepContext(pipeline_context=pc)
+    ctx._write_artifacts({"project_dir": tmp_path / "proje"})
+    return ctx
+
+
+@pytest.mark.parametrize("alan,beklenen", [(None, GK.ISARET_KAPALI), ("kapali", GK.ISARET_KAPALI),
+                                           ("kanit", GK.ISARET_KANIT)])
+def test_adim_bayragi_agaci_yaza_gecirir(tmp_path, monkeypatch, alan, beklenen):
+    cagrilar = []
+
+    def sahte(proje, statik, ham, ayar, veri, isaret=GK.ISARET_KAPALI):
+        cagrilar.append(isaret)
+        return {"kip": "onsoz", "veri_dokumu": "var", "birim_sayisi": 0}
+    monkeypatch.setattr(GK, "agaci_yaz", sahte)
+    analysis = SimpleNamespace(geri_kurma="onsoz")
+    if alan is not None:
+        analysis.geri_kurma_isaret = alan
+    ctx = _adim_baglami(tmp_path, analysis)
+    GK.GeriKurmaStep().run(ctx)
+    assert cagrilar == [beklenen] and ctx.stats["geri_kurma_status"] == "calisti"
+
+
+def test_adim_bilinmeyen_isaret_degeri_yazmadan_hata(tmp_path, monkeypatch):
+    monkeypatch.setattr(GK, "agaci_yaz", lambda *a, **k: pytest.fail("ağaç yazılmamalıydı"))
+    ctx = _adim_baglami(tmp_path, SimpleNamespace(geri_kurma="onsoz", geri_kurma_isaret="acik"))
+    assert GK.GeriKurmaStep().run(ctx) == {"geri_kurma_dir": None}
+    assert ctx.stats["geri_kurma_status"] == "hata" and "geri_kurma_isaret" in ctx.stats["geri_kurma_status_reason"]
+
+
 # ---------------------------------------------------------------------------
 # Derleyici: işaretli bildirim işaretli karşılaştırma üretir (yalnız IR; çalıştırılmaz)
 # ---------------------------------------------------------------------------
