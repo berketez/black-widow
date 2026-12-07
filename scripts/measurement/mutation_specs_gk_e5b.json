@@ -1,0 +1,248 @@
+{
+ "_comment": "GK-E5b — K2'nin kabul yönlü kuralları: (c-i) yerel dönmez çıkarımı, (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları, (d) b-2 çekirdeği (çağrılan girişinde canlılık). Saf testlerle ölür (öykünücü gerekmez).",
+ "mutants": [
+  {
+   "id": "gke5b_c1_ret_duz",
+   "desc": "tanınmayan dal öbeği komutu (ret / br ailesi, svc …) akışı sürdürüyor sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_akis_turu_tablosu",
+   "find": "    return AKIS_BILINMIYOR\n",
+   "replace": "    return AKIS_DUZ  # mutant\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_kosullu_alinan",
+   "desc": "koşullu dalın alınan yolu taranmaz",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_donmez_olumsuz",
+   "find": "        elif tur == AKIS_KOSULLU:\n            is_listesi.append(dal_hedefi(w, pc))\n        is_listesi.append(pc + 4)                   # düz, dönen bl",
+   "replace": "        elif tur == AKIS_KOSULLU:\n            pass\n        is_listesi.append(pc + 4)                   # düz, dönen bl",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_donen_ice_kuyruk",
+   "desc": "dönen içe aktarılana kuyruk dalı yolu bitirir",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_donmez_olumsuz",
+   "find": "            if donmez_ad(ad):\n                continue\n            sonuc = False\n            break\n",
+   "replace": "            continue\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_komut_siniri",
+   "desc": "komut sınırı denetlenmez",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_donmez_komut_siniri",
+   "find": "if len(gorulen) > DONMEZ_KOMUT_SINIRI:",
+   "replace": "if len(gorulen) > DONMEZ_KOMUT_SINIRI * 1000:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_ozyineleme",
+   "desc": "özyineleme / derinlik sınırında işlev dönmez varsayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_donmez_ozyineleme_doner_varsayilir",
+   "find": "    if adres in yolda or derinlik > DONMEZ_DERINLIK:\n        return False, False\n",
+   "replace": "    if adres in yolda or derinlik > DONMEZ_DERINLIK:\n        return True, True\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_saplama_yerel",
+   "desc": "içe aktarılanın saplaması yerel işlev sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_donmez_saplama_yerel_sayilmaz_ve_tek_tanim",
+   "find": "        if adres in self.saplama or self.sinif(adres) != KOD:\n            return False\n        bicim = self.nesne.bicim",
+   "replace": "        if self.sinif(adres) != KOD:\n            return False\n        bicim = self.nesne.bicim",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_her_cagri_biter",
+   "desc": "dönen içe aktarılana çağrı yolu bitirir",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_donmez_olumsuz",
+   "find": "                biter = donmez_ad(h_ad)\n",
+   "replace": "                biter = True or donmez_ad(h_ad)\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_kesin_olmayan_bellege",
+   "desc": "kesin olmayan 'döner' sonucu kalıcı belleğe yazılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_donmez_derinlik_siniri_kalici_bellege_yazmaz",
+   "find": "    if sonuc or kesin:\n        kalici[adres] = sonuc\n",
+   "replace": "    kalici[adres] = sonuc  # mutant\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_c1_ontanim",
+   "desc": "yerel dönmez kuralı öntanımda açık",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_donmez.py::test_anahtar_ontanimi_kapali_ve_olcum_betigi",
+   "find": "YEREL_DONMEZ_KURALI = False     # (c-i)",
+   "replace": "YEREL_DONMEZ_KURALI = bool(1)     # (c-i)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_arguman_da_silinir",
+   "desc": "argüman yazmacındaki fark da kayıttan silinir",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_arguman_yazmacindaki_fark_kalir_ve_fark_var_olmaz",
+   "find": "                fark = [r for r in fark if r in arguman]\n",
+   "replace": "                fark = []  # mutant\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_degisken",
+   "desc": "değişken argümanlı içe aktarılanda da uygulanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_kural_kapanir",
+   "find": "if kayit is None or kayit.degisken or kayit.temel is not None or",
+   "replace": "if kayit is None or kayit.temel is not None or",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_tanimli",
+   "desc": "nesnede tanımlı ada da uygulanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_kural_kapanir",
+   "find": "not baglam.bicim or hedef in baglam.tanimli:",
+   "replace": "not baglam.bicim:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_beyaz_liste",
+   "desc": "tek yazmaçlık tip beyaz listesi atlanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_beyaz_liste_disi_tip_kurali_kapatir",
+   "find": "if kayit is None or not all(\"*\" in p or p in TEK_YAZMAC_TIPLERI for p in kayit.parametreler):",
+   "replace": "if kayit is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_anahtar",
+   "desc": "anahtar kapalıyken de uygulanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_anahtar_kapaliyken_kayit_degismez",
+   "find": "if fark and ARAYUZ_B_KURALI and oa.tur in _CAGRI_TURLERI:",
+   "replace": "if fark and oa.tur in _CAGRI_TURLERI:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_ontanim",
+   "desc": "arayüz kuralı öntanımda açık",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_ontanim_kapali",
+   "find": "ARAYUZ_B_KURALI = False         # (d) b-1",
+   "replace": "ARAYUZ_B_KURALI = bool(1)         # (d) b-1",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_sayac",
+   "desc": "ateşleme sayılmaz (ölçüm çifti yeniden koşmaz)",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_arguman_disi_yazmac_kayit_olmaz",
+   "find": "                KURAL_SAYACI[KURAL_ARAYUZ_B] += 1\n",
+   "replace": "                pass  # mutant\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d_takma_ad",
+   "desc": "takma ad kaydında da uygulanır",
+   "module": "karadul/reconstruction/gerikurma/oykun.py",
+   "test": "tests/test_gk_e5b_arayuz.py::test_kural_kapanir",
+   "find": "kayit.degisken or kayit.temel is not None or kayit.parametre_sayisi",
+   "replace": "kayit.degisken or kayit.parametre_sayisi",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_okuma_atlanir",
+   "desc": "komutun okuduğu yazmaç denetlenmez",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "        if k is None or yazmac in k[0]:\n",
+   "replace": "        if k is None:\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_cozulemeyen",
+   "desc": "çözülemeyen komut okumuyor sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "        k = None if w is None else kullanim(w)\n",
+   "replace": "        k = None if w is None else (kullanim(w) or (frozenset(), frozenset()))\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_blr",
+   "desc": "dolaylı çağrı okumuyor sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "        if tur == AKIS_BLR:\n            canli = True\n            break\n",
+   "replace": "        if tur == AKIS_BLR:\n            continue\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_bilinmeyen_ret",
+   "desc": "tanınmayan dal öbeği komutu ret gibi yolu bitirir",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "            canli = (w & 0xFFFFFC1F) != 0xD65F0000   # ret",
+   "replace": "            canli = False and (w & 0xFFFFFC1F) != 0xD65F0000   # ret",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_ice_arguman",
+   "desc": "içe aktarılanın argüman yazmacı / bilinmeyen imza okumuyor sayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "                canli = arguman is None or yazmac in arguman\n                continue                            # okumuyorsa",
+   "replace": "                canli = False\n                continue                            # okumuyorsa",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_ice_kuyruk",
+   "desc": "içe aktarılana kuyruk dalında argüman / imza denetlenmez",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "            canli = arguman is None or yazmac in arguman\n            continue\n        w = oku(pc)",
+   "replace": "            canli = False\n            continue\n        w = oku(pc)",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_yerel_cagri_oldurur",
+   "desc": "okumayan yerel çağrıdan sonra tarama sürmez",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "            if c:\n                canli, kesin = True, ks\n                break\n        elif tur == AKIS_KOSULLU:",
+   "replace": "            if c:\n                canli, kesin = True, ks\n                break\n            continue\n        elif tur == AKIS_KOSULLU:",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_yerel_cagrilan",
+   "desc": "yerel çağrılanın okuması sayılmaz",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur",
+   "find": "            if c:\n                canli, kesin = True, ks\n                break\n",
+   "replace": "            if c and False:\n                canli, kesin = True, ks\n                break\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_ozyineleme",
+   "desc": "özyineleme / derinlikte okumaz varsayılır",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_ozyineleme_ve_derinlik_okur_varsayilir_ve_bellege_yazilmaz",
+   "find": "    if anahtar in yolda or derinlik > CANLILIK_DERINLIK:\n        return True, False\n",
+   "replace": "    if anahtar in yolda or derinlik > CANLILIK_DERINLIK:\n        return False, True  # mutant\n",
+   "expect": "killed"
+  },
+  {
+   "id": "gke5b_d2_komut_siniri",
+   "desc": "komut sınırı denetlenmez",
+   "module": "karadul/reconstruction/gerikurma/goruntu.py",
+   "test": "tests/test_gk_e5b_canlilik.py::test_okur_hizasiz_giris_ve_komut_siniri",
+   "find": "if len(gorulen) > CANLILIK_KOMUT_SINIRI:",
+   "replace": "if len(gorulen) > CANLILIK_KOMUT_SINIRI * 1000:",
+   "expect": "killed"
+  }
+ ]
+}
