@@ -1,0 +1,125 @@
+{
+  "_comment": "R1-K (a14'te R1 yayılımının kaynağı çağıranın R2 önerisi) mutasyon koruması. Her mutant bir kuralı bozar; ilgili sınama KIRMIZI olmalı (killed). find dosyada tekil, replace farklı uzunlukta (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_r1k.json",
+  "mutants": [
+    {
+      "id": "r1k_kapali_kipte_harita",
+      "desc": "Bayrak kapalıyken de R2 öneri haritası kurulur (kapalı kip değişir)",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_rename_kapali_oneri_dosyasi_okunmaz_cikti_ayni",
+      "find": "        if yerel_a14:\n            self._r1k_oneriler = _yerel_ad.r2_oneri_haritasi(output_dir.parent)\n",
+      "replace": "        if True:\n            self._r1k_oneriler = _yerel_ad.r2_oneri_haritasi(output_dir.parent)\n"
+    },
+    {
+      "id": "r1k_kol_hic_ateslemez",
+      "desc": "Katman 3'ün öneri kolu hiç ateşlemez (eski a14 davranışı)",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_ghidra_arguman_cagiranin_r2_onerisinden_ad_alir",
+      "find": "elif var is None and self._r1k_oneriler and arg in declared:",
+      "replace": "elif False and var is None and self._r1k_oneriler and arg in declared:"
+    },
+    {
+      "id": "r1k_bildirim_sarti_yok",
+      "desc": "Öneri kolu çağıranda bildirilmemiş argümanda da öneri arar",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_bildirilmemis_arguman_oneri_almaz",
+      "find": "elif var is None and self._r1k_oneriler and arg in declared:",
+      "replace": "elif var is None and self._r1k_oneriler:"
+    },
+    {
+      "id": "r1k_ilk_gorulen_yok",
+      "desc": "Öneri kolu önceki çağıranın kaynağını ezer (ilk görülen kuralı bozulur)",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_koddaki_ad_ile_oneri_ilk_gorulen",
+      "find": "elif var is None and self._r1k_oneriler and arg in declared:",
+      "replace": "elif self._r1k_oneriler and arg in declared:"
+    },
+    {
+      "id": "r1k_dosya_adi_esleme_yok",
+      "desc": "Öneri çağıranın dosya adıyla değil işlev adıyla aranır",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_oneri_cagiranin_dosya_adiyla_aranir",
+      "find": "self._r1k_oneriler.get(self._r1k_stem.get(caller, caller), {})",
+      "replace": "self._r1k_oneriler.get(caller, {})"
+    },
+    {
+      "id": "r1k_rename_stem_bos",
+      "desc": "rename a14'te işlev → dosya adı eşlemesini vermez",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_rename_a14_islev_adi_kodda_dosya_adindan_farkli",
+      "find": "            self._r1k_stem = func_stem\n",
+      "replace": "            self._r1k_stem = {}\n"
+    },
+    {
+      "id": "r1k_suzgec_ghidra_bicimi",
+      "desc": "Öneri adının Ghidra biçimi süzgeci kalkar (DAT_… adı kaynak olur)",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_oneri_adi_suzgecten_gecmezse_kaynak_degil",
+      "find": "            or _GHIDRA_GENERATED_NAME.match(ad)\n",
+      "replace": "            or False\n"
+    },
+    {
+      "id": "r1k_suzgec_uzunluk",
+      "desc": "Tek harfli öneri adı kaynak olur",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_oneri_adi_suzgecten_gecmezse_kaynak_degil",
+      "find": "        if not clean or len(clean) < 2:\n",
+      "replace": "        if not clean:\n"
+    },
+    {
+      "id": "r1k_koken_alani_yok",
+      "desc": "R1 öneri kaydına köken alanı yazılmaz",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_rename_a14_oneriden_yayilim_oneri_kaydina_kod_ayni",
+      "find": "                kayit[R1K_KOKEN_ALANI] = {k: v for k, v in koken.items() if k != \"gerekce\"}\n",
+      "replace": "                pass\n"
+    },
+    {
+      "id": "r1k_koken_gerekce_eslemesi_yok",
+      "desc": "Köken, kazanan başka gerekçeli olsa da yazılır",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_koken_yalniz_kazanan_yayilim_onerisiyse_yazilir",
+      "find": "            if koken is not None and sn.reason == koken[\"gerekce\"]:\n",
+      "replace": "            if koken is not None:\n"
+    },
+    {
+      "id": "r1k_koken_kazanan_degil",
+      "desc": "Köken, öneri kolu kazanmasa da (dizgi kolu kazanır) kaydedilir",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_dizgi_kolu_oneriden_once_gelir",
+      "find": "if var_kaynak is not None and best_reason == var_reason:",
+      "replace": "if var_kaynak is not None:"
+    },
+    {
+      "id": "r1k_gerekce_eki_yok",
+      "desc": "Gerekçeye kaynak önerinin eki yazılmaz",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_ghidra_arguman_cagiranin_r2_onerisinden_ad_alir",
+      "find": "    return f\" (R2 suggestion '{kaynak.get('ad')}', channel {kaynak.get('kanal')})\"\n",
+      "replace": "    return \"\"\n"
+    },
+    {
+      "id": "r1k_koken_sifirlanmaz",
+      "desc": "rename önceki koşunun kökenini sıfırlamaz",
+      "module": "karadul/reconstruction/engineering/semantic_namer.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_rename_her_kosuda_sifirlanir",
+      "find": "        self._r1k_koken = {}\n        if yerel_a14:\n",
+      "replace": "        if yerel_a14:\n"
+    },
+    {
+      "id": "r1k_yardimci_ilk_yineleme_kazanir",
+      "desc": "Yardımcıda sonraki yineleme dosyanın listesini yenilemez",
+      "module": "karadul/core/yerel_ad_olcumu.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_r2_oneri_haritasi_yineleme_kurali_ve_r1_okunmaz",
+      "find": "            sonuc[kok] = harita\n",
+      "replace": "            sonuc.setdefault(kok, harita)\n"
+    },
+    {
+      "id": "r1k_yardimci_son_kayit_kazanir",
+      "desc": "Yardımcıda aynı Ghidra adının son kaydı kazanır",
+      "module": "karadul/core/yerel_ad_olcumu.py",
+      "test": "tests/test_r1k_yayilim_onerisi.py::test_r2_oneri_haritasi_ayni_ghidra_adinda_ilk_kayit",
+      "find": "                    harita.setdefault(str(kayit[\"ghidra_adi\"]), kayit)\n",
+      "replace": "                    harita[str(kayit[\"ghidra_adi\"])] = kayit\n"
+    }
+  ]
+}
