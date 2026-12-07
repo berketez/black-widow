@@ -83,3 +83,7 @@
   yük 7–10. **TAHMİNİ bitiş 14:00–14:40** (yük altında). Bu arada ara veriyle betikler sınandı
   (`merdiven`, `guven`, `okuma` alt komutları ve rapor tabloları); hükümler koşular bitince.
 - Ara ölçüm (6 / 38 çift, KISMİ, keşif; hüküm değil): havuz `kural` 1 272 / 33 = 0,975, zayıf yön alt 0,956.
+- Klon denetimi (12:48): kendi kökümdeki 17 `tabA` klonuyla `d0_olc.py hepsi --grup mimari --etiket mimari_klon17
+  --kismi` → `kural` 6 146 / 4, `tutucu` 5 920 / 2, kapsam %77,2 — Dalga 0'ın `hukum_mimari_ara`'sıyla birebir.
+- Tam takım arka planda başladı (12:47, commit `036991bf`; günlük `ozet/tam_takim.log`); bundan sonra değişecek
+  dosyalar belge ve gerekirse `merdiven_olc.py` (yalnız kendi sınama dosyası içe aktarır; değişirse o dosya yeniden koşulur).
