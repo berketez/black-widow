@@ -16,7 +16,7 @@
 | 6b | Ek: P2 (`acik_donus_p2`) küçük sınama + S8 A4 | bitti: kod `c7c19d6d`, koşu 10:36–10:56, ölçüm 10:58–11:08 |
 | 7 | Bayt eşitliği (`kapali`, `acik`; cat, tree) | bitti, TUTTU |
 | 8 | Mutasyon | aşağıda |
-| 9 | Tam takım | bitti 09:51–10:07 (`eaec5f9e`, ürün kodu `054c5988`): **13 776 geçti / 73 atlandı / 0 kaldı** (938 sn, yük 12,9 → 15,5). Sonraki ürün değişiklikleri (`f4dc3c44`, `c7c19d6d`) yalnız `imza_isleme.py`'nin S-2b bölümü + iki sınama dosyası: ilgili beş dosya 154 geçti; tam takım yeniden koşulmadı |
+| 9 | Tam takım | `054c5988`'de bitti 09:51–10:07: **13 776 geçti / 73 atlandı / 0 kaldı** (938 sn, yük 12,9 → 15,5). Son kodla (`f4dc3c44`, `c7c19d6d` sonrası) ikinci koşu sert son yüzünden %61'de durduruldu (aşağıda "Kalan"); ilgili beş dosya 154 geçti |
 
 ## İlk satır
 
@@ -233,7 +233,13 @@ Daraltma geçişi ikili başına A3 2,2 – 23,9 sn, A4 1,6 – 25,2 sn (yük al
 
 - Yeni `tests/test_s2b_donus_yan_etki.py` **40** sınama (23 işlev, parametreli) (saf yardımcılar, kuralların geçişe bağlanması, `x1_son_yazanlar`'ın yol yürüyüşü sahte komut / blok modeliyle, `_yansiz_kayit`, P2). Güncellenen: `test_s2_donus_daraltma.py` (bayrak değerleri; bilinmeyen değer açık hata), `test_s1_stack_chk_imzasi.py` (bilinmeyen değer kapalı sayılmaz; alan yokken yedek öntanım). İlgili beş dosya (S-1, S-2, S-2b, GK-AS1, GK-AS2) **154 geçti**.
 - Mutasyon (11:08–11:12, ürün koşuları bittikten sonra): `mutation_specs_s2b.json` **26 / 26 öldü**; dokunulan dosyaların öbür tanımları yeniden koşuldu: S-2 **20 / 20**, S-1 **12 / 12**, GK-AS1 **20 / 20**, GK-AS2 **26 / 26**. Bayatlayan `find`: S-2'de 4, S-1'de 2 (bayrak okuması `imza_isleme.stack_chk_bayragi`'na taşındı; mutantların niyeti aynı, ikisinin modülü `imza_isleme.py` oldu). Bitince `git diff` temiz. Günlükler `ozet/mutasyon_*.log`.
-- Tam takım: yukarıdaki durum tablosu.
+- Tam takım: `054c5988`'de 13 776 / 73 / 0 (durum tablosu). Son kodla (`7a5957f7`) ikinci koşu 11:12'de başladı, ana oturumun öne çektiği sert son (11:22) yüzünden 11:19'da **%61'de durduruldu**: o ana kadar 1 kalan (`tests/test_p19_decompiler_success.py`), aynı dosya tek başına yeniden koşulunca **11 / 11 geçti** (kesinti mi yük mü, ayrılmadı). Günlük `ozet/tam_takim2.log`.
+
+## Kalan (sert son 11:22)
+
+- Son kodla tam takımın tamamı (yukarıda %61'de durdu).
+- zstd'nin A2'deki 2 tip dosyasının ve `type_based` yanlış adlarının tip dağılımı (hüküm 1; ana oturumun A2 zstd'si gerekiyordu).
+- A4'ün zstd'deki kalan `[16]` dosyalarının teşhisi, Q kuralı, ad hattı (öneri bölümünde).
 
 ## Yama
 
