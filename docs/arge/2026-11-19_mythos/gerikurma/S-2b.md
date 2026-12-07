@@ -44,7 +44,10 @@
 - Rapor: aday 81; daraltılan 43 → **33**, `param_sayisi_farkli` **10**, çağıransız 29, okuyan yok 6, tutarsız 2, üst yarı 1; işleme hatası 0; süre 11,7 sn.
 - Argüman sayısı 6 → 0 ✓; `[16]` sınıfı A2'ye göre +0 ✓ (P-b'nin bıraktığı 10 işlevin `[16]` bildirimi tmux'ta taban'da geçen bir dosyayı düşürmedi).
 
-### G (`acik_donus_g`; tree; tmux bekleniyor)
+### G (`acik_donus_g`; tree, Debian tmux) — karar tablosu TUTTU
+
+- **Debian tmux:** `onsoz` 468 (= A2), `donusum` 700 (= A2); taban → G düşen: A2'nin aynısı (tip 1, argüman 6; G bunlara dokunmuyor). Rapor: çağıransız 29'un **26'sı gövde kanıtıyla daraltıldı**, 3'ü kaldı (`x1` = `giris` + `yazan:subs`: S-2 keşfindeki `*_RB_NFIND` üçlüsü, kaynakta işaretçi; kanıt doğru olarak tutmadı). x0:x1 adaylarının `x1` sınıfı: `sifir` 71, `kuyruk`+`sifir` 6, `giris`+`subs` 3, `subs` 1. Süre 13,8 sn.
+- **DWARF (tree + tmux; `ozet/kucuk/k_g/gkanit_k_g.json`):** kanıtı tutan ve kaynakta 16 bayt dönen **0**. G'nin daralttığı 27 işlev kaynakta 4 bayt 17, 8 bayt 10 (16 yok). Not: okuyan yok sınıfındaki 6 işlevde de kanıt tutuyor (kaynak 4 bayt; G'nin kapsamı dışında, sonraki pakete aday).
 
 | kip | K | A | A2 | G | taban → G düşen |
 |---|---|---|---|---|---|
