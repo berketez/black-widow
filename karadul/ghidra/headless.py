@@ -1139,6 +1139,10 @@ class GhidraHeadless:
                 imza_tablosu_acik = bool(getattr(_analiz_ayari, "imza_tablosu_ghidra", False))
                 # S-1: yalnız __stack_chk_fail'e belgeli dönmez void (void) (öntanım "kapali").
                 stack_chk_acik = getattr(_analiz_ayari, "stack_chk_imzasi", "kapali") == "acik"
+                # S-2: "acik_donus" = S-1'in kapısı + analizden sonra 16 baytlık (x0:x1) dönüşün
+                # çağıranların okuduğu boya daraltılması. "acik" yalnız S-1'in kapısıdır (değişmez).
+                stack_chk_donus = getattr(_analiz_ayari, "stack_chk_imzasi", "kapali") == "acik_donus"
+                stack_chk_acik = stack_chk_acik or stack_chk_donus
                 imza_raporu: dict[str, Any] = {}
                 if imza_tablosu_acik:
                     # Belgeli tablo içe aktarılan işlevlere analizden ÖNCE (IMPORTED).
@@ -1220,6 +1224,21 @@ class GhidraHeadless:
                     saat.bitti(ADIM_PDB)
                 else:
                     _ilerleme(ADIM_PDB, OLAY_ATLANDI, neden="ayar kapalı")
+
+                # S-2: 16 baytlık dönüş daraltması (otomatik analizden sonra, dökümlerden önce).
+                # İmza işleme ya da tablo kolu açıkken atlanır (o geçişlerin kendi dönüş kararı
+                # var; birlikteliği ölçülmedi). Rapor ayrı dosyada: GK-AD1 (ad kanalları değişmesin).
+                if stack_chk_donus:
+                    try:
+                        from karadul.ghidra import imza_isleme
+                        if imza_isleme_acik or imza_tablosu_acik:
+                            donus_raporu = {"sema": imza_isleme.DONUS_DARALTMA_SEMA, "durum": "atlandi",
+                                            "neden": "imza_isleme ya da imza_tablosu_ghidra açık"}
+                        else:
+                            donus_raporu = imza_isleme.donus_daraltma_gecisi(program, self.config)
+                        self._save_output(output_dir, imza_isleme.DONUS_DARALTMA_RAPORU, donus_raporu)
+                    except Exception as exc:
+                        _step_failed("stack_chk_donus", exc)
 
                 # GK-AS1: imza işleme geçişi (otomatik analizden sonra, dökümlerden önce): bütün
                 # dökümler ve decompile işlenmiş veritabanından koşar. Düşerse analiz sürer.

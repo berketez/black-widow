@@ -876,3 +876,303 @@ def stack_chk_imzasini_uygula(program: Any, ghidra_install: Path) -> dict[str, A
         program.endTransaction(tx, True)
     return {"sema": STACK_CHK_SEMA, "durum": "calisti", "bicim": bicim, "sayac": sayac,
             "islevler": islevler, "sure_sn": round(time.monotonic() - t0, 3)}
+
+
+# ---------------------------------------------------------------------------
+# S-2: S-1'in kapısı açıkken 16 baytlık (x0:x1) dönüşü çağıranların okuduğu boya indiren dar kural.
+# Bayrak ``analysis.stack_chk_imzasi = "acik_donus"`` (S-1'in kapısı + bu geçiş); ``acik`` değişmez.
+# ---------------------------------------------------------------------------
+#: Bayrağın S-1 kapısını + S-2 daraltmasını açan değeri (``acik`` yalnız S-1'in kapısı).
+STACK_CHK_DONUS_DEGERI = "acik_donus"
+#: S-1'in kapısını açan değerler.
+STACK_CHK_KAPI_DEGERLERI: tuple[str, ...] = (BAYRAK_ACIK, STACK_CHK_DONUS_DEGERI)
+#: Daraltma geçişinin raporu (``ghidra_output/`` altında; ``ghidra_imza_isleme.json``'a YAZILMAZ: GK-AD1).
+DONUS_DARALTMA_RAPORU = "stack_chk_donus.json"
+DONUS_DARALTMA_SEMA = "karadul-stack-chk-donus/1"
+#: Daraltılan dönüşün boyu: decompile'ın x0:x1 birleşimi (iki 8 baytlık genel amaçlı yazmaç).
+GENIS_DONUS_BOY = 16
+#: Bir çağıranın okumasının "alt yarı" sayıldığı en yüksek bayt sınırı (x0 = 8 bayt).
+ALT_YARI_BOY = 8
+#: Birleşik dönüş deposunun yazmaçları (AArch64 AAPCS64 / Apple arm64: x0 alt, x1 üst yarı).
+X0X1_YAZMACLARI = frozenset({"x0", "x1"})
+NEDEN_DARALT = "daralt"
+NEDEN_GENIS_DEGIL = "genis_degil"
+NEDEN_DEPO_X0X1_DEGIL = "depo_x0x1_degil"
+NEDEN_CAGIRAN_YOK = "cagiran_yok"
+NEDEN_OKUYAN_YOK = "okuyan_yok"
+NEDEN_UST_YARI_OKUNUYOR = "ust_yari_okunuyor"
+
+
+def okunan_ust_sinir(cikis_boy: int, okumalar: tuple[str, ...] | list[str]) -> int:
+    """Bir çağıranın CALL çıkışından okuduğu en yüksek bayt sınırı (0: okumuyor). Saf.
+
+    ``okumalar`` çıkışın kullanımlarıdır: ``"<ofset>:<boy>"`` (``SUBPIECE``: çıkışın ``ofset``
+    baytından başlayan ``boy`` baytı okunur) ya da ``"tam:<op>"`` (çıkışın bütünü kullanılır:
+    sınır çıkışın boyu). Kullanımı olmayan çıkış okunmamıştır.
+    """
+    sinir = 0
+    for o in okumalar:
+        if o.startswith("tam:"):
+            sinir = max(sinir, int(cikis_boy))
+            continue
+        ofset, boy = (int(x) for x in o.split(":", 1))
+        sinir = max(sinir, ofset + boy)
+    return sinir
+
+
+def daraltma_karari(donus_boy: int | None, depo_x0x1: bool,
+                    gelen: list[tuple[int, tuple[str, ...]]]) -> tuple[str, int | None]:
+    """S-2'nin kanıt koşulu (saf). ``gelen``: işleve yapılan her doğrudan çağrının (çıkış boyu, okumalar).
+
+    Daraltılır (``(NEDEN_DARALT, boy)``) ancak: decompile dönüşü 16 bayt **ve** deposu x0:x1
+    birleşimi **ve** en az bir doğrudan çağıran var **ve** hiçbir çağıran 8. baytın ötesini (x1'i)
+    okumuyor **ve** en az bir çağıran dönüşü okuyor. Boy: okuyan çağıranların en geniş okuması
+    (V1'in kuralı; 1 … 8). Öbür durumlarda ``(neden, None)``: dokunulmaz. Çağıranı olmayan
+    (yalnız adresi alınan) işlevde kanıt yok: tutucu davranış dokunmamaktır (meşru 16 baytlık yapı
+    dönüşü dolaylı çağrılan işlevde de olabilir).
+    """
+    if donus_boy != GENIS_DONUS_BOY:
+        return NEDEN_GENIS_DEGIL, None
+    if not depo_x0x1:
+        return NEDEN_DEPO_X0X1_DEGIL, None
+    if not gelen:
+        return NEDEN_CAGIRAN_YOK, None
+    sinirlar = [okunan_ust_sinir(b, o) for b, o in gelen]
+    if any(s > ALT_YARI_BOY for s in sinirlar):
+        return NEDEN_UST_YARI_OKUNUYOR, None
+    okuyan = [s for s in sinirlar if s > 0]
+    if not okuyan:
+        return NEDEN_OKUYAN_YOK, None
+    return NEDEN_DARALT, max(okuyan)
+
+
+def cagri_okumalari(hf: Any) -> list[tuple[str, int, tuple[str, ...]]]:
+    """Gövdedeki doğrudan çağrılar: (hedef adres, CALL çıkışının boyu, çıkışın kullanımları).
+
+    Kullanım ``"<ofset>:<boy>"`` (``SUBPIECE``) ya da ``"tam:<op>"`` (``okunan_ust_sinir``).
+    """
+    from ghidra.program.model.pcode import PcodeOp
+
+    sonuc = []
+    it = hf.getPcodeOps()
+    while it.hasNext():
+        op = it.next()
+        if op.getOpcode() != PcodeOp.CALL:
+            continue
+        hedef = op.getInput(0)
+        if hedef is None or not hedef.isAddress():
+            continue
+        cikis = op.getOutput()
+        okumalar: list[str] = []
+        if cikis is not None:
+            d_it = cikis.getDescendants()
+            while d_it.hasNext():
+                d = d_it.next()
+                if d.getOpcode() == PcodeOp.SUBPIECE and d.getOutput() is not None:
+                    okumalar.append("%d:%d" % (int(d.getInput(1).getOffset()),
+                                               int(d.getOutput().getSize())))
+                else:
+                    okumalar.append("tam:" + str(PcodeOp.getMnemonic(d.getOpcode())))
+        sonuc.append((str(hedef.getAddress()), int(cikis.getSize()) if cikis is not None else 0,
+                      tuple(sorted(okumalar))))
+    return sonuc
+
+
+def depo_x0x1_mi(program: Any, depo: Any) -> bool:
+    """Dönüş deposu tam olarak x0 ve x1'in (8'er bayt) birleşimi mi?"""
+    try:
+        vns = list(depo.getVarnodes())
+    except Exception:  # noqa: BLE001 — okunamayan depo: değil
+        return False
+    if len(vns) != 2:
+        return False
+    adlar = set()
+    for vn in vns:
+        if not vn.isRegister() or int(vn.getSize()) != ALT_YARI_BOY:
+            return False
+        r = program.getRegister(vn.getAddress(), int(vn.getSize()))
+        if r is None:
+            return False
+        adlar.add(str(r.getName()))
+    return adlar == X0X1_YAZMACLARI
+
+
+def _daraltma_gecis_1(program: Any, kayitlar: list[IslevKaydi], funcs: dict[str, Any], sure: int,
+                      is_parcacigi: int) -> tuple[dict[str, list], dict[str, bool], dict[str, Any]]:
+    """Geçiş 1 (salt okur): ``kayitlar`` doldurulur (``_kayda_yaz``, çağrılarla) + her işlevin çağrı
+    okumaları ve dönüş deposunun x0:x1 olup olmadığı. ``gecis``'in düzeni (parça başına bir
+    ``DecompInterface``); zaman aşımı yeniden denenmez (işlev dokunulmadan kalır, sayılır)."""
+    from ghidra.app.decompiler import DecompInterface, DecompileOptions
+    from ghidra.util.task import ConsoleTaskMonitor
+
+    okumalar: dict[str, list] = {}
+    x0x1: dict[str, bool] = {}
+
+    def parca_isle(parca: list[IslevKaydi]) -> None:
+        decomp = DecompInterface()
+        decomp.setOptions(DecompileOptions())
+        decomp.openProgram(program)
+        monitor = ConsoleTaskMonitor()
+        try:
+            for k in parca:
+                try:
+                    r = decomp.decompileFunction(funcs[k.adres], sure, monitor)
+                    hf = r.getHighFunction() if r is not None else None
+                    if hf is None:
+                        k.durum = "zaman_asimi" if (r is not None and r.isTimedOut()) else "hata"
+                        continue
+                    _kayda_yaz(program, k, hf, True)
+                    okumalar[k.adres] = cagri_okumalari(hf)
+                    x0x1[k.adres] = depo_x0x1_mi(program, k.donus_depolama)
+                except Exception:  # noqa: BLE001 — işlev düşer, geçiş sürer; durum sayılır
+                    logger.debug("S-2 geçiş 1: decompile düştü (%s)", k.adres, exc_info=True)
+                    k.durum = "hata"
+        finally:
+            decomp.dispose()
+
+    t0 = time.monotonic()
+    if len(kayitlar) > 1 and is_parcacigi > 1:
+        boy = max(1, len(kayitlar) // is_parcacigi)
+        parcalar = [kayitlar[i:i + boy] for i in range(0, len(kayitlar), boy)]
+        with ThreadPoolExecutor(max_workers=is_parcacigi) as havuz:
+            for g in [havuz.submit(parca_isle, p) for p in parcalar]:
+                g.result()
+    else:
+        parca_isle(kayitlar)
+    durum: dict[str, int] = {}
+    for k in kayitlar:
+        durum[k.durum] = durum.get(k.durum, 0) + 1
+    return okumalar, x0x1, {"sure_sn": round(time.monotonic() - t0, 3),
+                            "durum": dict(sorted(durum.items()))}
+
+
+def _donus_boyu(kayit: IslevKaydi) -> int | None:
+    if kayit.durum != "tamam" or kayit.donus_tipi is None or kayit.donus_void:
+        return None
+    try:
+        return int(kayit.donus_tipi.getLength())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def donus_daraltma_gecisi(program: Any, config: Any) -> dict[str, Any]:
+    """S-2: 16 baytlık x0:x1 dönüşü, çağıranların okuduğu boya indirir (otomatik analizden SONRA).
+
+    1. Geçiş 1: thunk ve dış olmayan bütün işlevler decompile edilir (salt okur).
+    2. Karar: işlenebilir (``atlama_nedeni`` None) her 16 baytlık dönüşlü işlev için
+       ``daraltma_karari``; daraltılacak işlevin parametre kararı ``kanit`` politikasınınki
+       (``imza_karari.karar_ver``; işlenmezse dönüş de daraltılmaz, nedeni sayılır).
+    3. İşleme 1: GK-AS2'nin V1 düzeneği (``_isle_v1_yedekli``: dönüş ``v1_donusu`` ile
+       ``undefined<boy>`` + çağrı düzeninin deposu; parametreler geçiş 1'inki, kaynak ``ANALYSIS``).
+    4. Geçiş 2 + işleme 2: yalnız daraltılan işlevler; dönüş V1'in tip kilidiyle.
+    """
+    from karadul.config import CPU_PERF_CORES
+
+    t_bas = time.monotonic()
+    br = getattr(config, "binary_reconstruction", None)
+    sure = max(1, int(getattr(br, "max_decompile_timeout_per_func", 30) or 30))
+    is_parcacigi = int(CPU_PERF_CORES)
+    fm = program.getFunctionManager()
+    funcs: dict[str, Any] = {}
+    kayitlar: list[IslevKaydi] = []
+    it = fm.getFunctions(True)
+    sira = 0
+    while it.hasNext():
+        f = it.next()
+        adres = str(f.getEntryPoint())
+        funcs[adres] = f
+        kayitlar.append(IslevKaydi(adres=adres, sira=sira, atlama=atlama_nedeni(program, f)))
+        sira += 1
+    decompile_edilecek = [k for k in kayitlar if k.atlama not in ("thunk", "dis")]
+    okumalar, x0x1, g1 = _daraltma_gecis_1(program, decompile_edilecek, funcs, sure, is_parcacigi)
+    rapor: dict[str, Any] = {"sema": DONUS_DARALTMA_SEMA, "durum": "calisti", "islev": len(kayitlar),
+                             "func_timeout": sure, "is_parcacigi": is_parcacigi, "gecis_1": g1}
+
+    # Gelen çağrılar: çağrılan adres → [(çıkış boyu, okumalar)] (çağıran adres sırasıyla).
+    gelen_okuma: dict[str, list[tuple[int, tuple[str, ...]]]] = {}
+    for adres in sorted(okumalar):
+        for hedef, boy, oku in okumalar[adres]:
+            gelen_okuma.setdefault(hedef, []).append((boy, oku))
+    ozetler = {k.adres: k.ozet() for k in kayitlar}
+    harita = K.cagri_haritasi(ozetler.values())
+
+    neden_say: dict[str, int] = {}
+    kararlar: dict[str, K.Karar] = {}
+    adaylar: list[dict[str, Any]] = []
+    for k in kayitlar:
+        if k.atlama is not None:
+            continue
+        boy16 = _donus_boyu(k)
+        if boy16 != GENIS_DONUS_BOY:
+            continue
+        gelen = gelen_okuma.get(k.adres, [])
+        neden, boy = daraltma_karari(boy16, x0x1.get(k.adres, False), gelen)
+        if boy is not None:
+            pk = K.karar_ver(ozetler[k.adres], harita.get(k.adres, []), K.POLITIKA_KANIT)
+            if pk.eylem == K.EYLEM_ISLENMEZ:
+                neden, boy = "param_" + pk.neden, None
+            else:
+                kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, NEDEN_DARALT, donus_boy=boy)
+        neden_say[neden] = neden_say.get(neden, 0) + 1
+        adaylar.append({"adres": k.adres, "neden": neden, "boy": boy, "cagri": len(gelen),
+                        "okuyan": sum(1 for b, o in gelen if okunan_ust_sinir(b, o) > 0),
+                        "depo": str(k.donus_depolama)})
+    rapor["aday_16"] = len(adaylar)
+    rapor["neden"] = dict(sorted(neden_say.items()))
+
+    # İşleme 1 (adres sırası, seri, tek işlem).
+    t0 = time.monotonic()
+    islenen: list[IslevKaydi] = []
+    hatalar: dict[str, int] = {}
+    tx = program.startTransaction("S-2: donus daraltma 1")
+    try:
+        for k in kayitlar:
+            kr = kararlar.get(k.adres)
+            if kr is None:
+                continue
+            try:
+                _isle_v1_yedekli(program, funcs[k.adres], k, kr, hatalar)
+                islenen.append(k)
+            except Exception as exc:  # noqa: BLE001 — işlev işlenmez, sayılır
+                ad = type(exc).__name__ if not isinstance(exc, ValueError) else str(exc).split(":")[0]
+                hatalar[ad] = hatalar.get(ad, 0) + 1
+    finally:
+        program.endTransaction(tx, True)
+    boylar: dict[str, int] = {}
+    for k in islenen:
+        b = str(kararlar[k.adres].donus_boy)
+        boylar[b] = boylar.get(b, 0) + 1
+    rapor["isleme_1"] = {"sure_sn": round(time.monotonic() - t0, 3), "islenen": len(islenen),
+                         "boy": dict(sorted(boylar.items())), "hata": dict(sorted(hatalar.items()))}
+
+    # Geçiş 2 + işleme 2 (V1'in tip kilidi): yalnız daraltılanlar.
+    ikinci = [IslevKaydi(adres=k.adres, sira=k.sira, atlama=None) for k in islenen]
+    rapor["gecis_2"] = gecis(program, ikinci, funcs, sure, is_parcacigi, cagrilar_da=False)
+    t0 = time.monotonic()
+    isl2 = 0
+    sayi_degisti = 0
+    hatalar2: dict[str, int] = {}
+    v1_sayac: dict[str, int] = {}
+    tx = program.startTransaction("S-2: donus daraltma 2")
+    try:
+        for k2 in ikinci:
+            if k2.durum != "tamam":
+                continue
+            kr = kararlar[k2.adres]
+            if len(k2.parametreler) != int(kr.param_n):
+                sayi_degisti += 1
+                continue
+            try:
+                _isle_v1_yedekli(program, funcs[k2.adres], k2, kr, hatalar2, ikinci=True,
+                                 sayac=v1_sayac)
+                isl2 += 1
+            except Exception as exc:  # noqa: BLE001
+                hatalar2[type(exc).__name__] = hatalar2.get(type(exc).__name__, 0) + 1
+    finally:
+        program.endTransaction(tx, True)
+    rapor["isleme_2"] = {"sure_sn": round(time.monotonic() - t0, 3), "islenen": isl2,
+                         "sayi_degisti": sayi_degisti, "hata": dict(sorted(hatalar2.items())),
+                         "v1_tip_kilidi": v1_sayac.get("v1_tip_kilidi", 0)}
+    rapor["islevler"] = adaylar
+    rapor["sure_sn"] = round(time.monotonic() - t_bas, 3)
+    return rapor
