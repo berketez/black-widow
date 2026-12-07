@@ -17,7 +17,7 @@
 | 1 Ön kayıt `PK-6b_on_kayit.md` | bitti (12:34; yeni koşudan önce) | `7d46eb34` |
 | 2 Sürücü kök / paket parametresi (`d0_veri`, `d0_kos`) | bitti | `14201ed8` |
 | 3 Hüküm 1: küçük sınama (`tabB12/tree/tree` yeniden koşu, Dalga 0 ile eşitlik) | bitti: **eşit** (8 yön × nokta, 3 aşama × 6 alan; yükleyici 129 / 106) | (bu commit) |
-| 4 Eksik koşular (33 + 2) ve Dalga 0'ın 5 çiftinin bugünkü ağaçla yeniden koşusu | sürüyor (sürücü 12:38'de başladı) | — |
+| 4 Eksik koşular (33 + 2) ve Dalga 0'ın 5 çiftinin bugünkü ağaçla yeniden koşusu | **bitti (14:39): 40 / 40 `tamam`** (beş zincir A–E, kesişmez) | (bu commit) |
 | 5 Hüküm 3: grup hükümleri (`derleyici_surumu`, `mimari`) | `mimari` bitti (19 / 19); `derleyici_surumu` koşular bitince | (bu commit) |
 | 6 Hüküm 4: sürüm uzaklığı ↔ kesinlik, `surum.py` okuma kapsamı (`merdiven_olc.py`) | betik bitti (`63230dee`); ölçüm koşular bitince | `63230dee` |
 | 7 Hüküm 5: güven satırları önerisi | bekliyor | — |
@@ -149,3 +149,10 @@
   chmod d12, df ×2) üç zincirde sırada; TAHMİNİ bitiş 14:40–14:50. Son ölçüm betiği hazır
   (`ozet/betik/son_olcum.sh`: üç grup paralel `d0_olc`, sonra `merdiven_olc` envanter / okuma / merdiven / güven ve
   `rapor.py`). Kesme 15:00 (kalan olursa `--kismi`).
+
+## Koşuların sonu (14:39)
+
+- 40 / 40 koşu `tamam` (`kos.jsonl`; `HATA` 0, `ZAMAN_ASIMI` 0; tek `ZAMAN_ASIMI` işareti Dalga 0 klonu `tabA/tmux`).
+  Kuyruk beklemesi dahil en uzun beş koşu 905–1 240 sn (bekleme ağırlıklı; Ghidra + statik süresi ikili başına
+  14–90 sn, kuyruk günlüğü). Yük 7–14 (yük altında). `derleyici_surumu` **38 / 38**, `mimari` **19 / 19**.
+- Son ölçüm: `ozet/betik/son_olcum.sh <worktree> <kök> son` (14:40; kısmi değil).
