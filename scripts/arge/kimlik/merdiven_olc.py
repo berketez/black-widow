@@ -511,10 +511,10 @@ def komut_guven(a) -> dict[str, Any]:
     yay = _yayilim(a.etiket)
     out: dict[str, Any] = {}
     for nokta in ("tutucu_v2", "kural"):
-        if nokta not in yay[a.etiket]:
+        if nokta not in yay[a.grup]:
             out[nokta] = "veri yok"
             continue
-        satir = _cift_satirlari(yay, a.etiket, nokta)
+        satir = _cift_satirlari(yay, a.grup, nokta)
         nt: dict[str, Any] = {}
         for asama, kanal in ASAMA_SATIRI.items():
             prog_yon: dict[str, dict[str, list[int]]] = {}
@@ -564,6 +564,7 @@ def main(argv=None) -> int:
             p.add_argument("--etiket-grup", default="derleyici_surumu")
         if ad == "guven":
             p.add_argument("--etiket", default="derleyici_surumu")
+            p.add_argument("--grup", default="derleyici_surumu")
         p.add_argument("--json", required=True)
     e.add_argument("--json", required=True)
     a = ap.parse_args(argv)
