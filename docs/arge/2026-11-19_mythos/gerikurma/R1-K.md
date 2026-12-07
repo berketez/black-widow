@@ -119,3 +119,16 @@ Kollar: K `ANA/s8_taban_6e0d919d`; A `R1K/s8_A` (`a14`, `urun-6e0d919d`); B `R1K
 **Çelişkili kaynak:** `kaynak_oneri.sinif = celiski` 886 / 2 578 (%34,4); isabeti çelişkisiz kaynaklının dörtte biri (%2,6 ↔ %10,4).
 
 **Gözlem (ön kayıtta öngörülmedi):** yayılım K'nın üç katından fazla ateşliyor. Nedeni: K'da R1 yalnız adı koddaki hâliyle hâlâ Ghidra / jenerik olan parametreye bakıyordu (R2'nin adlandırdığı parametreyi atlıyordu); `a14`'te kodda bütün parametreler Ghidra adında, R1 hepsine bakıyor. Yeni kayıtların 1 853 / 2 578'i (%72) callee'de R2'nin de öneri verdiği bir değişkende; bunların 1 339'unda ad farklı ve isabet %3,7. Bu, belge bloğunda aynı değişkene iki farklı öneri demek (R1 kaydı `rakip_ad` taşımadığı için "çelişkili" işareti basılmaz).
+
+## 9. KOD metni A ↔ B (S8 8 / 8) ve ad hattı kapısı (hüküm 3 ve 5)
+
+`r1k_olc.py kod` (çıktı `R1K/ozet/kod/`): `out/` dosya dosya; `@oneri` satırları (ve yalnız onları taşıyan boş blok) çıkarılınca eşit olan "yalnız öneri satırı"; raporlar yol / zaman / süre / satır sırası maskeli.
+
+| | dosya | bayt eşit | yalnız `@oneri` satırı | yalnız yol / zaman / sıra | içerik farklı |
+|---|---|---|---|---|---|
+| Debian 7 | 4 813 | 3 284 | 1 499 | 20 | 10 |
+| mac/tmux | 2 639 | 1 631 | 1 004 | 4 | 0 |
+
+- **İçerik farklı 10:** 8'i rapor (`report.json` / `report.html`; süre ve yol dışında tek fark `bsim_shadow_functions` / `bsim_shadow_total` sayaçları: ORTAK §5'teki koşu sırasına bağlı BSim önbelleği), 2'si zstd'nin bilinen gürültüsü: `analysis/algorithms.md` (`@algorithm` adayının sırası: xxHash32 ↔ xxHash64) ve bir `.c` dosyasında geçici değişken numarası (`iVar11` ↔ `iVar12` yer değiştiriyor; Ghidra çıktısında iki kolda aynı, sonraki adımda değişiyor; c_namer'ın öneri kaydı da bu yüzden o işlevde farklı). R1-K'nın değiştirdiği bir `.c` / `.h` satırı yok → **KOD metni farkı 0 (8 / 8)**.
+- Ad kayıtları A ↔ B: `naming_map.json` (src, src_iter1) 8 / 8 bayt eşit; `param_naming_map.json` yalnız `gate` sayaçlarında farklı (`functions` eşit: R1 koda ad yazmıyor); R2 öneri dosyası 7 / 8 bayt eşit (zstd: yukarıdaki geçici değişken numarası); R1 öneri dosyası farklı (paketin işi).
+- **Ad hattı kapısı (`ad_bagi_olc.py`; `R1K/ozet/kapi/`):** `islev_adi` A → B **0**; K → B 1 = K → A 1 (mac/tmux; GK-AD4 §4'teki aynı imza kimlik kaydı, `kazanildi`). `yapisal` A → B: bütün sınıflar 0 (iki kolda da koda yazılan yerel ad yok); K → B `dustu` 38 632 = K → A. `dogruluk` K / A / B (Debian 7): A ve B'de koda yazılan yargılanacak bağ yok; K → A ve K → B geçişleri aynı (gevşek `doğru → yok` 596, `yanlış → yok` 7 414). Kodda yeni kanal ateşlemesi 0. Öneri düzeyindeki ad etkisi §8'de.
