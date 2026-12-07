@@ -72,8 +72,8 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
   done
   ```
 
-  Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_46847c4f/kos.sh`.
-- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_46847c4f/` (5 Aralık'ın beş paketi öntanımda çıktıyı değiştirmediği için bugünkü main için de geçerli; ana oturum bugün `ANA/s8_taban_21583a47/`'yi üretiyor, kökünde `BITTI` varsa onu kullan); imza işleme açık kol `ANA/s8_EV_46847c4f/`. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
+  Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_21583a47/kos.sh`.
+- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (bugünkü main; 7 Aralık) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
 
 ## 7. Veri ve disk
 

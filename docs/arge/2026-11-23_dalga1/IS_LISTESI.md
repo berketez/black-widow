@@ -8,8 +8,6 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | İş | Not |
 |---|---|
-| S-1'in S8 sayılarının yeniden üretimi | bayrak açık S8 ürün koşusu + sayım (`donusum` 2 869 → 3 049, düşen 34) + dönüş tipi tablosu (`void` → değer 321 / 324; → 16 bayt 0 / 149) |
-| Yeni sabit taban `ANA/s8_taban_21583a47` | bugünkü main; `s8_taban_46847c4f` ile fark beklenmiyor (PK-4b `out/` haritasını birleştirici kararı yokken değiştirmemeli: ölç) |
 | K2 örneklemleri | T-1'in `undefined *` listesi (`T1/ozet/olcum/isaretci_T0_s8_liste.json`; aritmetikli 35); S-1'in dönüşü değişen işlevleri (`void` → değer; 16 bayt) |
 | PK-4'ün açık sorusu | `out/`'ta koşudan koşuya değişen zlib yorumu ↔ `s8_esitlik.py` "fark 0" |
 | Tam takımda sayı farkı 2 | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı |
@@ -59,6 +57,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|
 | Testlerin veri bağları | testler imza verisini ortam değişkeniyle bulsun; ajanlar worktree'ye bağ açmak zorunda kalmasın |
 | `urun_onsoz_olc.py --hedef` öntanımı `urun` | karar verildi, kodda değil |
+| `stack_chk_olc.py` ret çıkış kodu | çıktı kökü girdi kökünün içindeyken ileti basıp çıkış 0 veriyor; sıfır dışı vermeli (öbür ölçüm betiklerinde aynı kalıp var mı: bak) |
 
 ## 6. Öntanım kararları (hiçbiri hazır değil)
 
