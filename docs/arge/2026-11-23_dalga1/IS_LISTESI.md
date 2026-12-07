@@ -66,7 +66,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `analysis.geri_kurma` | `kapali` (`onsoz` 1 945, `donusum` 2 869 dosya) | A-3, süre ölçümü, 119'luk sette geriye gitme yok; Berke |
 | `analysis.geri_kurma_veri` | `kapali` | 64 MiB eşiği, ELF bağlama |
 | `analysis.geri_kurma_isaret` | `kapali` | `geri_kurma` öntanımıyla birlikte (A-4); izin doğrusal olması ve ikili boy sınırı (V-İ riskleri) |
-| `analysis.stack_chk_imzasi` | `kapali`, AÇILAMAZ | S-2 + K2 örneklemi |
+| `analysis.stack_chk_imzasi` | `kapali`; `acik` (S-1) ve `acik_donus` (S-2) AÇILAMAZ | S-2b (parametre yayılımı, çağıransız işlev) + K2 örneklemi |
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
 | `binary_reconstruction.tip_kapisi` | `eski` | T-2 (kapı derlenebilirliği çözmüyor) |
 | `yerel_ad_esigi` | `a14` AÇILAMAZ | T-2, R1 yayılımı |
