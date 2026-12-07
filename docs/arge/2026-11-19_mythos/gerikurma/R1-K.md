@@ -15,7 +15,7 @@
 | 7 | Y4, yayılım, isabet, ad hattı kapısı, bayt eşitliği | bitti (§8–§11): Y4 538 → 596 / 596; yayılım 283 → 2 751; KOD farkı 0; C ↔ K 8 / 8; K4P / K5P A = B |
 | 8 | Mutasyon | bitti (§2): yeni 15 / 15; eski 77 / 77 (dokunulan iki dosyaya bakanlar); GK-AD4 takımı 28 / 28; `p05c_k3` tanımı düzeltildi ve öldü (`c959b665`) |
 | 9 | Tam takım | bitti (§3): **13 878 geçti / 73 atlandı / 0 kaldı** (152 seçim dışı; 725 sn, yük altında) |
-| 10 | Kapanış ve temizlik | bekliyor |
+| 10 | Kapanış ve temizlik | bitti (§14) |
 
 ## 0. Sıra notu
 
@@ -187,3 +187,13 @@ C = bayrak kapalı + R1-K (`urun-ee42b02f`), K = `ANA/s8_taban_6e0d919d`.
 - Sıra sapmaları: ön kayıt hüküm 1'den önce (§0); B / C kolları mutasyon takımı bitmeden kuyruğa girdi (ayrı ürün ağacı; mutasyon sonrası kod değişmedi).
 
 **Kalan:** R1-K2 (yukarıda 1); çelişkili kaynak kararı (2); `a14` + `tutarli` + R1-K'nın S8 ve hedef seti koşusu (K4P beklenen 1 962, ölçülmedi).
+
+## 14. Temizlik ve ayak izi (14:46)
+
+- Koşu kökünden silinen ara ürün (`du -sk`, tek denemede): `s8_A` 1 303 816 KB, `s8_B` 1 310 416 KB, `s8_C` 1 272 596 KB, `derle_A` 151 836 KB, `derle_B` 151 960 KB, `oynat` 142 040 KB; toplam ≈ 4,33 GB (`ozet/silinen_boyut_kb.txt`). `diskutil` dolu alan 696,5 → 690,5 GB (makinede başka işler de sürüyor).
+- Kalan: `R1K/ozet/` ≈ 26 MB (25 MB'ı ad hattı kapısının bağ dökümleri `kapi/ozet/bag_*.json`; ölçüm özetleri, keşif, künyeler `kunye/s8_{A,B,C}/`, derleme özetleri `derle/`, mutasyon ve tam takım günlükleri, betikler `kos_a14.sh`, `olcum.sh`, `derle.sh`, `oynat.sh`, `oynat_r1.py`, `eski_mutasyon.sh`). `derle/olc_K4P.log` ve `olc_K5P.log` (eksiz adlı) B'ninkilerin kopyası.
+- Ürün ağacı `~/karadul_olcum/urun-ee42b02f` (bu dalın `ee42b02f`'si, ayrık worktree, ≈ 73 MB + altı veri bağı) duruyor (ORTAK §6: silinmez).
+- Worktree'deki çalışma zamanı bağları (`vendor`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules`) izlenmeyen dosya olarak duruyor; commit'lenmedi.
+- Arka planda süreç yok (`pgrep` 14:46).
+
+## PAKET BİTTİ
