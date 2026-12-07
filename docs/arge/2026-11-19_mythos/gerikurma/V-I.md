@@ -2,6 +2,13 @@
 
 Görev metni `docs/arge/2026-11-23_dalga1/gonderim/VI.md`; ortak brif `docs/arge/2026-11-23_dalga1/ORTAK.md`.
 
+## Sonuç (ayrıntı aşağıdaki sıralarda)
+
+- **S8 derlenen dosya, ürünün kendi çıktısı (bayrak kapalı → `kanit`):** `onsoz` **1 945 → 1 945**, `donusum` **2 869 → 2 869**, düşen 0, kazanılan 0. Ölçüm kolu (`--hedef urun`): K4P 1 945 → 1 945, K5P 2 869 → 2 869. Bayrak kapalıyken önsöz ve dönüşümlü birimler main ile 8 / 8 bayt eşit.
+- **K2 (GK-VT3 örneklemi, 131):** `fark_var` **27 → 10**; 23 sıkı izli çiftin 16'sı `fark_var`'dan çıktı (`fark_yok` 2, `fark_var_arayuz` 11, `hükümsüz` 3), 7'si başka biçimde `fark_var` (karşılaştırılan veri artık `int32_t`). **N1: 0 / 9.**
+- **Bilgi dökümde nerede (hüküm 1 (ii)):** P-code dökümünde YOK (karşılaştırma işlemleri `pcode_selective_ops`'ta yok; genel verinin işlevdeki tipi dökülmüyor); C metninde çıplak karşılaştırma iki işareti de taşıyor; ürün çıktısında bilginin kaldığı tek yer her birimin sonundaki özgün komut dökümü. Kural onu okuyor (ARM64 yazmaç izi).
+- **Kural (a)** (veri başına makine kanıtı; karşı yönde tek kanıt durdurur), bayrak `analysis.geri_kurma_isaret = "kapali" | "kanit"` (öntanım kapalı; yama). S8'de işareti çevrilen bildirim 28; DWARF'ta yargılanabilen 21 / 21 kaynakta işaretli.
+
 ## Künye
 
 - Dal `worktree-agent-af6283428e9378089`; `git merge --ff-only main` → `4a0f72dc` (08:15). `import karadul` worktree'yi gösteriyor. Python `/opt/anaconda3/bin/python`.
@@ -52,6 +59,21 @@ Kural (a) seçildi (keşif ölçütüyle (b) elendi: "çıplak = işaretli" kür
 - Bayrak `kanit`: önsözü değişen birim 403 (zstd 370, tree 9, mac/tmux 8, sort 6, cat 4, tmux 3, sqlite3 2, htop 1); işareti çevrilen ad **28** (E1 = 28); dönüşümlü birim kopyası 0 fark (dönüşüm `int32_t` ↔ `uint32_t`'den etkilenmiyor); `src/`, `include/`, ad haritaları 0 fark → **ad hattı kapısı: fark 0, `ad_bagi_olc.py` koşulmadı** (E7).
 - İşaretli / işaretsiz karşılaştırma uyarıları: ürünün derleme komutunda `-Werror` yok, `-Wsign-compare` (C'de `-Wextra`'da) açık değil; derlenen dosya kümesi birebir aynı (düşen 0) olduğundan hata sayılan uyarı yok. Uyarı sayısı ayrıca ÖLÇÜLMEDİ.
 
+### Ölçüm kolu (ORTAK §5; 08:52 – 09:01)
+
+`urun_onsoz_olc.py olc --hedef urun` (betik değiştirilmeden; `isaret_olc.py kol` onu yükler, kanıt kolunda `veri_dokumu`'nu ürünün yoluyla sarmalar), S8 tabanı `46847c4f`. Komutlar `VI/ozet/kos_kol.sh`; özet `VI/ozet/kol_ozet.json`.
+
+| kol | bayrak kapalı | bayrak `kanit` | düşen / kazanılan |
+|---|---|---|---|
+| K4P | **1 945** | **1 945** | 0 / 0 |
+| K5P | **2 869** | **2 869** | 0 / 0 |
+
+Ürünün kendi çıktısıyla (1 945 / 2 869) birebir.
+
+### Mutasyon (09:03)
+
+`scripts/measurement/mutation_specs_vi.json`: **13 / 13 öldü** (0 yaşayan, 0 hata); bitince `git diff` temiz (ürün dosyası değişmedi). Eski tanım dosyalarında `bildirim.py` ve `geri_kurma.py`'ye bakan bütün mutantların `find` metni hâlâ tekil (düzeltme gerekmedi).
+
 ### K2 kabulü (hüküm 4; 08:35 – 08:46, yük 15–22)
 
 Örneklem GK-E5'in GK-VT3 örneklemi (131 kimlik; taban `ANA/s8_taban_9f346e41`), `KARADUL_K2_E5=a,b`. Önce = GK-E5'in saklı aday nesneleri; sonra = `isaret_olc.py k2hazirla`: aynı kaynaklardan (ürünün dosyası ya da saklı K5 gölgesi) bayrak `kanit` K4 önsözüyle `k2` profilinde yeniden derlenen nesneler (130 / 131 derlendi, GK-E5'teki gibi). **Bayrak kapalı K4 önsözü 131 / 131 birimde GK-E5'in saklı önsözüyle bayt eşit** (önce kolunun bugünkü kodla aynı olduğunun denetimi); bayrak `kanit`'ta önsözü değişen çift 107. Komutlar `VI/ozet/kos_k2.sh`; kıyas `VI/ozet/k2_kiyas.py` → `k2_kiyas.json`.
@@ -97,6 +119,15 @@ Araç `VI/ozet/dwarf_isaret.py` (koşu kökünde; `imza_isleme_olc`'un DIE ayrı
 - **Yargılanabilen çevrilen bildirimlerin 21 / 21'i (%100) kaynakta işaretli** (E8: ≥ %90 tuttu). Yargılanabilen pay 21 / 24.
 - Yazmaç izinin işaretsiz dediği 71 / 71 yargılanabilen veri kaynakta da işaretsiz: kanıtın iki yönü de kaynakla çelişmiyor.
 - Karışık 2 ad kaynakta işaretli (kural tutucu: çevirmedi). Kanıtsız adlarda kaynak işareti yarı yarıya (58 / 52): küresel öntanımın (b) neden seçilmediğinin bağımsız teyidi.
+
+## Öntanım önerisi ve riskler
+
+- **Öneri: `analysis.geri_kurma_isaret = "kanit"` öntanım olabilir** (yalnız `geri_kurma != kapali` iken etkili). Gerekçe: K2'de N1 0 / 9 ve izli 23 çiftin 16'sı `fark_var`'dan çıktı; S8'de derlenen dosya iki kipte de aynı (düşen 0); çevrilen bildirimlerin yargılanabilen 21 / 21'i kaynakta işaretli; kanıt tek yönde de tutarlı (işaretsiz dediği 71 / 71 kaynakta işaretsiz). Karar ana oturumun (A-4 sırası).
+- **Risk 1 — yalnız ARM64:** yazmaç izi ARM64 komut biçimini okuyor (S8'in sekiz ikilisi ARM64). x86-64 dökümünde kanıt çıkmaz → kural ateşlemez → önsöz bugünkü (zarar yok, kazanç da yok). x86-64 için koşul kodları (`jg`/`ja`, `setl`/`setb`, `movsx`/`movzx`) eklenmedi; ÖLÇÜLMEDİ.
+- **Risk 2 — doğrusal iz:** denetim akışı izlenmiyor; koşulsuz dal ve çağrı değer yazmaçlarını siliyor, adres yazmaçları (callee-saved işaretçiler) korunuyor. Karşı yönde TEK kanıt kuralı durdurduğu için yanlış iz en kötü "bugünkü yazım" sonucunu verir (karışık 2 ad); yanlış yöne çeviren iz DWARF'ta görülmedi (0 / 21).
+- **Risk 3 — GOT yuvaları:** ELF PIE'de genel verinin çoğu GOT üzerinden okunuyor (`zstd` `DAT_00250010`); yuva haritası özgün ikiliden `veri_birimi.ikili_oku` ile okunuyor. Özgün ikili çalışma alanında yoksa yalnız doğrudan adresleme izlenir (kural daha az ateşler).
+- **Risk 4 — yalnız kural 3:** yalnız adresi alınan (`[]`, kural 5), erişim genişliğinden gelen (`dokum_erisim`, kural 4) ve döküm tipli bildirimler değişmez; kanıtsız 47 duyarlı ad bugünkü yazımda kalır (kaynakta yarı yarıya işaretli).
+- **Karışık kullanım** (hüküm 2): S8'de yazmaç izi karışık tekil `dokum_boylu` ad **2** (ikisi de kaynakta işaretli); C'de karışık kullanım için dönüşüm yazılmadı (paket dışı).
 
 ## Hüküm 1 (iv) — yerel değişken ve parametre (yalnız sayım; T-3 için; 08:37)
 
