@@ -73,7 +73,21 @@ GUARD_RE = re.compile(r"_*_stack_chk_guard\b")
 # ortak
 # ---------------------------------------------------------------------------
 class CiktiHatasi(SystemExit):
-    pass
+    """Çıktı / hedef denetimi hatası: ileti stderr'e, çıkış kodu açıkça 2 (S-2c hüküm 8: sıfır dışı).
+
+    ``SystemExit(<ileti>)`` de 1 ile çıkar; kod burada sabitlenir ki betiği ``main()`` ile çağıran ya da
+    ``SystemExit``'i yakalayan sarmalayıcı (``code``'u sayı bekleyen) da başarısız sonuç görsün.
+    """
+
+    CIKIS_KODU = 2
+
+    def __init__(self, ileti: str) -> None:
+        print(ileti, file=sys.stderr, flush=True)
+        super().__init__(self.CIKIS_KODU)
+        self.ileti = ileti
+
+    def __str__(self) -> str:
+        return self.ileti
 
 
 def cikti_denetle(cikti: Path, *girdiler: Path) -> Path:
