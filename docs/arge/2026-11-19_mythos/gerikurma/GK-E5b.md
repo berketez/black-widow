@@ -19,7 +19,22 @@
 ### Kalem 2 — ölçümler (12:33 – …; bekleniyor)
 
 - **Bekliyorum (12:41):** D geçişi (`oyk`, `do31`, `zstd`, `g1`, `vt3` tam kapalı, `vi`, `olc1`, `n1e`, `olc2`) ve onunla eşzamanlı E geçişi (`g1`, `vt3`, `vi` tam kapalı, `olc1` tam kapalı, `n1e`, `olc2` tam kapalı); her kalem ayrı kuyruk çağrısı. Tahmini bitiş 13:20 (kuyrukta ANA, PK6b ve öbür paketler var).
-- Biten (bu oturum): `D_oyk` 158 / 158; `D_do31` (22 sn) imzaları `C_do31` ile beş kolda eşit (`89ef5b0a…`; açık = kapalı: hiçbir kural hüküm değiştirmedi); `D_zstd` (N1-d, 146 sn) hücre 25 / 33 / 0 / 102, imza `5a295570…` = GK-E5 = B4 kaydı.
+- Biten (bu oturum): `D_oyk` 158 / 158; `D_do31` (22 sn) imzaları `C_do31` ile beş kolda eşit (`89ef5b0a…`; açık = kapalı: hiçbir kural hüküm değiştirmedi); `D_zstd` (N1-d, 146 sn) hücre 25 / 33 / 0 / 102, imza `5a295570…` = GK-E5 = B4 kaydı; `D_g1` (181 sn, yük 9,6) beş kolun imzası `C_g1` ile eşit (`daf8b0b2…` açık, `ad29501f…` kapalı, `e48f6599…` tek:c1, `5cf6b415…` tek:d2).
+
+### Kalem 5 — (c-ii) tek taraf tuzak: alt sınıf sayımı → **kural yok** (ön kayıt §4, `383d22f3`)
+
+Kayıtlar önceki ajanın keşif koşusundan (`ozet/olcum/tuzak_{olc2,g1,do31,vt3}.json`, B4 paketi, `a,b` motoru; geçerli: `a,b` yolu kod kopyalarında aynı). Etiketli özet bu oturumda `ozet/tuzak_ozet.py` ile (`ozet/olcum/tuzak_ozet.json`).
+
+| Küme | `fark_var` (kanal a) | tek taraf tuzak | E-c2.1 tahmini |
+|---|---|---|---|
+| Ölçüm 2 | 18 | 8 | 6 (TUTMADI: 8) |
+| GK-G1 | 7 | 1 (+1, aşağıda) | 2 (aracın sayımıyla TUTMADI: 1; ayrıntıyla 2) |
+| GK-DÖ1 kimlikleri | 12 | 8 | 8–16 (tuttu) |
+| GK-VT3 V-İ kapalı | 24 | 3 | 2–5 (tuttu) |
+
+- Toplam 20 çift (+ `screen_resize_cursor`): taraf özgün 17 / aday 3; köken bellekten yüklenen değer 9, argüman yazmacı 5, çağrı dönüşü 3, türetilmiş / bilinmiyor 3; etiket gerçek fark 6, fark değil 1, K2 yanlış alarmı 1, etiketsiz 12; 20 / 20 yeniden üretildi.
+- **Ölçüt (1) ≥ 5 çift + (2) gerçek fark etiketli çift yok + (3) yapısal kanıt:** ≥ 5 çiftlik tek kaba alt sınıf (özgün tuzağa düşer, adres bellekten yüklenen değer: 7 çift) **3 gerçek fark** taşıyor (GK-DÖ1'in eksik değişken argüman çiftleri); ince alt sınıfların (taraf × köken × öbür olay) hiçbiri 5 çifte ulaşmıyor (en büyüğü 3). Ölçüt (2) hiçbir ≥ 5'lik sınıfta tutmuyor → **kural yok** (E-c2.2 ve E-c2.3 tuttu). (c-ii) için kod yazılmadı, anahtar yok.
+- **Aracın kusuru (bulgu):** `tuzak` alt komutu tek taraf tuzağı son karşı örnekten (`O.SON_KARSI_ORNEK`) okuyor; N1-a `screen_resize_cursor`'ın hükmü `çağrı:değer:0x10004cb14 ↔ tuzak:boş_sayfa` (tek taraf tuzak) olduğu hâlde son karşı örnekten tam bir bellek tuzaklı taraf okunamadı (`len(tuzakli) != 1`; nedeni incelenmedi: hüküm ile son karşı örnek aynı girdiden gelmiyor olabilir) ve çift "tek taraf tuzak değil" sayıldı. Sonuç değişmez (çift gerçek fark: sınıfa eklenince ölçüt (2) yine tutmaz); sayım 1 eksik.
 
 Görev metni `docs/arge/2026-11-23_dalga1/gonderim/GKE5b.md`; ön kayıt `GK-E5b_on_kayit.md` (bölüm bölüm; commit'leri aşağıda). Bağlayıcı kararlar A-46, A-47, A-48, A-49.
 
