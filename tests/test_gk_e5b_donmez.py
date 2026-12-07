@@ -264,11 +264,11 @@ def _iz(oyk, g: G.Goruntu, n: kk.Nesne, ad: str) -> O.Gozlem:
 GKE5B_C1_ADAY_METNI = """
 extern void FUN_00107780(void);            /* özgünde dönmez (xalloc_die) */
 extern long FUN_00107410(long, long);      /* özgünde dönen işlev */
-extern int puts(const char *);
+extern void free(void *);                  /* cat içe aktarıyor */
 long cagri(long a) { FUN_00107780(); return a + 1; }                 /* bl X + dönüş */
 void kuyruk(void) { FUN_00107780(); }                               /* b X (kuyruk dalı) */
 long donen(long a) { return FUN_00107410(a, 8) + 1; }                /* dönen yerel işlev: iz kesilmez */
-long once_baska(long a) { puts((const char *)a); FUN_00107780(); return 3; }
+long once_baska(long a) { free((void *)a); FUN_00107780(); return 3; }
 """
 
 
@@ -288,7 +288,7 @@ def test_oykunucu_iz_yerel_donmezde_biter(oyk, tmp_path, monkeypatch):
     gz = _iz(oyk, g, n, "donen")                    # N1-f: çağrıdan sonra DÖNEN yerel işlevde iz kesilmez
     assert gz.son == "dönüş" and not gz.donmez_yerel and [o.tur for o in gz.olaylar] == ["çağrı", "dönüş"]
     gz = _iz(oyk, g, n, "once_baska")               # önceki olaylar olduğu gibi kalır
-    assert [(o.tur, o.hedef) for o in gz.olaylar] == [("çağrı", "puts"), ("çağrı", "değer:0x107780"), ("dönmez", "")]
+    assert [(o.tur, o.hedef) for o in gz.olaylar] == [("çağrı", "free"), ("çağrı", "değer:0x107780"), ("dönmez", "")]
     assert O.KURAL_SAYACI[O.KURAL_D_YEREL] == onceki + 3
 
 
