@@ -39,6 +39,23 @@
 | ad hattı doğru → yanlış tam | 0 | **1 — tutmadı** | **3 — tutmadı** |
 | değişen işlev adı | 0 | 0 — tuttu | 0 — tuttu |
 
+## Ön kayıt beklentileri (`S-2b_on_kayit.md` §2, `cb9b812b`; A3 = P-b + G)
+
+| | Beklenti | Ölçülen | Sonuç |
+|---|---|---|---|
+| B1 | P-a küçük sınama: cat tip 6 → 0; daraltılan A2 ile aynı (2 / 5 / 43) | 6 → 0; 2 / 5 / 43 | tuttu (ama karar tablosunun tmux satırı tutmadı: eksik bildirim) |
+| B2 | P-b: tmux argüman 6 → 0; S8'de `param_sayisi_farkli` 3 … 20 | 6 → 0; **53** | ilk yarı tuttu, **ikinci yarı tutmadı** |
+| B3 | G: tree 0 … 1, tmux 29'dan 15 … 29 daraltılır; DWARF 16 bayt 0 | 1; 26; 0 | tuttu |
+| B4 | `[16]` 0 (TAHMİN 0 … 3; `[16]` = 0'ın tutmayacağı öngörüldü), tip 0 … 2, argüman 0 | 8, 14, 0 | `[16]` ve tip **tutmadı** (tip: P-a A3'e girmedi), argüman tuttu |
+| B5 | `donusum` ≥ 3 092, `onsoz` ≥ 2 011 (TAHMİN 3 060 … 3 140 / 1 990 … 2 040); kol = ürün | 3 087, 2 005; fark 0 | eşikler **tutmadı** (TAHMİN aralıkları içinde); kol tuttu |
+| B6 | doğru boy ≥ 89; 321; meşru 4 / 4; yeni yanlış sınıf 0 | 73; 321; 4 / 4; 0 | doğru boy **tutmadı**; öbürü tuttu |
+| B7 | gevşek ≤ 5, tam 0, işlev adı 0 (TAHMİN gevşek 2 … 8) | 18, 1, 0 | **tutmadı** (işlev adı tuttu) |
+| B8 | G ↔ DWARF kanıtlı 16 bayt 0 | 0 | tuttu |
+| B9 | kalan `[16]` işlev 15 … 50 | 88 | **tutmadı** (P-b'nin bıraktığı 53) |
+| B10 | metin: küme / boy farkı 0; değişen 100 … 400 | 0; 196 | tuttu |
+| B11 | `kapali` / `acik` bayt eşit (cat, tree) | yalnız bilinen BSim sırası + `sure_sn` | tuttu |
+| B12 | geçiş süresi 1 … 60 sn | 2,2 … 23,9 | tuttu |
+
 ## S8 A3 (`acik_donus` = P-b + G; ürün kodu `c7c19d6d` = `f4dc3c44` + yalnız yeni anahtarlar; koşu 10:31–10:49, üç zincir, yük altında 8,6 – 15,2)
 
 Kollar: K = `ANA/s8_taban_46847c4f` (S-2'nin K'sı; `21583a47` ile bayt eşit), A = `ANA/dogrulama/s1_s8/s8_A`, A2 = S-2'nin ölçtüğü değerler (`S2/ozet/urun_A2_*.json`; ana oturumun A2'si cat / sort / tmux'ta birebir yeniden üretildi), A3 = `S2b/s8_A3`. Ölçüm betiği `S2b/ozet/analiz.sh` (10:49–10:58).
