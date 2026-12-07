@@ -45,6 +45,10 @@ Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu
 | cat | `donusum` | 59 | 61 | **61** | 0 | 0 |
 | sort | `onsoz` | 102 | 109 | **109** | 1: `FUN_0010ed8c.c` `[16]` | 0 |
 | sort | `donusum` | 125 | 133 | **133** | 1: `FUN_0010ed8c.c` `[16]` | 0 |
+| Debian tmux | `onsoz` | 447 | 467 | **473** | 0 | 0 |
+| Debian tmux | `donusum` | 636 | 703 | **711** | 0 | 0 |
+
+- Debian tmux (13:15): `daralt` 37, `daralt_govde` 26 (A4 ile aynı sayı: G' tmux'ta gövde daraltmasını değiştirmedi; 16'sı W ile 4 bayt, DWARF 16 / 16 4 bayt; 8 baytta kalan 10'u DWARF 8), **G+ 5** (hepsi W ile 4 bayt, DWARF 5 / 5 4 bayt; A4'ün okuyan yok 6'sından biri — `0012f280` — P-b2'ye takıldı), **Z2 1** (`0019f2ac`, 8 bayt, DWARF 8), Z1 0 (üst yarı 1'inde kanıt yok). A4'e göre kazanılan `onsoz` 6 / `donusum` 8, düşen 0. G' kanıtı bir işlevde (`00156000`, çağıranlı) `kuyruk`'a çevirdi; kararı değişmedi.
 
 - cat: daraltılan 2 (`daralt`), DWARF 8 / 1 bayt (A4 ile aynı). Not: G' yürüyüşünde cat `001041c8`'in x1 kanıtı artık tutmuyor (A4'te `sifir`); çağıranlı olduğu için kararı değişmedi.
 - sort: `daralt` 6, `daralt_govde` 1 (W ile **4 bayt**, DWARF 4), `daralt_q` 1 (`0010eba0` → `double`, DWARF 8), `okuyan_yok` 1 (**`0010ec80`, `q0`, tek çağıranı dönüşü okumuyor**), P-b2'nin bıraktığı 1, tutarsız 1 (`0010dec0`; x1 kanıtlı ama Z2'nin "çağıran büyümez" koşulu tutmadı).
