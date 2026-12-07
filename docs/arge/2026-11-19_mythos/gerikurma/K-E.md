@@ -85,6 +85,21 @@ Keşif sayımı **satır kırılımlı geçişleri kaçırdı**: Ghidra satırı
 - **FUN_10006ad8c `fark_var_arayuz`:** kanal b, `0x10004d314` çağrısında `x2,d0–d3` farkı (artık yazmaç; GK-G1'in kanal b sınıfı).
 - **N1:** 8 mutantın 8'inde de K2'nin ilk farkı mutantsız çevirininkiyle birebir aynı (girdi / olay / ayrıntı). K2 yalnız ilk ayrışmayı bildirdiği için bu örneklemde yanlış ofseti göremiyor: E7 tutmadı. Nesne kodu kanıtı (yükleme / saklama ofseti ↔ özgün) FUN_10002a218'de elle yapıldı: `param_9._4_4_` ↔ `ldp w11,w10,[x29,#0x10]`'in ikinci yarısı (fp + 0x14); sistemli ölçüm yapılmadı.
 
+### K2 ve N1 (ke-2, işaretli tip; `ozet/k2_mac__tmux.json`, imza `da957d51dc8893b1`, 21 sn; 14:44)
+
+mac/tmux açık kolu ke-2 koduyla yeniden oynatıldı ve derlendi (14:43–14:44): geçen **1 108** (ke-1 ile aynı), kısmi sayaçları aynı (gecis 236, çevrilen 224). Öbür yedi ikilide açık kol ke-1 kodunun sonucu (işaret derlenebilirliği değiştirmez varsayımı: **ölçülmedi**; yalnız mac/tmux'ta ölçüldü, değişmedi). N1 mutantları aynı tanımla (aynı geçiş, aynı O → O') ke-2 metninden yeniden üretildi.
+
+| Küme | çift | `fark_var` | `fark_var_arayuz` | `fark_yok` | hükümsüz |
+|---|---|---|---|---|---|
+| kismi_yeni | 4 | 1 | 2 | 0 | 1 (adım bütçesi) |
+| n1_mutant | 8 | 3 | 3 | 0 | 2 (adım bütçesi) |
+
+- **FUN_10002a218:** ke-1'deki `fark_var` (girdi 67, dal ayrışması) **kalktı**; şimdi `fark_var_arayuz` (girdi 2, `0x100061428` çağrısında yalnız `x4`: `screen_write_cursormove` 4 argümanlı, x4 artık yazmaç). İşaret düzeltmesi bu işlevin denetim akışını özgünle eşitledi.
+- **FUN_10005fce4 `fark_var`** (girdi 97, olay 3: aday `bl 0x10007d78c`, özgün boş sayfa tuzağı): çeviriye bağlanamıyor: işlevin 3 geçişinden ikisinin ofsetini değiştiren iki N1 mutantı **aynı** ilk farkı veriyor (fark geçişlerin değerinden bağımsız); sınıfı GK-G1'deki "C anlamında yükün tuzağı korunmaz". Üçüncü geçiş mutasyona uğramadı: tam kanıt değil.
+- **FUN_10006ad8c `fark_var_arayuz`:** kanal b, `x2,d0–d3` (artık yazmaç); ke-1 ile aynı.
+- **E6 (ke-2): çeviriye bağlanan yeni `fark_var` 0** (yukarıdaki çekinceyle). ke-1'de 1'di (işaret).
+- **N1 (ke-2):** FUN_10002a218'in mutantı (O 4 → 0) **`fark_var`** (girdi 67, dal ayrışması) verdi; mutantsız çeviri `fark_var_arayuz` → K2 bu mutantı **ayırt etti** (1 / 8). FUN_10005fce4'ün 2 ve FUN_10006ad8c'nin 3 mutantı mutantsız çeviriyle birebir aynı ilk farkı veriyor (ilk fark örtüyor: ayırt edilemedi, 5 / 8); FUN_1000a6368'in 2 mutantı hükümsüz (adım bütçesi). **E7 tutmadı:** K2 yanlış ofseti yalnız ilk farkın çeviri geçişinden önce olmadığı işlevde görebiliyor.
+
 ## N1 mutant listesi (K2'den ÖNCE yazıldı, 14:40; `KE/ozet/ke1_n1_liste.json`, tohum `ke-n1-20261207`)
 
 Bayrak açıkken yeni derlenen işlev yalnız 4 (hepsi mac/tmux). N1: bu 4 işlevin çevrilmiş geçişlerinden tohumlu seçilen birinin ofseti değişik, başka hiçbir şey değişmez (O' = O + S sığmazsa O − S; `_Static_assert` geçti, 8 / 8 derlendi):
