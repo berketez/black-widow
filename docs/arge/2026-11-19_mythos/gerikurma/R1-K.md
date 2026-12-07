@@ -43,3 +43,18 @@ B / C kolları mutasyon takımından önce kuyruğa girdi (ORTAK §6 "kuyruğa k
 ## 3. Tam takım (13:17–13:29)
 
 `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, worktree `21ef8b42` (ürün kodu ve sınamalar `060b359e`'den beri aynı): **13 878 geçti / 73 atlandı / 0 kaldı**, 152 seçim dışı, 725 sn; `uptime` başta 7,52 / 9,50 / 9,47, sonda 6,07 / 7,19 / 8,08 (yük altında; süre kabulü yok). Beklenen: T-2 kapanışı (bugünkü main) 13 851 / 73 / 0 + R1-K'nın 27 sınaması = 13 878. Günlük `R1K/ozet/tam_takim.log`. Yamasız (config yaması yok).
+
+## 4. Ghidra'sız yeniden oynatma (13:28–13:35; ön kayıttan sonra)
+
+`R1K/ozet/oynat_r1.py` + `oynat.sh`: R1'i (`semantic_namer.rename`) hazır çalışma alanının girdisiyle (`struct_recovered`, `ghidra_functions.json`, `ghidra_call_graph.json`; algoritma ve imza eşleşmeleri verilmez, çıktı ürününkiyle aynı değildir) eski (`urun-6e0d919d`) ve yeni (`urun-ee42b02f`) kodla oynatır; yazma yalnız koşu kökünde (c_namer öneri dizinleri bağla gösterilir).
+
+- **Bayrak kapalı, K'nın girdisi, S8 8 / 8:** R1 çıktı kodu (`semantic_named`), `param_naming_map.json` ve köken bölümü eski ↔ yeni **eşit**; R1 öneri dosyası iki kolda da yok. (Hüküm 4'ün R1 düzeyindeki gösterimi; ürün düzeyi C kolunda.)
+- **`a14`, A'nın girdisi (`cat`, `tree`):** kod eşit; `param_naming_map.json` yalnız kapı sayaçlarında farklı (`gate.rejected` / `unnamed`: tip sezgisinin adsız kalan parametresi azalıyor, çünkü yayılım artık o parametrelere öneri veriyor; `functions` eşit); R1 öneri dosyasında `kaynak_oneri`'li yayılım kaydı `cat` 11, `tree` 31 (eski kodda 0).
+- İlk denemede oynatma betiği büyük ikilide (süreç havuzu, spawn) `__main__` korumasızdı ve sqlite3'te takıldı; durduruldu, betik düzeltildi, yeniden koşuldu (ürün kodu değil).
+
+## 5. Ara durum (13:37)
+
+- S8 kuyruğu yavaş (kuyrukta 13–14 bilet; başka paketlerin işleri 3–5 dk). Bitenler: A `cat`, `tree`, `tmux`; B `cat`; C `cat`. Tahmini bitiş ~14:45–15:00.
+- B `cat` (küçük sınamanın ilk ikilisi): çıkış 0; KOD A ile eşit (`out/` 134 dosya bayt eşit, 6 dosya yalnız `@oneri` satırı, 4 rapor yalnız yol / zaman); `kaynak_oneri`'li yayılım kaydı 11 (A'da yayılım 1); `isci_koku` `urun-ee42b02f`.
+- C `cat`: K ile `out/` 140 dosya bayt eşit, raporlar yalnız yol / zaman / satır sırası; ad kayıtları bayt eşit (köken yalnız yol).
+- Keşif (ara; `cat`, `tree`, Debian tmux): K'da doğru olup A'da kaybolan (yok ya da yanlış) yayılım adı 11; hepsinin K gerekçesi "çağıranın değişkeni"; 11'in 11'inde A'da argüman Ghidra adlı ve çağıranın R2 önerisi var; 9'unda önerinin adı K'nın (doğru) adıyla aynı, 2'sinde farklı.
