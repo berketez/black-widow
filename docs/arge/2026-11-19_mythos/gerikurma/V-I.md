@@ -37,7 +37,35 @@ Kural (a) seçildi (keşif ölçütüyle (b) elendi: "çıplak = işaretli" kür
 ## Sıra 6–7 — K2 ve S8 (08:33 – )
 
 - S8 `onsoz` (ürünün kendi yolu, `geri_kurma.agaci_yaz` yeniden oynatması; taban `ANA/s8_taban_46847c4f`): main kodu (`~/karadul_olcum/urun-21583a47`, `stack_chk_olc.py urun`) **1 945 / 7 127**; V-İ kodu bayrak kapalı ↔ main: önsöz 0 fark, birim kopyası 0 fark, `compile_commands.json` kök yolu dışında eşit (8 / 8), kayıt (`geri_kurma.json`) yalnız `modul_surumleri.bildirim.py` özetinde farklı (8 / 8); bayrak `kanit`: **1 945 / 7 127, düşen 0, kazanılan 0**; işareti çevrilen ad **28** (E1 = 28 tuttu); önsözü değişen birim 403 (zstd 370).
-- K2 önce kolu (GK-E5'in saklı nesneleri): imza `55659189d0b35b63` (GK-E5'le aynı). Sonra kolu koşuyor.
+- K2 önce kolu (GK-E5'in saklı nesneleri): imza `55659189d0b35b63` (GK-E5'le aynı).
+
+### S8 derlenebilirlik ve bayt eşitlik (hüküm 3, 5; 08:33 – 08:51, yük 7–22, "yük altında")
+
+Ürünün kendi yolu: `geri_kurma.agaci_yaz` S8 tabanının (`ANA/s8_taban_46847c4f`) APFS klonunda Ghidra'sız yeniden oynatıldı, ürünün yazdığı `compile_commands.json` komutlarıyla (`-c` → `-fsyntax-only`) derlendi (`stack_chk_olc.py urun`'un düzeni). Main kolu: sabit ürün ağacı `~/karadul_olcum/urun-21583a47`'nin kendi `stack_chk_olc.py urun`'u. Komutlar `VI/ozet/kos_urun.sh`; özet `VI/ozet/urun_ozet.json`.
+
+| kip | main (21583a47) | V-İ bayrak kapalı ↔ main | V-İ bayrak `kanit` | düşen / kazanılan |
+|---|---|---|---|---|
+| `onsoz` | **1 945** / 7 127 | önsöz 0 fark, `src/` + ad haritaları 0 fark | **1 945** | 0 / 0 |
+| `donusum` | **2 869** / 7 127 | önsöz 0, dönüşümlü birim kopyası 0, `src/` 0 fark | **2 869** | 0 / 0 |
+
+- Bayrak kapalı ↔ main, 8 / 8 ikili, iki kipte: `geri_kurma/onsoz/**` ve `geri_kurma/birim/**` bayt eşit; `compile_commands.json` yalnız koşu kökünün mutlak yolunda farklı (kök yolu normalize edilince 8 / 8 eşit); kayıt `geri_kurma.json` yalnız `modul_surumleri["bildirim.py"]` özetinde farklı (o alan dışında 8 / 8 eşit). E6 tuttu (modül özeti tanım gereği değişir).
+- Bayrak `kanit`: önsözü değişen birim 403 (zstd 370, tree 9, mac/tmux 8, sort 6, cat 4, tmux 3, sqlite3 2, htop 1); işareti çevrilen ad **28** (E1 = 28); dönüşümlü birim kopyası 0 fark (dönüşüm `int32_t` ↔ `uint32_t`'den etkilenmiyor); `src/`, `include/`, ad haritaları 0 fark → **ad hattı kapısı: fark 0, `ad_bagi_olc.py` koşulmadı** (E7).
+- İşaretli / işaretsiz karşılaştırma uyarıları: ürünün derleme komutunda `-Werror` yok, `-Wsign-compare` (C'de `-Wextra`'da) açık değil; derlenen dosya kümesi birebir aynı (düşen 0) olduğundan hata sayılan uyarı yok. Uyarı sayısı ayrıca ÖLÇÜLMEDİ.
+
+### K2 kabulü (hüküm 4; 08:35 – 08:46, yük 15–22)
+
+Örneklem GK-E5'in GK-VT3 örneklemi (131 kimlik; taban `ANA/s8_taban_9f346e41`), `KARADUL_K2_E5=a,b`. Önce = GK-E5'in saklı aday nesneleri; sonra = `isaret_olc.py k2hazirla`: aynı kaynaklardan (ürünün dosyası ya da saklı K5 gölgesi) bayrak `kanit` K4 önsözüyle `k2` profilinde yeniden derlenen nesneler (130 / 131 derlendi, GK-E5'teki gibi). **Bayrak kapalı K4 önsözü 131 / 131 birimde GK-E5'in saklı önsözüyle bayt eşit** (önce kolunun bugünkü kodla aynı olduğunun denetimi); bayrak `kanit`'ta önsözü değişen çift 107. Komutlar `VI/ozet/kos_k2.sh`; kıyas `VI/ozet/k2_kiyas.py` → `k2_kiyas.json`.
+
+| | `fark_var` | `fark_var_arayuz` | `fark_yok` | `hükümsüz` | imza |
+|---|---|---|---|---|---|
+| önce (bayrak kapalı) | 27 | 25 | 9 | 70 | `55659189d0b35b63` |
+| sonra (bayrak `kanit`) | **10** | 40 | **11** | 70 | `d37c99432c73de70` |
+
+- **N1 (bayrak kapalıyken `fark_yok` → açıkken `fark_var` ya da `fark_var_arayuz`): 0 / 9.** Önsözü değişmeyen 24 çiftte hüküm değişen 0 (denetim kolu).
+- Geçişler: `fark_var` → `fark_var` 10, → `fark_var_arayuz` 12, → `fark_yok` 2, → `hükümsüz` 3; `hükümsüz` → `fark_var_arayuz` 3 (öykünme işaret ayrışmasını geçip arayüz düzeyinde sonuçlandı); öbürleri aynı.
+- **23 sıkı izli çift:** `fark_yok` **2** (zstd `FUN_0011be08`, `FUN_0012d740`), `fark_var_arayuz` 11, `hükümsüz` 3, `fark_var` 7. Yani 16 / 23 çift `fark_var`'dan çıktı; 2'si `fark_yok`.
+- Bayrak açıkken hâlâ `fark_var` olan 7 izli çiftin hepsinde karşılaştırılan veri artık `int32_t` bildiriliyor (`k2_kalan_iz.json`); kalan ayrışmanın biçimi başka: `dönüş ↔ tuzak:eşlenmemiş` 2, `dönüş ↔ dönmez` 2, `dönmez ↔ tuzak:eşlenmemiş` 1, `çağrı:putc ↔ kuyruk:putc` 1 (GK-E5'in ayrı sınıfı: çağrı ↔ kuyruk çağrısı), `çağrı:open ↔ çağrı:strcmp` 1. Bu 7 çift tek tek İNCELENMEDİ (TAHMİN: işaretle ilgisiz, öykünme işaret dalını geçince başka bir modelleme sınırına varıyor).
+- Yeni `fark_var_arayuz` 15 çiftin kanal b kayıtları (ör. `FUN_0012d928`: `FUN_0012a508` çağrısında x2; `x1,x1_32`) incelenmedi; küçük sınamada okunan tek çiftte farklı yazmaç çağrılanın argümanı değil.
 
 ## Hüküm 7 — DWARF isabeti (Debian 7; 08:38)
 
