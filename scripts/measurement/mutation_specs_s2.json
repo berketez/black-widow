@@ -6,17 +6,17 @@
    "desc": "acik_donus değeri daraltmayı açmaz",
    "module": "karadul/ghidra/headless.py",
    "test": "tests/test_s2_donus_daraltma.py::test_bayrak_degeri",
-   "find": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"kapali\") == \"acik_donus\"",
-   "replace": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"kapali\") == \"acik_donuss\"",
+   "find": "stack_chk_donus = _imza_isleme.donus_kurallari(_stack_chk_degeri) is not None",
+   "replace": "stack_chk_donus = _imza_isleme.donus_kurallari(_stack_chk_degeri) is None and False",
    "expect": "killed"
   },
   {
    "id": "s2_alan_yoksa",
    "desc": "alan yokken daraltma açılır",
-   "module": "karadul/ghidra/headless.py",
+   "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2_donus_daraltma.py::test_alan_gercekten_yoksa_daraltma_yok",
-   "find": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"kapali\") == \"acik_donus\"",
-   "replace": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"acik_donus\") == \"acik_donus\"",
+   "find": "deger = getattr(getattr(config, \"analysis\", None), \"stack_chk_imzasi\", BAYRAK_KAPALI)",
+   "replace": "deger = getattr(getattr(config, \"analysis\", None), \"stack_chk_imzasi\", STACK_CHK_DONUS_DEGERI)",
    "expect": "killed"
   },
   {
@@ -24,8 +24,8 @@
    "desc": "acik_donus S-1'in kapısını açmaz",
    "module": "karadul/ghidra/headless.py",
    "test": "tests/test_s2_donus_daraltma.py::test_bayrak_degeri",
-   "find": "stack_chk_acik = stack_chk_acik or stack_chk_donus",
-   "replace": "stack_chk_acik = stack_chk_acik and stack_chk_donus",
+   "find": "stack_chk_acik = _stack_chk_degeri in _imza_isleme.STACK_CHK_KAPI_DEGERLERI",
+   "replace": "stack_chk_acik = _stack_chk_degeri == \"acik\"",
    "expect": "killed"
   },
   {
@@ -141,8 +141,8 @@
    "desc": "parametre kanıtı tutarsızken de daraltılır",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2_donus_daraltma.py::test_gecis_yalniz_kanitli_isleve_dokunur",
-   "find": "if pk.eylem == K.EYLEM_ISLENMEZ:",
-   "replace": "if pk.eylem == \"yok\":",
+   "find": "            if pk.eylem == K.EYLEM_ISLENMEZ:\n                neden, boy = \"param_\" + pk.neden, None",
+   "replace": "            if pk.eylem == \"yok\":\n                neden, boy = \"param_\" + pk.neden, None",
    "expect": "killed"
   },
   {

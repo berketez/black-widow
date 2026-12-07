@@ -1,0 +1,212 @@
+{
+ "_comment": "S-2b (karadul/ghidra/imza_isleme.py S-2 bölümü + headless.py imza bayrakları bloğu) mutasyon koruması: P-b eşitlik koşulu ve karara bağlanması, P-a'nın iki işlemede uygulanması ve boy sınırı, G'nin kanıt koşulu / yalnız çağıransızda karar / boyu / P-a'sız oluşu, x1 yol yürüyüşü (sıfır yazımı, çağrı, giriş, kuyruk, dönmez çağrı, blok sınırı, dönüşsüz işlev), bayrak tablosu (bilinmeyen değer hatası, acik_donus kuralları, acik_donus_s2, kapı değerleri).",
+ "mutants": [
+  {
+   "id": "s2b_pb_esitlik",
+   "desc": "P-b: argüman sayısı yalnız en büyüğüyle karşılaştırılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_parametre_sayisi_ortak",
+   "find": "set(int(n) for n in gelen_arg_n) == {int(param_n)}",
+   "replace": "max(int(n) for n in gelen_arg_n) <= int(param_n)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_pb_karar_yok",
+   "desc": "P-b: parametre kararı yokken denetim",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_parametre_sayisi_ortak",
+   "find": "return param_n is not None and bool(gelen_arg_n) and",
+   "replace": "return bool(gelen_arg_n) and",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_pb_bagli",
+   "desc": "P-b kararı ters bağlanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_pb_farkli_sayida_daraltmaz",
+   "find": "elif KURAL_PB in kurallar and not parametre_sayisi_ortak(",
+   "replace": "elif KURAL_PB in kurallar and parametre_sayisi_ortak(",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_pa_isleme1",
+   "desc": "P-a işleme 1'de uygulanmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_pa_iki_islemede_yansiz",
+   "find": "kk = _yansiz_kayit(k, yansiz_sayac) if k.adres in yansiz else k",
+   "replace": "kk = k",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_pa_isleme2",
+   "desc": "P-a işleme 2'de uygulanmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_pa_iki_islemede_yansiz",
+   "find": "kk2 = _yansiz_kayit(k2, yansiz_sayac) if k2.adres in yansiz else k2",
+   "replace": "kk2 = k2",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_pa_boy",
+   "desc": "P-a 8 bayttan geniş tipi de yansızlar",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_yansiz_boy",
+   "find": "return int(boy) if boy is not None and 1 <= int(boy) <= ALT_YARI_BOY else None",
+   "replace": "return int(boy) if boy is not None and 1 <= int(boy) <= GENIS_DONUS_BOY else None",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_pa_kural",
+   "desc": "P-a kuralı işaretlenmez",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_pa_iki_islemede_yansiz",
+   "find": "                if KURAL_PA in kurallar:\n                    yansiz.add(k.adres)",
+   "replace": "                if KURAL_PA in kurallar and False:\n                    yansiz.add(k.adres)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_g_kanit",
+   "desc": "G: bir yolun sifir olması yeter",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_govde_kaniti",
+   "find": "return bool(sonuclar) and set(sonuclar) == {X1_SIFIR}",
+   "replace": "return X1_SIFIR in sonuclar",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_g_yalniz_cagiransiz",
+   "desc": "G okuyansız işlevde de karar verir",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_g_cagiransizi_govde_kanitiyla_daraltir",
+   "find": "elif neden == NEDEN_CAGIRAN_YOK and KURAL_G in kurallar and govde_kaniti(x1):",
+   "replace": "elif neden in (NEDEN_CAGIRAN_YOK, NEDEN_OKUYAN_YOK) and KURAL_G in kurallar and govde_kaniti(x1):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_g_boy",
+   "desc": "G'nin boyu 8 değil",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_g_cagiransizi_govde_kanitiyla_daraltir",
+   "find": "neden, boy = NEDEN_DARALT_GOVDE, ALT_YARI_BOY",
+   "replace": "neden, boy = NEDEN_DARALT_GOVDE, 4",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_g_pa_yok",
+   "desc": "G'nin daralttığına P-a uygulanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_g_ve_pa_birlikte_govde_daraltilani_yansiz_degil",
+   "find": "                kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, NEDEN_DARALT_GOVDE,\n",
+   "replace": "                yansiz.add(k.adres)\n                kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, NEDEN_DARALT_GOVDE,\n",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_g_kural",
+   "desc": "G kuralı kapalıyken de kanıt sorulur",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_s2_degeri_s2_davranisi",
+   "find": "        if KURAL_G in kurallar and x0x1.get(k.adres, False):",
+   "replace": "        if x0x1.get(k.adres, False):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_x1_sifir_yazimi",
+   "desc": "mov w1,#0x0 da koruma sıfırlaması sayılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_x1_komut_sinifi",
+   "find": "X1_SIFIR_KOMUTLARI = frozenset({\"movx1,#0x0\", \"movzx1,#0x0\"})",
+   "replace": "X1_SIFIR_KOMUTLARI = frozenset({\"movx1,#0x0\", \"movzx1,#0x0\", \"movw1,#0x0\"})",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_x1_cagri",
+   "desc": "x1'den önceki çağrı yok sayılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_x1_once_cagri",
+   "find": "            if ins.getFlowType().isCall():\n                sonuclar.add(X1_CAGRI)",
+   "replace": "            if False:\n                sonuclar.add(X1_CAGRI)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_x1_giris",
+   "desc": "girişe varılan yol sayılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_x1_tek_blok",
+   "find": "            sonuclar.add(X1_GIRIS)",
+   "replace": "            pass",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_x1_kuyruk",
+   "desc": "gövde dışına atlama dönüş yolu sayılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_x1_kuyruk_cagrisi_ve_donmez",
+   "find": "            if any(not govde.contains(h) for h in ins.getFlows()):",
+   "replace": "            if False and any(not govde.contains(h) for h in ins.getFlows()):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_x1_donmez",
+   "desc": "dönmez çağrı da kuyruk sayılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_x1_kuyruk_cagrisi_ve_donmez",
+   "find": "        if ft.isCall() and ft.isTerminal() and not _donmez_cagri_mi(program, ins):",
+   "replace": "        if ft.isCall() and ft.isTerminal():",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_x1_sinir",
+   "desc": "blok sınırı gevşer",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_x1_ret_yok_ve_sinir",
+   "find": "            if ziyaret > en_cok_blok:",
+   "replace": "            if ziyaret > en_cok_blok + 5:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_x1_ret_yok",
+   "desc": "dönüşsüz işlevde boş kanıt",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_x1_ret_yok_ve_sinir",
+   "find": "        return (X1_RET_YOK,)",
+   "replace": "        return ()",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_bilinmeyen_deger",
+   "desc": "bilinmeyen değer sessiz geçer",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_bilinmeyen_bayrak_degeri_acik_hata",
+   "find": "    if not isinstance(deger, str) or deger not in STACK_CHK_DEGERLERI:",
+   "replace": "    if False:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_acik_donus_kurallari",
+   "desc": "acik_donus G'siz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_bayrak_kurallari",
+   "find": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PA, KURAL_PB, KURAL_G}),",
+   "replace": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PA, KURAL_PB}),",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_s2_degeri",
+   "desc": "acik_donus_s2 kural taşır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_s2_degeri_s2_davranisi",
+   "find": "    STACK_CHK_DONUS_S2_DEGERI: frozenset(),",
+   "replace": "    STACK_CHK_DONUS_S2_DEGERI: frozenset({KURAL_PA}),",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_kapi_degerleri",
+   "desc": "acik_donus_s2 S-1'in kapısını açmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_bayrak_kurallari",
+   "find": "tuple(d for d in STACK_CHK_DEGERLERI if d != BAYRAK_KAPALI)",
+   "replace": "tuple(d for d in STACK_CHK_DEGERLERI if d not in (BAYRAK_KAPALI, STACK_CHK_DONUS_S2_DEGERI))",
+   "expect": "killed"
+  }
+ ]
+}
