@@ -56,3 +56,11 @@ Kaynak: S-2'nin özetleri (`S2/ozet/`) ve ana oturumun A2 kolu (`ANA/dogrulama/s
 ## 3. Mutasyon listesi (≥ 10; `scripts/measurement/mutation_specs_s2b.json`)
 
 P-b'nin eşitlik koşulu (küme ↔ sayı; çağıransızda hayır; parametre kararı yokken hayır); P-b'nin karara bağlanması (`param_sayisi_farkli`); P-a'nın iki işlemede uygulanması (işleme 1, işleme 2); P-a'nın boy sınırı (1 … 8); G'nin kanıt koşulu (bütün yollar `sifir`; boş küme); G'nin yalnız çağıransızda karar vermesi; G'nin boyu (8); G'de P-a'nın uygulanmaması; `mov x1,#0x0` yazımı; yol yürüyüşünde çağrı, giriş, kuyruk çağrısı, dönmez çağrı ve blok sınırı; bayrak: bilinmeyen değer hatası, `acik_donus` = üç kural, `acik_donus_s2` = boş küme, kapı değerleri.
+
+## 4. EK ÖN KAYIT (10:30; P2 küçük sınamasından ÖNCE; karar tablosunun sonucundan sonra yazıldı)
+
+Karar tablosu (§1) uygulandı: P-a tmux'ta tutmadı → `acik_donus` = P-b + G (kol A3 bu değerle, `f4dc3c44` / `c7c19d6d`; iki commit arasında `acik_donus`'un kodu aynı, ek yalnız yeni anahtarlar). Bu bölüm A3'ü DEĞİŞTİRMEZ; P-a'nın düşüş nedenine (önsözde `undefined8` ↔ işaretçi çelişkisi) ve P-b'nin kaybına (zararsız eksik argümanlı çağıranda da daraltmama) dar bir onarım adayını **yalnız küçük sınamayla** ölçer, sonraki pakete kanıt olsun diye.
+
+- **Değer `acik_donus_p2`** = P-a2 + P-b2 + G. **P-a2:** çağıranlı daraltılanın işaretçi tipli (8 bayt) parametresi iki işlemede `ulonglong` (tam kilit: tanım da veritabanı da `ulonglong` yazar; işaretçi çağırana yayılmaz); öbür parametreler V1'in tipiyle. **P-b2:** daraltma, argüman sayısı işlenecek sayıdan farklı her doğrudan çağrıda çağıranın kendi (geçiş 1) parametre sayısı işlenecek sayıyı karşılıyorsa (`cagiran_buyumez`; çağıran büyümez).
+- **Küçük sınama:** cat, sort, Debian tmux (aynı ölçüm: yeniden oynatma iki kip, taban / A2 / A3'e göre düşen).
+- **Beklenti (TAHMİN):** (E1) cat `onsoz` ≥ 49 ve `donusum` ≥ 61 (tip 0, eksik bildirim 0); (E2) tmux argüman sayısı 0, eksik bildirim 0 … 1, `donusum` ≥ 703; (E3) sort `donusum` ≥ 134 (P-b'nin bıraktığı 2 dosya geri); (E4) taban → P2 düşen: `[16]` yalnız sort'un `q0` dosyası, tip 0, argüman 0. Tutmazsa öneri olarak yazılmaz, bulgu olarak yazılır.
