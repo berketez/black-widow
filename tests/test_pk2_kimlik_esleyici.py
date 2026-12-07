@@ -394,12 +394,17 @@ def test_dondurulmus_noktalar():
 
 
 def test_urune_giris_yok():
-    """Yeni modülleri hiçbir ürün akışı içe aktarmaz (PK-4 bağlar); paket ``__init__``'i de yüklemez."""
+    """Yeni modülleri hiçbir ürün akışı içe aktarmaz (PK-4 bağlar); paket ``__init__``'i de yüklemez.
+
+    İzinli tek giriş (PK-4c): eski ``BinaryDiffer`` yolu başvuru adını ``olgu.ad_normal`` ile C adına indirir
+    (çapalı kanalın kuralı; kopya kural yazılmasın diye).
+    """
     desen = re.compile(r"kimlik(?:\.|\s+import\s+.*\b)(?:olgu|esleyici|ad_ailesi)\b")
     kimlik_dizini = ROOT / "karadul" / "reconstruction" / "kimlik"
+    izinli = {"karadul/pipeline/steps/_feedback_naming_bindiff.py"}
     bulunan = []
     for yol in (ROOT / "karadul").rglob("*.py"):
-        if yol.parent == kimlik_dizini:
+        if yol.parent == kimlik_dizini or yol.relative_to(ROOT).as_posix() in izinli:
             continue
         if desen.search(yol.read_text(encoding="utf-8", errors="replace")):
             bulunan.append(str(yol.relative_to(ROOT)))
