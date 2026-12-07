@@ -7,12 +7,12 @@
 | Sıra | Kalem | Durum |
 |---|---|---|
 | 1 | Okuma | bitti |
-| 2 | Hüküm 1: kaybolan 50 yayılım adının sayımı (kod değişmeden) | A kolu (`a14`, `urun-6e0d919d`) kuyrukta / koşuyor (12:57'de girdi); keşif betiği hazır (`r1k_olc.py kesif`; `cat`'te sınandı) |
+| 2 | Hüküm 1: kaybolan 50 yayılım adının sayımı (kod değişmeden) | bitti (§7; A kolunda, ön kayıttan sonra): 58 kaybın 57'sinde argüman Ghidra adlı ve R2 önerisi var |
 | 3 | Ön kayıt | bitti, `2e8a9f91` (hüküm 1'den önce yazıldı: §0) |
 | 4 | Kural + testler | bitti: kod `c62b52af`, sınamalar `ee42b02f` + `060b359e` (27) |
-| 5 | Küçük sınama (`cat`, `tree`, htop) | B kolunun ilk üç ikilisi (kuyrukta) |
-| 6 | S8 kollar | A (`a14`, `urun-6e0d919d`), B (`a14` + R1-K), C (kapalı + R1-K) kuyrukta; B / C ürün ağacı `~/karadul_olcum/urun-ee42b02f` (bu dalın `ee42b02f`'si; ürün kodu dalın ucuyla aynı) |
-| 7 | Y4, yayılım, isabet, ad hattı kapısı, bayt eşitliği | bekliyor (betik `scripts/arge/gerikurma/r1k_olc.py`) |
+| 5 | Küçük sınama (`cat`, `tree`, htop) | bitti, tuttu (§6) |
+| 6 | S8 kollar | bitti: A (`a14`, `urun-6e0d919d`) 8 / 8 13:05–14:30; B (`a14` + R1-K) 8 / 8 13:19–14:38; C (kapalı + R1-K) 8 / 8 13:20–14:43; hepsi çıkış 0; B / C ürün ağacı `~/karadul_olcum/urun-ee42b02f` (ürün kodu dalın ucuyla aynı) |
+| 7 | Y4, yayılım, isabet, ad hattı kapısı, bayt eşitliği | bitti (§8–§11): Y4 538 → 596 / 596; yayılım 283 → 2 751; KOD farkı 0; C ↔ K 8 / 8; K4P / K5P A = B |
 | 8 | Mutasyon | bitti (§2): yeni 15 / 15; eski 77 / 77 (dokunulan iki dosyaya bakanlar); GK-AD4 takımı 28 / 28; `p05c_k3` tanımı düzeltildi ve öldü (`c959b665`) |
 | 9 | Tam takım | bitti (§3): **13 878 geçti / 73 atlandı / 0 kaldı** (152 seçim dışı; 725 sn, yük altında) |
 | 10 | Kapanış ve temizlik | bekliyor |
@@ -182,7 +182,7 @@ C = bayrak kapalı + R1-K (`urun-ee42b02f`), K = `ANA/s8_taban_6e0d919d`.
 
 - Belge bloğu büyür: öneri 28 228 → 29 682, blok satırı 25 733 → 27 048, sınıra (24) takılan işlev 203 → 210. Yayılım önerisi satırı "ölçülen isabet %6,5 (74 / 1 135)" gösterir (GK-AD2'nin K'daki yayılım satırı); bu paketin ölçtüğü yeni önerilerin isabeti %7,6 — satırın sayısı yanıltıcı değil.
 - K'nın 24 doğru adı çakışma ekliydi (`<ad>_2`); B'de aynı adlar callee'deki çakışma çözümüyle yine ek alabilir. Gevşek ölçüt bunu doğru sayıyor; tam ölçüt 230 / 230.
-- Kalan 1 kayıp iki adımlı kolun kaynağı (R1-K kapsamı dışı); B'de o DIE yine doğru (Y4 596 / 596: başka bir bağ doğru adı veriyor).
+- Keşifteki tek iki adımlı kayıp R1-K'nın kapsamı dışıydı; B'de o DIE de doğru (Y4 596 / 596). Hangi bağın doğru adı verdiği ayrıca incelenmedi.
 - Bilinen gürültü (bu paketin dışı): zstd'de geçici değişken numarası (`iVar11` ↔ `iVar12`; c_namer'ın öneri kaydı da o işlevde farklı) ve `@algorithm` açıklamasının yeri; raporlarda BSim gölge sayaçları.
 - Sıra sapmaları: ön kayıt hüküm 1'den önce (§0); B / C kolları mutasyon takımı bitmeden kuyruğa girdi (ayrı ürün ağacı; mutasyon sonrası kod değişmedi).
 
