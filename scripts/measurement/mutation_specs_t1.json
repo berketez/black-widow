@@ -103,7 +103,7 @@
    "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
    "test": "tests/test_t1_tip_kapisi.py",
    "find": "sonek = f\"_iter{iter_index}\" if iter_index > 0 else \"\"",
-   "replace": "sonek = f\"_iter{iter_index}\" if iter_index > 1 else \"\""
+   "replace": "sonek = f\"_iter{iter_index}\" if iter_index >= 2 else \"\""
   },
   {
    "id": "t1_eski_kip_oneri_dosyasi_yazar",
