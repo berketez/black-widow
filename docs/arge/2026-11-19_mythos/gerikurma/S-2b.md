@@ -1,0 +1,17 @@
+# S-2b — dönüş daraltmasının yan etkileri (parametre yayılımı, çağıransız işlev) — ilerleme
+
+**Gönderim:** `docs/arge/2026-11-23_dalga1/gonderim/S2b.md`. **Kurallar:** `ORTAK.md` (2026-12-07). **Taban:** main `5e2d5583` (worktree `304b8b04`'ten `--ff-only`; ürün kodu S-2'nin `9f548faf` + V-İ + PK-9). **Dal:** `worktree-agent-aba7240979972e3c8`. **Koşu kökü:** `~/karadul_olcum/runs/dalga1-2026-11-23/S2b/`. **Sert son:** 12:30 (7 Aralık). Başlangıç 09:30; `uptime` 09:36 yük 11,17 / 12,41 / 13,06; dolu 692,8 GB.
+
+## Durum
+
+| Sıra | Kalem | Durum |
+|---|---|---|
+| 1 | Okuma | bitti 09:30–09:45 |
+| 2 | Hüküm 1 (keşif; kod değişmeden) | sürüyor |
+| 3 | Ön kayıt | — |
+| 4 | (P) + testler + küçük sınama | — |
+| 5 | (G) + testler + küçük sınama | — |
+| 6 | S8 A3 | — |
+| 7 | Bayt eşitliği (`kapali`, `acik`) | — |
+| 8 | Mutasyon | — |
+| 9 | Tam takım | — |
