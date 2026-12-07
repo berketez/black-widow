@@ -87,3 +87,11 @@
   --kismi` → `kural` 6 146 / 4, `tutucu` 5 920 / 2, kapsam %77,2 — Dalga 0'ın `hukum_mimari_ara`'sıyla birebir.
 - Tam takım arka planda başladı (12:47, commit `036991bf`; günlük `ozet/tam_takim.log`); bundan sonra değişecek
   dosyalar belge ve gerekirse `merdiven_olc.py` (yalnız kendi sınama dosyası içe aktarır; değişirse o dosya yeniden koşulur).
+
+## Bekleme (12:55) — ikinci sürücü
+
+- Kuyruk kalabalıklaştı (GKE5b iki yuvada tam koşu; S2c, T3 sırada; altı bilet). `tabB24/htop` 12:46:44'ten beri
+  sırada. Tek zincirle 33 işin iş başına ~5 dk beklemeyle 15:40'ı bulması olası → **ikinci sürücü** açıldı:
+  `ozet/isler_b.txt` (14 coreutils işi A listesinden taşındı; A ile kesişmez, 40 iş tekil denetlendi), günlük
+  `surucu_b.log`. Her ikili yine ayrı kuyruk çağrısı; aynı anda en çok iki biletim olur.
+- TAHMİNİ bitiş 14:15–15:00 (yük 8–10). 15:00'te bitmeyen işler varsa hükümler `--kismi` ile hazırlanır.
