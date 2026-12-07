@@ -92,6 +92,32 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
   yolunun `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın (PK-4: aynı
   hedeflerde 0,929 / 0,954, o da tek programdan satır); Mach-O ← Mach-O yönü iki program daha ölçülene dek aynı kapıda.
 
+## Sınamalar, mutasyon, tam takım
+
+- `tests/test_pk4c_onek.py` 26 sınama: biçim okuyucu; `ad_normal` kuralı (Mach-O tek önek, `__foo` → `_foo`, önek + klon,
+  ELF `_start` / `_init` / `__libc_csu_init` / `__do_global_dtors_aux` korunur, biçim bilinmiyorsa soyulmaz,
+  `OUTLINED_FUNCTION_N` ad yazmaz, sayaçlar); `_config_source` (Mach-O başvuru → C adı, kanıt satırında özgün ad, kapı
+  sayaçları aynı; ELF başvuru değişmez; hedefin kendi adı yazılmaz); `run_bindiff` uçtan uca (ön ad, birleştirici adayı,
+  köken kaydı); başvurusuz koşuda normalleştirme çağrılmaz; hüküm 6 (`harita_oku`, çağıran betiklerin seçimi ve
+  öntanımı, `olc()` kitaplık öntanımı).
+- Mutasyon `scripts/measurement/mutation_specs_pk4c.json`: ilk koşu (`9a2b6e44`) **14 / 14 öldü**, `git diff` temiz;
+  m15 (hedefin kendi adı) eklendi, sonuç aşağıda. Eski tanımlarda bayatlayan yok: `_feedback_naming_bindiff.py`'ye
+  bakan `pk1_*`, `pk4_*`, `p13a_*` ve `urun_olc.py` / `ustveri_olc.py`'ye bakan tanımların `find` metni tekil (tabanda da
+  tekil olmayan `urun_kimlik_susturma_okunmaz` 2 ve `urun_haritasiz_bitmis` 0 bu paketten önce de öyleydi). Ana oturumun
+  notu gereği `mutation_specs_pk4.json`'a dokunulmadı (bayatlayan yok).
+- **Tam takım** (yamasız; worktree; geçici veri bağlarıyla; yanında Ghidra koşuları, yük 10–16 / 14 çekirdek):
+  - 1. koşu `306864ff` (09:14–09:30, 944 sn; koşu sırasında `5a726bcd` düzenlemesi yapıldı, karışık sayılır):
+    13 672 / 73 / **1**.
+  - 2. koşu `ef2b33d0` (son ürün kodu; 09:31–09:46, 896 sn): **13 672 geçti / 73 atlandı / 2 kaldı**.
+    - `tests/test_pk2_kimlik_esleyici.py::test_urune_giris_yok` — beklenen: PK-2 sınaması ürün akışının
+      `kimlik.olgu`'yu içe aktarmasını yasaklıyor; bu paket `olgu.ad_normal`'i içe aktarıyor (gönderimin istediği). Yama
+      `yamalar/PK4c__test_pk2_kimlik_esleyici.py.patch` (izinli tek giriş; `git apply --check` geçti; yamalı mantık
+      worktree'de boş liste buluyor; uygulanmadı).
+    - `tests/test_struct_parallel_solve.py::test_solve_parallel_deterministic` — bu paketle ilgisiz (yapı çözücü; ürün
+      farkı yalnız `_feedback_naming_bindiff.py`), 1. koşuda geçti, tek başına 4 / 4 geçti: yük altında belirlenimsizlik.
+  - Taban: PK-9 sonrası main 13 648 / 73 / 0 (PK-9'un belgesi, `33ff8817`); + bu paketin 26 sınaması = 13 674 =
+    13 672 geçen + 2 kalan. Atlanan aynı (73).
+
 ## Hüküm 7 — ad hattı kapısı
 
 - Başvurusuz koşu: yol çalışmaz; S8'in ad haritaları tabanla bayt eşit (aşağıda, B9) → değişen işlev adı 0.
@@ -100,7 +126,8 @@ adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvur
   doğru → yanlış 0. Gerekçe: onarım decompile metnine yalnız bu yolun koyduğu işlev adlarıyla dokunur; o adlar burada
   adres adres sayıldı. **Ölçülmeyen yan etki:** yerel / parametre ad kanalları işlev adlarını girdi alır (PK-4'te
   `R1:call_graph_propagation`); `reconstructed/param_naming_map.json` kaba sayımı (yalnız kayıt sayısı, doğruluk değil):
-  Debian tmux 1 716 = 1 716 kayıt, değeri değişen 0 (6 anahtar yeniden adlandı: işlev adı anahtarda), htop 656 → 674
+  Debian tmux 1 716 = 1 716 kayıt, değeri değişen 0, 6 anahtar yalnız önce / 6 yalnız sonra (anahtar işlev adını
+  taşıyorsa yeniden adlandırma olabilir; denetlenmedi), htop 656 → 674
   (+18 yeni, 7 değeri değişen). Bu bağların doğruluğu ölçülmedi.
 
 ## Hüküm 6 — `olc()` öntanımı ve haritayı okuyan betikler (`69802ac0`)
