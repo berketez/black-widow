@@ -1,0 +1,117 @@
+{
+ "_comment": "PK-4c (2026-12-07): eski BinaryDiffer yolunun başvuru adları koda C adıyla (olgu.ad_normal, başvurunun biçimi) + hüküm 6 (urun_olc.harita_oku, çağıran betiklerin --harita'sı). Ön kayıt m1–m10 + hüküm 6. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4c.json",
+ "mutants": [
+  {
+   "id": "pk4c_m1_normallestirme_yok",
+   "desc": "m1: _config_source'ta normalleştirme çağrılmaz (Mach-O başvurunun _ öneki koda gider)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "            named = normalize_reference_names(\n                named, reference_platform(Path(ref_binary)), stats=stats)",
+   "replace": "            _ = reference_platform(Path(ref_binary))"
+  },
+  {
+   "id": "pk4c_m2_bicim_hep_bilinmiyor",
+   "desc": "m2: başvurunun biçimi hep BILINMIYOR (önek soyulmaz)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "    return _olgu._platform_tani(Path(ref_binary))",
+   "replace": "    return _olgu.BILINMIYOR"
+  },
+  {
+   "id": "pk4c_m3_bicim_hep_macho",
+   "desc": "m3: biçim hep Mach-O (ELF başvurunun _start / __libc_… adı da soyulur)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        c_name = _olgu.ad_normal(ref_name, platform)",
+   "replace": "        c_name = _olgu.ad_normal(ref_name, _olgu.MACHO)"
+  },
+  {
+   "id": "pk4c_m4_yalniz_platform_adi",
+   "desc": "m4: ad_normal yerine yalnız platform_adi (klon eki ve OUTLINED kuralı yok)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        c_name = _olgu.ad_normal(ref_name, platform)",
+   "replace": "        c_name = _olgu.platform_adi(ref_name, platform)"
+  },
+  {
+   "id": "pk4c_m5_bos_ad_yazilir",
+   "desc": "m5: boş ad denetimi gevşek (OUTLINED_FUNCTION_N boş adla yazılır)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        if not c_name:\n            sayac[\"ad_degil\"] += 1",
+   "replace": "        if c_name is None:\n            sayac[\"ad_degil\"] += 1"
+  },
+  {
+   "id": "pk4c_m6_butun_alt_cizgiler",
+   "desc": "m6: baştaki bütün _'lar soyulur (__foo → foo; C adının kendi alt çizgisi kaybolur)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        c_name = _olgu.ad_normal(ref_name, platform)",
+   "replace": "        c_name = _olgu.ad_normal(ref_name, platform).lstrip(\"_\")"
+  },
+  {
+   "id": "pk4c_m7_ozgun_ad_yazilir",
+   "desc": "m7: sözlüğe normalleştirilmiş değil özgün ad yazılır",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        out[anahtar] = (c_name, conf, method)",
+   "replace": "        out[anahtar] = (ref_name, conf, method)"
+  },
+  {
+   "id": "pk4c_m8_onek_sayaci_hep",
+   "desc": "m8: önek sayacı her değişende artar (klon değişikliği de önek sayılır)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "            sayac[\"onek\"] += int(onekli != ref_name)",
+   "replace": "            sayac[\"onek\"] += 1"
+  },
+  {
+   "id": "pk4c_m9_klon_sayaci_yok",
+   "desc": "m9: klon sayacı hiç artmaz",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "            sayac[\"klon\"] += int(c_name != onekli)",
+   "replace": "            sayac[\"klon\"] += 0"
+  },
+  {
+   "id": "pk4c_m10_ayni_ters",
+   "desc": "m10: ayni / değişti ayrımı ters",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        if c_name == ref_name:\n            sayac[\"ayni\"] += 1",
+   "replace": "        if not c_name == ref_name:\n            sayac[\"ayni\"] += 1"
+  },
+  {
+   "id": "pk4c_m11_harita_oku_hep_ilk",
+   "desc": "m11: urun_olc.harita_oku seçimi yok sayar, hep ilk haritayı okur",
+   "module": "scripts/measurement/urun_olc.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "    if harita == HARITA_ILK:\n        return haritayi_oku(kosu)\n    genel, koken, kimlik = son_haritayi_oku(kosu)",
+   "replace": "    if harita:\n        return haritayi_oku(kosu)\n    genel, koken, kimlik = son_haritayi_oku(kosu)"
+  },
+  {
+   "id": "pk4c_m12_harita_oku_sayac_kalir",
+   "desc": "m12: son kimliğinde iç sayaç (_sayac) kalır, kod_sayaci yazılmaz",
+   "module": "scripts/measurement/urun_olc.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "    sayac = kimlik.pop(\"_sayac\")\n    return genel, koken, {**kimlik, \"kod_sayaci\": sayac}",
+   "replace": "    return genel, koken, kimlik"
+  },
+  {
+   "id": "pk4c_m13_cagiran_hep_ilk",
+   "desc": "m13: çağıran betiğin harita_oku'su seçimi yok sayar (hep ilk harita)",
+   "module": "scripts/arge/olcu/taban_dok.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "    if harita == HARITA_ILK:\n        return uo.haritayi_oku(kosu)\n    if not hasattr(uo, \"harita_oku\"):",
+   "replace": "    if harita:\n        return uo.haritayi_oku(kosu)\n    if not hasattr(uo, \"harita_oku\"):"
+  },
+  {
+   "id": "pk4c_m14_cli_oentanimi_ilk",
+   "desc": "m14: çağıran betiklerin --harita öntanımı ilk",
+   "module": "scripts/arge/olcu/taban_dok.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "    ap.add_argument(\"--harita\", choices=(HARITA_SON, HARITA_ILK), default=HARITA_SON,",
+   "replace": "    ap.add_argument(\"--harita\", choices=(HARITA_SON, HARITA_ILK), default=\"ilk\","
+  }
+ ]
+}
