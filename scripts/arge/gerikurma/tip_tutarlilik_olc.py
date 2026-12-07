@@ -407,6 +407,10 @@ def komut_kural(args) -> int:
             ikili_bazinda[k["ikili"]][f"hakem_{k['hakem']}"] += 1
     eslenen_yargi = sum(1 for k in kayitlar if k["goz"])
     ozet = {"kok": args.kok, "kip": args.kip, "sayim": dict(sayim), "uyusma": uyusma_tablosu(kayitlar),
+            # Hakemin "tutarlı" hükmü tabanı zaten derlenmeyen birimde daha zayıf tanıktır (ör. bildirimi
+            # olmayan işlevin sonucunun ataması yeni hata doğurmaz): iki katman ayrı verilir.
+            "uyusma_taban_gecen": uyusma_tablosu([k for k in kayitlar if k["taban_gecer"] is True]),
+            "uyusma_taban_kalan": uyusma_tablosu([k for k in kayitlar if k["taban_gecer"] is False]),
             "yargi_kaydi": {"durum": dict(sayim_yargi), "goz_tasiyan": len(yargi),
                             "bu_kokte_eslenen": eslenen_yargi},
             "ikili": {a: dict(c) for a, c in sorted(ikili_bazinda.items())},
