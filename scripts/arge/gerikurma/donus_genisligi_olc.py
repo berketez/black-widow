@@ -311,9 +311,240 @@ def komut_ozet(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# S8 ölçümleri (ürün çıktısının ham decompile'ı; girdi kökleri salt okunur)
+# ---------------------------------------------------------------------------
+def _stack_chk_olc():
+    import importlib.util
+    ad = "s2_sco"
+    if ad in sys.modules:
+        return sys.modules[ad]
+    sp = importlib.util.spec_from_file_location(ad, DEPO / "scripts" / "arge" / "gerikurma" / "stack_chk_olc.py")
+    m = importlib.util.module_from_spec(sp)
+    sys.modules[ad] = m
+    sp.loader.exec_module(m)
+    return m
+
+
+def _imza_isleme_olc():
+    S = _stack_chk_olc()   # aynı modül adıyla (s1_io) yüklenir
+    import importlib.util
+    if "s1_io" in sys.modules:
+        return sys.modules["s1_io"]
+    sp = importlib.util.spec_from_file_location("s1_io", DEPO / "scripts" / "arge" / "gerikurma" / "imza_isleme_olc.py")
+    m = importlib.util.module_from_spec(sp)
+    sys.modules["s1_io"] = m
+    sp.loader.exec_module(m)
+    del S
+    return m
+
+
+#: Ghidra'nın decompile tip adlarının bayt boyu (tanım satırındaki dönüş tipi; çözülemezse None).
+_TIP_BOY = {
+    "undefined": 1, "undefined1": 1, "undefined2": 2, "undefined3": 3, "undefined4": 4, "undefined5": 5,
+    "undefined6": 6, "undefined7": 7, "undefined8": 8, "char": 1, "uchar": 1, "byte": 1, "bool": 1,
+    "schar": 1, "short": 2, "ushort": 2, "word": 2, "int": 4, "uint": 4, "float": 4, "dword": 4,
+    "long": 8, "ulong": 8, "longlong": 8, "ulonglong": 8, "double": 8, "qword": 8, "size_t": 8,
+    "ssize_t": 8, "int8_t": 1, "uint8_t": 1, "int16_t": 2, "uint16_t": 2, "int32_t": 4, "uint32_t": 4,
+    "int64_t": 8, "uint64_t": 8, "code": None,
+}
+
+
+def tip_boyu(tip: str | None) -> int | None:
+    """Tanım satırındaki dönüş tipi metninin bayt boyu (``void`` → 0; işaretçi 8; bilinmezse None)."""
+    if tip is None:
+        return None
+    t = " ".join(tip.replace("const ", "").split())
+    if t == "void":
+        return 0
+    if "*" in t:
+        return 8
+    m = re.fullmatch(r"(\w+)\s*\[(\d+)\]", t)
+    if m:
+        b = _TIP_BOY.get(m.group(1))
+        return b * int(m.group(2)) if b else None
+    return _TIP_BOY.get(t.split()[-1])
+
+
+def _donusler(kok: Path, a: str) -> dict[str, str | None]:
+    S = _stack_chk_olc()
+    st = S.statik_dizin(kok, a)
+    if st is None:
+        return {}
+    m, _ = S._islevler(st)
+    return {ad: S.tanim_donusu(c) for ad, c in m.items()}
+
+
+def _dwarf(a: str, adresler: set[int]) -> dict[int, dict] | None:
+    IO = _imza_isleme_olc()
+    esleme = json.loads(Path(IO.DBGSYM_ESLEME).read_text(encoding="utf-8"))
+    if a not in esleme:
+        return None
+    dh = IO.dwarf_donusleri(Path(esleme[a]["debug"]))
+    of = max((0, 0x100000), key=lambda o: sum(1 for x in dh if x + o in adresler))
+    return {x + of: g for x, g in dh.items()}
+
+
+def _cikti_denetle(cikti: Path, *girdiler: Path) -> Path:
+    return _stack_chk_olc().cikti_denetle(cikti, *girdiler)
+
+
+def komut_tablo(args) -> int:
+    """K / A / A2: 16 baytlık dönüşlü işlev sayısı; Debian'da dönüş tipi ↔ DWARF tablosu; K2 listeleri."""
+    S = _stack_chk_olc()
+    kk, ka, kb = (p.expanduser().resolve() for p in (args.k, args.a, args.b))
+    cikti = _cikti_denetle(args.cikti, kk, ka, kb)
+    sonuc: dict = {"kunye": kunye(), "K": str(kk), "A": str(ka), "A2": str(kb), "ikili": {}}
+    top = collections.Counter()
+    liste_void, liste_dar, liste_16_kalan = [], [], []
+    for a in args.yalniz or S.S8:
+        dk, da, db = _donusler(kk, a), _donusler(ka, a), _donusler(kb, a)
+        if not db:
+            continue
+        on6 = {k: sum(1 for t in d.values() if t and t.endswith("[16]")) for k, d in (("K", dk), ("A", da), ("A2", db))}
+        r: dict = {"16_bayt": on6, "islev": {"K": len(dk), "A": len(da), "A2": len(db)}}
+        for k, v in on6.items():
+            top["16_" + k] += v
+        ortak = sorted(set(dk) & set(da) & set(db))
+        dw = _dwarf(a, {int(x, 16) for x in db}) if a.startswith("debian/") else None
+        # (a) A'da yeni 16 bayt (K'da 16 değil) olan işlevler: A2'deki boyu ↔ DWARF
+        s149 = collections.Counter()
+        for ad in ortak:
+            ta, tb, tk = da[ad], db[ad], dk[ad]
+            yeni16 = bool(ta and ta.endswith("[16]")) and not (tk and tk.endswith("[16]"))
+            if yeni16:
+                bb = tip_boyu(tb)
+                if bb == 16 and tb.endswith("[16]"):
+                    liste_16_kalan.append({"ikili": a, "adres": ad})
+                else:
+                    liste_dar.append({"ikili": a, "adres": ad, "A2": tb, "boy": bb})
+                if dw is not None:
+                    g = dw.get(int(ad, 16))
+                    if g is None:
+                        s149["dwarf_yok"] += 1
+                    elif g.get("void") is None:
+                        s149["dwarf_kopuk"] += 1
+                    elif g["void"]:
+                        s149["kaynak_void:" + ("16_kaldi" if bb == 16 else "daraldi")] += 1
+                    elif bb == 16:
+                        s149["16_kaldi"] += 1
+                    elif bb == g.get("boy"):
+                        s149["dogru_boy"] += 1
+                    else:
+                        s149[f"yanlis_boy:{bb}_kaynak_{g.get('boy')}"] += 1
+            # (b) K → A ve K → A2 dönüş sınıfları (S-1'in sınıflayıcısı)
+            if dw is not None:
+                for kol, t in (("A", ta), ("A2", tb)):
+                    if tk == t:
+                        continue
+                    sinif = S.donus_degisimi_sinifi(tk, t, dw.get(int(ad, 16)))
+                    top[f"{kol}:{sinif}"] += 1
+                    r.setdefault("sinif_" + kol, collections.Counter())[sinif] += 1
+                    if kol == "A2" and sinif == "void_to_deger:dogru":
+                        liste_void.append({"ikili": a, "adres": ad, "K": tk, "A2": t})
+            if tk == "void" and ta not in ("void", None) and tb == "void":
+                top["void_deger_A_da_var_A2_de_void"] += 1
+        r["a_yeni16_A2"] = dict(s149)
+        top.update({"a_yeni16_A2:" + k: v for k, v in s149.items()})
+        for k in ("sinif_A", "sinif_A2"):
+            if k in r:
+                r[k] = dict(r[k])
+        sonuc["ikili"][a] = r
+        print(a, on6, dict(s149), flush=True)
+    # 321'in korunması: K → A'da void_to_deger:dogru olan işlevler A2'de de öyle mi
+    sonuc["toplam"] = dict(sorted(top.items()))
+    print("TOPLAM", sonuc["toplam"], flush=True)
+    cikti.mkdir(parents=True, exist_ok=True)
+    (cikti / f"tablo_{args.ad}.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    (cikti / f"k2_void_deger_{args.ad}.json").write_text(json.dumps(liste_void, ensure_ascii=False, indent=0), encoding="utf-8")
+    (cikti / f"k2_16_daraltilan_{args.ad}.json").write_text(json.dumps(liste_dar, ensure_ascii=False, indent=0), encoding="utf-8")
+    (cikti / f"k2_16_kalan_{args.ad}.json").write_text(json.dumps(liste_16_kalan, ensure_ascii=False, indent=0), encoding="utf-8")
+    return 0
+
+
+def komut_korunan(args) -> int:
+    """K → A'da DWARF'a göre doğru ``void`` → değer olan işlevler A2'de de doğru ``void`` → değer mi."""
+    S = _stack_chk_olc()
+    kk, ka, kb = (p.expanduser().resolve() for p in (args.k, args.a, args.b))
+    cikti = _cikti_denetle(args.cikti, kk, ka, kb)
+    top = collections.Counter()
+    ornek = []
+    for a in [x for x in (args.yalniz or S.S8) if x.startswith("debian/")]:
+        dk, da, db = _donusler(kk, a), _donusler(ka, a), _donusler(kb, a)
+        if not db:
+            continue
+        dw = _dwarf(a, {int(x, 16) for x in db})
+        for ad in sorted(set(dk) & set(da) & set(db)):
+            if dk[ad] == da[ad]:
+                continue
+            if S.donus_degisimi_sinifi(dk[ad], da[ad], dw.get(int(ad, 16))) != "void_to_deger:dogru":
+                continue
+            top["A_void_to_deger_dogru"] += 1
+            s2 = S.donus_degisimi_sinifi(dk[ad], db[ad], dw.get(int(ad, 16))) if dk[ad] != db[ad] else "K_ile_ayni"
+            top["A2:" + s2] += 1
+            top["A2_tip_A_ile_ayni"] += da[ad] == db[ad]
+            if s2 != "void_to_deger:dogru" and len(ornek) < 20:
+                ornek.append({"ikili": a, "adres": ad, "K": dk[ad], "A": da[ad], "A2": db[ad]})
+    sonuc = {"kunye": kunye(), "toplam": dict(sorted(top.items())), "ornek": ornek}
+    print(sonuc["toplam"], flush=True)
+    cikti.mkdir(parents=True, exist_ok=True)
+    (cikti / f"korunan_{args.ad}.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+def komut_rapor(args) -> int:
+    """Ürün koşularının daraltma raporları (``ghidra_output/stack_chk_donus.json``) toplamı."""
+    S = _stack_chk_olc()
+    kok = args.kok.expanduser().resolve()
+    cikti = _cikti_denetle(args.cikti, kok)
+    top = collections.Counter()
+    sonuc: dict = {"kunye": kunye(), "kok": str(kok), "ikili": {}}
+    for a in args.yalniz or S.S8:
+        st = S.statik_dizin(kok, a)
+        if st is None:
+            continue
+        rap = st / "ghidra_output" / "stack_chk_donus.json"
+        kapi = st / "ghidra_output" / "stack_chk_imzasi.json"
+        r = json.loads(rap.read_text(encoding="utf-8")) if rap.is_file() else None
+        o = {"rapor_var": r is not None, "kapi_raporu_var": kapi.is_file(),
+             "imza_isleme_raporu_var": (st / "ghidra_imza_isleme.json").exists()}
+        if r:
+            o.update({k: r.get(k) for k in ("durum", "aday_16", "neden", "isleme_1", "isleme_2", "sure_sn", "gecis_1")})
+            top["aday_16"] += r.get("aday_16", 0)
+            top.update({"neden:" + k: v for k, v in (r.get("neden") or {}).items()})
+            top.update({"boy:" + k: v for k, v in ((r.get("isleme_1") or {}).get("boy") or {}).items()})
+            top["islenen_1"] += (r.get("isleme_1") or {}).get("islenen", 0)
+            top["islenen_2"] += (r.get("isleme_2") or {}).get("islenen", 0)
+            top["tip_kilidi"] += (r.get("isleme_2") or {}).get("v1_tip_kilidi", 0)
+            top["hata_1"] += sum(((r.get("isleme_1") or {}).get("hata") or {}).values())
+            top["hata_2"] += sum(((r.get("isleme_2") or {}).get("hata") or {}).values())
+            o["daraltilan"] = [x for x in r.get("islevler", []) if x.get("neden") == "daralt"]
+        top["imza_isleme_raporu_var"] += o["imza_isleme_raporu_var"]
+        sonuc["ikili"][a] = o
+        print(a, {k: o.get(k) for k in ("durum", "aday_16", "neden", "sure_sn")}, flush=True)
+    sonuc["toplam"] = dict(sorted(top.items()))
+    print("TOPLAM", sonuc["toplam"], flush=True)
+    cikti.mkdir(parents=True, exist_ok=True)
+    (cikti / f"rapor_{args.ad}.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     alt = ap.add_subparsers(dest="komut", required=True)
+    for ad in ("tablo", "korunan"):
+        p = alt.add_parser(ad)
+        p.add_argument("--k", type=Path, required=True)
+        p.add_argument("--a", type=Path, required=True)
+        p.add_argument("--b", type=Path, required=True)
+        p.add_argument("--cikti", type=Path, required=True)
+        p.add_argument("--ad", required=True)
+        p.add_argument("--yalniz", action="append", default=None)
+    p = alt.add_parser("rapor")
+    p.add_argument("--kok", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--ad", required=True)
+    p.add_argument("--yalniz", action="append", default=None)
     p = alt.add_parser("kesif")
     p.add_argument("--ikili", type=Path, required=True)
     p.add_argument("--kol", choices=("K", "A", "A2"), required=True)
@@ -323,7 +554,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kesif", action="append", required=True)
     p.add_argument("--cikti", type=Path, required=True)
     args = ap.parse_args(argv)
-    return {"kesif": komut_kesif, "ozet": komut_ozet}[args.komut](args)
+    return {"kesif": komut_kesif, "ozet": komut_ozet, "tablo": komut_tablo, "korunan": komut_korunan,
+            "rapor": komut_rapor}[args.komut](args)
 
 
 if __name__ == "__main__":
