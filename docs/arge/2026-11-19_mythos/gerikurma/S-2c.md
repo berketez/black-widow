@@ -96,14 +96,14 @@ Değişen işlev adı **0**. Doğruluk gevşek K 596 → A5 579, **doğru → ya
 | 3 | Hüküm 1 (keşif) | bitti 12:33–12:40 (Ghidra'sız; ön kayıt §0) |
 | 4 | Ön kayıt | bitti, `51f3edd2` (12:42) |
 | 5 | Kurallar + testler | bitti, `bd96febe` (12:49; tek commit, kural başına değil: aynı karar döngüsünü değiştiriyorlar) |
-| 6 | Küçük sınamalar → karar tablosu → A5 | küçük dört ikili (cat, sort, Debian tmux, zstd) A5 zincirinin ilk dördü; 12:50'de kuyrukta. Ürün ağacı `~/karadul_olcum/urun-bd96febe` (bu dalın `bd96febe`'si) |
-| 7 | S8 A5 | kuyrukta (aynı zincir; kalan dört ikili küçük sınamaların ardından) |
-| 8 | Bayt eşitliği | `kapali` S8 zinciri 12:40'ta başladı (ürün ağacı `urun-934c71f0` = S-2b'nin kodu; `kapali` yolu bu paketin kodunda aynı: daraltma geçişine girmez, bayrak çözümü `kapali` için değişmedi); `acik` bekliyor |
+| 6 | Küçük sınamalar → karar tablosu → A5 | bitti 12:57–13:35 (cat, sort, Debian tmux, zstd; ürün ağacı `~/karadul_olcum/urun-bd96febe`): G', G+, W, Z2 tuttu; Q, Z1 tutmadı → A5 `68dccfe4` |
+| 7 | S8 A5 | bitti: koşular 12:57–14:09 (kuyruk kalabalık), ölçüm 14:09–14:20 |
+| 8 | Bayt eşitliği | bitti: `kapali` 8 / 8 fark yok; `acik` 3 / 3 yalnız bilinen gürültü |
 | 9 | Mutasyon | bitti 12:51–12:58: **129 / 129 öldü** — yeni `mutation_specs_s2c.json` 25 / 25; yeniden: s2b 26 / 26, s2 20 / 20, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26; sonra `git status` temiz (`ozet/mutasyon_*.log`) |
 | 10 | Tam takım | bitti 12:57–13:11 (kod `3d3ca031`; yük altında, `uptime` 14,5 → 11,5): **13 836 geçti / 73 atlandı / 0 kaldı** (152 seçilmedi; 818,8 sn; `ozet/tam_takim.log`). Karar tablosundan sonraki `acik_donus` değişikliği (Q'nun çıkması) için ilgili dosyalar ayrıca koşulur |
-| 11 | Kapanış ve temizlik | bekliyor |
+| 11 | Kapanış ve temizlik | bitti 14:21–14:25 (aşağıda "Ayak izi") |
 
-**Bekleyen (12:50):** A5 zinciri (sekiz ikili, tek zincir, kuyruk kalabalık: tahmini bitiş 13:40–14:10) ve `kapali` zinciri (tahmini bitiş 13:30).
+Not: A5 koşuları `urun-bd96febe` ağacından `acik_donus_olcum:` değeriyle koşuldu (o commit'te `acik_donus` henüz Q ve Z1'i içeriyordu); HEAD'deki `acik_donus` (`68dccfe4`) aynı kural kümesidir. `bd96febe` → HEAD arası ürün kodu farkı: `a290b543` (iki satırın yazımı, davranış aynı), `68dccfe4` (yalnız `acik_donus` kümesi). İlgili dokuz sınama dosyası HEAD'de 296 geçti, s2c mutasyonu 25 / 25.
 
 ## S-2b kodunun incelemesi (hüküm "Başlangıç 3")
 
@@ -198,3 +198,50 @@ Beklenen etki (TAHMİN): daraltılan parametrelerdeki 12 gevşek doğru → yanl
 
 - Bildirilen "ileti + çıkış 0" bu dalda **yeniden üretilemedi**: `kiyas` ve `donmez` alt komutlarında çıktı girdinin içindeyken çıkış **1** (`CiktiHatasi(SystemExit)`'in ileti argümanı Python'da 1 verir). Yine de kod açıkça 2'ye sabitlendi, ileti stderr'e (`8780f60b`; `main()` ile çağıran ya da `SystemExit`'i yakalayan sarmalayıcı da sayı görür). Sınama `tests/test_s2c_cikti_denetimi.py` (3).
 - **Öbür ölçüm betiklerinde aynı kalıp (yalnız sayım, düzeltme yok):** çıktı / girdi denetimi olan 8 betik var; hepsi sıfır dışı çıkıyor: `SystemExit(<ileti>)` (çıkış 1) — `isaret_olc.py`, `onsoz_olc.py`, `urun_onsoz_olc.py`, `veri_baglama_olc.py`, `donus_genisligi_olc.py` (stack_chk_olc'unkini çağırıyor: artık 2); `return 2` — `derlenebilirlik.py`, `scripts/measurement/gk_derlenebilirlik.py`. Çıkış 0 veren kalıp bulunmadı.
+
+## Testler ve mutasyon
+
+- Yeni `tests/test_s2c_kalan_siniflar.py` **27** sınama (saf yardımcılar; G' üç yol, eski / yeni yürüyüş karşılaştırmalı; x0 yürüyüşü; `depo_q0_mi`; `x8_girdisi_var_mi`; Q / G+ / Z1 / Z2 / W'nin geçişe bağlanması; `g_s2b`; A5 bileşimi). Yeni `tests/test_s2c_cikti_denetimi.py` **3** (hüküm 8). Güncellenen: `test_s2_donus_daraltma.py` (kapı değerleri, ölçüm değerleri), `test_s2b_donus_yan_etki.py` (kaldırılan ölçüm değerleri `acik_donus_olcum:` ile; `acik_donus_s2b`; dış akış sınaması iki yürüyüşle). İlgili dokuz dosya HEAD'de **296 geçti**.
+- Mutasyon: yeni `mutation_specs_s2c.json` **25 / 25** öldü (A5 değişikliğinden sonra yeniden: 25 / 25); yeniden koşulan s2b 26 / 26, s2 20 / 20, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26 → **129 / 129**. Bayatlayan `find`: S-1 1, S-2 1 (kapı satırı `stack_chk_kapi_acik`'e geçti), S-2b 4 (A3 `acik_donus_s2b`'ye taşındı; G'nin satırları); niyet aynı. Bitince `git status` temiz.
+- Tam takım: **13 836 geçti / 73 atlandı / 0 kaldı** (`3d3ca031`, 818,8 sn, yük altında).
+
+## Yama
+
+`docs/arge/2026-11-23_dalga1/yamalar/S2c__config.py.patch` (uygulanmadı; `git apply --check` geçiyor): yalnız `stack_chk_imzasi` açıklaması (A5 kuralları, yeniden üretim değerleri, `acik_donus_olcum:`). **S2b'nin yamasının yerine geçer** (S2b'ninki uygulanmasın). Alan zaten var; kod `getattr(…, "kapali")` ile okuyor.
+
+## Riskler
+
+- A5 tek ürün ağacından ama dört kökten birleştirildi (`ozet/birlestir_A5.sh`): cat, tree, Debian tmux A5 adayı değeriyle (Q ve Z1 bu üç ikilide karara girmedi; raporlarındaki `kurallar` alanında `q`, `z_ust` var), sort / htop Q'suz ama `z_ust`'lü (Z1 kararı yok), zstd / sqlite3 / mac tmux son değerle. Ürün çıktısının karar ve decompile kısmı A5 ile aynı olmalı; raporun `kurallar` alanı farklı.
+- Kural başına ayrı küçük sınama koşusu yapılmadı (ön kayıtta yazılı sapma): her kuralın etkisi raporun işlev başına nedeninden ve düşen dosyanın hatasından ayrıldı.
+- **İkili başına koşu künyeleri kayıp:** kapanışta künye kopyalama betiği zsh'in eşleşmeyen glob hatasıyla ilk kökte durdu, ara ürün silindiği için `kosu_kunyesi.json`'lar gitti. Elde kalan: kuyruk kaydı (`ozet/kunye/kuyruk_S2c.log`, 64 satır), A5 adayı zincirinin ilerleme / yük kayıtları, ölçüm JSON'larının künyeleri (`git_head`), daraltma raporları (`ozet/rapor_tam/A5/`). Koşu sırasında denetlenen künye (Debian tmux): `agac.commit` `bd96febe`, `isci_koku` `urun-bd96febe/karadul/__init__.py`, `agac_degisti` False.
+- `kapali` bayt eşitliği S-2b'nin koduyla (`urun-934c71f0`) koşuldu; bu paketin kodunda `kapali` yolu aynı (sınamalarla da denetli), ama `kapali` son kodla ayrıca koşulmadı.
+- G+ / Z2 / W'nin kanıtı yalnız S8'in Debian ikililerinde DWARF'a karşı ölçüldü; Mach-O (mac/tmux) DWARF'sız, orada bu kurallar hiç ateşlemedi.
+- Z2 bir "dar boy" yarattı (htop `00128e40`: 4 ↔ 8): önerilen x0-64 bit karşı kuralı yazılmadı.
+
+## K2 listeleri (`ozet/`; ana oturumun K2'si için)
+
+`k2_void_deger_K_A_A5.json` (338), `k2_16_daraltilan_rapor_A5.json` (181; `neden` ile: `daralt` 124, `daralt_govde` 48, `daralt_okuyansiz` 5, `daralt_tutarsiz_kanit` 4), `k2_16_daraltilan_K_A_A5.json` (138), `k2_16_kalan_K_A_A5.json` (11). Öncelik önerisi: W'nin 4 bayta indirdiği 33 işlev ve P-a2'nin `ulonglong` yaptığı çağıranlı parametreler.
+
+## Commit'ler (bu dal, S-2b'nin cherry-pick'inden sonra, `6ded45e0..`)
+
+- `934c71f0` Belge: ilerleme dosyası (başlangıç)
+- `51f3edd2` Belge: **ön kayıt** (ölçümden ve kural kodundan önce)
+- `bd96febe` Özellik: S-2c kuralları (G', Q, G+, W, Z1, Z2; `acik_donus_olcum:`) + sınamalar
+- `1343380b` Belge: S-2b kodunun incelemesi
+- `a290b543` Ölçüm: `mutation_specs_s2c.json` (25) + S-2b'nin bayatlayan 4 `find`'ı
+- `8780f60b` Ölçüm: `stack_chk_olc` çıkış 2 + sınaması
+- `3d3ca031` Ölçüm: `donus_genisligi_olc` (S-2c nedenleri, neden × boy × DWARF)
+- `f0aebe5f` Belge: config yaması
+- `68dccfe4` Özellik: karar tablosu — `acik_donus` = A5 (Q, Z1 çıktı)
+- `1177341e`, `de013e7e`, `15215578`, `b3787448`, `b2563b28`, `52cc910c`, `91ea7cf6`, `58aff07a`, `e4dbd92b`, `f8f8705c`, `2f5928b8`, `40986f87` Belge: ilerleme
+- (bu dosyanın son hâli ayrı commit)
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/S2c/`: 14:22'de `ozet/` dışı silindi (tek deneme, çıkış 0): `yeniden` 1 735 368 KB, `esit_K` 1 272 524 KB, `s8_A5` 726 768 KB, `s8_A5r` 422 472 KB, `s8_A5r2` 347 620 KB, `s8_A5nq` 152 664 KB, `olcum` 133 768 KB, `esit_A` 103 496 KB (`du`; APFS klonları abartır), `A5` (yalnız bağlar). `diskutil` "Volume Used" 699,7 → 696,2 GB. **Kalan: `ozet/` ≈ 17 MB.**
+- Ürün ağaçları (git worktree, silinmedi; ORTAK §6): `~/karadul_olcum/urun-934c71f0` (S-2b'nin kodu; `kapali` eşitliği) ve `~/karadul_olcum/urun-bd96febe` (A5 koşuları), her biri ≈ 73 MB + altı veri bağı.
+- Worktree'deki izlenmeyen veri bağları (silinmedi): `vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `scripts/node_modules`.
+- Oturum scratchpad'i (`/private/tmp/claude-501/s/408409462794/scratchpad/`): betik ve yama taslakları ≈ 1 MB.
+- Arka planda süreç: yok.
+
+## PAKET BİTTİ
