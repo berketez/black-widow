@@ -246,6 +246,33 @@ def onerileri_topla(reconstructed_dir: Path) -> dict[str, list[dict[str, Any]]]:
     return {k: v for k, v in sonuc.items() if v}
 
 
+def r2_oneri_haritasi(reconstructed_dir: Path) -> dict[str, dict[str, dict[str, Any]]]:
+    """R1-K: c_namer'ın (R2) öneri kayıtları, dosya adı (uzantısız) → Ghidra adı → kayıt.
+
+    Yalnız okur. Yineleme kuralı ``onerileri_topla``'nınkiyle aynıdır (``src`` sonra artan
+    ``src_iterN``; işlenen dosyanın listesi öncekinin yerine geçer): R1'in yayılımı belge
+    bloğunun gösterdiği R2 önerisini okur. R1'in kendi dosyası (``ONERI_DOSYASI_R1``) okunmaz.
+    c_namer'da (işlev, Ghidra adı) tekildir; yine de aynı Ghidra adına ikinci kayıt gelirse ilki
+    kalır (dosyadaki sıra).
+    """
+    sonuc: dict[str, dict[str, dict[str, Any]]] = {}
+    dizinler = [reconstructed_dir / "src"] + sorted(
+        (d for d in reconstructed_dir.glob("src_iter*") if _iterasyon_sirasi(d) >= 0),
+        key=_iterasyon_sirasi)
+    for d in dizinler:
+        veri = _oku(d / ONERI_DOSYASI)
+        if veri is None:
+            continue
+        islevler = veri.get("islevler") or {}
+        for kok in veri.get("islenen") or []:
+            harita: dict[str, dict[str, Any]] = {}
+            for kayit in islevler.get(kok) or []:
+                if isinstance(kayit, dict) and kayit.get("ghidra_adi") and kayit.get("ad"):
+                    harita.setdefault(str(kayit["ghidra_adi"]), kayit)
+            sonuc[kok] = harita
+    return {k: v for k, v in sonuc.items() if v}
+
+
 def _oku(yol: Path) -> Optional[dict[str, Any]]:
     if not yol.is_file():
         return None

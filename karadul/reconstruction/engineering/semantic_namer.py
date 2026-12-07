@@ -246,6 +246,28 @@ GATE_REJECT_REASONS = (
 PARAM_PROVENANCE_SECTION = "semantic_params"
 PARAM_PROVENANCE_SCHEMA_VERSION = 2  # 2 (P05c): ``candidates`` (kanıtsız genel ad adayları)
 
+# R1-K (yalnız ``analysis.yerel_ad_esigi = a14``): yayılımın kaynağı çağıranın R2 önerisiyse
+# R1 öneri kaydına eklenen köken alanı (çağıran, argümanın Ghidra adı, kaynak önerinin adı,
+# kanalı, uzlaşma sınıfı ve varsa rakip adı).
+R1K_KOKEN_ALANI = "kaynak_oneri"
+
+
+def _r1k_gerekce_eki(kaynak: dict[str, Any] | None) -> str:
+    """R1-K: yayılımın gerekçesine kaynak önerinin eki (kaynak yoksa boş: gerekçe eskisi gibi)."""
+    if kaynak is None:
+        return ""
+    return f" (R2 suggestion '{kaynak.get('ad')}', channel {kaynak.get('kanal')})"
+
+
+def _r1k_koken_kaydi(var: tuple[str, str, str], kaynak: dict[str, Any], gerekce: str) -> dict[str, Any]:
+    """R1-K: öneriden yayılan adın köken kaydı (``R1K_KOKEN_ALANI``; ``gerekce`` eşleme içindir)."""
+    koken: dict[str, Any] = {"cagiran": var[1], "ghidra_adi": var[2], "ad": kaynak.get("ad"),
+                             "kanal": kaynak.get("kanal"), "sinif": kaynak.get("sinif"),
+                             "gerekce": gerekce}
+    if kaynak.get("rakip_ad"):
+        koken["rakip_ad"] = kaynak.get("rakip_ad")
+    return koken
+
 # Dizgi, karakter sabiti ve yorum: tanımlayıcı sayımında örtülür
 _NON_CODE_RE = re.compile(
     r'"(?:\\.|[^"\\\n])*"'
@@ -2565,6 +2587,12 @@ class SemanticParameterNamer:
         self._gate_rejected: dict[str, dict[str, int]] = {}
         self._gate_unnamed: dict[str, int] = {}
         self._gate_candidates: list[dict[str, Any]] = []
+        # R1-K (yalnız ``analysis.yerel_ad_esigi = a14``; ``rename`` doldurur, öbür kipte boş):
+        # R2'nin öneri kaydı (dosya adı → Ghidra adı → kayıt), işlev → dosya adı ve yayılımın
+        # öneriden aldığı adların kökeni ((işlev, parametre) → köken; ``_yerel_ad_kapisi`` okur).
+        self._r1k_oneriler: dict[str, dict[str, dict[str, Any]]] = {}
+        self._r1k_stem: dict[str, str] = {}
+        self._r1k_koken: dict[tuple[str, str], dict[str, Any]] = {}
 
     @staticmethod
     def _local_threshold(config: Any) -> float:
@@ -2663,9 +2691,38 @@ class SemanticParameterNamer:
                 continue
             oneri_ids.add(id(sn))
             kok = func_stem.get(sn.function_name, sn.function_name)
-            oneriler.setdefault(kok, []).append(_yerel_ad.oneri_kaydi(
-                sn.original_name, sn.semantic_name, sn.source, karar))
+            kayit = _yerel_ad.oneri_kaydi(sn.original_name, sn.semantic_name, sn.source, karar)
+            # R1-K: yayılımın kaynağı çağıranın R2 önerisiyse kayıt kökenini taşır.
+            koken = self._r1k_koken.get((sn.function_name, sn.original_name))
+            if koken is not None and sn.reason == koken["gerekce"]:
+                kayit[R1K_KOKEN_ALANI] = {k: v for k, v in koken.items() if k != "gerekce"}
+            oneriler.setdefault(kok, []).append(kayit)
         return kod
+
+    def _kaynak_onerisi(self, caller: str, arg: str) -> tuple[str, dict[str, Any]] | None:
+        """R1-K (a14): çağıranın Ghidra adlı argümanı için R2'nin öneri kaydındaki ad.
+
+        Kayıt çağıranın dosya adıyla (``_r1k_stem``) ve argümanın Ghidra adıyla aranır. Kaydın
+        adı (kazanan aday; çelişkili kayıtta da) çağıranın değişkeni kolunun koddaki ada
+        uyguladığı süzgeçten geçer: düz tanımlayıcı, Ghidra / jenerik biçim değil, temizlenmiş
+        hâli en az iki karakter. Kayıt yoksa ya da ad süzgeçten geçmezse ``None``.
+        """
+        if not self._r1k_oneriler:
+            return None
+        kayit = self._r1k_oneriler.get(self._r1k_stem.get(caller, caller), {}).get(arg)
+        if not kayit:
+            return None
+        ad = str(kayit.get("ad") or "")
+        if (
+            not _PLAIN_IDENTIFIER_RE.fullmatch(ad)
+            or _is_auto_or_generic_name(ad)
+            or _GHIDRA_GENERATED_NAME.match(ad)
+        ):
+            return None
+        clean = _sanitize_c_name(ad)
+        if not clean or len(clean) < 2:
+            return None
+        return clean, kayit
 
     def provenance_section(self) -> dict[str, Any]:
         """Son ``rename`` koşusunun köken kaydı bölümü (``naming_provenance.json``'a girer).
@@ -2794,6 +2851,17 @@ class SemanticParameterNamer:
                         func_stem.setdefault(fn, c_file.stem)
             except Exception as exc:
                 errors.append(f"{c_file.name} okunamadi: {exc}")
+
+        # R1-K (a14): yayılımın "çağıranın değişkeni" kolu, Ghidra adlı argümanda çağıranın R2
+        # önerisini kaynak alır (R2 adı koda yazmadığı için kodda kaynak yok). Öneri c_namer'ın
+        # bütün yinelemelerinden, belge bloğunun kuralıyla okunur. Öbür kipte boş: kol eskisi gibi.
+        self._r1k_koken = {}
+        if yerel_a14:
+            self._r1k_oneriler = _yerel_ad.r2_oneri_haritasi(output_dir.parent)
+            self._r1k_stem = func_stem
+        else:
+            self._r1k_oneriler = {}
+            self._r1k_stem = {}
 
         # 5. Her fonksiyon icin stratejileri uygula (2 fazli paralel yaklasim)
         #
@@ -3459,6 +3527,7 @@ class SemanticParameterNamer:
 
             # 3-4) Gerçek çağrıların argümanları (dizgi ve yorum örtülü)
             var: tuple[str, str, str] | None = None
+            var_kaynak: dict[str, Any] | None = None
             hop2: tuple[str, str, str] | None = None
             for caller, calls, _strings in caller_calls:
                 declared = self._declared_in(caller)
@@ -3477,14 +3546,21 @@ class SemanticParameterNamer:
                         clean = _sanitize_c_name(arg)
                         if clean and len(clean) > 1:
                             var = (clean, caller, arg)
+                    elif var is None and self._r1k_oneriler and arg in declared:
+                        # R1-K (a14): Ghidra adlı argüman; kaynak çağıranın R2 önerisi
+                        kaynak = self._kaynak_onerisi(caller, arg)
+                        if kaynak is not None:
+                            var, var_kaynak = (kaynak[0], caller, arg), kaynak[1]
                     if hop2 is None and arg in caller_known:
                         hop2 = (caller_known[arg], caller, arg)
 
+            var_reason = ""
             if var is not None:
-                options.append((
-                    base * decay, var[0],
-                    f"Propagated from caller '{var[1]}', arg '{var[2]}' at position {param_pos}",
-                ))
+                var_reason = (
+                    f"Propagated from caller '{var[1]}', arg '{var[2]}' at position {param_pos}"
+                    + _r1k_gerekce_eki(var_kaynak)
+                )
+                options.append((base * decay, var[0], var_reason))
             if hop2 is not None:
                 options.append((
                     base * decay ** 2, hop2[0],
@@ -3503,6 +3579,9 @@ class SemanticParameterNamer:
                     reason=best_reason,
                     domain=domain,
                 ))
+                if var_kaynak is not None and best_reason == var_reason:
+                    self._r1k_koken[(func_name, param_name)] = _r1k_koken_kaydi(
+                        var, var_kaynak, best_reason)
 
         return results
 
