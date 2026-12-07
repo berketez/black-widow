@@ -1,5 +1,21 @@
 # GK-E5b — K2: üç yanlış ret sınıfı ((c-i) yerel dönmez, (d) arayüz kanalı, (c-ii) tek taraf tuzak) (ilerleme dosyası)
 
+## Devam (oturum 12; Opus; 2026-12-07)
+
+Önceki ajan (Mythos) 10:2x'te 529 ile düştü. Devam metni `docs/arge/2026-11-23_dalga1/gonderim/GKE5b_devam.md`. Sert son 15:45. Bu bölümün altındaki eski bölümler önceki ajanındır (commit hash'leri onun dalındaki hâlidir; bu dalda karşılıkları aşağıda).
+
+### Künye ve başlangıç (12:30 – 12:40)
+
+- Dal `worktree-agent-a8a28b9887bb864d8`. `git merge --ff-only main` → `b7a95977` (hızlı ileri sarma); `git cherry-pick 4ed34de3..worktree-agent-aaffb4b7e9738d5cb`: 16 commit, çakışmasız. Eski hash → bu dal: `83127c8f`→`ae28a532` (ön kayıt §0–§2), `3421804d`→`924809d2`, `0e4aa0fc`→`6d56a095`, `dbeb6719`→`7f063e56` (ön kayıt §3), `b907cafb`→`06a1a54e`, `c776cea8`→`383d22f3` (ön kayıt §4), `dc601825`→`1fa7c197`, `2f2dcc87`→`cc702ecd`, `6da65f4e`→`d9870e7d` (ön kayıt §3.1), `c4a986d1`→`15f50e0d`, `c7bd8d30`→`537141bf`, `1e62882d`→`55099182`, `2c7a7ea1`→`6e9c66b5`, `9d145656`→`8bb9ada8`, `7831469f`→`1afbb7a8`, `aff305ca`→`dde232fb`.
+- `import karadul` worktree'yi gösteriyor; veri bağları (ORTAK §2) kuruldu. Yük 12:30'da 5,5 (14 çekirdek).
+- Ölçümler dondurulmuş kopyadan: `GKE5b/gecici/kod_f` (`git archive HEAD`, `dde232fb`). Sürücü `GKE5b/ozet/surucu_devam.sh` (her kalem AYRI kuyruk çağrısı; anahtarlar `c1,d,d2` tek geçişte). Koşu adları: **D** (bu oturumun ilk geçişi), **E** (ikinci geçiş). A / B / C kayıtları önceki ajanındır.
+
+### Kalem 1 — doğrulama (12:30 – 12:45)
+
+- **Kod kopyası farkı:** önceki ajanın üç kopyası ile bu dal (K2 dosyaları: `oykun.py`, `goruntu.py`, `yerlestir.py`, `k2_e5b_olc.py`, `k2_aday_olc.py`, `k2_kucuk_olc.py`): `kod_e` beşinde de **bayt eşit**; `kod_d2` `oykun.py` ve `k2_e5b_olc.py`'de farklı (ipucu komutu onarımı `1afbb7a8` ve tek kol kısıtı `dde232fb` öncesi); `kod_c1` dördünde farklı (yalnız (c-i)). `kod_e` ↔ `kod_f` tüm `karadul/` farkı yalnız `config.py` (S-2'nin yorum satırı), `ghidra/headless.py`, `ghidra/imza_isleme.py`, `_feedback_naming_bindiff.py`: K2 hükmü bunları içe aktarmıyor (decompile / ad yolu). **Sonuç:** C kayıtları (`C_g1`, `C_do31`; `kod_e`) ve B4 paketinin `zstd` kaydı (künyesindeki `oykun.py` sha `e5a6929b…` = `kod_e`) bu dalın koduyla geçerli; `B_g1` (`kod_d2`: b-2 ipucu komutlarında hiç ateşlemiyordu) GEÇERSİZ, yerine `C_g1` + `D_g1`; A kayıtları yalnız (c-i) için ve eski kodla (bilgi; hüküm C/D/E'den). `C_vi` 10:27'de JVM kapanınca yarım kaldı (kayıt yok): yeniden koşuluyor. `tuzak_*` (B4, `a,b` motoru) geçerli: `a,b` yolu üç kopyada aynı.
+- **Testler (bu dal, saf):** K2 takımı + yeni testler (`test_gk_e1_oykun`, `e1_yerlestir`, `e2_urun_yolu`, `e3_kurallar`, `e4a_uretec`, `e5_butce`, `e5_veri_adi`, `e5b_*`): **218 geçti / 46 atlandı** (atlananlar öykünücülü). Öykünücülü koşu (kuyrukta, `KARADUL_OYKUN_TESTI=1`, `kod_f`; `ozet/gunluk/D_oyk.log`): `test_gk_e5b_*` + `e1_oykun` + `e5_butce` + `e5_veri_adi` **158 / 158 geçti** (önceki ajanın B1 koşusunda düşen `test_oykunucu_kullanim_pcodedan` ipucu komutu onarımıyla geçiyor).
+- **Mutasyon (bu dal):** `mutation_specs_gk_e5b.json` **34 / 34 öldü**. Eski tanımlar (saf koşu): `gk_e1` 13 / 17, `gk_e2` 15 / 19, `gk_e3` 19 / 21 öldü; yaşayanların HEPSİ öykünücülü testte "skipped" (bayat `find` yok: hata 0). Öykünücülü kısım kuyrukta ayrıca koşulacak.
+
 Görev metni `docs/arge/2026-11-23_dalga1/gonderim/GKE5b.md`; ön kayıt `GK-E5b_on_kayit.md` (bölüm bölüm; commit'leri aşağıda). Bağlayıcı kararlar A-46, A-47, A-48, A-49.
 
 ## Künye
