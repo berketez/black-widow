@@ -16,6 +16,14 @@ PK-4 (KARARLAR A-13, A-14, A-51): ``binary_reconstruction.enable_anchored_refere
 güven aşamanın ölçülmüş Wilson alt sınırı. Ad kayıtları köken kaydının ``reference_names`` bölümüne,
 aile / tek aday / kapıda kalan ``reference_evidence``'a (kaynak ``basvuru``) yazılır. Kaynak (b) (``ref_db``)
 değişmez. Bayrak kapalıyken davranış aynen.
+
+PK-4c (hata onarımı; bayrak yok): bayrak kapalıyken kaynak (a)'nın ``BinaryDiffer`` yolu başvurunun Ghidra
+adını olduğu gibi yazıyordu; Mach-O başvuruda bu simge adıdır (``_foo``), C adı değil → ELF hedefin koduna
+``_foo`` gidiyordu. Yöntem kapısından geçen adlar artık C adına indirilir: ``olgu.ad_normal(ad, başvurunun
+biçimi)`` (çapalı kanalın aynı kuralı; Mach-O ``_`` soyulur, derleyici klonu tabana iner, ``OUTLINED_FUNCTION_N``
+ad sayılmaz). Kod her hedefte C adı taşıdığı için (Mach-O hedefte de ürün adları öneksiz) kural hedefin
+biçimine bağlı değildir; ELF başvurunun adı (``_start``, ``__libc_…``) olduğu gibi kalır. Kanıt satırları
+(``reference_evidence``) başvurudaki özgün adı korur. Başvuru verilmeyen koşuda bu yol hiç çalışmaz.
 """
 
 from __future__ import annotations
@@ -25,6 +33,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from karadul.reconstruction.kimlik import olgu as _olgu
 from karadul.reconstruction.kimlik import yontem_kapisi as _kapi
 from karadul.reconstruction.tarif import baglama as _baglama
 
@@ -43,6 +52,47 @@ ANCHORED_FLAG = "enable_anchored_reference_matching"
 # ``stats`` içinde yalnız yazılana dek tutulan satır listeleri (yazıldıktan sonra çıkarılır)
 _ANCHORED_NAME_ROWS = "_anchored_reference_name_rows"
 _ANCHORED_EVIDENCE_ROWS = "_anchored_reference_evidence_rows"
+# PK-4c: ``BinaryDiffer`` adlarının C adına indirilmesi (sayaç ``stats``'ta bu anahtarla)
+NAME_NORMALIZATION_STAT = "bindiff_name_normalization"
+
+
+def reference_platform(ref_binary: Path) -> str:
+    """Başvurunun ikili biçimi (``olgu.ELF`` / ``olgu.MACHO`` / ``olgu.BILINMIYOR``).
+
+    Çapalı kanalın kullandığı okuyucu (``olgu.calisma_alanindan`` → ``_platform_tani``: ilk dört bayt).
+    Okunamayan ya da tanınmayan dosya ``BILINMIYOR`` (ad olduğu gibi kalır, yalnız klon eki tabana iner).
+    """
+    return _olgu._platform_tani(Path(ref_binary))
+
+
+def normalize_reference_names(
+    named: dict[str, tuple[str, float, str]],
+    platform: str,
+    *,
+    stats: dict[str, Any],
+) -> dict[str, tuple[str, float, str]]:
+    """PK-4c: yöntem kapısından geçen başvuru adlarını C adına indir (``olgu.ad_normal``; kopya kural yok).
+
+    Dönen sözlük aynı biçimde (anahtar → (C adı, güven, yöntem)); ``ad_normal`` boş dönerse (makine
+    dışlayıcısı parçası) ad yazılmaz. Sayaç ``stats[NAME_NORMALIZATION_STAT]``: ``platform``, ``ayni``
+    (değişmedi), ``onek`` (Mach-O ``_`` soyuldu), ``klon`` (klon eki tabana indi), ``ad_degil`` (yazılmadı).
+    """
+    sayac = stats.setdefault(NAME_NORMALIZATION_STAT, {
+        "platform": platform, "ayni": 0, "onek": 0, "klon": 0, "ad_degil": 0})
+    out: dict[str, tuple[str, float, str]] = {}
+    for anahtar, (ref_name, conf, method) in named.items():
+        c_name = _olgu.ad_normal(ref_name, platform)
+        if not c_name:
+            sayac["ad_degil"] += 1
+            continue
+        onekli = _olgu.platform_adi(ref_name, platform)
+        if c_name == ref_name:
+            sayac["ayni"] += 1
+        else:
+            sayac["onek"] += int(onekli != ref_name)
+            sayac["klon"] += int(c_name != onekli)
+        out[anahtar] = (c_name, conf, method)
+    return out
 
 
 def anchored_enabled(pc: Any) -> bool:
@@ -306,6 +356,9 @@ def _config_source(
                 conf_map, getattr(diff_result, "matches", None),
                 stats=stats, basvuru=Path(ref_binary).name,
             )
+            # PK-4c: koda giden ad C adı (Mach-O başvurunun ``_`` öneki soyulur); kanıt satırı özgün adla
+            named = normalize_reference_names(
+                named, reference_platform(Path(ref_binary)), stats=stats)
             bindiff_confidence_map.update(named)
             bindiff_names.update({t: v[0] for t, v in named.items()})
             stats.setdefault("bindiff_evidence", []).extend(evidence)
