@@ -1,8 +1,9 @@
 # K-E — Ghidra'nın kısmi erişim yazımının (`x._O_S_`) geçerli C'ye çevrilmesi
 
-Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/KE.md`. Ajan: Opus. Başlangıç: 2026-12-07 14:06. Sert son: 17:15.
+Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/KE.md`. Ajan: Opus. Başlangıç: 2026-12-07 14:06. Sert son: 17:15 → **16:00** (koordinatör, 14:42; 15:50'de dur).
 Taban: main `fbfd197d` (ürün kodu `6e0d919d`). Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/KE/` (özet `ozet/`).
 Ön kayıt: `K-E_on_kayit.md` → `0c2a2fc1` (14:21; bayrak açık kol ölçülmeden önce).
+Yük: bütün ölçümler yük altında (`uptime` 8–14 / 14 çekirdek; Ghidra kuyruğunda PK6b, R1K koşuyordu). Süre kabulü yok.
 
 ## Durum
 
@@ -11,25 +12,82 @@ Taban: main `fbfd197d` (ürün kodu `6e0d919d`). Koşu kökü: `~/karadul_olcum/
 | 1 | Okuma | bitti 14:12 |
 | 2 | Hüküm 1 (keşif sayımı) + hüküm 2 (anlam, Ghidra kaynağı) | bitti 14:20 (ön kayıt §1, §2) |
 | 3 | Tasarım + ön kayıt | `0c2a2fc1` |
-| 4 | Kural + testler | `a10b4233` (`kismi_erisim.py`, `donusum.py` çağrı yeri ve bayrak okuması, 19 sınama) |
-| 4b | Yamalar | `5c95afbb` (`KE__config.py.patch`, `KE__birim.py.patch`, `KE__geri_kurma.py.patch`) |
-| 5 | Yeniden oynatma + küçük sınama (`cat`) | kapalı kol 14:15–14:17 (S8), açık kol `cat` 14:23 tuttu (4 / 4 geçiş çevrildi, `src` eşit) |
-| 6 | S8 iki kol | açık kol koşuyor (14:23–) |
-| 7 | K2 örneklemi + N1 | bekliyor |
-| 8 | Ad hattı, bayt eşitliği | bekliyor |
-| 9 | Mutasyon | bekliyor |
+| 4 | Kural + testler | `a10b4233`; düzeltmeler `df4b71f4` (satır kırılımı), `63bf5f80` (işaretli tip, ke-2) |
+| 4b | Yamalar | `5c95afbb` (+ `6a8aa80d` sayaç adı) |
+| 5 | Yeniden oynatma + küçük sınama (`cat`) | bitti (aşağıda) |
+| 6 | S8 iki kol (Ghidra'sız yeniden oynatma, ürün komutlarıyla derleme) | bitti 14:38 (ke-1); ke-2 yalnız mac/tmux'ta yinelendi |
+| 7 | K2 örneklemi + N1 | ke-1 bitti 14:39; ke-2 koşuyor |
+| 8 | Ad hattı, bayt eşitliği | aşağıda |
+| 9 | Mutasyon | ke-1: 20 / 20; gk_do1 23 / 23; ke-2 tanımıyla yineleme bekliyor |
 | 10 | Tam takım | bekliyor |
 | 11 | Kapanış ve temizlik | bekliyor |
 
 ## Bağlama: neden yama, ölçüm nasıl
 
-Gönderim "çağrı yeri ve bayrak okuması `donusum.py`'de" diyor; bunlar orada (`turlu_donustur(…, kismi=)`, `kismi_bayragi`). Ama ürün yolunda `turlu_donustur`'u yalnız `birim.birim_donustur` çağırıyor ve yalnız birimin kendi satırında `-Wint-conversion` varsa; `DonusumAyari` da `birim.py`'de; bayrağı adım (`pipeline/steps/geri_kurma.py`) okuyor. Üç dosya da "Dokunma" listesinde → ORTAK §3 gereği yama (`KE__birim.py.patch`, `KE__geri_kurma.py.patch`; config için `KE__config.py.patch`). Kendi ağacıma uygulanmadı (`git apply --check` geçiyor).
+Gönderim "çağrı yeri ve bayrak okuması `donusum.py`'de" diyor; bunlar orada (`turlu_donustur(…, kismi=)`, `kismi_bayragi`). Ama ürün yolunda `turlu_donustur`'u yalnız `birim.birim_donustur` çağırıyor ve yalnız birimin kendi satırında `-Wint-conversion` varsa; `DonusumAyari` da `birim.py`'de; bayrağı adım (`pipeline/steps/geri_kurma.py`) okuyor. Üç dosya da "Dokunma" listesinde → ORTAK §3 gereği yama (`KE__birim.py.patch`, `KE__geri_kurma.py.patch`; config için `KE__config.py.patch`). Kendi ağacıma uygulanmadı (`git apply --check` üçü de geçiyor).
 
-Bayrak açık "ürünün kendi çıktısı" bu yüzden **yamalı kodla** ölçülüyor: koşu kökünde benim dalımın `karadul/`'unun APFS klonu (`KE/kod_yamali/`) + üç yama; ürün adımının çağırdığı `birim.yaz` Ghidra'sız yeniden oynatmayla (GK-M2'nin `yeniden_m2.py` düzeni; GK-M2 M10: yeniden oynatma = gerçek koşu, bayt eşit). Bayrak kapalı kol benim worktree'mden (yamasız).
+Bayrak açık "ürünün kendi çıktısı" bu yüzden **yamalı kodla** ölçüldü: koşu kökünde benim dalımın `karadul/`'unun APFS klonu (`KE/kod_yamali/`) + üç yama; ürün adımının çağırdığı `birim.yaz` Ghidra'sız yeniden oynatmayla (GK-M2'nin `yeniden_m2.py` düzeni; GK-M2 M10: yeniden oynatma = gerçek koşu). Yamalı kopyada K-E, gk_m2, gk_do1, gk_m1, gk_v2, vi, gk_as2 sınamaları geçti (190 + 192).
 
-## N1 mutant listesi (K2'den ÖNCE yazıldı, 14:40; `KE/ozet/n1_liste.json`, tohum `ke-n1-20261207`)
+**Kapalı kol hakkında not:** `KE/yeniden_kapali/` 14:15'te başladı, `donusum.py`'yi ben değiştirmeden ÖNCE içe aktardı; yani kapalı kol **bugünkü ürün kodudur** (sayılar ürünün bayrak kapalı çıktısı). Benim kodumla bayrak kapalı bayt eşitliği ayrı ölçülmeli (E9; aşağıda).
 
-Bayrak açıkken yeni derlenen işlev yalnız 4 (hepsi mac/tmux; aşağıda). N1: bu 4 işlevin çevrilmiş geçişlerinden tohumlu seçilen birinin ofseti değişik, başka hiçbir şey değişmez (O' = O + S sığmazsa O − S; `_Static_assert` geçti, 8 / 8 derlendi):
+## Sonuçlar (ke-1 S8; ke-2 farkı ayrıca)
+
+**İlk satır:** S8'de derlenen dosya, ürünün kendi çıktısıyla (`geri_kurma = donusum`, ürünün `compile_commands.json` komutları, `-fsyntax-only`): bayrak kapalı **2 869** → açık **2 873** (+4, hepsi mac/tmux; düşen 0). zstd `uye_erisimi_tip` **8 937 → 192**. K2'de çeviriden kaynaklanan yeni `fark_var`: ke-1'de **1** (işaret; aşağıda), ke-2 ölçülüyor.
+
+### Ön kayıt ölçütleri
+
+| Kod | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| E1 | 2 869 → 2 871–2 885 | 2 869 → **2 873** | tuttu |
+| E2 | düşen 0 | **0** | tuttu |
+| E3 | zstd `uye_erisimi_tip` 8 937 → 300–2 500 | 8 937 → **192** (satır kırılımı düzeltmesinden önce 1 344) | **tutmadı** (beklenenden iyi; eşik yanlış konmuştu) |
+| E4 | yazılan ≥ 3 000; çeviri yüzünden geri alınan dosya ≤ 20 | çevrilen 3 711, yazılan **3 588**; geri alınan dosya **4** (`yakinsamadi`; 123 geçiş; çevirisiz yeniden denendi, dördü bayrak kapalıda da `yakinsamadi`) | tuttu |
+| E5 | çevrilmeyen yalnız `boy_c_tipi_yok` (105) | `boy_c_tipi_yok` **105**, `taban_ifade` 0, `ic_ice` 0 | tuttu |
+| E6 | K2: çeviriden kaynaklanan yeni `fark_var` 0 | ke-1: 4 işlevde `fark_var` 2, `fark_var_arayuz` 1, hükümsüz 1; **FUN_10002a218'in farkı çeviriden** (işaret) | **tutmadı** (ke-1) |
+| E7 | N1: 8 mutantın hepsi `fark_var` | `fark_var` 3, `fark_var_arayuz` 3, hükümsüz 2; ama 8'inin de ilk farkı **mutantsız çeviriyle aynı** (aynı girdi, olay, ayrıntı) | **tutmadı**: K2 bu örneklemde yanlış ofseti göremiyor (ilk fark onu örtüyor) |
+| E8 | ad hattı 0 / 0 / 0 | `ad_bagi_olc.py` koşulmadı (aşağıda); `out/src` (geri_kurma dışı) yeniden oynatmada 8 / 8 bayt eşit | ölçülmedi (yerine bayt eşitliği) |
+| E9 | bayrak kapalı bayt eşit | bekliyor (kapalı kol bugünkü kod çıktı; benim kodumla yineleme gerekli) | — |
+| E10 | ≥ 12 mutant hepsi ölür | ke-1 tanımı **20 / 20**; ke-2 tanımı (22) bekliyor | — |
+| E11 | anlam sınaması kalan 0 | **0** (UBSan, -O0 / -O2; 123 (taban, O, S) × 4 kullanım) | tuttu |
+
+### Ön kayıt §1'in sayım düzeltmesi (ölçüt değil)
+
+Keşif sayımı **satır kırılımlı geçişleri kaçırdı**: Ghidra satırı `.`'dan sonra kırabiliyor (`NEON_sri_ret.\n      _2_2_`, zstd'nin SIMD işlevleri). Düzeltilmiş sayım (`ozet/say_taban_v2.json`): geçiş **3 816** (3 806 değil), çevrilebilir **3 711**, `boy_c_tipi_yok` 105, dosya 258. Bu 10 geçiş P-code başlığının iç içe `CONCAT1x` makrolarında (`__GKG1_TAM` her argümanı genişletiyor) **her biri 128 hataya** çoğalıyordu: açık kolda zstd'de kalan 1 344 hatanın 1 152'si bunlardı.
+
+### İki kol (S8; `ozet/kiyas_kollar.json`)
+
+| İkili | geçen kapalı → açık | `uye_erisimi_tip` kapalı → açık | hata kapalı → açık |
+|---|---|---|---|
+| cat | 59 → 59 | 6 → 2 | 306 → 302 |
+| sort | 125 → 125 | 122 → 18 | 1 439 → 1 347 |
+| tree | 68 → 68 | 64 → 31 | 400 → 367 |
+| sqlite3 | 118 → 118 | 222 → 105 | 3 420 → 3 307 |
+| htop | 221 → 221 | 178 → 90 | 2 184 → 2 098 |
+| debian/tmux | 636 → 636 | 315 → 154 | 6 126 → 5 975 |
+| zstd | 538 → 538 | **8 937 → 192** | 12 012 → 3 322 |
+| mac/tmux | 1 104 → **1 108** | 440 → 157 | 4 558 → 4 305 |
+| **Toplam** | **2 869 → 2 873** | **10 284 → 749** | **30 445 → 21 023** |
+
+- Geçişli 258 dosyada hata 14 393 → 4 971; geçiş satırındaki hata 10 020 → 594.
+- **Neden kazanç küçük:** geçişli dosyaların ilk hatası açık kolda `cagri_tip` 108, `deger_tip_uyusmazligi` 88, `eksik_bildirim_islev` 21, `eksik_bildirim_tanimlayici` 13, `gecersiz_bildirim` 9, `uye_erisimi_tip` 4. Kısmi erişim bu dosyaları engelleyen TEK sınıf değildi. Ön kayıt §1'in "bütün hataları geçiş satırında" 16 dosyası da kaba bir üst sınırdı: 12'si önsözdeki geçersiz bildirimle (`uint8_t [16] FUN_…(…)`: dizi dönen işlev; birimin kendi hatası sayılmıyordu) kalıyor. SIMD dosyalarında ayrıca `NEON_sri_ret = NEON_sri(...)` (dizi ataması) var.
+- **Kalan `uye_erisimi_tip` (zstd 192):** S'nin C tipi olmayan geçişler (`_0_10_`, `_0_12_`, `_0_14_`; 69), çeviri yüzünden geri alınıp çevirisiz yazılan 3 dosya (`yakinsamadi`), `char *` üstünde üye erişimi (42; kısmi erişim değil).
+- Yeni geçen 4 dosya (mac/tmux): `FUN_1000a6368` (struct `msghdr` dolgusu `local_80._12_4_ = 0`, `._28_4_`), `FUN_10002a218` (`param_9._4_4_`), `FUN_10005fce4` (`CONCAT44_ret._4_4_`), `FUN_10006ad8c` (`uStack_78`).
+
+### K2 ve N1 (ke-1; `ozet/ke1_k2_mac__tmux.json`, imza `646470d4a9685874`, 34 sn)
+
+| Küme | çift | `fark_var` | `fark_var_arayuz` | `fark_yok` | hükümsüz |
+|---|---|---|---|---|---|
+| kismi_yeni (4 işlev, hepsi) | 4 | 2 | 1 | 0 | 1 (adım bütçesi) |
+| n1_mutant | 8 | 3 | 3 | 0 | 2 (adım bütçesi) |
+
+- **FUN_10002a218 `fark_var` = çevirinin hatası (işaret).** Kaynak `ival = (int)param_9 + (param_9._4_4_ - (int)param_9) / 2;`. Özgün: `ldp w11,w10,[x29,#0x10]` (w10 = bayt 4..8: **ofset doğru**), `sub w10,w10,w11; add w10,w10,w10,LSR #0x1f; add w10,w11,w10,ASR #0x1` = **işaretli** bölme. ke-1'in tipi işaretsizdi → `/ 2` işaretsiz → girdi 67'de aday `bl 0x100061428` (screen_write_cursormove) dalına giriyor, özgün kuyruk dalıyla `FUN_10002a128`'e gidiyor. Ghidra tipi bilinmeyen parçayı `int` sayıyor (`typeop.cc` 2158–2160: "If output is unknown, treat as cast to int"); ön kayıttaki "işaretsiz" seçimi yanlıştı. Düzeltme ke-2 (`63bf5f80`): işaretli tip.
+- **FUN_10005fce4 `fark_var`:** girdi 97, olay 3: aday `bl 0x10007d78c` çağırıyor, özgün rastgele işaretçide boş sayfaya düşüyor (C anlamında yükün tuzağı korunmaz; GK-G1'in `FUN_001a2c60` örneğiyle aynı sınıf). Çeviriyle bağı incelenmedi (zaman).
+- **FUN_10006ad8c `fark_var_arayuz`:** kanal b, `0x10004d314` çağrısında `x2,d0–d3` farkı (artık yazmaç; GK-G1'in kanal b sınıfı).
+- **N1:** 8 mutantın 8'inde de K2'nin ilk farkı mutantsız çevirininkiyle birebir aynı (girdi / olay / ayrıntı). K2 yalnız ilk ayrışmayı bildirdiği için bu örneklemde yanlış ofseti göremiyor: E7 tutmadı. Nesne kodu kanıtı (yükleme / saklama ofseti ↔ özgün) FUN_10002a218'de elle yapıldı: `param_9._4_4_` ↔ `ldp w11,w10,[x29,#0x10]`'in ikinci yarısı (fp + 0x14); sistemli ölçüm yapılmadı.
+
+## N1 mutant listesi (K2'den ÖNCE yazıldı, 14:40; `KE/ozet/ke1_n1_liste.json`, tohum `ke-n1-20261207`)
+
+Bayrak açıkken yeni derlenen işlev yalnız 4 (hepsi mac/tmux). N1: bu 4 işlevin çevrilmiş geçişlerinden tohumlu seçilen birinin ofseti değişik, başka hiçbir şey değişmez (O' = O + S sığmazsa O − S; `_Static_assert` geçti, 8 / 8 derlendi):
 
 | İşlev | geçiş (sıra) | O → O' | S | taban |
 |---|---|---|---|---|
@@ -41,5 +99,3 @@ Bayrak açıkken yeni derlenen işlev yalnız 4 (hepsi mac/tmux; aşağıda). N1
 | FUN_10005fce4 | 2 | 4 → 0 | 4 | CONCAT44_ret |
 | FUN_1000a6368 | 2 | 40 → 32 | 8 | local_80 |
 | FUN_10006ad8c | 3 | 4 → 0 | 4 | uStack_78 |
-
-K2 bekleniyor (Ghidra kuyruğu `KE k2:mac/tmux`; 12 çift; tahmini 2–5 dk + kuyruk bekleyişi).
