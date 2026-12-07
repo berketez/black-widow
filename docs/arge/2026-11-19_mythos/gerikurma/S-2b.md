@@ -12,7 +12,20 @@
 | 4 | (P-a, P-b) + testler | bitti, `054c5988` (G ile aynı commit; yeni test 38) |
 | 5 | (G) + testler | bitti, `054c5988` |
 | 4b / 5b | Küçük sınamalar (`acik_donus_pa`: cat, tree, tmux; `_pb`: tmux; `_g`: tree, tmux) | 09:47'de kuyruğa girdi (önde dört iş); bekliyorum, TAHMİNİ bitiş 10:30 |
-| 6 | S8 A3 | — (karar tablosu küçük sınamadan sonra) |
+| 6 | S8 A3 | 09:54'te kuyruğa girdi (sıra cat → sort → tree → sqlite3 → htop → zstd → mac/tmux → Debian tmux; tmux sonda ki P-b / G'nin tmux küçük sınaması önce bitsin; bir kural tutmazsa etkilenen ikililer yeniden koşulur); TAHMİNİ bitiş 11:00 |
+
+## Küçük sınamalar (ürün koşusu bu worktree'den; künye `isci_koku` = worktree, ürün kodu `054c5988`)
+
+### P-a (`acik_donus_pa`)
+
+| ikili | kip | K | A | A2 | P-a | taban → P-a düşen |
+|---|---|---|---|---|---|---|
+| cat | `onsoz` | 47 | 49 | 44 | **49** | 0 (A2'de 6 tip uyuşmazlığı) |
+| cat | `donusum` | 59 | 60 | 61 | **60** | 1: `FUN_00105eb0.c` "call to undeclared function `FUN_001041c8`" |
+
+- Rapor: daraltılan 2 / 2 (A2 ile aynı), yansız işlenen parametre konumu 20 (iki işleme), işleme hatası 0, süre 2,3 sn.
+- Tek düşen dosya ön kaydın P-a riskinin kendisi: daraltılan `FUN_001041c8`'in (`quotearg_buffer_restyled`) veritabanı parametreleri artık `undefined8`, tanımı işaretçi yazıyor → önsöz kuralı (GK-C3 `derinlik_t_fazla`) çelişki diyor, bildirim yazılmıyor, çağıranının dosyası düşüyor.
+- Karar tablosunun cat satırı: tip 6 → 0 ✓, `donusum` 60 ≥ 61 − 2 ✓, `onsoz` 49 ≥ 44 ✓ (tree ve tmux bekleniyor).
 | 7 | Bayt eşitliği (`kapali`, `acik`) | — |
 | 8 | Mutasyon | tanım hazır `c4cfeb36` (23); koşu ürün koşuları bitince (aynı worktree) |
 | 9 | Tam takım | — |
