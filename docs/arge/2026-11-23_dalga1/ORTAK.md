@@ -6,13 +6,14 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 
 ## 1. Bu oturum
 
-- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `21583a47`'deki gibidir (sonrası yalnız belge). **Tam takım: 13 595 geçti / 74 atlandı / 0 kaldı** (`21583a47`; 651 sn, yük altında).
-- Aynı anda en çok **4** ajan (Berke, 7 Aralık). Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
+- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `6e0d919d`'deki gibidir (7 Aralık sabahı main'e giren PK-9, V-İ, S-2, PK-4c dahil; sonrası yalnız belge). Son ölçülmüş tam takım: **13 595 geçti / 74 atlandı / 0 kaldı** (`21583a47`); bugünkü main'in tam takımı ana oturumda koşuyor (sonucu `DURUM.md`'de).
+- Aynı anda en çok **5** ajan, hepsi Opus (Berke, 7 Aralık oturum 12). Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
 - İş listesi: `IS_LISTESI.md`. Durum ve bugünkü kayıt: `DURUM.md`. Karar A-51: ad / analiz doğruluğu, kimlik hattı ve geri kurma yuvaları paylaşır.
 
 ## 2. Ortam
 
 - Kendi worktree'nde çalışırsın. Dalında commit yokken ilk iş `git merge --ff-only main` (sonra `git log --oneline -1` = `git rev-parse main`). Olmuyorsa DUR ve bildir; rebase / merge yapma.
+- **Devam paketi** (önceki ajan yarıda kaldıysa; gönderim metni söyler): `git merge --ff-only main`'den sonra gönderim metnindeki aralıkla önceki ajanın commit'lerini kendi dalına al: `git cherry-pick <taban>..<eski dal>` (sıra korunur). Çakışma çıkarsa `git cherry-pick --abort`, DUR ve bildir. Eski worktree'ye ve eski dala YAZMA (salt okunur). Önceki ajanın ilerleme dosyasını aynı dosyada sürdür: başına "Devam (oturum 12)" bölümü ekle. Önceki ajanın bitmemiş iddiası hipotezdir: kodunu oku, ilgili testleri ve mutasyon takımını kendi dalında yeniden koş, sonra üstüne kur.
 - Komutlar worktree kökünden `python -m …`; Python `/opt/anaconda3/bin/python`; `PYTHONDONTWRITEBYTECODE=1`. `python -c "import karadul; print(karadul.__file__)"` worktree yolunu göstermeli.
 - Ana ağaca (`/Users/apple/Black_Widow`) YAZMA; belgeleri oradan okuyabilirsin.
 - Paket kurma, ağa çıkma, `codex` / `gemini` / başka model CLI'ı çağırma, alt ajan açma YASAK.
@@ -58,7 +59,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 - Kuyruğa kod, test ve mutasyon bittikten sonra gir; Ghidra'sız yeniden oynatmayla verilebilen her hüküm önce onunla verilir.
 - Uzun koşu arka planda (Bash `run_in_background`), süre sınırıyla (`urun_kos.py --zaman-asimi` ya da `timeout`). `until grep … sleep` biçiminde süresiz bekleme döngüsü bırakma.
 - `PYTHONHASHSEED=0`; koşuya özel `KARADUL_CACHE_DIR`; gerekirse `GHIDRA_INSTALL_DIR=$HOME/Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC`.
-- **Sabit ürün ağacı (bugünkü main'in ürün kodu):** `~/karadul_olcum/urun-21583a47`. Kendi dalının ürününü kendi worktree'nden koşabilirsin (`urun_kos` künyesindeki `isci_koku` worktree'ni göstermeli; dönüş mesajına yaz) ya da `git -C /Users/apple/Black_Widow worktree add --detach ~/karadul_olcum/urun-<kısa-hash> <hash>` + aynı altı bağ (`ls -la ~/karadul_olcum/urun-21583a47 | grep -- '->'`). Bu ağaçları silme.
+- **Sabit ürün ağacı (bugünkü main'in ürün kodu):** `~/karadul_olcum/urun-6e0d919d` (eskisi `urun-21583a47`: 5 Aralık kodu). Kendi dalının ürününü kendi worktree'nden koşabilirsin (`urun_kos` künyesindeki `isci_koku` worktree'ni göstermeli; dönüş mesajına yaz) ya da `git -C /Users/apple/Black_Widow worktree add --detach ~/karadul_olcum/urun-<kısa-hash> <hash>` + aynı altı bağ (`ls -la ~/karadul_olcum/urun-6e0d919d | grep -- '->'`). Bu ağaçları silme.
 - **S8 koşusu** (ikili başına bir çağrı, bu sırayla):
 
   ```
@@ -73,7 +74,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
   ```
 
   Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_21583a47/kos.sh`.
-- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (bugünkü main; 7 Aralık) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
+- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. Bugünkü ürün koduyla yeni taban `ANA/s8_taban_6e0d919d/` ana oturumca koşuluyor (12:2x; kökte `BITTI` varsa hazırdır); öbür tabanlarla eşitlik sonucu `DURUM.md`'ye yazılır, fark çıkarsa ana oturum bildirir. O zamana dek K kolu `s8_taban_21583a47`. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
 
 ## 7. Veri ve disk
 
