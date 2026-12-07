@@ -308,24 +308,45 @@ def test_adim_eski_kip_kayit_yazmaz(tmp_path):
 def test_tip_onerisi_ad_onerisiyle_ayni_kayitta_cakismaz(tmp_path):
     """Hüküm 7: tip önerisi kendi dosyasına iner; ad önerisi satırı (GK-AD4) taşıyan metne ve
     köken kaydına (``naming_provenance.json``) dokunmaz, aynı değişken iki kayıtta ayrı ayrı durur."""
+    from karadul.core import yerel_ad_olcumu as YA
+
     typed = _kur(tmp_path)
-    src = tmp_path / "reconstructed" / "src"
+    rec = typed.parent
+    src = rec / "src"
     src.mkdir()
-    koken = {"local_suggestions": {"FUN_00101000": [{"var": "lVar1", "name": "node", "confidence": 0.4}]}}
-    koken_metni = json.dumps(koken, indent=1, sort_keys=True)
-    (src / "naming_provenance.json").write_text(koken_metni, encoding="utf-8")
-    oneri_satiri = " * @oneri lVar1 -> node (0.40)\n"
+    # GK-AD4'ün gerçek kayıtları: c_namer'ın öneri dosyası (src/) ve R1'inki (reconstructed/).
+    karar = {"olcum_satiri": "local_var", "dogru": 3, "n": 40, "wilson_alt": 0.03}
+    ad_onerisi = YA.oneri_kaydi("lVar1", "node", "local_var", karar)
+    YA.oneri_dosyasi_yaz(src / YA.ONERI_DOSYASI, "c_namer", {"FUN_00101000": [ad_onerisi]}, ["FUN_00101000"])
+    YA.oneri_dosyasi_yaz(rec / YA.ONERI_DOSYASI_R1, "semantic_namer",
+                         {"FUN_00101000": [YA.oneri_kaydi("in_x4", "ctx", "type_heuristic", karar)]},
+                         ["FUN_00101000"])
+    once = {p.name: p.read_bytes() for p in (src / YA.ONERI_DOSYASI, rec / YA.ONERI_DOSYASI_R1)}
+    toplanan_once = YA.onerileri_topla(rec)
+    (satir,) = YA.oneri_satirlari([ad_onerisi])
     dosya = typed / "FUN_00101000.c"
-    dosya.write_text("/**\n" + oneri_satiri + " */\n" + KOD, encoding="utf-8")
+    dosya.write_text("/**\n * " + satir + "\n */\n" + KOD, encoding="utf-8")
+
     FX.run_xtride_typing(ctx=_ctx("tutarli"), iter_index=0, decompiled_dir=typed,
                          incremental_files=None, stats={}, errors=[])
-    assert (src / "naming_provenance.json").read_text(encoding="utf-8") == koken_metni
+
+    # Ad önerisi kayıtları bayt bayt aynı; belge bloğunun okuduğu liste değişmedi.
+    assert {p.name: p.read_bytes() for p in (src / YA.ONERI_DOSYASI, rec / YA.ONERI_DOSYASI_R1)} == once
+    assert YA.onerileri_topla(rec) == toplanan_once
+    assert [o["ad"] for o in toplanan_once["FUN_00101000"]] == ["node", "ctx"]
+    # Tip önerisi ayrı dosyada ve ayrı şemada: ad önerisi okuyucusu onu ad kaydı saymaz.
+    tip_yolu = FX.xtride_oneri_dosyasi(typed, 0)
+    assert tip_yolu.parent == rec and tip_yolu.name not in (YA.ONERI_DOSYASI, YA.ONERI_DOSYASI_R1)
+    d = json.loads(tip_yolu.read_text(encoding="utf-8"))
+    assert d["sema"] == FX.XTRIDE_ONERI_SEMASI != YA.ONERI_SEMASI and "schema" not in d
+    assert YA._oku(tip_yolu) is None
+    # Aynı değişken iki kayıtta ayrı ayrı durur: adı (lVar1 → node) ve tipi (lVar1: void *).
+    (tip_onerisi,) = d["dosyalar"]["FUN_00101000"]
+    assert tip_onerisi["ad"] == "lVar1" and tip_onerisi["yeni"] == "void *"
+    assert "ghidra_adi" not in tip_onerisi and "kanal" not in tip_onerisi
+    # Yorumdaki ``@oneri lVar1 -> node`` satırı kullanım sayılmadı; metinde olduğu gibi duruyor.
     metin = dosya.read_text(encoding="utf-8")
-    assert oneri_satiri in metin and "  long lVar1;" in metin        # yorumdaki ad kullanım sayılmadı
-    d = json.loads(FX.xtride_oneri_dosyasi(typed, 0).read_text(encoding="utf-8"))
-    assert [o["ad"] for o in d["dosyalar"]["FUN_00101000"]] == ["lVar1"]
-    assert FX.xtride_oneri_dosyasi(typed, 0).name == "xtride_tip_onerileri.json"
-    assert not (typed.parent / "xtride_tip_onerileri.json").samefile(src / "naming_provenance.json")
+    assert satir in metin and "  long lVar1;" in metin and "  void * in_x4;" in metin
 
 
 # --- ölçüm betiği (saf işlevler) -------------------------------------------------------------------
