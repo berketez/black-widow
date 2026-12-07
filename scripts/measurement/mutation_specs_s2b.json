@@ -2,6 +2,24 @@
  "_comment": "S-2b (karadul/ghidra/imza_isleme.py S-2 bölümü + headless.py imza bayrakları bloğu) mutasyon koruması: P-b eşitlik koşulu ve karara bağlanması, P-a'nın iki işlemede uygulanması ve boy sınırı, G'nin kanıt koşulu / yalnız çağıransızda karar / boyu / P-a'sız oluşu, x1 yol yürüyüşü (sıfır yazımı, çağrı, giriş, kuyruk, dönmez çağrı, blok sınırı, dönüşsüz işlev), bayrak tablosu (bilinmeyen değer hatası, acik_donus kuralları, acik_donus_s2, kapı değerleri).",
  "mutants": [
   {
+   "id": "s2b_pb2_buyume",
+   "desc": "P-b2: çağıranın kendi parametre sayısı denetlenmez",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_cagiran_buyumez",
+   "find": "return all(int(a) == int(param_n) or int(c) >= int(param_n) for a, c in gelen)",
+   "replace": "return all(int(a) <= int(param_n) for a, c in gelen)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2b_pa2_dagitim",
+   "desc": "P-a2 açıkken P-a uygulanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2b_donus_yan_etki.py::test_p2_degeri_ve_isaretci_tamsayi",
+   "find": "    if KURAL_PA2 in kurallar:\n        return _isaretci_tamsayi_kayit(kayit, sayac)",
+   "replace": "    if KURAL_PA2 in kurallar and False:\n        return _isaretci_tamsayi_kayit(kayit, sayac)",
+   "expect": "killed"
+  },
+  {
    "id": "s2b_pb_esitlik",
    "desc": "P-b: argüman sayısı yalnız en büyüğüyle karşılaştırılır",
    "module": "karadul/ghidra/imza_isleme.py",
