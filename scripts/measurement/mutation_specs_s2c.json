@@ -1,0 +1,230 @@
+{
+ "_comment": "S-2c kalan [16] sınıfları (karadul/ghidra/imza_isleme.py: G' tutucu yürüyüş, Q, G+, x8, W, Z1, Z2, bayrak) mutasyon koruması. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_s2c.json",
+ "mutants": [
+  {
+   "id": "s2c_g1_dis_akis",
+   "desc": "G' (1): giriş dışı bloğa gövde dışı akış yol düşürür",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_g_tutucu_giris_disi_bloga_dis_akis",
+   "find": "sonuclar.add(X1_DIS_AKIS)   # (G' 1) giriş dışı bloğa gövde dışından / çağrıyla akış",
+   "replace": "pass   # (G' 1) yok",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_g2_kaynaksiz",
+   "desc": "G' (2): kaynaksız giriş dışı blok yol düşürür",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_g_tutucu_kaynaksiz_giris_disi_blok",
+   "find": "sonuclar.add(X1_DIS_AKIS)   # (G' 2) gövde içinde kaynağı olmayan giriş dışı blok",
+   "replace": "pass   # (G' 2) yok",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_g3_hesaplanan",
+   "desc": "G' (3): hesaplanan atlama çıkış yolu sayılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_g_tutucu_hesaplanan_atlama",
+   "find": "sonuclar.add(X1_KUYRUK)   # (G' 3) br xN: hedefsiz ya da gövde dışı → çıkış yolu",
+   "replace": "pass   # (G' 3) yok",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_g3_hedefsiz",
+   "desc": "G' (3): hedefsiz hesaplanan atlama yol sayılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_g_tutucu_hesaplanan_atlama",
+   "find": "if not hedefler or any(not govde.contains(h) for h in hedefler):",
+   "replace": "if any(not govde.contains(h) for h in hedefler):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_g_s2b_yuruyus",
+   "desc": "g_s2b de yeni yürüyüşü kullanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_g_s2b_eski_yuruyusle_g_yenisiyle",
+   "find": "x1 = x1_son_yazanlar(program, funcs[k.adres], tutucu=False)",
+   "replace": "x1 = x1_son_yazanlar(program, funcs[k.adres])",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_q_yazmac",
+   "desc": "q0 deposunda yazmaç adı denetlenmez",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_depo_q0_mi",
+   "find": "return r is not None and str(r.getName()) == Q0_YAZMACI",
+   "replace": "return r is not None",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_q_okuyan_yok",
+   "desc": "q0'da okuyan yokken de double",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_q_karari",
+   "find": "    if not any(s > 0 for s in q_sinirlar):\n        return NEDEN_OKUYAN_YOK, None\n",
+   "replace": "",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_q_ust_yari",
+   "desc": "q0'da üst yarı okunsa da double",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_q_ust_yari_ya_da_okuyan_yoksa_dokunmaz",
+   "find": "if max(q_sinirlar) > ALT_YARI_BOY:",
+   "replace": "if max(q_sinirlar) > 2 * GENIS_DONUS_BOY:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_q_isleme1",
+   "desc": "işleme 1'de double kaydı kullanılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_q_q0_deposunu_double_isler",
+   "find": "                if k.adres in q_islev:\n                    kk = _q_kaydi(program, kk)",
+   "replace": "                if k.adres in ():\n                    kk = _q_kaydi(program, kk)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_q_donus_boy",
+   "desc": "Q kararı V1'in undefined8 yoluna düşer",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_q_q0_deposunu_double_isler",
+   "find": "donus_boy=None if neden == NEDEN_DARALT_Q else boy)",
+   "replace": "donus_boy=boy)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_q_kural_kapisi",
+   "desc": "Q kural kapalıyken de uygulanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_q_q0_deposunu_double_isler",
+   "find": "if neden == NEDEN_DEPO_X0X1_DEGIL and KURAL_Q in kurallar and depo_q0_mi(program, k.donus_depolama):",
+   "replace": "if neden == NEDEN_DEPO_X0X1_DEGIL and depo_q0_mi(program, k.donus_depolama):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_garti_x8",
+   "desc": "G+ x8 girdisinde de daraltır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_g_arti_okuyan_yok_kanitla",
+   "find": "            if not x8:\n                boy, daralt_nedeni = ALT_YARI_BOY, NEDEN_DARALT_OKUYANSIZ",
+   "replace": "            if True:\n                boy, daralt_nedeni = ALT_YARI_BOY, NEDEN_DARALT_OKUYANSIZ",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_garti_kanit",
+   "desc": "G+ kanıt olmadan daraltır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_g_arti_okuyan_yok_kanitla",
+   "find": "elif neden == NEDEN_OKUYAN_YOK and KURAL_G_ARTI in kurallar and kanit:",
+   "replace": "elif neden == NEDEN_OKUYAN_YOK and KURAL_G_ARTI in kurallar:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_x8_once_yazim",
+   "desc": "x8 önce yazılsa da girdi sayılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_x8_girdisi_var_mi",
+   "find": "        if _yazmac_yaziyor_mu(ins, \"x8\"):\n            return False",
+   "replace": "        if False:\n            return False",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_x8_yazmac",
+   "desc": "x8 yerine başka yazmaç aranır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_x8_girdisi_var_mi",
+   "find": "if str(o.getBaseRegister().getName()) == \"x8\":",
+   "replace": "if str(o.getBaseRegister().getName()) == \"x8_\":",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_w_okunan",
+   "desc": "W okunan 4'ü aşsa da uygulanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_w_kaniti_ve_boyu",
+   "find": "if boy is None or int(boy) <= W_BOY or int(okunan) > W_BOY or not w_kaniti(sonuclar):",
+   "replace": "if boy is None or int(boy) <= W_BOY or not w_kaniti(sonuclar):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_w_kanit",
+   "desc": "W tek yolda w0 yeter",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_w_kaniti_ve_boyu",
+   "find": "return bool(sonuclar) and set(sonuclar) == {X0_W}",
+   "replace": "return bool(sonuclar) and X0_W in set(sonuclar)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_x0_sinifi",
+   "desc": "w ile başlayan her işlenen 32 bit sayılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_x0_genislik_sinifi",
+   "find": "return X0_W if \"\".join(str(ilk_islenen).lower().split()) == \"w0\" else X0_X",
+   "replace": "return X0_W if str(ilk_islenen).strip().lower().startswith(\"w\") else X0_X",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_w_kural_kapisi",
+   "desc": "W kural kapalıyken de x0'a bakar (daraltma dalı)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_w_govde_daraltilaninda_4_bayt",
+   "find": "                if KURAL_W in kurallar and daralt_nedeni != NEDEN_DARALT_Q:",
+   "replace": "                if daralt_nedeni != NEDEN_DARALT_Q:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_z1_kanit",
+   "desc": "Z1 kanıt olmadan daraltır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_z_ust_kanitla",
+   "find": "elif neden == NEDEN_UST_YARI_OKUNUYOR and KURAL_Z_UST in kurallar and kanit:",
+   "replace": "elif neden == NEDEN_UST_YARI_OKUNUYOR and KURAL_Z_UST in kurallar:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_z2_buyume",
+   "desc": "Z2 çağıran büyüse de daraltır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_z_tutarsiz_cagiran_buyurse_daraltmaz",
+   "find": "and cagiran_buyumez(cagiran_sayisi.get(k.adres, []), kendi_n)):",
+   "replace": "):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_z2_sayi",
+   "desc": "Z2 işlevin kendi sayısını kullanmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_z_tutarsiz_kendi_sayisiyla",
+   "find": "pk = K.Karar(K.EYLEM_ISLE, kendi_n, True, NEDEN_DARALT_TUTARSIZ_KANIT)",
+   "replace": "pk = K.Karar(K.EYLEM_ISLE, kendi_n + 1, True, NEDEN_DARALT_TUTARSIZ_KANIT)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_olcum_belirtec",
+   "desc": "ölçüm değerinde bilinmeyen kural kabul edilir",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak",
+   "find": "if any(b not in KURAL_BELIRTECLERI for b in belirtecler):",
+   "replace": "if False:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_acik_donus_a5",
+   "desc": "acik_donus A5 değil (S-2b'nin A3'ü)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak",
+   "find": "STACK_CHK_DONUS_DEGERI: STACK_CHK_DONUS_KURALLARI,",
+   "replace": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PB, KURAL_G}),",
+   "expect": "killed"
+  },
+  {
+   "id": "s2c_kapi_olcum",
+   "desc": "ölçüm değeri S-1'in kapısını açmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak",
+   "find": "return deger != BAYRAK_KAPALI",
+   "replace": "return deger in STACK_CHK_KAPI_DEGERLERI",
+   "expect": "killed"
+  }
+ ]
+}

@@ -96,8 +96,8 @@
    "desc": "G okuyansız işlevde de karar verir",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2b_donus_yan_etki.py::test_g_cagiransizi_govde_kanitiyla_daraltir",
-   "find": "elif neden == NEDEN_CAGIRAN_YOK and KURAL_G in kurallar and govde_kaniti(x1):",
-   "replace": "elif neden in (NEDEN_CAGIRAN_YOK, NEDEN_OKUYAN_YOK) and KURAL_G in kurallar and govde_kaniti(x1):",
+   "find": "elif neden == NEDEN_CAGIRAN_YOK and kurallar & {KURAL_G, KURAL_G_S2B} and kanit:",
+   "replace": "elif neden in (NEDEN_CAGIRAN_YOK, NEDEN_OKUYAN_YOK) and kurallar & {KURAL_G, KURAL_G_S2B} and kanit:",
    "expect": "killed"
   },
   {
@@ -123,7 +123,7 @@
    "desc": "G kuralı kapalıyken de kanıt sorulur",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2b_donus_yan_etki.py::test_s2_degeri_s2_davranisi",
-   "find": "        if KURAL_G in kurallar and x0x1.get(k.adres, False):",
+   "find": "        if kurallar & X1_KURALLARI and x0x1.get(k.adres, False):",
    "replace": "        if x0x1.get(k.adres, False):",
    "expect": "killed"
   },
@@ -201,20 +201,20 @@
   },
   {
    "id": "s2b_acik_donus_kurallari",
-   "desc": "acik_donus P-a'yı da açar (karar tablosu: P-a tutmadı)",
+   "desc": "A3 (S-2c'den beri acik_donus_s2b) P-a'yı da açar (karar tablosu: P-a tutmadı)",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2b_donus_yan_etki.py::test_kurallar_bayraktan_okunur",
-   "find": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PB, KURAL_G}),",
-   "replace": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PA, KURAL_PB, KURAL_G}),",
+   "find": "\"acik_donus_s2b\": frozenset({KURAL_PB, KURAL_G_S2B}),",
+   "replace": "\"acik_donus_s2b\": frozenset({KURAL_PA, KURAL_PB, KURAL_G_S2B}),",
    "expect": "killed"
   },
   {
    "id": "s2b_acik_donus_g_siz",
-   "desc": "acik_donus G'siz",
+   "desc": "A3 (S-2c'den beri acik_donus_s2b) G'siz",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2b_donus_yan_etki.py::test_bayrak_kurallari",
-   "find": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PB, KURAL_G}),",
-   "replace": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PB}),",
+   "find": "\"acik_donus_s2b\": frozenset({KURAL_PB, KURAL_G_S2B}),",
+   "replace": "\"acik_donus_s2b\": frozenset({KURAL_PB}),",
    "expect": "killed"
   },
   {

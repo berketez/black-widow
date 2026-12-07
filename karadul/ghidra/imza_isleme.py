@@ -1043,12 +1043,12 @@ def w_boyu(boy: int | None, okunan: int, sonuclar: tuple[str, ...] | list[str]) 
 
 def q_karari(gelen: list[tuple[int, tuple[str, ...]]]) -> tuple[str, int | None]:
     """(Q; saf) ``q0`` deposunda: en az bir okuyan ve hiçbir okuma 8 baytı aşmıyorsa ``(daralt_q, 8)``."""
-    if not gelen:
+    if len(gelen) == 0:
         return NEDEN_CAGIRAN_YOK, None
-    sinirlar = [okunan_ust_sinir(b, o) for b, o in gelen]
-    if any(s > ALT_YARI_BOY for s in sinirlar):
+    q_sinirlar = [okunan_ust_sinir(b, o) for b, o in gelen]
+    if max(q_sinirlar) > ALT_YARI_BOY:
         return NEDEN_UST_YARI_OKUNUYOR, None
-    if not any(s > 0 for s in sinirlar):
+    if not any(s > 0 for s in q_sinirlar):
         return NEDEN_OKUYAN_YOK, None
     return NEDEN_DARALT_Q, ALT_YARI_BOY
 
@@ -1369,7 +1369,7 @@ def _q_kaydi(program: Any, kayit: IslevKaydi) -> IslevKaydi:
         raise ValueError("v1_donus: çağrı düzeni yok")
     dt = DoubleDataType.dataType
     yerler = model.getStorageLocations(program, jpype.JArray(DataType)([dt]), False)
-    if len(yerler) < 1 or yerler[0] is None or yerler[0].isUnassignedStorage():
+    if not len(yerler) or yerler[0] is None or yerler[0].isUnassignedStorage():
         raise ValueError("v1_donus: double dönüş deposu yok")
     return dataclasses.replace(kayit, donus_tipi=dt, donus_depolama=yerler[0], donus_void=False)
 
