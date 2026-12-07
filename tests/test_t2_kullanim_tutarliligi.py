@@ -80,6 +80,7 @@ def test_tutarli_kullanimlar(satir):
     ("  if (v != 0) {\n  }", "baska_kullanim"),
     ("  return v;", "baska_kullanim"),
     ("  n = v * 8;", "baska_kullanim"),
+    ("  n = *(long *)(v * 8 + n);", "baska_kullanim"),
     ("  n = *(long *)(n + v);", "baska_kullanim"),
     ("  n = *(long *)(v + pc);", "toplam_terimi"),
     ("  n = *(long *)(v + FUN_00102000());", "toplam_terimi"),
