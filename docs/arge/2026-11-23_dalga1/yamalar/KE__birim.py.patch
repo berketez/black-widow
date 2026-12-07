@@ -1,0 +1,79 @@
+--- a/karadul/reconstruction/gerikurma/birim.py
++++ b/karadul/reconstruction/gerikurma/birim.py
+@@ -358,6 +358,8 @@
+     birim_sure_siniri_sn: float = BIRIM_SURE_SINIRI_SN
+     cikti_siniri_bayt: int = CIKTI_SINIRI_BAYT
+     is_sayisi: int = EN_COK_IS
++    #: K-E: ``analysis.geri_kurma_kismi`` (``donusum.kismi_bayragi``); ``acik``'ta kısmi erişim çevirisi.
++    kismi: str = DN.KISMI_KAPALI
+ 
+ 
+ def derleyici_bul(ayar: Any = None) -> str | None:
+@@ -460,7 +462,7 @@
+         "kayitlar": [dataclasses.asdict(k) for k in s.kayitlar],
+         "ilk": dict(collections.Counter(f"{gecis_anahtari(x)}|{x.karar}|{x.dal}" for x in s.ilk_gecisler)),
+         "reddedilen": dict(collections.Counter(f"{x.karar}|{x.dal}" for x in s.reddedilen)),
+-    }
++    } | ({"kismi": s.kismi} if s.kismi is not None else {})
+ 
+ 
+ @dataclasses.dataclass(frozen=True)
+@@ -511,7 +513,9 @@
+         ham = kos(birim) if ozgun_esit else kopyada_derle(metin)
+         # Tanının yolu birim yoluyla biter: ``src/x.c`` ve kopya ``geri_kurma/birim/src/x.c``
+         # (önsöz ``….c.h`` ile biter, eşleşmez).
+-        if not any(t.secenek == DN.SECENEK_DONUSUM for t in DN.tanilari_coz(ham, birim)):
++        kismi = ayar.kismi == DN.KISMI_ACIK
++        if not any(t.secenek == DN.SECENEK_DONUSUM for t in DN.tanilari_coz(ham, birim)) and not (
++                kismi and DN.kismi_gecisi_var(metin, baglam)):
+             kopyayi_sil()
+             return BirimDonusumu(birim, DURUM_CALISTI)
+         ilk = [ham]
+@@ -521,7 +525,7 @@
+                 return ilk.pop()
+             return kopyada_derle(m)
+ 
+-        s = DN.turlu_donustur(metin, derle, birim, baglam, birim=birim)
++        s = DN.turlu_donustur(metin, derle, birim, baglam, birim=birim, kismi=kismi)
+     except SureAsimi:
+         kopyayi_sil()
+         return BirimDonusumu(birim, ATLANDI_SURE)
+@@ -569,6 +573,19 @@
+         ilk.update(d.get("ilk") or {})
+         red.update(d.get("reddedilen") or {})
+         dal.update(x["kural"] for x in d.get("kayitlar") or [])
++    kismi = {}
++    if ayar.kismi == DN.KISMI_ACIK:
++        km = [d["kismi"] for d in ds if d.get("kismi")]
++        durum: collections.Counter = collections.Counter()
++        for k in km:
++            durum.update(k["durum"])
++        kismi = {"kismi": {
++            "surum": DN.KE.KISMI_SURUMU, "denenen_dosya": len(km),
++            "gecis": sum(k["gecis"] for k in km), "cevrilen": sum(k["cevrilen"] for k in km),
++            "durum": dict(sorted(durum.items())),
++            "geri_alinan_dosya": dict(sorted(collections.Counter(
++                k["geri_alindi"] for k in km if k.get("geri_alindi")).items())),
++            "yazilan": sum(1 for d in ds for x in d.get("kayitlar") or [] if x["yon"] == DN.YON_KISMI)}}
+     return {
+         "surum": DONUSUM_SURUMU, "kural_surumu": DN.DONUSUM_KURAL_SURUMU, "durum": DURUM_CALISTI,
+         "derleyici": ayar.derleyici,
+@@ -588,7 +605,7 @@
+         "ilk_gecis": dict(sorted(ilk.items())),
+         "reddedilen": dict(sorted(red.items())),
+         "birimler": dict(sorted(birimler.items())),
+-    }
++    } | kismi
+ 
+ 
+ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None,
+@@ -637,6 +654,9 @@
+             bilgi.get("address_size"), bilgi.get("executable_format")))
+         kayit["modul_surumleri"][Path(DN.__file__).name] = hashlib.sha256(
+             Path(DN.__file__).read_bytes()).hexdigest()
++        if donusum.kismi == DN.KISMI_ACIK:
++            kayit["modul_surumleri"][Path(DN.KE.__file__).name] = hashlib.sha256(
++                Path(DN.KE.__file__).read_bytes()).hexdigest()
+     if ek_bolum is not None:
+         kayit["veri"] = dict(ek_bolum)
+     # Süre kayda yazılmaz (belirlenimcilik: iki koşu bayt eşit); adım onu kendi sayacına yazar.
