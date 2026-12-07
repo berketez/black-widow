@@ -84,15 +84,10 @@ def gecis_ozeti(kayitlar: list[dict], once: str, sonra: str, kabul: tuple) -> di
             "degisen": degisen}
 
 
-def olc(a: argparse.Namespace) -> int:
-    K2 = _betik("k2_aday_olc")
-    O, G = K2.O, K2.G
-    anahtarlar = anahtar_listesi(a.anahtar)
-    kol = kollar(anahtarlar)
-    e5b_kurallari = tuple(O.E5B_KURALLARI)
-    t0, yuk0 = time.time(), os.getloadavg()
-    # ---- çiftler
-    ciftler: list[tuple[dict, object, object, str]] = []        # (kimlik, nesne yolu, çıktı nesnesi, önek)
+def ciftleri_kur(a: argparse.Namespace, K2) -> list[tuple[dict, object, object, object]]:
+    """Kümenin çiftleri: (kimlik, aday nesnesinin yolu, çıktı nesnesi, özgün görüntü)."""
+    G = K2.G
+    ciftler: list[tuple[dict, object, object, object]] = []
     if a.tur in ("olc1", "olc2"):
         ciktilar = {e: K2.Cikti(e) for e in K2.S8_YOLLARI}
         secici = K2.gecti if a.tur == "olc1" else K2.gecmedi
@@ -113,8 +108,17 @@ def olc(a: argparse.Namespace) -> int:
                 goruntuler[e] = G.Goruntu(ciktilar[e].ozgun)
             ciftler.append(({x: k.get(x) for x in ("kume", "cikti", "dosya", "islev", "adres", "boyut")},
                             k.get("nesne_k2"), ciktilar[e], goruntuler[e]))
-    if a.ilk:
-        ciftler = ciftler[: a.ilk]
+    return ciftler[: a.ilk] if a.ilk else ciftler
+
+
+def olc(a: argparse.Namespace) -> int:
+    K2 = _betik("k2_aday_olc")
+    O = K2.O
+    anahtarlar = anahtar_listesi(a.anahtar)
+    kol = kollar(anahtarlar)
+    e5b_kurallari = tuple(O.E5B_KURALLARI)
+    t0, yuk0 = time.time(), os.getloadavg()
+    ciftler = ciftleri_kur(a, K2)
     oyk = O.Oykunucu()
     nesneler: dict[str, object] = {}
 
@@ -175,23 +179,110 @@ def olc(a: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- (c-ii) keşif: tek taraf bellek tuzağı
+KOKEN_BELLEK, KOKEN_DONUS, KOKEN_ARGUMAN, KOKEN_BILINMIYOR = (
+    "bellekten yüklenen değer", "çağrı dönüşü", "argüman yazmacı", "türetilmiş / bilinmiyor")
+
+
+def tuzak_kokeni(tuzak_adresi: int, girdi, iz, alt: int, ust: int) -> tuple[str, int | None]:
+    """Tuzak adresinin kaynağı (saf): adres − değer ``[alt, ust)`` aralığındaysa değer "işaretçi" sayılır
+    (``oykun.TUZAK_ALT`` / ``TUZAK_UST``: üretecin ölçütü). Öncelik: en son yüklenen bellek sözcüğü, çağrı
+    dönüşü, argüman yazmacı. Dönüş: (köken, bellek kökenliyse yüklemenin adresi)."""
+    def isaretci(v: int) -> bool:
+        return alt <= tuzak_adresi - v < ust
+    for _devir, adres, _boyut, v in reversed(iz.yukleme):
+        if isaretci(v):
+            return KOKEN_BELLEK, adres
+    for _sira, x0, x1 in reversed(iz.donus):
+        if isaretci(x0) or isaretci(x1):
+            return KOKEN_DONUS, None
+    if any(isaretci(v) for _r, v in girdi.yazmaclar[:8]):
+        return KOKEN_ARGUMAN, None
+    return KOKEN_BILINMIYOR, None
+
+
+def tuzak(a: argparse.Namespace) -> int:
+    """GK-E5'in motoruyla (``a,b``) `fark_var` veren çiftlerden "tek taraf bellek tuzağı" olanların mekanik
+    alt sınıfı: tuzağa düşen taraf, tuzak sınıfı, adresin kökeni, öbür tarafın aynı olay sırasındaki olayı,
+    öbür tarafın kaynağı okuyup okumadığı. Kural DEĞİL: yalnız sayım (ön kayıt §4)."""
+    K2 = _betik("k2_aday_olc")
+    O, Y = K2.O, K2.Y
+    K2.e5_ayarla(TABAN_ANAHTARLAR)
+    t0, yuk0 = time.time(), os.getloadavg()
+    oyk = O.Oykunucu()
+    nesneler: dict[str, object] = {}
+    kayitlar = []
+    for kimlik, yol, c, goruntu in ciftleri_kur(a, K2):
+        if not yol or not Path(yol).is_file():
+            continue
+        if str(yol) not in nesneler:
+            nesneler[str(yol)] = K2.kk.Nesne.oku(yol)
+        cozucu = Y.UrunCozucu(goruntu, c.ad_adresi, c.onek)
+        ya = Y.yerlestir(nesneler[str(yol)], c.onek + kimlik["islev"], Y.aday_tabani(goruntu), cozucu)
+        yb = Y.ozgun_yerlesim(cozucu, int(kimlik["adres"], 16), kimlik["boyut"])
+        h = O.cift_hukmu(oyk, ya, yb, cozucu)
+        if h.hukum != O.FARK_VAR or h.kanal != "a" or O.SON_KARSI_ORNEK is None:
+            continue
+        girdi, ga, gb = O.SON_KARSI_ORNEK
+        tuzakli = [(t, g) for t, g in (("aday", ga), ("özgün", gb))
+                   if g.son == "tuzak" and g.neden.split(":")[0] in O.BELLEK_TUZAKLARI]
+        k = {**kimlik, "ayrinti": h.ayrinti, "girdi": h.girdi, "olay": h.olay,
+             "girdi_kokeni": (h.kapsam.get("karsi_ornek") or {"koken": "taban"})["koken"]}
+        if len(tuzakli) != 1:
+            k["sinif"] = "tek taraf tuzak değil"
+            kayitlar.append(k)
+            continue
+        taraf, g = tuzakli[0]
+        obur = gb if taraf == "aday" else ga
+        sabitler = tuple(sorted(set(O.sabitleri_topla(ya.baytlar)) | set(O.sabitleri_topla(yb.baytlar))))
+        iz = O.Iz()
+        g2 = oyk.calistir(ya if taraf == "aday" else yb, cozucu, girdi, sabitler, None, iz)
+        koken, kaynak = (tuzak_kokeni(g2.tuzak_adresi, girdi, iz, O.TUZAK_ALT, O.TUZAK_UST)
+                         if g2.tuzak_adresi is not None else (KOKEN_BILINMIYOR, None))
+        i = len(g.olaylar) - 1
+        obur_olay = obur.olaylar[i] if i < len(obur.olaylar) else None
+        hedef = "" if obur_olay is None else ("yerel" if obur_olay.hedef.startswith("değer:") else
+                                              "içe aktarılan" if obur_olay.hedef else "")
+        k.update({"sinif": "tek taraf tuzak", "tuzak_tarafi": taraf, "tuzak": g.neden,
+                  "yeniden_uretildi": g2.son == "tuzak" and g2.neden == g.neden, "koken": koken,
+                  "kaynak_goruntu_verisi": bool(kaynak is not None and goruntu.sinif(kaynak) is not None),
+                  "obur_kaynagi_okudu": None if kaynak is None else (kaynak & ~7) in obur.okunan,
+                  "obur_olay": "yok" if obur_olay is None else (obur_olay.tur + (":" + hedef if hedef else "")),
+                  "onceki_olay": len(g.olaylar) - 1, "obur_son": obur.son})
+        kayitlar.append(k)
+        print(k["cikti"], k["islev"], k["tuzak_tarafi"], k["tuzak"], k["koken"], "öbür:", k["obur_olay"], flush=True)
+    tek = [k for k in kayitlar if k["sinif"] == "tek taraf tuzak"]
+    sinif = collections.Counter((k["tuzak_tarafi"], k["tuzak"], k["koken"], k["obur_olay"]) for k in tek)
+    sonuc = {"kume": a.kume, "tur": a.tur, "anahtar": TABAN_ANAHTARLAR, "fark_var_kanal_a": len(kayitlar),
+             "tek_taraf_tuzak": len(tek),
+             "alt_sinif": [{"tuzak_tarafi": t, "tuzak": n, "koken": ko, "obur_olay": o, "cift": s}
+                           for (t, n, ko, o), s in sinif.most_common()],
+             "sure_sn": round(time.time() - t0, 1), "yuk_bas": yuk0, "yuk_son": os.getloadavg(), "kayitlar": kayitlar}
+    Path(a.cikti).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.cikti).write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(a.kume, "fark_var (kanal a):", len(kayitlar), "tek taraf tuzak:", len(tek), "süre", sonuc["sure_sn"], "sn")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
-    o = alt.add_parser("olc")
-    o.add_argument("--kume", required=True, help="kümenin adı (kayıt için)")
-    o.add_argument("--tur", choices=("olc1", "olc2", "aday"), required=True)
-    o.add_argument("--girdi", type=Path, default=None, help="tür aday: `aday` çıktısı (JSON)")
-    o.add_argument("--s8-taban", type=Path, default=None, help="tür aday: S8 tabanı")
-    o.add_argument("--n", type=int, default=100, help="tür olc1 / olc2: grup başına örneklem")
-    o.add_argument("--ilk", type=int, default=0, help="ilk k çift (küçük sınama)")
-    o.add_argument("--anahtar", required=True, help="açık kolda eklenen GK-E5b anahtarları (virgüllü: c1,…)")
-    o.add_argument("--tam-kapali", action="store_true", help="kapalı kolu her çiftte ayrıca koş")
-    o.add_argument("--cikti", required=True)
+    for ad in ("olc", "tuzak"):
+        o = alt.add_parser(ad)
+        o.add_argument("--kume", required=True, help="kümenin adı (kayıt için)")
+        o.add_argument("--tur", choices=("olc1", "olc2", "aday"), required=True)
+        o.add_argument("--girdi", type=Path, default=None, help="tür aday: `aday` çıktısı (JSON)")
+        o.add_argument("--s8-taban", type=Path, default=None, help="tür aday: S8 tabanı")
+        o.add_argument("--n", type=int, default=100, help="tür olc1 / olc2: grup başına örneklem")
+        o.add_argument("--ilk", type=int, default=0, help="ilk k çift (küçük sınama)")
+        o.add_argument("--cikti", required=True)
+        if ad == "olc":
+            o.add_argument("--anahtar", required=True, help="açık kolda eklenen GK-E5b anahtarları (virgüllü: c1,…)")
+            o.add_argument("--tam-kapali", action="store_true", help="kapalı kolu her çiftte ayrıca koş")
     a = ap.parse_args(argv)
     if a.tur == "aday" and (a.girdi is None or a.s8_taban is None):
         ap.error("tür aday: --girdi ve --s8-taban gerekir")
-    return olc(a)
+    return {"olc": olc, "tuzak": tuzak}[a.komut](a)
 
 
 if __name__ == "__main__":

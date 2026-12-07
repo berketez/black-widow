@@ -102,3 +102,21 @@ Argüman yazmaçları x0 … x(n−1); x(n) … x7 ve d0 … d7 argüman dışı
 - **E-d.4 (Ölçüm 1):** `fark_var` 0 / 200; `fark_var_arayuz` 0 / 200 kalır.
 - **E-d.5 (elle okuma):** `fark_yok`'a geçen çiftlerden tohum `20261207` ile en az 10'u (azsa hepsi).
 - **Mutantlar (≥ 5):** argüman yazmacının da silinmesi; değişken argümanlıda uygulanması; tanımlı adda uygulanması; beyaz listenin atlanması; anahtar kapalıyken uygulanması; kayan parametrelide uygulanması.
+
+## 4. (c-ii) — tek taraf bellek tuzağı: önce alt sınıf sayımı; kural ancak ölçüt tutarsa (anahtar YOK)
+
+Bu bölüm (c-ii)'nin keşif koşusundan ÖNCE yazıldı (09:5x). O ana kadar görülen: önceki paketlerin kayıtları ve (c-i)'nin GK-G1 kümesindeki ilk sonucu (`screen_resize_cursor` ve zstd `FUN_001a2c60` kapalı kolda da (c-i) açıkken de `fark_var`: `dönüş / çağrı ↔ tuzak:boş_sayfa`).
+
+**Sınıfın tanımı (mekanik).** GK-E5'in motoruyla (`a,b`) hüküm `fark_var`, kanal a; karşı örnek girdide taraflardan TAM BİRİ bellek tuzağıyla (`boş_sayfa` / `eşlenmemiş`) bitiyor.
+
+**Keşif koşusu (`k2_e5b_olc.py tuzak`; kural değil, sayım).** Her çift için: tuzağa düşen taraf (aday / özgün), tuzak sınıfı ve erişim yönü, tuzak adresinin kökeni (en son yüklenen bellek sözcüğü / çağrı dönüşü / argüman yazmacı / türetilmiş; ölçüt üretecin işaretçi aralığı `[TUZAK_ALT, TUZAK_UST)`), kaynağın özgün görüntünün verisi olup olmadığı, öbür tarafın aynı olay sırasındaki olayı (dönüş / çağrı / kuyruk; yerel / içe aktarılan) ve öbür tarafın kaynağı okuyup okumadığı. Kümeler: Ölçüm 2 (200), GK-G1 (44), GK-DÖ1'in 31 `fark_var` kimliği, GK-VT3 V-İ kapalı (131).
+
+**Etiketli çiftler (önceki paketlerin ELLE incelemesi; bu pakette yeni etiket yalnız okunarak eklenir):** gerçek fark — mac/tmux `screen_resize_cursor` (GK-G1) ve GK-DÖ1'in "eksik değişken argüman" sınıfındaki sekiz mac/tmux çifti (`1000791c8`, `10007b740`, `10009d348`, `100082e48`, `10002d594`, `10000b350`, `10009da68`, `10002323c`); fark değil — zstd `FUN_001a2c60` (GK-G1: yük erken dönüşün arkasına taşınmış); K2 modelinin yanlış alarmı — Debian tmux `1950e0`, `19390c` (`bool` dönüş), `163580` (çağıran-kaydeden yazmaç).
+
+**Kural ölçütü (önceden; hepsi birden).** Bir mekanik alt sınıf ancak şu üçü tutarsa kural adayıdır: (1) alt sınıfta en az 5 çift var; (2) alt sınıfta etiketi "gerçek fark" olan çift YOK; (3) tuzağa giden girdinin özgünde de geçersiz olduğunu ÖYKÜNMESİZ gösteren yapısal bir kanıt tanımlanabiliyor (ör. tuzağa düşen yüklemenin sonucunun öbür tarafta hiç kullanılmadığının komut düzeyinde gösterimi). Biri tutmazsa: **kural yok**; alt sınıflar ve sayıları yazılır. Kural adayı çıksa bile bu pakette kodu ancak ayrı N1 ile (§1; `screen_resize_cursor` ilk sınama) yazılır.
+
+**Beklentiler (TAHMİN).**
+
+- **E-c2.1:** tek taraf tuzak çifti — Ölçüm 2: 6 (GK-E5 kaydıyla aynı motor: tam 6); GK-G1: 2; GK-DÖ1 kimlikleri: 8–16 (kayıt GK-E3 öncesi motorun: 14); GK-VT3: 2–5.
+- **E-c2.2:** `screen_resize_cursor`'ın düştüğü mekanik alt sınıf (özgün tuzağa düşer; öbür taraf yerel işleve çağrı yapar) "fark değil" ya da "yanlış alarm" etiketli en az bir çifti DE içerir ya da gerçek fark etiketli çiftlerle aynı özellikleri taşıyan etiketsiz çiftlerle doludur: ölçüt (2) tutmaz, **kural yok**.
+- **E-c2.3:** hiçbir alt sınıf ölçütün üçünü birden sağlamaz (TAHMİN: kural yok).
