@@ -82,6 +82,14 @@
    "replace": "        if not c_name == ref_name:\n            sayac[\"ayni\"] += 1"
   },
   {
+   "id": "pk4c_m15_hedef_adi_yazilir",
+   "desc": "m15 (ön kayıt sonrası; htop küçük sınaması): C adı hedefin kendi adıyken de sözlüğe yazılır",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        if c_name == anahtar:\n            sayac[\"hedef_adi\"] += 1\n            continue",
+   "replace": "        if c_name == anahtar:\n            sayac[\"hedef_adi\"] += 1"
+  },
+  {
    "id": "pk4c_m11_harita_oku_hep_ilk",
    "desc": "m11: urun_olc.harita_oku seçimi yok sayar, hep ilk haritayı okur",
    "module": "scripts/measurement/urun_olc.py",

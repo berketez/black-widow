@@ -10,8 +10,9 @@ Sınıflar (ikili başına):
   - ``yol``: kanalı ``birlestirici:bindiff_*`` olan adlar (eski ``BinaryDiffer`` yolu) — ad, doğru, ``_`` önekli,
     ``_`` önekli yanlış, biçim düzeyinde doğru (P-Ö1; karar dışı);
   - ``onekli_yanlis``: kodda ``_`` önekli ve yanlış bütün adlar (kanal kırılımıyla);
-  - ``mesru_alt_cizgi``: kodda ``_`` ile başlayan ve bu yoldan GELMEYEN tanım adları (Ghidra'nın kendi adları
-    dahil; ``kod_adi.kod_adlari``);
+  - ``alt_cizgi``: kodda ``_`` ile başlayan tanım adlarının kaynağı (bu yol / Ghidra'nın kendi adı / başka kanal);
+    bu yoldan GELMEYENLER meşru ``_`` adlarıdır (``kod_adi.kod_adlari``);
+  - ``bilinen_ad_degisti``: Ghidra'nın adlı bulduğu işlevde koddaki adın değişmesi (``urun_olc`` ölçmez);
   - ``uyusmazlik``: FUN_ işlevlerinde kod adı ↔ ``out/naming_map.json`` ``mappings`` ve dizinin ``ad``'ı
     (yoksa Ghidra adı): uyuşmayan sayısı (PK-4b'nin ``uyusmazlik_say.py`` tanımı).
 ``fark`` iki kolun (önce → sonra) adres başına kod adı farkını sınıflar: bu yolun adı (önek soyuldu / başka),
@@ -122,16 +123,58 @@ def uyusmazlik(ws: Path, ka: Any) -> dict[str, Any]:
     return dict(sorted(say.items()))
 
 
-def mesru_alt_cizgi(ws: Path, ka: Any, yol_adresleri: set[int]) -> dict[str, int]:
-    """Kodda ``_`` ile başlayan ve bu yoldan gelmeyen tanım adları (Ghidra'nın kendi adı / ürünün adı)."""
+def yol_kararlari(ws: Path) -> dict[int, str]:
+    """Birleştiricinin uyguladığı, kaynağı ``bindiff_*`` olan kararlar: adres → uygulanan ad (son yineleme kazanır).
+
+    Karar anahtarı Ghidra adıdır: ``FUN_…`` ya da (Ghidra'nın adlandırdığı işlevde) o ad; adres Ghidra adından bulunur.
+    """
+    rec = ws / "reconstructed"
+    ad_adres = {g: a for a, g in _ghidra_adlari(ws / "static").items()}
+    yollar = [rec / "src" / "naming_provenance.json"] + sorted(rec.glob("name_merger_provenance_iter*.json"))
+    sonuc: dict[int, str] = {}
+    for yol in yollar:
+        if not yol.is_file():
+            continue
+        kararlar = ((json.loads(yol.read_text(encoding="utf-8")).get("name_merger") or {}).get("decisions") or {})
+        for anahtar, r in kararlar.items():
+            if not isinstance(r, dict) or not r.get("applied_name"):
+                continue
+            if not any(str(s).startswith("bindiff_") for s in r.get("sources") or []):
+                continue
+            a = ad_adres.get(anahtar)
+            if a is None and anahtar.startswith("FUN_"):
+                try:
+                    a = int(anahtar[4:], 16)
+                except ValueError:
+                    a = None
+            if a is not None:
+                sonuc[a] = r["applied_name"]
+    return sonuc
+
+
+def alt_cizgi_ve_bilinen(ws: Path, ka: Any, f1: Any) -> dict[str, Any]:
+    """Kodda ``_`` ile başlayan tanım adlarının kaynağı ve Ghidra'nın ADLI bulduğu işlevlerde koddaki adın değişmesi.
+
+    ``alt_cizgi``: ``yol`` (bu yolun kararı koda gitmiş), ``ghidra_adi`` (Ghidra'nın kendi adı, ör. ``_start``),
+    ``urun_adi`` (başka kanalın adı). ``bilinen_ad_degisti``: Ghidra adı jenerik değilken (``f1.is_generic_name``)
+    kodda başka ad: toplam, bu yoldan, ``_`` + Ghidra adı olanlar (``urun_olc`` bunları ölçmez: ``ghidra_adli``).
+    """
     gadi = _ghidra_adlari(ws / "static")
     kod, _ = ka.kod_adlari(ka.dizin_yolu(ws))
-    say: Counter = Counter()
+    yol = yol_kararlari(ws)
+    alt: Counter = Counter()
+    bilinen: Counter = Counter()
     for a, c in kod.items():
-        if not onekli(c) or a in yol_adresleri:
-            continue
-        say["ghidra_adi" if c == gadi.get(a) else "urun_adi"] += 1
-    return {"toplam": sum(say.values()), **dict(sorted(say.items()))}
+        g = gadi.get(a)
+        yoldan = yol.get(a) == c
+        if onekli(c):
+            alt["yol" if yoldan else ("ghidra_adi" if c == g else "urun_adi")] += 1
+        if g is not None and c != g and not f1.is_generic_name(g, [a]):
+            bilinen["toplam"] += 1
+            bilinen["yol"] += int(yoldan)
+            bilinen["alt_cizgi_arti_ghidra"] += int(c == "_" + g)
+    return {"alt_cizgi": {"toplam": sum(alt.values()), **dict(sorted(alt.items()))},
+            "bilinen_ad_degisti": dict(sorted(bilinen.items())), "yol_karari_kodda": len(yol)}
 
 
 def ikili_kayitlari(uo: Any, e: Any, mac_veri: Path, indir: Path) -> tuple[list[dict[str, Any]], Any]:
@@ -157,9 +200,8 @@ def olc(kok: Path, mac_veri: Path, indir: Path) -> dict[str, Any]:
     for e in _elfler(uo, kok):
         kayitlar, gt = ikili_kayitlari(uo, e, mac_veri, indir)
         ozet = kayit_ozeti(kayitlar, uo.DOGRU)
-        yol_adr = {k["adres"] for k in kayitlar if yol_kanali_mi(k["kanal"])}
         ozet["nufus"] = len(gt.nufus)
-        ozet["mesru_alt_cizgi"] = mesru_alt_cizgi(Path(e.kosu), ka, yol_adr)
+        ozet.update(alt_cizgi_ve_bilinen(Path(e.kosu), ka, uo.ks1._f1()))
         ozet["uyusmazlik"] = uyusmazlik(Path(e.kosu), ka)
         sonuc[f"{uo.ks1.birim_anahtari(e)}/{e.ad}"] = ozet
     return {"sema": "karadul-arge-pk4c-onek/1", "kok": str(kok), "ikililer": sonuc}
@@ -194,6 +236,28 @@ def fark_siniflari(once: dict[int, dict[str, Any]], sonra: dict[int, dict[str, A
     return {"siniflar": dict(sorted(say.items())), "gecis": dict(sorted(gecis.items()))}
 
 
+def kod_farki(ws_o: Path, ws_s: Path, ka: Any) -> dict[str, int]:
+    """Bütün işlevlerde (Ghidra adı ne olursa olsun) koddaki tanım adının adres başına farkı. ``yol``: adres iki
+    koldan birinde bu yolun kararı. Yalnız sayı."""
+    k_o, _ = ka.kod_adlari(ka.dizin_yolu(ws_o))
+    k_s, _ = ka.kod_adlari(ka.dizin_yolu(ws_s))
+    yol = set(yol_kararlari(ws_o)) | set(yol_kararlari(ws_s))
+    say: Counter = Counter()
+    for a in sorted(set(k_o) | set(k_s)):
+        o, s = k_o.get(a), k_s.get(a)
+        if o == s:
+            say["ayni"] += 1
+            continue
+        on = "yol" if a in yol else "obur"
+        if o is None or s is None:
+            say[f"{on}:tek_kolda"] += 1
+        elif o == "_" + s:
+            say[f"{on}:onek_soyuldu"] += 1
+        else:
+            say[f"{on}:ad_farkli"] += 1
+    return dict(sorted(say.items()))
+
+
 def fark(once_kok: Path, sonra_kok: Path, mac_veri: Path, indir: Path) -> dict[str, Any]:
     uo = urun_olc_yukle()
     sonra_elf = {f"{uo.ks1.birim_anahtari(e)}/{e.ad}": e for e in _elfler(uo, sonra_kok)}
@@ -205,6 +269,7 @@ def fark(once_kok: Path, sonra_kok: Path, mac_veri: Path, indir: Path) -> dict[s
         k_o, _ = ikili_kayitlari(uo, e, mac_veri, indir)
         k_s, _ = ikili_kayitlari(uo, sonra_elf[ad], mac_veri, indir)
         sonuc[ad] = fark_siniflari({k["adres"]: k for k in k_o}, {k["adres"]: k for k in k_s}, uo.DOGRU)
+        sonuc[ad]["kod"] = kod_farki(Path(e.kosu), Path(sonra_elf[ad].kosu), uo.kod_adi)
     return {"sema": "karadul-arge-pk4c-onek-fark/1", "once": str(once_kok), "sonra": str(sonra_kok),
             "ikililer": sonuc}
 
