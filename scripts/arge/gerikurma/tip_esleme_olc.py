@@ -809,9 +809,15 @@ def komut_nesne(args) -> int:
     (kok / "tmp").mkdir(parents=True, exist_ok=True)
     ters = {v: k for k, v in UO.S8_ANAHTARLARI.items()}
     etk: dict[tuple[str, str], bool] = {}
-    for k in json.loads(Path(args.davranis).read_text(encoding="utf-8")):
-        d = (k["ikili"], k["dosya"])
-        etk[d] = etk.get(d, False) or k["aday"]
+    if args.anahtar:
+        # ``say`` kaydından: verilen satırın (ör. ``undefined4``) geçtiği her dosya etkilenen ve aday
+        for k in json.loads(Path(args.davranis).read_text(encoding="utf-8")):
+            if k["anahtar"] == args.anahtar:
+                etk[(k["ikili"], k["dosya"])] = True
+    else:
+        for k in json.loads(Path(args.davranis).read_text(encoding="utf-8")):
+            d = (k["ikili"], k["dosya"])
+            etk[d] = etk.get(d, False) or k["aday"]
     taraflar = {"once": (Path(args.once_s8), Path(args.once_derle)),
                 "sonra": (Path(args.sonra_s8), Path(args.sonra_derle))}
     kayit = {kol: {t: derleme_kayitlari(dk, kol) for t, (_, dk) in taraflar.items()} for kol in ("K4P", "K5P")}
@@ -961,7 +967,9 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--sonra-s8", required=True, type=Path)
     q.add_argument("--once-derle", required=True, type=Path)
     q.add_argument("--sonra-derle", required=True, type=Path)
-    q.add_argument("--davranis", required=True, type=Path)
+    q.add_argument("--davranis", required=True, type=Path,
+                   help="davranis_<ad>_kayit.json; --anahtar verilirse say_<ad>_kayit.json")
+    q.add_argument("--anahtar", default=None, help="yalnız bu satırın geçtiği dosyalar (say kaydından)")
     q.add_argument("--kok", required=True, type=Path, help="nesnelerin yazılacağı kök (kendi koşu kökün)")
     q = alt.add_parser("k2_girdi")
     q.add_argument("--nesne", required=True, type=Path, help="nesne_<ad>_kayit.json")
