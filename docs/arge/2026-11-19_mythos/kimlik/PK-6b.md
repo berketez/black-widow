@@ -74,3 +74,12 @@
 - `surum.py` okuma (ara sınama, bayt girdisi): 38 sorgu ikilisinin 14'ü, 19 başvurunun 7'si doğru; yanlış 0.
   Çift düzeyinde uzaklığı hesaplanabilen **14 / 38** (tree, htop, openssl, zstd, coreutils'in bir kısmı). Son sayım
   (Ghidra dökümü dahil) koşular bitince.
+
+## Bekleme (12:46)
+
+- Şu an Ghidra kuyruğunu bekliyorum: sürücü (`d0_kos.py`, tek çağrı zinciri, ikili başına ayrı kuyruk çağrısı)
+  40 işin 6'sını bitirdi (`tabB12/tree`, `tabB24/tree`, `tabB12/coreutils/[`, `tabB24/coreutils/[`,
+  `tabB12/sqlite3`, `tabB24/sqlite3`); kalan 34. Kuyruk beklemesi iş başına ~1–2,5 dk (S2c, GKE5b, ANA ile paylaşım),
+  yük 7–10. **TAHMİNİ bitiş 14:00–14:40** (yük altında). Bu arada ara veriyle betikler sınandı
+  (`merdiven`, `guven`, `okuma` alt komutları ve rapor tabloları); hükümler koşular bitince.
+- Ara ölçüm (6 / 38 çift, KISMİ, keşif; hüküm değil): havuz `kural` 1 272 / 33 = 0,975, zayıf yön alt 0,956.
