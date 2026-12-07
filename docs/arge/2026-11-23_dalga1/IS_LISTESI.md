@@ -25,13 +25,13 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | E-4 | `bool` dönüş, çağıran-kaydeden yazmaç, ifade sırası | tasarım | Mythos |
 | F hattı | Derlenmeyen dosyaların ilk hata sınıfları; kalan `NAN` / `ABS` (kayan nokta aileleri); saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F | Opus |
 | G hattı | ELF'te bağlama denemesi; 64 MiB veri eşiği; `-dead_strip` son bağlamada | `ld.lld` kurulumu Berke'de | Opus |
-| R1 yayılımının kaynağı | yayılım öneri adlarını da kaynak okusun | `a14`'ün ikinci önkoşulu | Opus |
+| R1 yayılımının kaynağı | yayılım öneri adlarını da kaynak okusun | `a14`'ün ikinci önkoşulu — **R1-K SÜRÜYOR (oturum 12)** | Opus |
 
 ## 3. Ad / analiz doğruluğu (bir yuva)
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **T-2** | XTRIDE'da kullanım tutarlılığı: tip yalnız gövdedeki kullanımlar tutarlıysa bildirime; değilse öneriye (ya da tip korunup kullanımlara dönüşüm) | `a14`'ün önkoşulu (342 dosya); öntanımda da + 17 dosya | KAPANIŞ SÜRÜYOR (oturum 12, Opus; dalın 14 commit'inden) |
+| T-2'nin adayları | (B) tipi koruyup tutarsız kullanıma dönüşüm; kuralın `t2/2` genişlemesi (çağrı dönüş tipi, `&v` ile dışarı verilen yerel); `eski` kipte 1 bayt adımlı olmayan işaretçide `v + k` (K2 sorusu) | T-2 main'de (7 Aralık); `tutarli` hazır, öntanım `eski` | Opus |
 | **T-3** | `c_type_recoverer` küresel eşlemesi: `undefined8` → `uint64_t` isabeti 70 / 574; düz `undefined` → `uint64_t` gösterilen genişliği 1 → 8 yapıyor (206 bildirim) | K1 / K2 ile | SÜRÜYOR (oturum 12, Opus; baştan) |
 | B-2 kalanı | çelişkili / çağrı yerleri tutarsız değişkene ad yazmama; köken kaydına `api_param`'ın çağrılanı | küçük | Opus |
 | B-4 | Ad kayıtlarının depolama kimliğiyle anahtarlanması (yargılanamayan bağ payı %67–68) | tasarım | Mythos |
@@ -68,8 +68,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `analysis.geri_kurma_isaret` | `kapali` | `geri_kurma` öntanımıyla birlikte (A-4); izin doğrusal olması ve ikili boy sınırı (V-İ riskleri) |
 | `analysis.stack_chk_imzasi` | `kapali`; `acik` (S-1) ve `acik_donus` (S-2) AÇILAMAZ | S-2b (parametre yayılımı, çağıransız işlev) + K2 örneklemi |
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
-| `binary_reconstruction.tip_kapisi` | `eski` | T-2 (kapı derlenebilirliği çözmüyor) |
-| `yerel_ad_esigi` | `a14` AÇILAMAZ | T-2, R1 yayılımı |
+| `binary_reconstruction.tip_kapisi` | `eski` | `tutarli` hazır (T-2: öntanım + `tutarli` K4P 1 962, düşen 0); `a14` ile birlikte açılır |
+| `yerel_ad_esigi` | `a14` AÇILAMAZ | derlenebilirlik T-2 ile karşılandı (`a14` + `tutarli` 1 962); kalan: R1 yayılımı (R1-K), hedef seti ölçümü, Berke (A-50) |
 | `binary_reconstruction.enable_anchored_reference_matching` | kapalı | sürüm merdiveni ölçümü, güven satırlarının ikinci programı, `yontem_kapisi` yaması |
 
 ## 7. Berke'den bekleyen kararlar
