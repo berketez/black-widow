@@ -22,6 +22,8 @@ Alt komutlar
 * ``derle_kiyas``: iki K4P / K5P ölçümünün kıyası (geçen, düşen, kazanılan; etkilenen dosyalar).
 * ``nesne``    : iki kolda da derlenen etkilenen dosyalar K2 profiliyle iki kez derlenir (taban ↔ kip);
   işlev baytları ve yükleme / saklama boyları kıyaslanır.
+* ``kol_fark``  : iki ürün koşusunun ``src`` / ``typed`` / son çıktı C dosyalarında belirteç düzeyi fark
+  (bayt eşitlik ve yalnız beklenen ``uint64_t → uint8_t`` değişimi denetimi).
 * ``kiyasla`` : yeniden oynatılan ``typed`` ↔ ürün koşusunun ``typed``'ı (oynatmanın doğrulaması).
 """
 from __future__ import annotations
@@ -872,6 +874,66 @@ def komut_nesne(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# kol_fark: iki ürün koşusunun (aynı ağaç, iki kip) C çıktılarında belirteç düzeyi fark sınıfı
+# ---------------------------------------------------------------------------
+def _c_dosyalari(kok: Path, anahtar: str) -> dict[str, dict[str, Path]]:
+    ws = TA.calisma_alani(kok, anahtar)
+    out = {"cikti": {str(p.relative_to(kok / anahtar / "out" / "src")): p
+                     for p in sorted((kok / anahtar / "out" / "src").rglob("*")) if p.suffix in (".c", ".h")}}
+    if ws is not None:
+        for asama in ("src", "typed"):
+            out[asama] = {p.name: p for p in sorted((ws / "reconstructed" / asama).glob("*.c"))}
+    return out
+
+
+def belirtec_farki(a: str, b: str) -> collections.Counter:
+    """İki metnin kod belirteçleri arasındaki değişimler: ``eski→yeni`` sayacı (eşit uzunlukta değişim
+    öbekleri belirteç belirteç; öbürü ``ekle`` / ``sil`` / ``obek``)."""
+    ta, tb = [x[0] for x in belirtecler(a)], [x[0] for x in belirtecler(b)]
+    say = collections.Counter()
+    for kod, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ta, tb, autojunk=False).get_opcodes():
+        if kod == "equal":
+            continue
+        if kod == "replace" and i2 - i1 == j2 - j1:
+            for x, y in zip(ta[i1:i2], tb[j1:j2]):
+                say[f"{x}→{y}"] += 1
+        else:
+            say[f"{kod}:{i2 - i1}→{j2 - j1}"] += 1
+    if a != b and not say:
+        say["yalniz_bosluk_ya_da_kod_disi"] += 1
+    return say
+
+
+def komut_kol_fark(args) -> int:
+    a_kok, b_kok = Path(args.a), Path(args.b)
+    ozet: dict = {"a": str(a_kok), "b": str(b_kok), "ikili": {}}
+    toplam: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    dosya_say: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for an in (args.yalniz or S8):
+        da, db = _c_dosyalari(a_kok, an), _c_dosyalari(b_kok, an)
+        for asama in ("src", "typed", "cikti"):
+            pa, pb = da.get(asama, {}), db.get(asama, {})
+            dosya_say[asama]["yalniz_a"] += len(set(pa) - set(pb))
+            dosya_say[asama]["yalniz_b"] += len(set(pb) - set(pa))
+            for ad in sorted(set(pa) & set(pb)):
+                ma, mb = pa[ad].read_bytes(), pb[ad].read_bytes()
+                if ma == mb:
+                    dosya_say[asama]["esit"] += 1
+                    continue
+                dosya_say[asama]["farkli"] += 1
+                toplam[asama].update(belirtec_farki(ma.decode("utf-8", "replace"), mb.decode("utf-8", "replace")))
+    for asama, c in toplam.items():
+        ozet[asama] = {"dosya": dict(dosya_say[asama]), "fark": dict(c.most_common(40)),
+                       "fark_turu": len(c), "fark_toplam": sum(c.values())}
+    for asama in ("src", "typed", "cikti"):
+        ozet.setdefault(asama, {"dosya": dict(dosya_say[asama]), "fark": {}, "fark_turu": 0, "fark_toplam": 0})
+    ozet.pop("ikili")
+    _yaz(Path(args.cikti) / f"kol_fark_{args.ad}.json", ozet)
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -902,6 +964,9 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--nesne", required=True, type=Path, help="nesne_<ad>_kayit.json")
     q.add_argument("--n", type=int, default=30)
     q.add_argument("--tohum", type=int, default=20261207)
+    q = alt.add_parser("kol_fark")
+    q.add_argument("--a", required=True, type=Path, help="ürün koşusu kökü (ör. eski kip)")
+    q.add_argument("--b", required=True, type=Path, help="ürün koşusu kökü (ör. genislik kipi)")
     q = alt.add_parser("kiyasla")
     q.add_argument("--oynat", required=True, type=Path)
     q.add_argument("--urun", required=True, type=Path)
@@ -914,7 +979,7 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
-    return {"say": komut_say, "davranis": komut_davranis, "derle_kiyas": komut_derle_kiyas, "nesne": komut_nesne, "k2_girdi": komut_k2_girdi, "isabet": komut_isabet, "oynat": komut_oynat,
+    return {"say": komut_say, "davranis": komut_davranis, "derle_kiyas": komut_derle_kiyas, "nesne": komut_nesne, "k2_girdi": komut_k2_girdi, "kol_fark": komut_kol_fark, "isabet": komut_isabet, "oynat": komut_oynat,
             "kiyasla": komut_kiyasla}[args.komut](args)
 
 
