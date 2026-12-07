@@ -51,6 +51,37 @@ geçen adlar ile `bindiff_confidence_map` arası (`_config_source`).
 236'sı öneksiz; `urun_olc` Mac GT'sini öneksize indirip karşılaştırır. Yani Mach-O hedefte de koddaki doğru yazım C
 adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvurulu koşusu kuyrukta.)
 
+## Hüküm 2–5 — önce (B, `urun-21583a47`) → sonra (S / S2, dalın ürünü), bayrak kapalı, başvurulu
+
+Ölçüm `ozet/olcum/onek_{B,S,S2}.json`, `fark{,_S2,_sort}.json` (yalnız sayı). "yol" = kanalı
+`birlestirici:bindiff_*` olan, koda giden ad (eski `BinaryDiffer` yolu). Toplam = `urun_olc --harita son` tanımı.
+
+| Hedef ← başvuru | `_` önekli yanlış (yol) | yolun doğru / ad | toplam ad / doğru / nüfusta doğru | Ghidra adlı işlevde bozulan ad | harita ↔ kod (harita / dizin) | meşru `_` (Ghidra'nın adı) |
+|---|---|---|---|---|---|---|
+| Debian tmux ← Mac tmux 3.8 | **100 → 0** | **0 / 100 → 94 / 100** | 264 / 146 / 136 → 264 / **240** / **227** | 0 → 0 | 3 / 3 → **3 / 3** | 3 → 3 |
+| Debian htop ← GCC htop 3.5.3 | **12 → 0** | **0 / 12 → 14 / 14** | 17 / 2 / 0 → 17 / **16** / **12** | **8 → 0** | 0 → 0 | 3 → 3 |
+| Debian sort ← gsort 9.12 (küçük sınama) | **5 → 0** | **0 / 5 → 5 / 5** | 15 / 9 / 7 → 15 / **14** / **12** | 0 → 0 | 0 → 0 | 3 → 3 |
+
+- **Kanal dışı adlar (B3):** kod düzeyinde (bütün işlevler, adres başına) değişen ad yalnız bu yolun adreslerinde:
+  Debian tmux 100 (100'ü yalnız önek soyuldu; 1 817 aynı), htop 22 (20 önek soyuldu, 2 klon eki tabana indi; 586 aynı),
+  sort 5 (5 önek; 239 aynı). Başka kanalın adı değişmedi (0). Hüküm geçişleri yalnız `yol:yanlış→doğru` (tmux 94,
+  htop 14, sort 5) ve tmux'ta `yol:yanlış→yanlış` 6 (PK-4b'nin harf düzeyinde de yanlış 6'sı). Doğru → yanlış 0.
+- **htop'ta yeni sınıf (küçük sınamada bulundu):** eski yol Ghidra'nın ADLI bulduğu (dışa aktarılan) 8 işlevi de
+  `_X` diye yeniden adlandırıyordu (`X` → `_X`; `urun_olc` bunları ölçmez: `ghidra_adli`). İlk onarımda (`16b4fd2b`,
+  kol S) 7'si eski adına döndü, 1'i ikinci yinelemede başka biçime döndü (normalleştirilmiş ad işlevin kendi adı olduğu
+  hâlde ön ad sözlüğüne girdiği için; başvurusuz tabanda bu işlevin adı Ghidra'nınki). `5a726bcd` hedefin kendi adını
+  sözlüğe koymuyor; htop o ağaçla yeniden koşuldu (kol S2): bozulan ad **8 → 0**. Tablodaki htop satırı S2. tmux ve
+  sort'ta bu kural tetiklenmiyor (köken kaydında Ghidra adlı anahtarlı / no-op `bindiff` kararı B ve S'de 0): o iki
+  hedefin S kolu (`16b4fd2b`) `5a726bcd` ile aynı davranır (çıkarım, koşulmadı).
+- **htop'ta ön kayıtla sayı farkı:** ön kayıt "14 → 0" yazdı (PK-4'ün "yanlış +14"ü). Bugün `urun_olc` tanımıyla yolun
+  `_` önekli yanlışı 12; kalan 2 yanlış klon adı (önek c_namer'da soyulmuş, `.isra` / `.constprop` `_isra_0` olarak
+  kalmış); ikisi de onarımda doğru tabana indi (14 doğru). Bozulan 8 Ghidra adı ayrıca.
+- **B5 — yeni adların kesinliği (A-14):** yolun sonraki adları Debian tmux 94 / 100 (Wilson alt 0,875), htop 14 / 14
+  (0,785), sort 5 / 5 (0,566); üç ELF havuzu **113 / 119, Wilson alt 0,894 < 0,909**. **B5 tuttu (eşiğin altında).** A-14
+  gereği bu yol öntanımda ad yazmamalı. Öneri (kapatmadım): eski `BinaryDiffer` yolunun `string_refs` adları kanıt
+  satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın (PK-4: aynı hedeflerde 0,929 / 0,954 ve tek
+  programdan satır). Mac tmux sonucu aşağıda.
+
 ## Hüküm 6 — `olc()` öntanımı ve haritayı okuyan betikler (`69802ac0`)
 
 - **Seçim: "çağıranlara açık parametre".** Betikler `olc()`'u değil `haritayi_oku`'yu doğrudan çağırıyordu; `olc()`'un
