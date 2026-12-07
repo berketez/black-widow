@@ -19,6 +19,9 @@ Alt komutlar
   düzeyi, aday sayımı; kesin hüküm nesne kodu ve K2'den).
 * ``isabet``  : T-1'in DWARF yargılarından satır satır isabet (sınıf, genişlik + işaret).
 * ``oynat``   : son çıktının (``out/src``) verilen kipteki hâli gölge kökte (derleme ölçümünün girdisi).
+* ``derle_kiyas``: iki K4P / K5P ölçümünün kıyası (geçen, düşen, kazanılan; etkilenen dosyalar).
+* ``nesne``    : iki kolda da derlenen etkilenen dosyalar K2 profiliyle iki kez derlenir (taban ↔ kip);
+  işlev baytları ve yükleme / saklama boyları kıyaslanır.
 * ``kiyasla`` : yeniden oynatılan ``typed`` ↔ ürün koşusunun ``typed``'ı (oynatmanın doğrulaması).
 """
 from __future__ import annotations
@@ -245,11 +248,12 @@ def cikti_dosyalari(kok: Path, anahtar: str) -> dict[str, Path]:
     return {p.stem: p for p in sorted((kok / anahtar / "out" / "src" / "src").rglob("*.c"))}
 
 
-def ikili_say(kok: Path, anahtar: str) -> list[dict]:
+def ikili_say(kok: Path, anahtar: str, cikti_kok: Path | None = None) -> list[dict]:
+    """``cikti_kok`` verilirse son çıktı oradan okunur (yeniden oynatılmış gölge kök)."""
     ws = TA.calisma_alani(kok, anahtar)
     if ws is None:
         raise SystemExit(f"çalışma alanı yok: {kok}/{anahtar}")
-    cikti = cikti_dosyalari(kok, anahtar)
+    cikti = cikti_dosyalari(cikti_kok or kok, anahtar)
     kayit = []
     for sp in sorted((ws / "reconstructed" / "src").glob("*.c")):
         src = sp.read_text(encoding="utf-8", errors="replace")
@@ -288,10 +292,23 @@ def say_ozeti(kayit: list[dict]) -> dict:
             "ciktida_baska": sum(1 for k in esl if k.get("cikti") not in (None, hedef)),
             "ikili": dict(collections.Counter(k["ikili"] for k in esl)),
         }
+    tum_duz = [k for k in kayit if k["anahtar"] == "undefined"]
+
+    def genislik_degisen(asama: str) -> int:
+        """Düz ``undefined`` (1 bayt) geçişinin aşamadaki türü 1 bayttan farklı genişlikte mi."""
+        return sum(1 for k in tum_duz if k.get(asama) in C_TIP and C_TIP[k[asama]][0] != GHIDRA_GENISLIK["undefined"])
+
+    duz_dagilim = {
+        "typed": dict(collections.Counter(str(k.get("typed")) for k in tum_duz)),
+        "cikti": dict(collections.Counter(str(k.get("cikti")) for k in tum_duz)),
+        "genisligi_degisen_typed": genislik_degisen("typed"),
+        "genisligi_degisen_cikti": genislik_degisen("cikti"),
+    }
     duz = [k for k in kayit if k["anahtar"] == "undefined" and k["typed"] == "uint64_t"]
     yi = [k for k in duz if k["baglam"] == "yerel_isaretci"]
     return {
         "satirlar": satirlar,
+        "duz_undefined_dagilim": duz_dagilim,
         "duz_undefined": {
             "gecis": len(duz), "dosya": len({(k["ikili"], k["dosya"]) for k in duz}),
             "yerel_isaretci_bildirim": len(yi),
@@ -431,8 +448,9 @@ def komut_say(args) -> int:
     kok = Path(args.kok)
     kayit = []
     for a in (args.yalniz or S8):
-        kayit.extend(ikili_say(kok, a))
+        kayit.extend(ikili_say(kok, a, args.cikti_kok))
     ozet = say_ozeti(kayit)
+    ozet["cikti_kok"] = str(args.cikti_kok) if args.cikti_kok else None
     ozet["kok"] = str(kok)
     _yaz(Path(args.cikti) / f"say_{args.ad}.json", ozet)
     _yaz(Path(args.cikti) / f"say_{args.ad}_kayit.json", kayit)   # dosya / değişken: yalnız koşu kökünde
@@ -467,11 +485,54 @@ def isabet_ozeti(yargilar: list[dict]) -> dict:
     return {k: dict(v) for k, v in sorted(tablo.items(), key=lambda kv: -sum(kv[1].values()))}
 
 
+def isabet_kip(yargilar: list[dict], yeni_esleme: dict[str, str]) -> dict:
+    """Düz ``undefined`` tabanlı bildirimlerde (``undefined *``, ``undefined **``) eski ↔ kip yargısı.
+
+    T-1'in yargıları DWARF'a göre (kaynak tip) verilmiş; kipin yazacağı tip aynı yargı işleviyle
+    (``tip_adimi_olc.yargi``) yeniden yargılanır. Yalnız ``c_type_recoverer``'ın değiştirdiği ve
+    eşlenen (``durum == eslendi``) kayıtlar."""
+    eski_hedef = CTR._UNDEFINED_DEFAULTS["undefined"]
+    yeni_hedef = yeni_esleme["undefined"]
+    tablo: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for r in yargilar:
+        if r.get("adim") != TA.ADIM_RECOVERER or not re.match(r"^undefined\s*\*", r.get("S") or ""):
+            continue
+        satir = r["S"]
+        if r.get("durum") != "eslendi":
+            tablo[satir]["yargilanamayan"] += 1
+            continue
+        x = TA.tip_normal(r["X"])
+        if not x.startswith(eski_hedef):
+            tablo[satir]["baska_tip"] += 1
+            continue
+        yeni = yeni_hedef + x[len(eski_hedef):]
+        kt = r["kaynak_tip"]
+        y_eski = TA.yargi(TA.ghidra_sinif(r["S"]), TA.ghidra_sinif(x), kt)["yeni"]
+        y_yeni = TA.yargi(TA.ghidra_sinif(r["S"]), TA.ghidra_sinif(yeni), kt)["yeni"]
+        t = tablo[satir]
+        t["yargilanan"] += 1
+        for alan in ("sinif", "genislik", "tam"):
+            t[f"{alan}_eski"] += bool(y_eski[alan])
+            t[f"{alan}_yeni"] += bool(y_yeni[alan])
+        if kt.get("sinif") == "isaretci":
+            t["dwarf_isaretci"] += 1
+            g = kt.get("gosterilen_genislik")
+            t["gosterilen_dogru_eski"] += g is not None and g == TA.gosterilen_genislik(x)
+            t["gosterilen_dogru_yeni"] += g is not None and g == TA.gosterilen_genislik(yeni)
+    return {k: dict(v) for k, v in tablo.items()}
+
+
 def komut_isabet(args) -> int:
     yargilar = json.loads(Path(args.yargi).read_text(encoding="utf-8"))
     ozet = isabet_ozeti(yargilar)
+    if args.kip:
+        ozet = {"satirlar": ozet, f"kip_{args.kip}": isabet_kip(yargilar, kip_eslemesi(args.kip))}
+        print(json.dumps(ozet[f"kip_{args.kip}"], ensure_ascii=False, indent=1))
+        ozet_satirlar = ozet["satirlar"]
+    else:
+        ozet_satirlar = ozet
     _yaz(Path(args.cikti) / f"isabet_{args.ad}.json", ozet)
-    for k, v in list(ozet.items())[:14]:
+    for k, v in list(ozet_satirlar.items())[:14]:
         print(k, v)
     return 0
 
@@ -599,19 +660,248 @@ def komut_kiyasla(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# derle_kiyas: iki derleme ölçümünün (urun_onsoz_olc --cikti kökleri) kol kol kıyası
+# ---------------------------------------------------------------------------
+S8_KISA = {"debian/coreutils/cat": "debian__cat", "debian/coreutils/sort": "debian__sort",
+           "debian/tree/tree": "debian__tree", "debian/sqlite3/sqlite3": "debian__sqlite3",
+           "debian/htop/htop": "debian__htop", "debian/tmux/tmux": "debian__tmux",
+           "debian/zstd/zstd": "debian__zstd", "mac/tmux": "mac__tmux"}
+
+
+def derleme_kayitlari(kok: Path, kol: str) -> dict[tuple[str, str], dict]:
+    """``(ikili, dosya adı uzantısız)`` → urun_onsoz_olc'un dosya kaydı."""
+    out = {}
+    for a, e in S8_KISA.items():
+        p = kok / kol / e / "dosyalar.jsonl"
+        if not p.is_file():
+            continue
+        for satir in p.read_text(encoding="utf-8").splitlines():
+            if satir.strip():
+                r = json.loads(satir)
+                out[(a, Path(r["dosya"]).stem)] = r
+    return out
+
+
+def gecti(r: dict | None) -> bool:
+    """GK-AD4'ün tanımı: durum tamam ve K hatası 0."""
+    return bool(r) and r.get("durum") == "tamam" and r.get("hata_K") == 0
+
+
+def _ilk_hata(r: dict | None) -> str | None:
+    if not r:
+        return None
+    for h in r.get("hatalar") or []:
+        if h.get("yer") == "kendi":
+            return f"{h.get('sinif')}: {h.get('kalip')}"
+    return None
+
+
+def komut_derle_kiyas(args) -> int:
+    etkilenen = None
+    if args.davranis:
+        etkilenen = {}
+        for k in json.loads(Path(args.davranis).read_text(encoding="utf-8")):
+            d = (k["ikili"], k["dosya"])
+            etkilenen[d] = etkilenen.get(d, False) or k["aday"]
+    ozet: dict = {"once": str(args.once), "sonra": str(args.sonra)}
+    dokum: dict = {}
+    for kol in ("K4P", "K5P"):
+        a, b = derleme_kayitlari(Path(args.once), kol), derleme_kayitlari(Path(args.sonra), kol)
+        ga = {d for d, r in a.items() if gecti(r)}
+        gb = {d for d, r in b.items() if gecti(r)}
+        dusen, kazanilan = sorted(ga - gb), sorted(gb - ga)
+        o = {"dosya": [len(a), len(b)], "gecen": [len(ga), len(gb)],
+             "dusen": len(dusen), "kazanilan": len(kazanilan),
+             "ikili": {x: [sum(1 for d in ga if d[0] == x), sum(1 for d in gb if d[0] == x)] for x in S8_KISA}}
+        if etkilenen is not None:
+            o["etkilenen_disi_degisen"] = sum(1 for d in set(dusen) | set(kazanilan) if d not in etkilenen)
+            o["etkilenen_gecen"] = [len(ga & set(etkilenen)), len(gb & set(etkilenen))]
+            o["aday_gecen"] = [sum(1 for d in ga if etkilenen.get(d)), sum(1 for d in gb if etkilenen.get(d))]
+            hk = collections.Counter()
+            for d in etkilenen:
+                if d in a and d in b:
+                    hk["hata_K_once"] += a[d].get("hata_K") or 0
+                    hk["hata_K_sonra"] += b[d].get("hata_K") or 0
+            o["etkilenen_hata_K"] = dict(hk)
+        ozet[kol] = o
+        dokum[kol] = {
+            "dusen": [{"ikili": d[0], "dosya": d[1], "sonra_ilk_hata": _ilk_hata(b.get(d))} for d in dusen],
+            "kazanilan": [{"ikili": d[0], "dosya": d[1], "once_ilk_hata": _ilk_hata(a.get(d))} for d in kazanilan],
+        }
+    _yaz(Path(args.cikti) / f"derle_kiyas_{args.ad}.json", ozet)
+    _yaz(Path(args.cikti) / f"derle_kiyas_{args.ad}_dokum.json", dokum)   # dosya adları: yalnız koşu kökünde
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
+    print(json.dumps(dokum, ensure_ascii=False, indent=1)[:3000])
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# nesne: iki kolda da derlenen etkilenen dosyalar K2 profiliyle iki kez derlenir; işlev baytları kıyaslanır
+# ---------------------------------------------------------------------------
+_YUKLE_SAKLA = re.compile(r"^\s*(ld|st)(r|ur|p|xr|ar|lr)?(b|h|sb|sh|sw)?\s+(\w+)")
+
+
+def erisim_genislikleri(komutlar) -> dict[str, int]:
+    """İşlevin yükleme / saklama komutları boy sınıfına göre (``ldrb`` / ``ldrh`` / ``ldr w`` / ``ldr x``)."""
+    say = collections.Counter()
+    for m in komutlar:
+        if not m:
+            continue
+        parca = m.split("\t")   # "ofset:sözcük<TAB>komut<TAB>işlenenler" (objdump_coz)
+        if len(parca) < 3:
+            continue
+        g = _YUKLE_SAKLA.match(parca[1] + " " + parca[2])
+        if not g:
+            continue
+        kok, ek, boy, yazmac = g.group(1), g.group(2) or "", g.group(3) or "", g.group(4)
+        if boy in ("b", "sb"):
+            sinif = "1"
+        elif boy in ("h", "sh"):
+            sinif = "2"
+        elif boy == "sw" or yazmac.startswith("w") or yazmac.startswith("s"):
+            sinif = "4"
+        elif yazmac.startswith("x") or yazmac.startswith("d"):
+            sinif = "8"
+        else:
+            sinif = "diger"
+        say[f"{kok}{ek}:{sinif}"] += 1
+    return dict(say)
+
+
+def komut_k2_girdi(args) -> int:
+    """``nesne`` kaydından K2 girdisi (``donusum_olc.py k2 --girdi``): baytı farklı işlevler iki kolda
+    (``once`` / ``sonra``), aday dosyaların bayt eşit işlevleri ve tohumlu "kullanım yok" örneklemi
+    (yalnız ``once``: nesneler bayt eşit, K2 belirlenimci)."""
+    import random
+    kayit = json.loads(Path(args.nesne).read_text(encoding="utf-8"))
+    islevler = [k for k in kayit if k.get("islev")]
+    out = []
+    for k in islevler:
+        if k["durum"] == "farkli":
+            out.append({**k, "kume": "aday_once", "nesne_k2": k["nesne_once"]})
+            out.append({**k, "kume": "aday_sonra", "nesne_k2": k["nesne_sonra"]})
+        elif k["durum"] == "bayt_esit" and k["aday"]:
+            out.append({**k, "kume": "aday_esit", "nesne_k2": k["nesne_once"]})
+    havuz = sorted((k for k in islevler if k["durum"] == "bayt_esit" and not k["aday"]),
+                   key=lambda k: (k["ikili"], k["dosya"], k["islev"]))
+    secilen = random.Random(args.tohum).sample(havuz, min(args.n, len(havuz)))
+    out += [{**k, "kume": "kullanim_yok", "nesne_k2": k["nesne_once"]} for k in secilen]
+    ozet = {"tohum": args.tohum, "n": args.n, "havuz": len(havuz),
+            "kume": dict(collections.Counter(k["kume"] for k in out)), "kayitlar": out}
+    _yaz(Path(args.cikti) / f"k2_girdi_{args.ad}.json", ozet)
+    print({x: ozet[x] for x in ("tohum", "n", "havuz", "kume")})
+    return 0
+
+
+def komut_nesne(args) -> int:
+    DO = _modul("donusum_olc_t3", DEPO / "scripts" / "arge" / "gerikurma" / "donusum_olc.py")
+    UO, K2, CK = DO.UO, DO._k2_betigi(), DO._betik("cift_kumesi")
+    kok = Path(args.kok).resolve()
+    for girdi in (Path(args.once_s8), Path(args.sonra_s8)):
+        if kok == girdi.resolve() or girdi.resolve() in kok.parents:
+            raise SystemExit("nesne kökü girdi kökünün içinde olamaz")
+    (kok / "tmp").mkdir(parents=True, exist_ok=True)
+    ters = {v: k for k, v in UO.S8_ANAHTARLARI.items()}
+    etk: dict[tuple[str, str], bool] = {}
+    for k in json.loads(Path(args.davranis).read_text(encoding="utf-8")):
+        d = (k["ikili"], k["dosya"])
+        etk[d] = etk.get(d, False) or k["aday"]
+    taraflar = {"once": (Path(args.once_s8), Path(args.once_derle)),
+                "sonra": (Path(args.sonra_s8), Path(args.sonra_derle))}
+    kayit = {kol: {t: derleme_kayitlari(dk, kol) for t, (_, dk) in taraflar.items()} for kol in ("K4P", "K5P")}
+    ciktilar: dict = {}
+    sonuc = []
+    say = collections.Counter()
+    for kol in ("K4P", "K5P"):
+        for d in sorted(etk):
+            if not all(gecti(kayit[kol][t].get(d)) for t in taraflar):
+                continue
+            if kol == "K5P" and all(gecti(kayit["K4P"][t].get(d)) for t in taraflar):
+                continue   # K4P'de zaten derlendi
+            rel = kayit[kol]["once"][d]["dosya"]
+            e = ters[d[0]]
+            nesneler, hatalar = {}, {}
+            for t, (s8, dk) in taraflar.items():
+                if (t, e) not in ciktilar:
+                    ciktilar[(t, e)] = DO.Cikti(e, s8, K2)
+                c = ciktilar[(t, e)]
+                kaynak = c.proje / rel
+                if kol == "K5P":
+                    g = dk / "K5P" / S8_KISA[d[0]] / UO.GOLGE_DIZINI / rel
+                    if g.is_file():
+                        kaynak = g
+                onsoz = UO._onsoz_yolu(dk / "K4P" / S8_KISA[d[0]] / "onsoz", rel)
+                r = DO.birimi_derle(CK, K2, c, kok, f"{t}_{kol}", rel, kaynak, onsoz, ("k2",))
+                if "k2" in r["nesne"]:
+                    nesneler[t] = r["nesne"]["k2"]
+                else:
+                    hatalar[t] = r["hata"].get("k2", "")
+            c = ciktilar[("once", e)]
+            if len(nesneler) < 2:
+                say["nesne_derlenmedi"] += 1
+                sonuc.append({"kol": kol, "ikili": d[0], "cikti": e, "dosya": rel, "aday": etk[d],
+                              "durum": "derlenmedi", "hata": hatalar})
+                continue
+            na, nb = (K2.kk.Nesne.oku(nesneler[t]) for t in ("once", "sonra"))
+            ka, kb = (K2.kk.objdump_coz(nesneler[t], n) for t, n in (("once", na), ("sonra", nb)))
+            for ad, adres, boyut in c.basliklar.get(rel, []):
+                fa, fb = na.islev(c.onek + ad, ka), nb.islev(c.onek + ad, kb)
+                k = {"kol": kol, "ikili": d[0], "cikti": e, "dosya": rel, "islev": ad, "adres": f"{adres:x}",
+                     "boyut": boyut, "aday": etk[d], "nesne_once": nesneler["once"], "nesne_sonra": nesneler["sonra"]}
+                if fa is None or fb is None:
+                    k["durum"] = "simge_yok"
+                elif fa.baytlar == fb.baytlar:
+                    k["durum"] = "bayt_esit"
+                else:
+                    k["durum"] = "farkli"
+                    k["boy_once"], k["boy_sonra"] = len(fa.baytlar), len(fb.baytlar)
+                    k["erisim_once"], k["erisim_sonra"] = erisim_genislikleri(fa.komutlar), erisim_genislikleri(fb.komutlar)
+                say[f"{kol}:{'aday' if etk[d] else 'aday_degil'}:{k['durum']}"] += 1
+                sonuc.append(k)
+    ozet = {"sayac": dict(sorted(say.items())),
+            "dosya": dict(collections.Counter(f"{k['kol']}:{'aday' if k['aday'] else 'aday_degil'}"
+                                              for k in {(x["kol"], x["dosya"], x["ikili"]): x for x in sonuc}.values())),
+            "profil": list(K2.K2_PROFILI)}
+    _yaz(Path(args.cikti) / f"nesne_{args.ad}.json", ozet)
+    _yaz(Path(args.cikti) / f"nesne_{args.ad}_kayit.json", sonuc)
+    print(json.dumps(ozet, ensure_ascii=False, indent=1))
+    for k in sonuc:
+        if k.get("durum") == "farkli":
+            print(k["kol"], k["ikili"], k["islev"], k["boy_once"], k["boy_sonra"], k["erisim_once"], "->", k["erisim_sonra"])
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
     q = alt.add_parser("say")
     q.add_argument("--kok", required=True, type=Path, help="S8 ürün koşusu kökü (src, typed, out)")
+    q.add_argument("--cikti-kok", type=Path, default=None, help="son çıktı bu kökten (oynat gölgesi)")
     q = alt.add_parser("davranis")
     q.add_argument("--kok", required=True, type=Path, help="S8 ürün koşusu kökü (src)")
     q = alt.add_parser("isabet")
     q.add_argument("--yargi", required=True, type=Path, help="T-1'in isabet_<ad>_yargi.json'ı")
+    q.add_argument("--kip", default=None, help="düz undefined satırını bu kiple yeniden yargıla")
     q = alt.add_parser("oynat")
     q.add_argument("--kok", required=True, type=Path)
     q.add_argument("--kip", default="eski")
     q.add_argument("--esleme", default=None, help="JSON eşleme (kip yerine; tasarım adayları için)")
+    q = alt.add_parser("derle_kiyas")
+    q.add_argument("--once", required=True, type=Path, help="taban derleme kökü (urun_onsoz_olc --cikti)")
+    q.add_argument("--sonra", required=True, type=Path)
+    q.add_argument("--davranis", type=Path, default=None, help="davranis_<ad>_kayit.json (etkilenen dosyalar)")
+    q = alt.add_parser("nesne")
+    q.add_argument("--once-s8", required=True, type=Path)
+    q.add_argument("--sonra-s8", required=True, type=Path)
+    q.add_argument("--once-derle", required=True, type=Path)
+    q.add_argument("--sonra-derle", required=True, type=Path)
+    q.add_argument("--davranis", required=True, type=Path)
+    q.add_argument("--kok", required=True, type=Path, help="nesnelerin yazılacağı kök (kendi koşu kökün)")
+    q = alt.add_parser("k2_girdi")
+    q.add_argument("--nesne", required=True, type=Path, help="nesne_<ad>_kayit.json")
+    q.add_argument("--n", type=int, default=30)
+    q.add_argument("--tohum", type=int, default=20261207)
     q = alt.add_parser("kiyasla")
     q.add_argument("--oynat", required=True, type=Path)
     q.add_argument("--urun", required=True, type=Path)
@@ -624,7 +914,7 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
-    return {"say": komut_say, "davranis": komut_davranis, "isabet": komut_isabet, "oynat": komut_oynat,
+    return {"say": komut_say, "davranis": komut_davranis, "derle_kiyas": komut_derle_kiyas, "nesne": komut_nesne, "k2_girdi": komut_k2_girdi, "isabet": komut_isabet, "oynat": komut_oynat,
             "kiyasla": komut_kiyasla}[args.komut](args)
 
 
