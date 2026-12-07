@@ -41,12 +41,13 @@ def main() -> int:
     ap.add_argument("--debian-indir", type=Path, default=Path.home() / "karadul_olcum" / "downloads" / "debian13")
     ap.add_argument("--karar", type=Path, required=True, help="karar.json (kanal başına Wilson alt sınırı)")
     ap.add_argument("--json", type=Path, required=True)
+    taban_dok.harita_secenegi(ap)
     a = ap.parse_args()
     uo = taban_dok.yukle(a.agac.expanduser().resolve())
     ks1 = uo.ks1
     f1 = ks1._f1()
     p_alt = {k: v["tam+bicim"]["aralik"][0] for k, v in json.loads(a.karar.read_text(encoding="utf-8"))["kanal"].items()}
-    elfler = uo.haritasizlari_isaretle(ks1.elfleri_topla(a.kok / "mac", a.kok / "debian"))
+    elfler = taban_dok.haritasizlari_isaretle(uo, ks1.elfleri_topla(a.kok / "mac", a.kok / "debian"), a.harita)
     say: Counter = Counter()
     cift: dict[str, Counter] = defaultdict(Counter)        # "kazanan kanal > yedek strateji"
     yedek_kanal: dict[str, Counter] = defaultdict(Counter)  # yedek strateji başına (kimlik iddialı)
@@ -56,7 +57,7 @@ def main() -> int:
         fonk = uo._json(Path(e.static) / "ghidra_functions.json").get("functions", [])
         if ks1.cpp_ikili_mi(fonk, e.platform):
             continue
-        genel, koken, _ = uo.haritayi_oku(e.kosu)
+        genel, koken, _ = taban_dok.harita_oku(uo, e.kosu, a.harita)
         gt = ks1.gt_mac(e, a.mac_veri) if e.platform == ks1.PLATFORM_MAC else ks1.gt_elf(e, a.debian_indir)
         gfonk = f1.load_ghidra_functions(Path(e.static) / "ghidra_functions.json")
         kayitlar, _ = uo.degerlendir_elf(genel, koken, gfonk, gt, e.platform)

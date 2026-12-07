@@ -63,6 +63,8 @@ VARSAYILAN_CIKTI_DIZINI = EV / "karadul_olcum" / "runs" / "arge-2026-11-19" / "o
 VARSAYILAN_TABLO = VARSAYILAN_CIKTI_DIZINI / "olgu.jsonl.gz"
 VARSAYILAN_MAC_VERI = REPO / "workspaces" / "olcum_mac"          # taban ölçümünün --mac-veri'si
 VARSAYILAN_INDIR = EV / "karadul_olcum" / "downloads" / "debian13"  # urun_olc'un varsayılanı
+# PK-4c: ad kaynağı (``urun_olc.HARITA_YONTEMLERI``; eski ölçüm ağacında sabit yok, adlar burada da yazılı)
+HARITA_SON, HARITA_ILK = "son", "ilk"
 BELGE_DIZINI = REPO / "docs" / "arge" / "2026-11-19_mythos" / "olgu"
 OLCUM_JSON = REPO / "docs" / "arge" / "2026-11-19_birlesik_olcum" / "urun_olcumu_onarim.json"
 
@@ -447,8 +449,14 @@ def ikili_isle(gorev: dict[str, Any]) -> dict[str, Any]:
         kunye["gt_nufus"] = len(gt.nufus)
     except ks1.OnkosulHatasi as h:
         kunye["gt_hatasi"] = str(h)
-    # --- Ürünün ad haritası ve hüküm (urun_olc'un kendi fonksiyonu)
-    genel, koken, kimlik = uo.haritayi_oku(kosu)
+    # --- Ürünün ad haritası ve hüküm (urun_olc'un kendi fonksiyonu; PK-4c: ad kaynağı görevde, öntanım ``son``)
+    harita = gorev.get("harita", HARITA_SON)
+    if harita == HARITA_ILK:
+        genel, koken, kimlik = uo.haritayi_oku(kosu)
+    elif hasattr(uo, "harita_oku"):
+        genel, koken, kimlik = uo.harita_oku(kosu, harita)
+    else:
+        raise RuntimeError("ölçüm ağacının urun_olc.py'sinde harita_oku yok: --harita ilk ile koşun")
     gfonk = f1.load_ghidra_functions(static / "ghidra_functions.json")
     if cpp or gt is None:
         kayitlar, sayac = [], Counter()
@@ -684,15 +692,15 @@ def kanit_ekle(m: SimpleNamespace, satirlar: list[dict[str, Any]], static: Path,
 # Üretim
 
 
-def gorevler(kok: Path, agac: Path, mac_veri: Path, indir: Path, asama: str, ks1: Any
-             ) -> list[dict[str, Any]]:
+def gorevler(kok: Path, agac: Path, mac_veri: Path, indir: Path, asama: str, ks1: Any,
+             harita: Optional[str] = None) -> list[dict[str, Any]]:
     elfler = ks1.elfleri_topla(kok / "mac", kok / "debian")
     sorun = [f"{ks1.birim_anahtari(e)}/{e.ad}" for e in elfler if e.static is None]
     if sorun:
         raise RuntimeError(f"bitmemiş koşu: {sorun[:5]}")
     return [{"platform": e.platform, "program": e.program, "ad": e.ad, "static": str(e.static),
              "kosu": str(e.kosu), "agac": str(agac), "mac_veri": str(mac_veri), "indir": str(indir),
-             "asama": asama} for e in elfler]
+             "asama": asama, "harita": harita or HARITA_SON} for e in elfler]
 
 
 def _isci_baslat(agac: str) -> None:
@@ -701,9 +709,10 @@ def _isci_baslat(agac: str) -> None:
 
 
 def uret(kok: Path, agac: Path, mac_veri: Path, indir: Path, cikti: Path, asama: str, is_: int,
-         yalniz: Optional[list[str]] = None) -> dict[str, Any]:
+         yalniz: Optional[list[str]] = None, harita: Optional[str] = None) -> dict[str, Any]:
     m = olcum_yukle(agac)
-    isler = gorevler(kok, agac, mac_veri, indir, asama, m.ks1)
+    harita = harita or HARITA_SON
+    isler = gorevler(kok, agac, mac_veri, indir, asama, m.ks1, harita)
     if yalniz:
         isler = [g for g in isler if f"{g['platform']}/{g['program']}/{g['ad']}" in yalniz
                  or f"{g['platform']}/{g['program']}" in yalniz]
@@ -727,7 +736,7 @@ def uret(kok: Path, agac: Path, mac_veri: Path, indir: Path, cikti: Path, asama:
                 f.write(json.dumps(s, ensure_ascii=False, sort_keys=True) + "\n")
                 n += 1
     os.replace(gecici, cikti)
-    kunye = {"sema": SEMA, "asama": asama, "komut": sys.argv, "kok": str(kok), "olcum_agaci": str(agac),
+    kunye = {"sema": SEMA, "asama": asama, "harita": harita, "komut": sys.argv, "kok": str(kok), "olcum_agaci": str(agac),
              "olcum_agaci_head": _git_head(agac), "repo_head": _git_head(REPO),
              "betik_sha256": {p.name: sha256_dosya(p) for p in (Path(__file__).resolve(), _BURASI / "olgu_ikili.py")},
              "olcum_sha256": {n_: sha256_dosya(m.agac / "scripts" / "measurement" / n_)
@@ -850,6 +859,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     u.add_argument("--is", dest="is_", type=int, default=4)
     u.add_argument("--yalniz", action="append", default=None, help="platform/program[/ikili] (sınama için)")
     u.add_argument("--dogrula", action="store_true", help="yazdıktan sonra tutarlılık kapısını koş")
+    u.add_argument("--harita", choices=(HARITA_SON, HARITA_ILK), default=HARITA_SON,
+                   help="ad kaynağı: son = koddaki tanım adı (öntanım; PK-4c); ilk = Faz 2'nin ilk c_namer haritası")
     d = sub.add_parser("dogrula", help="tutarlılık kapısı")
     b = sub.add_parser("butce", help="kapsam bütçesi (BUTCE.md + butce.json)")
     b.add_argument("--md", type=Path, default=BELGE_DIZINI / "BUTCE.md")
@@ -863,7 +874,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     a = ap.parse_args(argv)
     m = olcum_yukle(a.olcum_agaci)
     if a.komut == "uret":
-        kunye = uret(a.kok, m.agac, a.mac_veri, a.debian_indir, a.tablo, a.asama, a.is_, a.yalniz)
+        kunye = uret(a.kok, m.agac, a.mac_veri, a.debian_indir, a.tablo, a.asama, a.is_, a.yalniz, a.harita)
         print(f"uret: {kunye['ikili']} ikili, {kunye['satir']} satır, {kunye['sure_sn']} sn → {a.tablo}")
         if not a.dogrula:
             return 0

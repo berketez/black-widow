@@ -278,8 +278,13 @@ def ustveri_adlari(harita: dict[str, Any], gfonk: list[dict[str, Any]]) -> list[
     return out
 
 
-def urun(ad: str, set_kok: Path, kok: Path, kosu_anahtari: Optional[str] = None) -> dict[str, Any]:
-    """HEDEF kalem 4 ölçümü (``ustveri_olc.urun_olc``) + üst veri adları (ad haritası ∧ kod)."""
+def urun(ad: str, set_kok: Path, kok: Path, kosu_anahtari: Optional[str] = None,
+         harita: str = "son") -> dict[str, Any]:
+    """HEDEF kalem 4 ölçümü (``ustveri_olc.urun_olc``) + üst veri adları (ad haritası ∧ kod).
+
+    PK-4c: HEDEF tanımının ad kaynağı ``harita`` (``urun_olc.harita_oku``). Öntanım ``son`` (koddaki tanım adı):
+    ``nufusta_dogru.c_namer`` o zaman koda giden BÜTÜN adları sayar (birleştiricinin ve üst verinin adları dahil;
+    alan adı tarihsel). ``ilk`` PK-4c öncesi tanım (yalnız Faz 2'nin ilk c_namer haritası)."""
     import function_f1 as f1
     man = us.manifest_oku(set_kok)["ikililer"][ad]
     kosu = Path(kok) / (kosu_anahtari or uvo.URUN_ANAHTARI.format(ad=ad))
@@ -292,7 +297,7 @@ def urun(ad: str, set_kok: Path, kok: Path, kosu_anahtari: Optional[str] = None)
     nufus = uvo.urun_nufusu(gt, gfonk)
     # HEDEF tanımı (c_namer genel haritası): taban ile aynı ölçü
     import urun_olc as uo
-    genel, koken, _kimlik = uo.haritayi_oku(ws)
+    genel, koken, _kimlik = uo.harita_oku(ws, harita)
     kayitlar, atlanan = uvo.urun_kayitlari(genel, koken, gfonk, gt, nufus)
     # üst veri adları: ad haritası (out) ∧ kod (out/src)
     harita = json.loads((kosu / "out" / "naming_map.json").read_text(encoding="utf-8"))
@@ -325,7 +330,8 @@ def urun(ad: str, set_kok: Path, kok: Path, kosu_anahtari: Optional[str] = None)
     # ad bekleyen nüfusta doğru ad: c_namer kaydı doğru ∪ üst veri adı doğru (kodda)
     cn_dogru = {k["adres"] for k in kayitlar if k["nufusta"] and k["durum"] == uvo.DOGRU}
     birlesik = cn_dogru | uv_nufus_dogru
-    return {"schema": SEMA, "olcum": "urun", "ad": ad, "kosu": str(kosu), "girdi_sha256": man["stripped_sha256"],
+    return {"schema": SEMA, "olcum": "urun", "ad": ad, "kosu": str(kosu), "harita": harita,
+            "girdi_sha256": man["stripped_sha256"],
             "hedef_tanimi": {"atlanan": dict(atlanan), "ozet": uvo.urun_ozeti(kayitlar, nufus)},
             "ust_veri": dict(say), "nufus": len(nufus),
             "nufusta_dogru": {"c_namer": len(cn_dogru), "ust_veri": len(uv_nufus_dogru),
@@ -365,6 +371,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     u.add_argument("--kok", type=Path, required=True)
     u.add_argument("--anahtar")
     u.add_argument("--json", type=Path)
+    u.add_argument("--harita", choices=("son", "ilk"), default="son",
+                   help="HEDEF tanımının ad kaynağı: son = koddaki tanım adı (öntanım; PK-4c); ilk = ilk c_namer haritası")
     x = ap.parse_args(argv)
     if x.komut == "oynat":
         uvo._yaz(x.json, oynat(x.ws.expanduser(), x.ikili.expanduser()))
@@ -385,7 +393,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(json.dumps(s, ensure_ascii=False))
         return 0 if s["durum"] in ("tamam", "kismi") else 1
     elif x.komut == "urun":
-        uvo._yaz(x.json, urun(x.ad, x.set_kok.expanduser(), x.kok.expanduser(), x.anahtar))
+        uvo._yaz(x.json, urun(x.ad, x.set_kok.expanduser(), x.kok.expanduser(), x.anahtar, x.harita))
     return 0
 
 

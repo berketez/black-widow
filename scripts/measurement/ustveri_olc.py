@@ -616,7 +616,9 @@ def ghidra_gt_ozeti(gt: dict[int, list[str]], gfonk: list[dict[str, Any]]) -> di
             "ghidra_adi_gt_ile_esit": len(dogru), "ghidra_fonksiyonu": len(gfonk)}
 
 
-def urun_olc(ad: str, set_kok: Path, kok: Path) -> dict[str, Any]:
+def urun_olc(ad: str, set_kok: Path, kok: Path, harita: str = "son") -> dict[str, Any]:
+    """HEDEF kalem 4 ölçümü. PK-4c: ad kaynağı ``harita`` (``urun_olc.harita_oku``; öntanım ``son`` = koddaki
+    tanım adı, birleştiricinin adları dahil; ``ilk`` = Faz 2'nin ilk c_namer haritası, PK-4c öncesi)."""
     import function_f1 as f1
     import urun_olc as uo
     man = us.manifest_oku(set_kok)["ikililer"][ad]
@@ -630,7 +632,7 @@ def urun_olc(ad: str, set_kok: Path, kok: Path) -> dict[str, Any]:
     gfonk = f1.load_ghidra_functions(ws / "static" / "ghidra_functions.json")
     taban = json.loads((ws / "static" / "ghidra_combined_results.json").read_text(encoding="utf-8"))
     goruntu = ((taban.get("program_info") or taban.get("summary", {}).get("program") or {}).get("image_base"))
-    genel, koken, kimlik = uo.haritayi_oku(ws)
+    genel, koken, kimlik = uo.harita_oku(ws, harita)
     nufus = urun_nufusu(gt, gfonk)
     kayitlar, sayac = urun_kayitlari(genel, koken, gfonk, gt, nufus)
     return {"schema": SEMA_OLCUM, "olcum": "urun", "ad": ad, "bolme": man["bolme"], "bitti": bitti,
@@ -703,6 +705,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     uo_.add_argument("--set-kok", type=Path, default=us.VARSAYILAN_KOK)
     uo_.add_argument("--kok", type=Path, required=True)
     uo_.add_argument("--json", type=Path)
+    uo_.add_argument("--harita", choices=("son", "ilk"), default="son",
+                     help="ad kaynağı: son = koddaki tanım adı (öntanım; PK-4c); ilk = Faz 2'nin ilk c_namer haritası")
     a = ap.parse_args(argv)
 
     if a.komut == "kanal-cikar":
@@ -741,7 +745,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(json.dumps(kunye["sonuc"], ensure_ascii=False))
         return 0 if kunye["sonuc"]["durum"] in ("tamam", "kismi") else 1
     elif a.komut == "urun":
-        _yaz(a.json, urun_olc(a.ad, a.set_kok.expanduser(), a.kok.expanduser()))
+        _yaz(a.json, urun_olc(a.ad, a.set_kok.expanduser(), a.kok.expanduser(), a.harita))
     return 0
 
 

@@ -13,7 +13,11 @@ Mutasyon koruması: ``scripts/measurement/mutation_specs_pk4c.json``.
 """
 from __future__ import annotations
 
+import argparse
+import importlib.util
+import inspect
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -217,3 +221,96 @@ def test_basvurusuz_kosuda_yol_calismaz(tmp_path, monkeypatch):
 def test_eslesme_yoksa_sayac_yazilmaz(tmp_path):
     _, names, stats = _config_source(tmp_path, MACHO_BAS, [])
     assert names == {} and FB.NAME_NORMALIZATION_STAT not in stats
+
+
+# ---------------------------------------------------------------------------
+# (d) Hüküm 6: haritayı doğrudan okuyan ölçüm betikleri ürünün SON adını okur (açık ``--harita``, öntanım son)
+# ---------------------------------------------------------------------------
+
+
+def _yukle(ad: str, yol: Path):
+    spec = importlib.util.spec_from_file_location(ad, yol)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_KOK = Path(__file__).resolve().parents[1]
+uo = _yukle("urun_olc_pk4c", _KOK / "scripts" / "measurement" / "urun_olc.py")
+taban_dok = _yukle("taban_dok_pk4c", _KOK / "scripts" / "arge" / "olcu" / "taban_dok.py")
+ZAMAN = "20261110_000000"
+
+
+def _kosu_kur(kok: Path) -> Path:
+    """Debian düzeninde tek ikili: ilk harita (c_namer) ``alpha``; kodda ``alpha`` + birleştiricinin ``gamma``'sı."""
+    taban = kok / "prog" / "elf"
+    ws = taban / "ws" / "workspaces" / "elf" / ZAMAN
+    (ws / "static").mkdir(parents=True)
+    (ws / "reconstructed" / "src").mkdir(parents=True)
+    (ws / "reconstructed" / "src" / "naming_map.json").write_text(
+        json.dumps({"global": {"FUN_00001010": "alpha"}}))
+    (ws / "reconstructed" / "src" / "naming_provenance.json").write_text(json.dumps({
+        "global": {"FUN_00001010": {"new_name": "alpha", "strategy": "string_context", "sub_channel": "oz_ad"}},
+        "name_merger": {"decisions": {"FUN_00001030": {
+            "name": "gamma", "applied_name": "gamma", "sources": ["bindiff_string_refs"], "confidence": 0.92,
+            "method": "bayesian_single", "dropped": None}}}}))
+    src = taban / "out" / "src"
+    src.mkdir(parents=True)
+    kayitlar = []
+    for a, ad in ((0x1010, "alpha"), (0x1030, "gamma")):
+        (src / "src").mkdir(exist_ok=True)       # dizindeki ``dosya`` ``out/src``'ye göre (PK-4b sınamasıyla aynı)
+        (src / "src" / f"u{a:x}.c").write_text(f"void {ad}(void)\n{{\n}}\n")
+        kayitlar.append({"adres": f"{a:x}", "dosya": f"src/u{a:x}.c", "birlesik": False})
+    (src / "function_index.json").write_text(json.dumps({
+        "sema": "karadul-function-index/1", "duzen": "kume", "sayim": {}, "fonksiyonlar": kayitlar}))
+    return ws
+
+
+def test_harita_oku_son_ve_ilk(tmp_path):
+    ws = _kosu_kur(tmp_path)
+    assert uo.harita_oku(ws, uo.HARITA_ILK) == uo.haritayi_oku(ws)
+    genel, koken, kimlik = uo.harita_oku(ws)                        # öntanım son
+    s_genel, s_koken, s_kimlik = uo.son_haritayi_oku(ws)
+    assert genel == s_genel and genel["FUN_00001030"] == "gamma"
+    assert koken == s_koken
+    assert kimlik["harita"] == uo.HARITA_SON and "_sayac" not in kimlik
+    assert kimlik["kod_sayaci"] == s_kimlik["_sayac"]
+    assert "FUN_00001030" not in uo.haritayi_oku(ws)[0]              # ilk: birleştiricinin adını görmez
+    with pytest.raises(ValueError):
+        uo.harita_oku(ws, "baska")
+
+
+def test_olc_kitaplik_oentanimi_degismedi():
+    # test_urun_olc.py'nin sentetik kökleri yalnız ilk haritayı taşır; kitaplık öntanımı ilk kalır
+    assert inspect.signature(uo.olc).parameters["harita"].default == uo.HARITA_ILK
+
+
+def test_cagiran_betik_harita_secimi(tmp_path):
+    cagri: list = []
+    yeni = SimpleNamespace(haritayi_oku=lambda k: cagri.append(("ilk", k)) or "ilk",
+                           harita_oku=lambda k, h: cagri.append((h, k)) or "son",
+                           haritasizlari_isaretle=lambda e, h=None: cagri.append(("isaret", h)) or e)
+    assert taban_dok.harita_oku(yeni, tmp_path, "son") == "son"
+    assert taban_dok.harita_oku(yeni, tmp_path, "ilk") == "ilk"
+    taban_dok.haritasizlari_isaretle(yeni, [], "son")
+    taban_dok.haritasizlari_isaretle(yeni, [], "ilk")
+    assert cagri == [("son", tmp_path), ("ilk", tmp_path), ("isaret", "son"), ("isaret", None)]
+    eski = SimpleNamespace(haritayi_oku=lambda k: "ilk")              # PK-4c öncesi ürün ağacı
+    assert taban_dok.harita_oku(eski, tmp_path, "ilk") == "ilk"
+    with pytest.raises(SystemExit):
+        taban_dok.harita_oku(eski, tmp_path, "son")
+
+
+def test_cagiran_betik_cli_oentanimi_son():
+    ap = argparse.ArgumentParser()
+    taban_dok.harita_secenegi(ap)
+    assert ap.parse_args([]).harita == "son"
+    assert ap.parse_args(["--harita", "ilk"]).harita == "ilk"
+    for yol in ("scripts/arge/olcu/taban_dok.py", "scripts/arge/olcu/catisma.py",
+                "scripts/arge/olgu/olgu_tablosu.py", "scripts/measurement/ustveri_olc.py",
+                "scripts/measurement/ustveri_urun.py"):
+        metin = (_KOK / yol).read_text(encoding="utf-8")
+        assert "haritayi_oku(e.kosu)" not in metin and "uo.haritayi_oku(ws)" not in metin, yol
+        assert ('default="son"' in metin or "default=HARITA_SON" in metin
+                or "taban_dok.harita_secenegi(ap)" in metin), yol

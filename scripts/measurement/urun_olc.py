@@ -124,8 +124,10 @@ HARITA_REL = Path("reconstructed") / "src" / "naming_map.json"
 KOKEN_REL = HARITA_REL.with_name(naming_labels.NAMING_PROVENANCE_FILE)
 # PK-4b: ad kaynağı. ``son`` = ürünün koda yazdığı son ad (``kod_adi``: ``out/src`` dosyalarındaki tanım
 # adı; birleştiricinin uyguladığı adlar ve sonraki yinelemeler dahil); ``ilk`` = eski davranış (Faz 2'nin
-# İLK yinelemesinde c_namer'ın haritası, ``HARITA_REL``). CLI öntanımı ``son``; kitaplık işlevlerinin
-# öntanımı ``ilk`` (bu işlevleri içe aktaran öbür betikler eski davranışı korur).
+# İLK yinelemesinde c_namer'ın haritası, ``HARITA_REL``). CLI öntanımı ``son``; ``olc()``'un öntanımı ``ilk``
+# (sentetik kökte yalnız ilk harita olan sınamalar). PK-4c: haritayı doğrudan okuyan betikler
+# (``taban_dok``, ``catisma``, ``olgu_tablosu``, ``ustveri_olc``, ``ustveri_urun``) ``harita_oku`` ile ve açık
+# ``--harita`` seçeneğiyle okur; onların öntanımı ``son``.
 HARITA_SON = "son"
 HARITA_ILK = "ilk"
 HARITA_YONTEMLERI = (HARITA_SON, HARITA_ILK)
@@ -415,6 +417,19 @@ def haritayi_oku(kosu: Path) -> tuple[dict[str, Any], dict[str, Any], dict[str, 
               "susturma": susturma.get("enabled") if isinstance(susturma, dict) else None,
               "genel_esik": koken.get("global_min_confidence")}
     return genel, kayitlar, kimlik
+
+
+def harita_oku(kosu: Path, harita: str = HARITA_SON) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """PK-4c: haritayı doğrudan okuyan betiklerin tek giriş noktası: (genel ad haritası, köken kayıtları, kol
+    kimliği). ``son`` → ``son_haritayi_oku`` (koddaki tanım adları; kimlikteki kod sayacı ``kod_sayaci``
+    alanında), ``ilk`` → ``haritayi_oku`` (eski davranış, çıktısı aynen). Öntanım ``son``."""
+    if harita not in HARITA_YONTEMLERI:
+        raise ValueError(f"bilinmeyen harita yöntemi: {harita!r}")
+    if harita == HARITA_ILK:
+        return haritayi_oku(kosu)
+    genel, koken, kimlik = son_haritayi_oku(kosu)
+    sayac = kimlik.pop("_sayac")
+    return genel, koken, {**kimlik, "kod_sayaci": sayac}
 
 
 def anahtar_sinifi(anahtar: str) -> tuple[str, Optional[int]]:
