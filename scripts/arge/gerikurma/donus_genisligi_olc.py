@@ -521,8 +521,9 @@ def komut_rapor(args) -> int:
             top["tip_kilidi"] += (r.get("isleme_2") or {}).get("v1_tip_kilidi", 0)
             top["hata_1"] += sum(((r.get("isleme_1") or {}).get("hata") or {}).values())
             top["hata_2"] += sum(((r.get("isleme_2") or {}).get("hata") or {}).values())
-            # S-2b: G'nin gövde kanıtıyla daralttıkları (``daralt_govde``) da daraltılandır.
-            o["daraltilan"] = [x for x in r.get("islevler", []) if x.get("neden") in ("daralt", "daralt_govde")]
+            # S-2b: G'nin gövde kanıtıyla daralttıkları (``daralt_govde``) da daraltılandır; S-2c: ``daralt_*``
+            # nedenlerinin hepsi (``daralt_q``, ``daralt_okuyansiz``, ``daralt_ust_kanit``, ``daralt_tutarsiz_kanit``).
+            o["daraltilan"] = [x for x in r.get("islevler", []) if str(x.get("neden") or "").startswith("daralt")]
             o["kurallar"] = r.get("kurallar")
         top["imza_isleme_raporu_var"] += o["imza_isleme_raporu_var"]
         sonuc["ikili"][a] = o
@@ -545,6 +546,8 @@ def komut_gkanit(args) -> int:
     cikti = _cikti_denetle(args.cikti, kok)
     sonuc: dict = {"kunye": kunye(), "kok": str(kok), "ikili": {}}
     top = collections.Counter()
+    top_boy = collections.Counter()
+    genis: list[dict] = []
     liste = []
     for a in args.yalniz or S.S8:
         st = S.statik_dizin(kok, a)
@@ -554,11 +557,12 @@ def komut_gkanit(args) -> int:
         if not rap.is_file():
             continue
         r = json.loads(rap.read_text(encoding="utf-8"))
-        adaylar = [x for x in r.get("islevler", []) if "x1" in x]
+        # S-2c: q0 adayları (Q) da (kanıt yerine ``q0``); daraltılanlar ayrıca neden × boy × DWARF sayılır.
+        adaylar = [x for x in r.get("islevler", []) if "x1" in x or x.get("q0")]
         dw = _dwarf(a, {int(x["adres"], 16) for x in adaylar}) if a.startswith("debian/") else None
         say = collections.Counter()
         for x in adaylar:
-            tutar = x["x1"] == ["sifir"]
+            tutar = x.get("x1") == ["sifir"]
             g = dw.get(int(x["adres"], 16)) if dw is not None else None
             if dw is None:
                 dsinif = "dwarf_yok_ikili"
@@ -570,16 +574,26 @@ def komut_gkanit(args) -> int:
                 dsinif = "kaynak_void"
             else:
                 dsinif = "kaynak_%s" % g.get("boy")
-            anahtar = "%s|%s|%s" % ("kanit" if tutar else "kanit_yok", x.get("neden"), dsinif)
+            anahtar = "%s|%s|%s" % ("q0" if x.get("q0") else ("kanit" if tutar else "kanit_yok"), x.get("neden"),
+                                    dsinif)
             say[anahtar] += 1
             top[anahtar] += 1
-            liste.append({"ikili": a, "adres": x["adres"], "x1": x["x1"], "neden": x.get("neden"),
-                          "boy": x.get("boy"), "dwarf": dsinif})
+            if str(x.get("neden") or "").startswith("daralt"):
+                top_boy["%s|boy_%s|%s" % (x.get("neden"), x.get("boy"), dsinif)] += 1
+                if g is not None and g.get("void") is False and (g.get("boy") or 0) > 8:
+                    genis.append({"ikili": a, "adres": x["adres"], "neden": x.get("neden"), "dwarf": dsinif})
+            liste.append({"ikili": a, "adres": x["adres"], "x1": x.get("x1"), "neden": x.get("neden"),
+                          "boy": x.get("boy"), "dwarf": dsinif, "x0": x.get("x0"), "x8": x.get("x8"),
+                          "q0": x.get("q0", False)})
         sonuc["ikili"][a] = dict(sorted(say.items()))
     sonuc["toplam"] = dict(sorted(top.items()))
     sonuc["kanit_ve_kaynak_16"] = sum(v for k, v in top.items() if k.startswith("kanit|") and k.endswith("kaynak_16"))
+    # S-2c: daraltılan (her ``daralt_*``) × dönüş boyu × DWARF; kaynakta 8 bayttan geniş olan daraltılanlar.
+    sonuc["daraltilan_boy_dwarf"] = dict(sorted(top_boy.items()))
+    sonuc["daraltilan_kaynak_genis"] = genis
     sonuc["liste"] = liste
-    print(json.dumps({k: sonuc[k] for k in ("toplam", "kanit_ve_kaynak_16")}, ensure_ascii=False, indent=1))
+    print(json.dumps({k: sonuc[k] for k in ("toplam", "kanit_ve_kaynak_16", "daraltilan_boy_dwarf",
+                                            "daraltilan_kaynak_genis")}, ensure_ascii=False, indent=1))
     cikti.mkdir(parents=True, exist_ok=True)
     (cikti / f"gkanit_{args.ad}.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
