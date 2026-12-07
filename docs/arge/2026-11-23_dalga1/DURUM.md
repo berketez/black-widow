@@ -86,3 +86,12 @@ Berke (10:3x): "bu ajan da bitince duralım, hafıza ve günlüğe yaz"; 11:1x: 
 - **Yapılmayanlar:** bugünkü main'de tam takım (dört paket + yamalar; ajanların kendi takımları yeşildi); push (main = origin/main + bugünkü commit'ler).
 - **Sonraki oturumun ilk işleri:** (1) bugünkü main'de tam takım; (2) S-2b'nin incelenmesi ve P2 kararı; (3) T-2 ve GK-E5b'yi Opus ajanlarıyla dallarından sürdürmek, T-3'ü Opus'a (sürdürme Mythos'a gider: yeni ajan); (4) PK-4c'nin yöntem kapısı satırı; (5) push için Berke'ye sor.
 
+
+## 7 Aralık (uygulama oturumu 12; 12:17 – )
+
+Berke: "geçenki oturumlarda mythostan yapıyorduk ama bu sefer ful opustan devam edelim … aynı anda 5 ajanla beraber başla."
+
+- **İlan:** toplam 10 ajan (iki dalga × 5), aynı anda 5, hepsi Opus (`developer` + `opus` + `xhigh`; gönderimden sonra kayıtta beşi de `claude-opus-5-5`). Yuva (A-51, 5 ajanla): ad / analiz 2 (T-2'nin kapanışı kısa), geri kurma 2, kimlik 1.
+- **İlk dalga (12:30; sert son T-2 14:30, öbürleri 15:45):** T-2 kapanışı (devam; eski dalın 14 commit'i cherry-pick), GK-E5b devamı (16 commit), T-3 (Opus'la yeniden; 2 commit), **S-2c** (S-2b'nin 28 commit'inden; P2'nin kabul kolu, Q / G+ / W / Z kuralları, ad hattı gerilemesinin nedeni), **PK-6b** (kimlik: `derleyici_surumu` grubunun kalan 33 çifti + `mimari`'nin 2'si, sürüm uzaklığı ↔ kesinlik; yalnız ölçüm). Gönderim metinleri `gonderim/{T2_devam,GKE5b_devam,T3_opus,S2c,PK6b}.md`; ORTAK'a "devam paketi" kuralı ve yeni ürün ağacı (`urun-6e0d919d`) yazıldı (`b7a95977`).
+- **Ana oturum:** commit'siz kalan iki dosya eski dallarında commit'lendi (T-2 ilerleme satırı `49c0798e`; T-3'ün sınanmamış ölçüm betiği taslağı `bf2d13b4`). Dört yarım dal bugünkü main'e çakışmasız taşınıyor (`git merge-tree`). Bugünkü main'in tam takımı ve yeni S8 tabanı `ANA/s8_taban_6e0d919d` (ürün ağacı `urun-6e0d919d`) 12:2x'te arka planda başladı.
+- **S-2b kod incelemesi (ana oturum; `imza_isleme.py` S-2b bölümü, `headless.py` bloğu):** bayrak çözümü, bilinmeyen değer hatası, P-b2'nin `cagiran_buyumez` mantığı temiz. G'nin gövde yürüyüşünde (`x1_son_yazanlar`) iki tutucu olmayan boşluk: giriş dışı bloğa gövde dışından gelen akış (`.cold` dönüşü) ve hedefi çözülmemiş / gövde dışı hesaplanan atlama (`br xN` kuyruk çağrısı) yolu sessizce düşürüyor; ayrıca gövde içinde kaynağı olmayan giriş dışı blok. S-2b'nin DWARF denetimi bunlardan yanlış görmedi; düzeltme S-2c'ye iletildi (P2'nin parçası, sınama + mutant + S8 sayımıyla).

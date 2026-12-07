@@ -1,4 +1,4 @@
-# İş listesi (güncel; 2026-12-07)
+# İş listesi (güncel; 2026-12-07, oturum 12)
 
 Açık işlerin TEK listesi. Kapanan iş satırı silinir, sonucu `DURUM.md`'ye ve paketin raporuna yazılır. Gerekçelerin uzun metni (2 Aralık planı ve 3 / 5 Aralık durum blokları) `arsiv/PLAN_KOTU_HABERLER.md`'dedir; orası okunmadan bu liste yeter.
 
@@ -16,8 +16,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **S-2b** (YARIM, 7 Aralık: dal `worktree-agent-aba7240979972e3c8`, incelenmedi) | kabul kolu (P-b + G) tutmadı; ek kol P2: `onsoz` 2 028, `donusum` 3 090, tip / argüman düşüşü 0. Kalan: P2'nin incelenmesi ve kabul ölçümü, zstd'nin kalan `[16]` teşhisi, `q0` → `double` kuralı, ad hattı `type_based` / `dataflow` yanlışları, K2 örneklemi, son kodla tam takım | `stack_chk_imzasi` açılma önkoşulu | Opus |
-| GK-E5b | K2'nin (c-i) yerel dönmez çıkarımı, (c-ii) tek taraf tuzak, (d) kanal b / d | sayım ve taslak GK-E5 ön kaydında; (c-ii)'de gerçek fark var: ilk N1 sınaması `screen_resize_cursor` | YARIM (7 Aralık: dalında 16 commit, incelenmedi; Opus ile sürdür) |
+| **S-2b → S-2c** (SÜRÜYOR, oturum 12: S-2c, S-2b'nin dalından; S-2b'nin kodu ana oturumca incelendi, G'nin iki boşluğu S-2c'ye verildi) | kabul kolu (P-b + G) tutmadı; ek kol P2: `onsoz` 2 028, `donusum` 3 090, tip / argüman düşüşü 0. Kalan: P2'nin incelenmesi ve kabul ölçümü, zstd'nin kalan `[16]` teşhisi, `q0` → `double` kuralı, ad hattı `type_based` / `dataflow` yanlışları, K2 örneklemi, son kodla tam takım | `stack_chk_imzasi` açılma önkoşulu | Opus |
+| GK-E5b | K2'nin (c-i) yerel dönmez çıkarımı, (c-ii) tek taraf tuzak, (d) kanal b / d | sayım ve taslak GK-E5 ön kaydında; (c-ii)'de gerçek fark var: ilk N1 sınaması `screen_resize_cursor` | SÜRÜYOR (oturum 12, Opus; dalın 16 commit'inden) |
 | K-E | Ghidra'nın kısmi erişim yazımı (`x._14_2_`) → kaydırma + maske | zstd'de + 5 903 hata; ad hattı kapısı | Mythos |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |
 | D-2 = GK-E6 | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i `hükümsüz`) | — | Mythos |
@@ -31,8 +31,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **T-2** | XTRIDE'da kullanım tutarlılığı: tip yalnız gövdedeki kullanımlar tutarlıysa bildirime; değilse öneriye (ya da tip korunup kullanımlara dönüşüm) | `a14`'ün önkoşulu (342 dosya); öntanımda da + 17 dosya | YARIM (7 Aralık: Mythos ajanı 529 ile düştü; dalında 13 commit, incelenmedi; Opus ile sürdür) |
-| **T-3** | `c_type_recoverer` küresel eşlemesi: `undefined8` → `uint64_t` isabeti 70 / 574; düz `undefined` → `uint64_t` gösterilen genişliği 1 → 8 yapıyor (206 bildirim) | K1 / K2 ile | YARIM (7 Aralık: dalında 1 commit; Opus ile baştan) |
+| **T-2** | XTRIDE'da kullanım tutarlılığı: tip yalnız gövdedeki kullanımlar tutarlıysa bildirime; değilse öneriye (ya da tip korunup kullanımlara dönüşüm) | `a14`'ün önkoşulu (342 dosya); öntanımda da + 17 dosya | KAPANIŞ SÜRÜYOR (oturum 12, Opus; dalın 14 commit'inden) |
+| **T-3** | `c_type_recoverer` küresel eşlemesi: `undefined8` → `uint64_t` isabeti 70 / 574; düz `undefined` → `uint64_t` gösterilen genişliği 1 → 8 yapıyor (206 bildirim) | K1 / K2 ile | SÜRÜYOR (oturum 12, Opus; baştan) |
 | B-2 kalanı | çelişkili / çağrı yerleri tutarsız değişkene ad yazmama; köken kaydına `api_param`'ın çağrılanı | küçük | Opus |
 | B-4 | Ad kayıtlarının depolama kimliğiyle anahtarlanması (yargılanamayan bağ payı %67–68) | tasarım | Mythos |
 | C-2, C-3 | İmza işleme: K ↔ EV ad ölçümünün yenilenmesi; büyük ikilide süre ve bellek | C-4'ün (öntanım) önkoşulları | ana oturum / Opus |
@@ -43,7 +43,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| Sürüm merdiveninde kanal kesinliği (PK-6'nın devamı) | çapalı kanalın kesinliği sürüm uzaklığıyla nasıl değişiyor: Debian 12, Ubuntu 24.04, Debian 13 verisi diskte; PK-9'da n = 4'te küçük sürüm farkı kesinliği sıralıyor (yön gösterici) | PK-4 bayrağının asıl açılma önkoşulu; Ghidra kuyruğu ağır | Opus |
+| Sürüm merdiveninde kanal kesinliği (PK-6'nın devamı) — **PK-6b SÜRÜYOR (oturum 12)** | çapalı kanalın kesinliği sürüm uzaklığıyla nasıl değişiyor: Debian 12, Ubuntu 24.04, Debian 13 verisi diskte; PK-9'da n = 4'te küçük sürüm farkı kesinliği sıralıyor (yön gösterici) | PK-4 bayrağının asıl açılma önkoşulu; Ghidra kuyruğu ağır | Opus |
 | PK-9b: tmux ve coreutils sürüm kuralları | ESC ile başlayan biçim dizgisi (`tmux %s`), `GNU <paket>` bağlamı; sqlite3, redis-tools | PK-9 kapsamı 48 / 493; etiket dört çiftin birinde okuyor | Opus, küçük |
 | Eski `BinaryDiffer` yolunun ölçülmüş satırı (PK-4c'nin devamı) | onarımdan sonra ELF hedef ← Mach-O başvuru 113 / 119 (Wilson alt 0,894 < 0,909): bu yönde `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın; Mach-O ← Mach-O iki program daha ölçülsün; eski yol Ghidra adlı işlevleri yeniden adlandırabiliyor mu | bugünkü öntanımda başvuru verilince yazılan ad | Opus, küçük |
 | `urun_olc.olc()` öntanımı `son` | `test_urun_olc.py` (9 sınama) ve `test_olcum_araci_d0` (1) birlikte güncellenmeli | ölçüm araçlarının kör noktası | Opus, küçük |
@@ -57,7 +57,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|
 | Testlerin veri bağları | testler imza verisini ortam değişkeniyle bulsun; ajanlar worktree'ye bağ açmak zorunda kalmasın |
 | `urun_onsoz_olc.py --hedef` öntanımı `urun` | karar verildi, kodda değil |
-| `stack_chk_olc.py` ret çıkış kodu | çıktı kökü girdi kökünün içindeyken ileti basıp çıkış 0 veriyor; sıfır dışı vermeli (öbür ölçüm betiklerinde aynı kalıp var mı: bak) |
+| `stack_chk_olc.py` ret çıkış kodu (S-2c'ye verildi, oturum 12) | çıktı kökü girdi kökünün içindeyken ileti basıp çıkış 0 veriyor; sıfır dışı vermeli (öbür ölçüm betiklerinde aynı kalıp var mı: bak) |
 
 ## 6. Öntanım kararları (hiçbiri hazır değil)
 
