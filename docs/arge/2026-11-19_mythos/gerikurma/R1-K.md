@@ -57,4 +57,12 @@ B / C kolları mutasyon takımından önce kuyruğa girdi (ORTAK §6 "kuyruğa k
 - S8 kuyruğu yavaş (kuyrukta 13–14 bilet; başka paketlerin işleri 3–5 dk). Bitenler: A `cat`, `tree`, `tmux`; B `cat`; C `cat`. Tahmini bitiş ~14:45–15:00.
 - B `cat` (küçük sınamanın ilk ikilisi): çıkış 0; KOD A ile eşit (`out/` 134 dosya bayt eşit, 6 dosya yalnız `@oneri` satırı, 4 rapor yalnız yol / zaman); `kaynak_oneri`'li yayılım kaydı 11 (A'da yayılım 1); `isci_koku` `urun-ee42b02f`.
 - C `cat`: K ile `out/` 140 dosya bayt eşit, raporlar yalnız yol / zaman / satır sırası; ad kayıtları bayt eşit (köken yalnız yol).
-- Keşif (ara; `cat`, `tree`, Debian tmux): K'da doğru olup A'da kaybolan (yok ya da yanlış) yayılım adı 11; hepsinin K gerekçesi "çağıranın değişkeni"; 11'in 11'inde A'da argüman Ghidra adlı ve çağıranın R2 önerisi var; 9'unda önerinin adı K'nın (doğru) adıyla aynı, 2'sinde farklı.
+- Keşif (ara; `cat`, `tree`, Debian tmux): K'da doğru olup A'da kaybolan (yok ya da yanlış) yayılım adı 11; hepsinin K gerekçesi "çağıranın değişkeni"; 11'in 11'inde A'da argüman Ghidra adlı ve çağıranın R2 önerisi var; 9'unda önerinin adı K'nın (doğru) adıyla aynı, 2'sinde farklı (ikisinde de K'nın adı çakışma ekli: `<ad>_2`; öneri eksiz ad).
+
+## 6. Küçük sınama (R11; B kolu `cat`, `tree`, htop; 13:19–13:54)
+
+- Çıkış 3 / 3 sıfır; `isci_koku` `urun-ee42b02f`.
+- `kaynak_oneri`'li yayılım kaydı: `cat` 11, `tree` 31, htop 317 (A'da yayılım kaydı `cat` 1, `tree` 8).
+- KOD metni A ↔ B (`cat`, `tree`): `.c` / `.h` içerik farkı 0; `out/`'ta yalnız `@oneri` satırı farklı dosya 6 + 26, rapor / derleme komutları yalnız yol / zaman. htop'un A kolu henüz koşmadı (S8 kıyasında).
+- `cat` + `tree` ölçümü (`r1k_olc olc`): K'daki 24 doğru adın öneride kalanı A 22 → **B 24**; yayılım bağı K 19, A 9, B 50; A → B geçişi (gevşek, öneri kolu) `yok → doğru` 1, `yanlış → doğru` 3, `doğru → yanlış` 1, `yok → yanlış` 11.
+- **Hüküm: tuttu** (çıkış 0, kayıt > 0, kod eşit). Büyük ölçüm sürüyor (kollar zaten kuyruktaydı).
