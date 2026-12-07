@@ -26,6 +26,26 @@
 - Rapor: daraltılan 2 / 2 (A2 ile aynı), yansız işlenen parametre konumu 20 (iki işleme), işleme hatası 0, süre 2,3 sn.
 - Tek düşen dosya ön kaydın P-a riskinin kendisi: daraltılan `FUN_001041c8`'in (`quotearg_buffer_restyled`) veritabanı parametreleri artık `undefined8`, tanımı işaretçi yazıyor → önsöz kuralı (GK-C3 `derinlik_t_fazla`) çelişki diyor, bildirim yazılmıyor, çağıranının dosyası düşüyor.
 - Karar tablosunun cat satırı: tip 6 → 0 ✓, `donusum` 60 ≥ 61 − 2 ✓, `onsoz` 49 ≥ 44 ✓ (tree ve tmux bekleniyor).
+
+### P-b (`acik_donus_pb`; Debian tmux) — karar tablosu TUTTU
+
+| kip | K | A | A2 | P-b | taban → P-b düşen |
+|---|---|---|---|---|---|
+| `onsoz` | 447 | 463 | 468 | 467 | **0** (A2'de 1 tip uyuşmazlığı) |
+| `donusum` | 636 | 696 | 700 | **703** | **0** (A2'de 6 argüman sayısı) |
+
+- Rapor: aday 81; daraltılan 43 → **33**, `param_sayisi_farkli` **10**, çağıransız 29, okuyan yok 6, tutarsız 2, üst yarı 1; işleme hatası 0; süre 11,7 sn.
+- Argüman sayısı 6 → 0 ✓; `[16]` sınıfı A2'ye göre +0 ✓ (P-b'nin bıraktığı 10 işlevin `[16]` bildirimi tmux'ta taban'da geçen bir dosyayı düşürmedi).
+
+### G (`acik_donus_g`; tree; tmux bekleniyor)
+
+| kip | K | A | A2 | G | taban → G düşen |
+|---|---|---|---|---|---|
+| tree `onsoz` | 31 | 31 | 31 | 31 | 0 |
+| tree `donusum` | 68 | 71 | 72 | 72 | 0 |
+
+- Rapor: aday 6, hepsinde `x1` = `sifir`; daraltılan 5 + **gövde kanıtıyla 1** (çağıransız `cagiran_yok` 1 → 0); süre 2,7 sn.
+- DWARF (`donus_genisligi_olc.py gkanit`): kanıtı tutan ve kaynakta 16 bayt dönen **0**; G'nin daralttığı işlev kaynakta 4 bayt (8'e indi: "daraltıldı ama boy yanlış" sınıfı; çağıran olmadığı için okuma boyu yok, kural 8 veriyor).
 | 7 | Bayt eşitliği (`kapali`, `acik`) | — |
 | 8 | Mutasyon | tanım hazır `c4cfeb36` (23); koşu ürün koşuları bitince (aynı worktree) |
 | 9 | Tam takım | — |
