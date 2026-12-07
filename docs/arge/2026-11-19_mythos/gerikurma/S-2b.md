@@ -59,6 +59,22 @@ Aday 225 (S-2 ile aynı); daraltılan **137** = çağıranlı 88 + **gövde kan�
 
 Değişen işlev adı **0**; yeni kanal ateşlemesi 0. Doğruluk gevşek K 596 / 7 414 → A3 577 / 7 535, **doğru → yanlış 18** (`dataflow` 5, `type_based` 5, `local_var` 3, `call_graph_propagation` 3, `api_param` 1, `body_param` 1); tam 230 → 230, **doğru → yanlış 1**.
 
+## S8 A4 (`acik_donus_p2` = P-a2 + P-b2 + G; ek ön kayıt §4; KABUL KOLU DEĞİL — sonraki paketin öntanım adayı)
+
+Ürün kodu `c7c19d6d`; koşu 10:36–10:56 (cat ve tmux küçük sınama olarak önce; kalan altısı E1 / E2 tuttuktan sonra), kök `S2b/k_p2`. Ölçüm `S2b/ozet/analiz_A4.sh` (A3 ile aynı betik).
+
+| | K | A | A2 | A3 | **A4** | taban → A4 kazanılan / düşen | A2 → A4 kazanılan / düşen |
+|---|---|---|---|---|---|---|---|
+| `onsoz` | 1 945 | 2 007 | 2 011 | 2 005 | **2 028** | 85 / **2** (`[16]` 2) | 24 / 7 (`[16]` 7) |
+| `donusum` | 2 869 | 3 049 | 3 092 | 3 087 | **3 090** | 227 / **6** (`[16]` 6) | 13 / 15 (`[16]` 14, argüman 1) |
+
+- Taban → A4 düşen: **tip uyuşmazlığı 0, argüman sayısı 0, eksik bildirim 0**; `[16]` 2 + 6 (sort'un `q0` dosyası `FUN_0010ed8c.c` iki kipte; zstd `FUN_001f24d0.c` iki kipte, `FUN_00126ba0.c`, `FUN_00126c50.c`, `FUN_001ab22c.c`, `FUN_001dd9e4.c`).
+- Daraltılan **173** (çağıranlı 124 + gövde 49; S-2 141); `param_sayisi_farkli` 17 (P-b'de 53); `[16]` bildirimli işlev 84 → **52** (bildirim 205, dosya 185).
+- DWARF: 149'dan kaynağın boyunda **102** (A2 89), 16 kaldı 19, boy yanlış 28 (8 ↔ 1: 3, 8 ↔ 4: 24, boyu okunamayan 1); `void` → değer 321 / 321; K'nın 16 baytlık 10'u 10 / 10; G ↔ DWARF kanıtlı 16 bayt 0.
+- Metin A2 ↔ A4: değişen 332, küme / boy farkı 0.
+- Ad hattı K ↔ A4: değişen işlev adı 0, yeni kanal 0; doğru → yanlış gevşek **17** (`type_based` 7, `dataflow` 5, `call_graph_propagation` 2, `api_param` / `body_param` / `local_var` 1'er), tam **3**.
+- Ek ön kaydın beklentileri: E1 (cat) TUTTU, E2 (tmux) TUTTU; E3 (sort `donusum` ≥ 134) **tutmadı** (133); E4 (`[16]` yalnız sort'un `q0`'ı) **tutmadı** (zstd'den 5 dosya daha); E5 (zstd `param_sayisi_farkli` ≤ 10 → 7 TUTTU, `donusum` ≥ 640 → 636 **tutmadı**, `[16]` ≤ 3 → 5 **tutmadı**, tip 0 TUTTU). A4 toplam beklentisi: `[16]` 1 … 4 → 8 **tutmadı**; tip 0 … 3 → 0 tuttu; argüman 0 tuttu; `donusum` 3 092 … 3 120 → 3 090 **tutmadı** (2 altında); `onsoz` 2 011 … 2 040 → 2 028 tuttu.
+
 ## Hüküm 1 — keşif (kod değişmeden; ön kayıt §0'a ek, ön kayıttan SONRA bitenler keşif olarak)
 
 - A2 yeniden üretimi ve cat / sort'un 13 düşen dosyası: ön kayıt §0 (`S2b/kesif/dusen_cift_onsoz_{cat,sort}.jsonl`).
