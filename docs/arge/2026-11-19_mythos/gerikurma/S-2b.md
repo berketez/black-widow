@@ -228,3 +228,32 @@ Daraltma geçişi ikili başına A3 2,2 – 23,9 sn, A4 1,6 – 25,2 sn (yük al
 - `f4dc3c44` → `c7c19d6d` arası ürün kodu A3 koşuları kuyruktayken değişti (yalnız yeni anahtarlar; `acik_donus`'un yolu aynı). Hiçbir A3 koşusu kirli ağaçta başlamadı (kuyruk kaydı ile denetlendi).
 - G 4 baytlık kaynağı 8 bayta indiriyor (29 / 49): derleniyor, davranışı K2 söyler. P-a2 işaretçi parametreyi tamsayı gösteriyor: derleniyor, okunabilirlik / tip isabeti düşebilir (ölçülmedi).
 - Ürün koşuları ayrı ürün ağacından değil bu worktree'den (ORTAK §6'nın izin verdiği yol; `git worktree add` denenmedi).
+
+## Testler ve mutasyon
+
+- Yeni `tests/test_s2b_donus_yan_etki.py` **40** sınama (23 işlev, parametreli) (saf yardımcılar, kuralların geçişe bağlanması, `x1_son_yazanlar`'ın yol yürüyüşü sahte komut / blok modeliyle, `_yansiz_kayit`, P2). Güncellenen: `test_s2_donus_daraltma.py` (bayrak değerleri; bilinmeyen değer açık hata), `test_s1_stack_chk_imzasi.py` (bilinmeyen değer kapalı sayılmaz; alan yokken yedek öntanım). İlgili beş dosya (S-1, S-2, S-2b, GK-AS1, GK-AS2) **154 geçti**.
+- Mutasyon (11:08–11:12, ürün koşuları bittikten sonra): `mutation_specs_s2b.json` **26 / 26 öldü**; dokunulan dosyaların öbür tanımları yeniden koşuldu: S-2 **20 / 20**, S-1 **12 / 12**, GK-AS1 **20 / 20**, GK-AS2 **26 / 26**. Bayatlayan `find`: S-2'de 4, S-1'de 2 (bayrak okuması `imza_isleme.stack_chk_bayragi`'na taşındı; mutantların niyeti aynı, ikisinin modülü `imza_isleme.py` oldu). Bitince `git diff` temiz. Günlükler `ozet/mutasyon_*.log`.
+- Tam takım: yukarıdaki durum tablosu.
+
+## Yama
+
+`docs/arge/2026-11-23_dalga1/yamalar/S2b__config.py.patch` (uygulanmadı; `git apply --check` geçiyor): yalnız `stack_chk_imzasi` açıklaması (yeni değerler: `acik_donus` = P-b + G, `acik_donus_s2`, ölçüm değerleri; bilinmeyen değer hatası). Alan zaten var; kod `getattr(…, "kapali")` ile okuyor, yedek öntanım yolu ayrıca sınandı.
+
+## Commit'ler (bu dal, `5e2d5583`'ten sonra)
+
+- `cb9b812b` Belge: ön kayıt (ölçümden önce); `9b6cda67`, `4c39077a`, `d925178b` ek ön kayıt §4 (P2, zstd, A4; her biri ilgili koşudan önce)
+- `054c5988` Özellik: S-2b kuralları (P-a, P-b, G) + bilinmeyen bayrak değeri hatası (+ sınamalar, config yaması)
+- `c4cfeb36`, `9b924456`, `ec36d34e` Ölçüm: mutasyon tanımı (26) ve bayatlayan `find`'lar
+- `52a9ac9a` Ölçüm: `donus_genisligi_olc` — `rapor` G'yi sayar, yeni `gkanit`
+- `f4dc3c44` Özellik: karar tablosu — `acik_donus` = P-b + G (`acik_donus_hepsi` yalnız ölçüm)
+- `c7c19d6d` Özellik: ek ölçüm değeri `acik_donus_p2` (P-a2 + P-b2 + G)
+- `ffa92a57`, `eaec5f9e`, `564a9792`, `43c04c22`, `cfaadacb`, `0e2b27d6`, `113115de`, `49a0ef0c`, `e816071f`, `5623d09d`, `a393567d`, `07f1f494`, `a240e9d7`, `7a5957f7` Belge: ilerleme
+- (bu dosyanın son hâli ayrı commit)
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/S2b/`: 11:13'te `ozet/` dışı silindi (tek deneme, çıkış 0): `yeniden` 3 838 008 KB, `s8_A3` 1 276 808 KB, `k_p2` 1 273 668 KB, `s8_A3_hepsi` 398 776 KB, `k_pa` 348 664 KB, `k_g` 327 632 KB, `k_pb` 299 148 KB, `olcum` 267 564 KB, `kesif` 192 584 KB, `esit_K` 49 688 KB, `esit_A` 49 616 KB (`du`; APFS klonları abartır) — `diskutil` "Volume Used" 695,5 → 690,4 GB. **Kalan: `ozet/` ≈ 62 MB** (özet JSON'lar, günlükler, betikler `kos_urun.sh`, `kucuk.sh`, `analiz.sh`, `analiz_A4.sh`, `betikler/*.py`; künyeler `ozet/kunye/`, tam daraltma raporları `ozet/rapor_tam/`, keşif özetleri `ozet/kesif/`, küçük sınama özetleri `ozet/kucuk/`).
+- Ürün ağacı açılmadı (worktree kullanıldı).
+- Worktree'deki izlenmeyen veri bağları (silinmedi): `vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `scripts/node_modules` (ana depoya sembolik bağ).
+- Oturum scratchpad'i: `S2b_yama/` (config yamasının iki kopyası, `spec_yaz.py`, `p2_uygula.py`) ≈ 220 KB.
+- Arka planda süreç: tam takım koşusu (bitince kapanır); başka yok.
