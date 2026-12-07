@@ -16,7 +16,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **S-2b** (çalışıyor, 7 Aralık) | S-2'nin yan etkileri: daraltılan işlevin parametre tipi / sayısı çağırana yayılıyor (21 dosya), çağıransız 55 işlev, kalan `[16]` | `stack_chk_imzasi` açılma önkoşulu | Opus |
+| **S-2b** (YARIM, 7 Aralık: dal `worktree-agent-aba7240979972e3c8`, incelenmedi) | kabul kolu (P-b + G) tutmadı; ek kol P2: `onsoz` 2 028, `donusum` 3 090, tip / argüman düşüşü 0. Kalan: P2'nin incelenmesi ve kabul ölçümü, zstd'nin kalan `[16]` teşhisi, `q0` → `double` kuralı, ad hattı `type_based` / `dataflow` yanlışları, K2 örneklemi, son kodla tam takım | `stack_chk_imzasi` açılma önkoşulu | Opus |
 | GK-E5b | K2'nin (c-i) yerel dönmez çıkarımı, (c-ii) tek taraf tuzak, (d) kanal b / d | sayım ve taslak GK-E5 ön kaydında; (c-ii)'de gerçek fark var: ilk N1 sınaması `screen_resize_cursor` | YARIM (7 Aralık: dalında 16 commit, incelenmedi; Opus ile sürdür) |
 | K-E | Ghidra'nın kısmi erişim yazımı (`x._14_2_`) → kaydırma + maske | zstd'de + 5 903 hata; ad hattı kapısı | Mythos |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |

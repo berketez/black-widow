@@ -70,3 +70,19 @@ Berke: "kaldığımız yerden devam edelim, aynı anda 4 ajanla"; 08:0x: "eskiye
 - **Ana oturumun bağımsız doğrulaması:** kod incelemesi (`imza_isleme.py`'nin yeni bölümü ve `headless.py` bloğu satır satır); main'de ilgili testler 238 geçti; mutasyon yalıtılmış ağaçta `s2` **20 / 20**, `s1` **12 / 12**, `gk_as1` **20 / 20**, `gk_as2` **26 / 26**; **S8 gerçek ürün koşusu bayrak `acik_donus` (ürün ağacı `urun-9420718a`, 8 / 8 çıkış 0; kök `ANA/dogrulama/s2_s8/s8_A2`), sayım S-1'in betiğiyle:** `onsoz` 2 011 (K'dan kazanılan 83, düşen 17; A'dan kazanılan 19, düşen 15), `donusum` 3 092 (K'dan 233 / 10; A'dan 51 / 8); dönüş ↔ DWARF: 16 bayt kalan 54 (kaynakta 4 bayt 27, 8 bayt 26, 24 bayt 1), `void` → değer 321 doğru — **ajanın sayılarıyla her alan eşit.** Ad hattı ve decompile metni sınıflaması ana oturumca yinelenmedi.
 - **Ajanın bildirdiği:** `git worktree add` ajanın kumandasında reddedildi; ürün koşuları ajanın worktree'sinden yapıldı (`karadul/` koşu boyunca değişmedi). A2'de sort ve tree aynı kökte eşzamanlı koştu (yalnız BSim alanları).
 
+### S-2b (geri kurma: dönüş daraltmasının yan etkileri; Opus): bitti 11:2x (sert son öne çekildi), main'e ALINMADI (dal `worktree-agent-aba7240979972e3c8`, ≈ 30 commit; ana oturum incelemedi; son kodla tam takım yarıda)
+
+- **Sonuç (ajanın ölçümü; S8, ürünün kendi çıktısı = ölçüm kolu):** K → A → A2 → **A3** (`acik_donus` = P-b + G, kabul kolu): `onsoz` 1 945 → 2 007 → 2 011 → **2 005**, `donusum` 2 869 → 3 049 → 3 092 → **3 087**. Kabul TUTMADI (iki eşik de S-2'nin altında; tip uyuşmazlığı 14; ad hattı gevşek 18). Ek kol **A4** (`acik_donus_p2`; kabul kolu değil, tasarımı P-a'nın sonucunu gördükten sonra): `onsoz` **2 028**, `donusum` 3 090; düşen tip / argüman / eksik bildirim 0, `[16]` 8; DWARF'a göre doğru boya inen 89 → 102; `void` → değer 321 / 321; ad hattı gevşek 17, tam 3.
+- **Kural başına:** P-a (parametreler yansız) tmux'ta tutmadı (GK-C3 çelişkisi); P-b (eşit argüman sayısı) argüman sınıfını 6 → 0 indirdi ama 53 işlevi 16 baytta bıraktı; G (çağıransız işlev için gövde kanıtı) güvenli: kaynakta 16 bayt dönen ama daraltılan 0; 55'in 49'unu 8 bayta indirdi. `q0` dönüşlü 5 işlev DWARF'ta `double`.
+- **Öneri (ajanın):** öntanım `kapali`; sonraki pakette aday P2 (+ zstd'nin kalan `[16]` teşhisi, `q0` → `double` kuralı, ad hattındaki `type_based` / `dataflow` yanlışları, K2 örneklemi).
+- **Ajanın test durumu:** mutasyon 104 / 104 (S-2b 26, S-2 20, S-1 12, GK-AS1 20, GK-AS2 26); tam takım `054c5988`'de 13 776 / 73 / 0; son kodla ikinci koşu %61'de durduruldu (1 kalan: `test_p19_decompiler_success.py`, tek başına 11 / 11 geçiyor). Bilinmeyen bayrak değeri artık hata veriyor.
+
+### 7 Aralık kapanışı (11:2x)
+
+Berke (10:3x): "bu ajan da bitince duralım, hafıza ve günlüğe yaz"; 11:1x: "maks 10 dakikada bitmeli".
+
+- **Main'de (bugün):** PK-9, V-İ, S-2, PK-4c (hepsi ana oturumun kod incelemesi ve bağımsız doğrulamasıyla); arşivleme ve yeni belge düzeni. Bayrak öntanımları değişmedi.
+- **Yarım, dallarında (main'e alınmadı, incelenmedi):** T-2 (13 commit + commit'siz 1 dosya), GK-E5b (16), T-3 (1): Mythos ajanları 10:2x'te sunucu tarafı 529 ile düştü, Berke durdurttu. S-2b (≈ 30 commit; kabul kolu tutmadı, P2 adayı).
+- **Yapılmayanlar:** bugünkü main'de tam takım (dört paket + yamalar; ajanların kendi takımları yeşildi); push (main = origin/main + bugünkü commit'ler).
+- **Sonraki oturumun ilk işleri:** (1) bugünkü main'de tam takım; (2) S-2b'nin incelenmesi ve P2 kararı; (3) T-2 ve GK-E5b'yi Opus ajanlarıyla dallarından sürdürmek, T-3'ü Opus'a (sürdürme Mythos'a gider: yeni ajan); (4) PK-4c'nin yöntem kapısı satırı; (5) push için Berke'ye sor.
+
