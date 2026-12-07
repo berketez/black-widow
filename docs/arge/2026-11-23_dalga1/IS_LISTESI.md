@@ -44,10 +44,9 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **PK-9** | Başvuru seçici: program ve sürüm tanıma (`kimlik/surum.py`) | PK-4 bayrağının açılma önkoşulu (sürüm farkında kanal 0,826: eşik altı) | Opus |
-| Eski `BinaryDiffer` yolunun `_` öneki | Mach-O başvuruyla ELF hedefe `_foo` yazıyor (tmux + 100 yanlış ad) | bugünkü öntanımda yanlış ad kaynağı | Opus, küçük |
+| Sürüm merdiveninde kanal kesinliği (PK-6'nın devamı) | çapalı kanalın kesinliği sürüm uzaklığıyla nasıl değişiyor: Debian 12, Ubuntu 24.04, Debian 13 verisi diskte; PK-9'da n = 4'te küçük sürüm farkı kesinliği sıralıyor (yön gösterici) | PK-4 bayrağının asıl açılma önkoşulu; Ghidra kuyruğu ağır | Opus |
+| PK-9b: tmux ve coreutils sürüm kuralları | ESC ile başlayan biçim dizgisi (`tmux %s`), `GNU <paket>` bağlamı; sqlite3, redis-tools | PK-9 kapsamı 48 / 493; etiket dört çiftin birinde okuyor | Opus, küçük |
 | PK-4b kök yaması | `cikti_agaci.karar_kaydi` (yama `yamalar/PK4b__cikti_agaci.py.patch`); iki ÇA sınamasını kırıyor | ÇA hattıyla birlikte | Opus |
-| `olc()` öntanımı | `taban_dok.py`, `catisma.py`, `olgu_tablosu.py`, `ustveri_*` hâlâ `ilk` haritayı okuyor | küçük | Opus |
 | PK-5, PK-7, PK-8, PK-10 | build-id ile ayrık hata ayıklama dosyası; tanıklı alt kanal; koddan alınan adresler; başvuru çalışma alanı | `kimlik/PLAN.md` | Opus |
 | `BinaryDiffer` / `ReferenceDiffer` tohum bağımlılığı | küme / sözlük sırasına bağlı yöntemler | belirlenimcilik kusuru | Opus, küçük |
 
@@ -69,7 +68,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
 | `binary_reconstruction.tip_kapisi` | `eski` | T-2 (kapı derlenebilirliği çözmüyor) |
 | `yerel_ad_esigi` | `a14` AÇILAMAZ | T-2, R1 yayılımı |
-| `binary_reconstruction.enable_anchored_reference_matching` | kapalı | PK-9, güven satırlarının ikinci programı |
+| `binary_reconstruction.enable_anchored_reference_matching` | kapalı | sürüm merdiveni ölçümü, güven satırlarının ikinci programı, `yontem_kapisi` yaması |
 
 ## 7. Berke'den bekleyen kararlar
 
