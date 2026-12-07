@@ -62,14 +62,33 @@ def test_alan_gercekten_yoksa_kapali(kapi, tmp_path):
     assert not any("stack_chk" in k for k in sonuc["step_errors"])
 
 
-@pytest.mark.parametrize("deger,acik", [("acik", True), ("kapali", False), ("ACIK", False),
-                                        ("evet", False), (True, False), ("", False)])
+@pytest.mark.parametrize("deger,acik", [("acik", True), ("kapali", False)])
 def test_yalniz_acik_degeri_acar(kapi, tmp_path, deger, acik):
     gh, kayit = kapi
     gh.config.analysis.stack_chk_imzasi = deger
     _kos(gh, tmp_path)
     assert ("stack_chk" in kayit["sira"]) is acik
     assert (I.STACK_CHK_RAPORU in kayit["kaydedilen"]) is acik
+
+
+@pytest.mark.parametrize("deger", ["ACIK", "evet", True, ""])
+def test_bilinmeyen_deger_kapali_sayilmaz(kapi, tmp_path, deger):
+    """S-2b hüküm 7 (V-İ düzeni): bilinmeyen değer açık hatadır; kapı da analiz de koşmaz."""
+    gh, kayit = kapi
+    gh.config.analysis.stack_chk_imzasi = deger
+    sonuc = _kos(gh, tmp_path)
+    assert "ValueError: analysis.stack_chk_imzasi bilinmeyen değer" in sonuc["step_errors"]["fatal"]
+    assert "stack_chk" not in kayit["sira"] and "analiz" not in kayit["sira"]
+    assert I.STACK_CHK_RAPORU not in kayit["kaydedilen"]
+
+
+def test_bayrak_okuyucu_alan_yokken_kapali():
+    """Yedek öntanım yolu: alan ayarda hiç yokken (yamasız config) ``kapali``; analiz bölümü yokken de."""
+    assert I.stack_chk_bayragi(types.SimpleNamespace(analysis=types.SimpleNamespace())) == "kapali"
+    assert I.stack_chk_bayragi(types.SimpleNamespace()) == "kapali"
+    assert I.donus_kurallari("kapali") is None and I.donus_kurallari("acik") is None
+    with pytest.raises(ValueError, match="bilinmeyen değer"):
+        I.stack_chk_bayragi(types.SimpleNamespace(analysis=types.SimpleNamespace(stack_chk_imzasi="Acik")))
 
 
 def test_acikken_analizden_once_ve_rapor_ayri_dosyada(kapi, tmp_path):

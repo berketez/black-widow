@@ -63,7 +63,9 @@ def test_kanitin_oburyarilari():
 
 def test_bayrak_degerleri():
     assert I.STACK_CHK_DONUS_DEGERI == "acik_donus"
-    assert I.STACK_CHK_KAPI_DEGERLERI == ("acik", "acik_donus")
+    # S-2b: kapıyı ``kapali`` dışındaki her geçerli değer açar (``acik_donus_s2`` = S-2'nin davranışı).
+    assert I.STACK_CHK_KAPI_DEGERLERI == ("acik", "acik_donus", "acik_donus_s2", "acik_donus_pa",
+                                          "acik_donus_pb", "acik_donus_p", "acik_donus_g")
     assert I.DONUS_DARALTMA_RAPORU == "stack_chk_donus.json"
     assert I.DONUS_DARALTMA_RAPORU not in ("imza_isleme.json", "ghidra_imza_isleme.json")
 
@@ -335,15 +337,27 @@ def kapi(kopru, monkeypatch):  # noqa: F811 — pytest fikstürü
 
 @pytest.mark.parametrize("deger,kapi_acik,daraltma", [
     ("acik_donus", True, True), ("acik", True, False), ("kapali", False, False),
-    ("ACIK_DONUS", False, False), ("acik_donus ", False, False), ("donus", False, False),
+    ("acik_donus_s2", True, True), ("acik_donus_pa", True, True), ("acik_donus_g", True, True),
 ])
 def test_bayrak_degeri(kapi, tmp_path, deger, kapi_acik, daraltma):
     gh, kayit = kapi
     gh.config.analysis.stack_chk_imzasi = deger
-    _kos(gh, tmp_path)
+    sonuc = _kos(gh, tmp_path)
     assert ("stack_chk" in kayit["sira"]) is kapi_acik
     assert ("donus_daraltma" in kayit["sira"]) is daraltma
     assert (I.DONUS_DARALTMA_RAPORU in kayit["kaydedilen"]) is daraltma
+    assert "fatal" not in sonuc["step_errors"]
+
+
+@pytest.mark.parametrize("deger", ["ACIK_DONUS", "acik_donus ", "donus", "acik_donus_x", "", True])
+def test_bilinmeyen_bayrak_degeri_acik_hata(kapi, tmp_path, deger):
+    """S-2b hüküm 7: bilinmeyen değer sessizce ``kapali`` sayılmaz; analiz açık hatayla durur."""
+    gh, kayit = kapi
+    gh.config.analysis.stack_chk_imzasi = deger
+    sonuc = _kos(gh, tmp_path)
+    assert "analysis.stack_chk_imzasi bilinmeyen değer" in sonuc["step_errors"]["fatal"]
+    assert "stack_chk" not in kayit["sira"] and "donus_daraltma" not in kayit["sira"]
+    assert "analiz" not in kayit["sira"] and "decompile" not in kayit["sira"]
 
 
 def test_alan_gercekten_yoksa_daraltma_yok(kapi, tmp_path):
