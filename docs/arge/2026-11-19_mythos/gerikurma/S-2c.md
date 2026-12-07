@@ -70,7 +70,8 @@ Not: S-2b'nin ilerleme dosyasındaki commit hash'leri S-2b'nin dalınındır; bu
 ## S8 A5 koşusu (`acik_donus` = P-a2 + P-b2 + G' + G+ + W + Z2; ürün ağacı `~/karadul_olcum/urun-bd96febe`, künye `isci_koku` = `urun-bd96febe/karadul/__init__.py`, `agac_degisti` False)
 
 - Birleşik kök `S2c/A5` (sembolik bağ; `ozet/birlestir_A5.sh`): cat, tree, Debian tmux ← `s8_A5` (A5 adayı zinciri; Q ve Z1 bu üç ikilide karara girmedi: raporda q0 adayı ve `daralt_ust_kanit` 0, `ozet/birlestir_A5.txt`); sort, htop ← `s8_A5nq` (Q'suz); zstd, sqlite3, mac/tmux ← `s8_A5r` (son değer). A5 adayı zinciri sqlite3'ten önce durduruldu (13:47; Q'lu htop koşusu atlandı).
-- Gövde daraltması (G') ikili başına A4 ↔ A5: sort 1 / 1, tree 1 / 1, htop 1 / 1, Debian tmux 26 / 26, zstd 16 / 16 (sqlite3 aşağıda). **G' yürüyüş düzeltmesi bu beş ikilide hiçbir gövde daraltmasını değiştirmedi**; kanıt sınıfı değişen çağıranlı işlevler (cat `001041c8`, tmux `00156000`: `kuyruk` / `dis_akis`) zaten çağıran yoluyla daraltılıyordu.
+- Gövde daraltması (G') ikili başına A4 ↔ A5: sort 1 / 1, tree 1 / 1, htop 1 / 1, Debian tmux 26 / 26, zstd 16 / 16, **sqlite3 4 → 3**: toplam **49 → 48** (C5: 0 … 3 değişim — TUTTU). Değişen tek işlev sqlite3 `00121c00` (çağıransız; G' yürüyüşü bir dönüş yolunu `kuyruk` buldu: hedefi çözülmemiş / gövde dışı hesaplanan atlama; A4'te 8'e indirilmişti, DWARF'a göre 4 bayt). Kanıt sınıfı değişen çağıranlı işlevler (cat `001041c8`, tmux `00156000`) zaten çağıran yoluyla daraltılıyordu.
+- sqlite3: okuyan yok kanıtlı `00118a20` G+'dan geçti ama P-b2'ye takıldı (`param_n` 8, argüman {2, 3}).
 - Süre (yük altında, `uptime` 5 – 13): ürün koşusu cat 66 sn, sort 74, tmux ≈ 200, zstd 209 (A5 son değeri); daraltma geçişi ikili başına 2,3 – 20,1 sn (S-2b A4: 1,6 – 25,2).
 
 ## Hüküm 1 (e) — P-a2'nin parametre tipi isabeti (ilk kısım: cat, tree, Debian tmux; `ozet/kesif/h1e_A5_kisim1.json`; S8'in tamamı ölçüm betiğinde)
