@@ -112,7 +112,7 @@ def test_macho_basvuru_c_adina_iner(ad, beklenen):
 def test_elf_basvurunun_alt_cizgili_adi_korunur(ad):
     out, sayac = _bir(ad, olgu.ELF)
     assert out == {"FUN_1": (ad, 0.9, "string_refs")}
-    assert sayac == {"platform": olgu.ELF, "ayni": 1, "onek": 0, "klon": 0, "ad_degil": 0}
+    assert sayac == {"platform": olgu.ELF, "ayni": 1, "onek": 0, "klon": 0, "ad_degil": 0, "hedef_adi": 0}
 
 
 def test_bicim_bilinmiyorsa_onek_soyulmaz():
@@ -123,7 +123,7 @@ def test_bicim_bilinmiyorsa_onek_soyulmaz():
 def test_elf_klon_eki_tabana_iner_sayaci_ayri():
     out, sayac = _bir("foo.isra.0", olgu.ELF)
     assert out["FUN_1"][0] == "foo"
-    assert sayac == {"platform": olgu.ELF, "ayni": 0, "onek": 0, "klon": 1, "ad_degil": 0}
+    assert sayac == {"platform": olgu.ELF, "ayni": 0, "onek": 0, "klon": 1, "ad_degil": 0, "hedef_adi": 0}
 
 
 def test_onek_ve_klon_sayaclari():
@@ -134,7 +134,7 @@ def test_onek_ve_klon_sayaclari():
         "FUN_3": ("c", 0.9, "string_refs"),
     }, olgu.MACHO, stats=stats)
     assert stats[FB.NAME_NORMALIZATION_STAT] == {
-        "platform": olgu.MACHO, "ayni": 1, "onek": 2, "klon": 1, "ad_degil": 0}
+        "platform": olgu.MACHO, "ayni": 1, "onek": 2, "klon": 1, "ad_degil": 0, "hedef_adi": 0}
 
 
 @pytest.mark.parametrize("ad, platform", [("_OUTLINED_FUNCTION_3", olgu.MACHO), ("OUTLINED_FUNCTION_0", olgu.ELF)])
@@ -162,10 +162,21 @@ def test_macho_basvuru_koda_c_adi_kanitta_ozgun_ad(tmp_path):
     (kanit,) = stats["bindiff_evidence"]
     assert kanit["anahtar"] == "FUN_00102000" and kanit["ozgun_ad"] == "_yanlis_ad"
     assert stats[FB.NAME_NORMALIZATION_STAT] == {
-        "platform": olgu.MACHO, "ayni": 0, "onek": 2, "klon": 0, "ad_degil": 0}
+        "platform": olgu.MACHO, "ayni": 0, "onek": 2, "klon": 0, "ad_degil": 0, "hedef_adi": 0}
     # yöntem kapısının sayaçları değişmez
     assert stats["bindiff_method_gate"]["string_refs"] == {"ad": 2, "kanit": 0}
     assert stats["bindiff_config_matches"] == 3
+
+
+def test_hedefin_kendi_adi_yazilmaz(tmp_path):
+    # ELF hedefte Ghidra'nın adlı bulduğu işlev (dışa aktarılan) ↔ Mach-O başvurunun aynı adı: yazılacak ad yok,
+    # ön ad sözlüğüne de girmez (PK-4c htop: girince ikinci yinelemede başka biçime dönüyordu)
+    m = [_match("Settings_write", "_Settings_write", 0.85, "string_refs", "101000"),
+         _match("FUN_00102000", "_Settings_read", 0.85, "string_refs", "102000")]
+    conf_map, names, stats = _config_source(tmp_path, MACHO_BAS, m)
+    assert names == {"FUN_00102000": "Settings_read"} and set(conf_map) == {"FUN_00102000"}
+    assert stats[FB.NAME_NORMALIZATION_STAT]["hedef_adi"] == 1
+    assert stats[FB.NAME_NORMALIZATION_STAT]["onek"] == 1
 
 
 def test_elf_basvuru_ad_degismez(tmp_path):

@@ -74,16 +74,23 @@ def normalize_reference_names(
     """PK-4c: yöntem kapısından geçen başvuru adlarını C adına indir (``olgu.ad_normal``; kopya kural yok).
 
     Dönen sözlük aynı biçimde (anahtar → (C adı, güven, yöntem)); ``ad_normal`` boş dönerse (makine
-    dışlayıcısı parçası) ad yazılmaz. Sayaç ``stats[NAME_NORMALIZATION_STAT]``: ``platform``, ``ayni``
-    (değişmedi), ``onek`` (Mach-O ``_`` soyuldu), ``klon`` (klon eki tabana indi), ``ad_degil`` (yazılmadı).
+    dışlayıcısı parçası) ad yazılmaz. C adı anahtarın kendisiyse (hedefin Ghidra adı zaten bu: ör. ELF hedefte
+    dışa aktarılan ``Settings_write`` ↔ Mach-O başvurunun ``_Settings_write``'ı) yazılacak ad yoktur: sözlüğe
+    girmez (girerse ön ad olarak sonraki yinelemede başka biçime dönebiliyor; PK-4c htop ölçümü).
+    Sayaç ``stats[NAME_NORMALIZATION_STAT]``: ``platform``, ``ayni`` (değişmedi), ``onek`` (Mach-O ``_``
+    soyuldu), ``klon`` (klon eki tabana indi), ``ad_degil`` (yazılmadı), ``hedef_adi`` (hedefin adıyla aynı;
+    yazılmadı).
     """
     sayac = stats.setdefault(NAME_NORMALIZATION_STAT, {
-        "platform": platform, "ayni": 0, "onek": 0, "klon": 0, "ad_degil": 0})
+        "platform": platform, "ayni": 0, "onek": 0, "klon": 0, "ad_degil": 0, "hedef_adi": 0})
     out: dict[str, tuple[str, float, str]] = {}
     for anahtar, (ref_name, conf, method) in named.items():
         c_name = _olgu.ad_normal(ref_name, platform)
         if not c_name:
             sayac["ad_degil"] += 1
+            continue
+        if c_name == anahtar:
+            sayac["hedef_adi"] += 1
             continue
         onekli = _olgu.platform_adi(ref_name, platform)
         if c_name == ref_name:
