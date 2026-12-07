@@ -39,6 +39,15 @@
 - **Debian tmux — karar tablosu TUTMADI:** `onsoz` K 447 / A 463 / A2 468 / **P-a 465** (< 468); `donusum` 636 / 696 / 700 / **692** (< 700 − 2). Taban → P-a düşen: `onsoz` eksik bildirim 2 (A2'nin 1 tip uyuşmazlığı kalktı), `donusum` eksik bildirim 4 + argüman sayısı 6 (P-a sayıya dokunmuyor). Örnek: `FUN_00153e40.c` "call to undeclared function `grid_peek_line_2`" (daraltılanın bildirimi çelişkiden yazılmadı).
 - **Karar (ön kayıtlı tablo, 10:22):** P-a A3'e GİRMEZ; `acik_donus` = **P-b + G** (kararın kod commit'i aşağıdaki commit listesinde; `acik_donus_hepsi` = P-a + P-b + G yalnız ölçüm). Tip uyuşmazlığı sınıfının kabulü bu pakette **tutmadı** yazılacak. P-a + P-b + G ile koşulmuş üç ikili (cat, sort, zstd; 10:04–10:14) `S2b/s8_A3_hepsi/` adıyla ayrıldı (kol A3 değil; yalnız P-a'nın S8'deki etkisinin bir parçası olarak okunur).
 
+### Ek: P2 (`acik_donus_p2` = P-a2 + P-b2 + G; ek ön kayıt §4, `9b6cda67`) — yalnız küçük sınama
+
+| ikili | kip | K | A | A2 | P-a | P2 | taban → P2 düşen |
+|---|---|---|---|---|---|---|---|
+| cat | `onsoz` | 47 | 49 | 44 | 49 | **50** | 0 |
+| cat | `donusum` | 59 | 60 | 61 | 60 | **61** | 0 |
+
+- E1 TUTTU: tip uyuşmazlığı 0, eksik bildirim 0 (P-a'nın `FUN_00105eb0.c` düşüşü yok: işaretçi parametre `ulonglong` işlenince tanım ↔ veritabanı aynı, bildirim yazılıyor). tmux ve sort kuyrukta.
+
 ### P-b (`acik_donus_pb`; Debian tmux) — karar tablosu TUTTU
 
 | kip | K | A | A2 | P-b | taban → P-b düşen |
