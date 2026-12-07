@@ -45,6 +45,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|---|---|
 | Sürüm merdiveninde kanal kesinliği (PK-6'nın devamı) | çapalı kanalın kesinliği sürüm uzaklığıyla nasıl değişiyor: Debian 12, Ubuntu 24.04, Debian 13 verisi diskte; PK-9'da n = 4'te küçük sürüm farkı kesinliği sıralıyor (yön gösterici) | PK-4 bayrağının asıl açılma önkoşulu; Ghidra kuyruğu ağır | Opus |
 | PK-9b: tmux ve coreutils sürüm kuralları | ESC ile başlayan biçim dizgisi (`tmux %s`), `GNU <paket>` bağlamı; sqlite3, redis-tools | PK-9 kapsamı 48 / 493; etiket dört çiftin birinde okuyor | Opus, küçük |
+| Eski `BinaryDiffer` yolunun ölçülmüş satırı (PK-4c'nin devamı) | onarımdan sonra ELF hedef ← Mach-O başvuru 113 / 119 (Wilson alt 0,894 < 0,909): bu yönde `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın; Mach-O ← Mach-O iki program daha ölçülsün; eski yol Ghidra adlı işlevleri yeniden adlandırabiliyor mu | bugünkü öntanımda başvuru verilince yazılan ad | Opus, küçük |
+| `urun_olc.olc()` öntanımı `son` | `test_urun_olc.py` (9 sınama) ve `test_olcum_araci_d0` (1) birlikte güncellenmeli | ölçüm araçlarının kör noktası | Opus, küçük |
 | PK-4b kök yaması | `cikti_agaci.karar_kaydi` (yama `yamalar/PK4b__cikti_agaci.py.patch`); iki ÇA sınamasını kırıyor | ÇA hattıyla birlikte | Opus |
 | PK-5, PK-7, PK-8, PK-10 | build-id ile ayrık hata ayıklama dosyası; tanıklı alt kanal; koddan alınan adresler; başvuru çalışma alanı | `kimlik/PLAN.md` | Opus |
 | `BinaryDiffer` / `ReferenceDiffer` tohum bağımlılığı | küme / sözlük sırasına bağlı yöntemler | belirlenimcilik kusuru | Opus, küçük |
