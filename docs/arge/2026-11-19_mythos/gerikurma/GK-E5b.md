@@ -58,6 +58,38 @@ Kayıtlar önceki ajanın keşif koşusundan (`ozet/olcum/tuzak_{olc2,g1,do31,vt
 - **Ölçüt (1) ≥ 5 çift + (2) gerçek fark etiketli çift yok + (3) yapısal kanıt:** ≥ 5 çiftlik tek kaba alt sınıf (özgün tuzağa düşer, adres bellekten yüklenen değer: 7 çift) **3 gerçek fark** taşıyor (GK-DÖ1'in eksik değişken argüman çiftleri); ince alt sınıfların (taraf × köken × öbür olay) hiçbiri 5 çifte ulaşmıyor (en büyüğü 3). Ölçüt (2) hiçbir ≥ 5'lik sınıfta tutmuyor → **kural yok** (E-c2.2 ve E-c2.3 tuttu). (c-ii) için kod yazılmadı, anahtar yok.
 - **Aracın kusuru (bulgu):** `tuzak` alt komutu tek taraf tuzağı son karşı örnekten (`O.SON_KARSI_ORNEK`) okuyor; N1-a `screen_resize_cursor`'ın hükmü `çağrı:değer:0x10004cb14 ↔ tuzak:boş_sayfa` (tek taraf tuzak) olduğu hâlde son karşı örnekten tam bir bellek tuzaklı taraf okunamadı (`len(tuzakli) != 1`; nedeni incelenmedi: hüküm ile son karşı örnek aynı girdiden gelmiyor olabilir) ve çift "tek taraf tuzak değil" sayıldı. Sonuç değişmez (çift gerçek fark: sınıfa eklenince ölçüt (2) yine tutmaz); sayım 1 eksik.
 
+### Kapanış — kural başına (Kalem 3, 4, 6; ölçüm kümesi sayıları, ürün sayısı YOK: K2 ölçüm betiğinden koşuyor, gönderim hükmü 8)
+
+Kümeler ve kayıtlar: GK-G1 (44; `C/D/E_g1`), GK-DÖ1'in 31 kimliği (`C/D_do31`), GK-VT3 V-İ kapalı (131; `D/E_vt3`), V-İ `kanit` (131 / 130 derlenmiş; `D/E_vi`), Ölçüm 1 (200; `D/E_olc1`), Ölçüm 2 (200; `D/E_olc2`), N1-d zstd tanıkları (160 hücre; B4 + `D_zstd`), N1-e tree mutantları (180 hücre; `B_n1e` + `D/E_n1e`). Hepsi `ozet/olcum/`; özet `ozet/devam_ozet.json` (`ozet/devam_ozet.py`).
+
+#### (c-i) yerel dönmez — anahtar `oykun.YEREL_DONMEZ_KURALI` (ölçümde `c1`)
+
+- **Kanıt koşulu** (ön kayıt §2, değişmedi): aynı hedef = iki tarafta aynı özgün ADRES (`değer:<adres>`; aday başvurusu `UrunCozucu.dis_adres` ile özgün adrese çözülür, ad eşlemesi yok); hedef özgünün kod bölgesinde ve saplama değil; dönmezlik yalnız ÖZGÜN ikiliden, öykünmesiz `goruntu.donmez_tara` ile (her yol belgeli dönmez içe aktarıma, dönmez yerel işleve ya da `brk` / `udf`'e varır; `ret` / `br` ailesi / `svc` / tanınmayan / kod dışı / 4 096 komut / derinlik 4 / özyineleme → "döner"; `blr` ve dönmezliği gösterilemeyen çağrı dönüyor sayılır). Decompiler'ın "dönmez" bilgisi kullanılmaz.
+- **Geçiş (tek:c1 kolu, kapalı → açık):** GK-G1 `fark_var` → arayüz 5; GK-DÖ1 31: değişim 0 (5 çiftte ateşledi; o çiftler bugünkü motorda D-son'la zaten kapanmış); VT3: 0 (3 çiftte ateşledi); V-İ: `fark_var` → arayüz 2; Ölçüm 1: ateşleme 0; Ölçüm 2: (bekleniyor); N1-d / N1-e: ateşleme 0 (nesne ↔ nesne, yapım gereği). **(c-i) tek başına hiçbir kümede `fark_yok` üretmedi**: kestiği iz, yerel dönmez çağrının kendisindeki artık yazmaç (kanal b) yüzünden arayüzde kalıyor; kabule b-2 (ve bir çiftte b-1) ile birlikte varıyor (elle okunan 1–4, 9, 10).
+- **N1:** N1-a `screen_resize_cursor` `fark_var` kaldı (beş kolda); N1-b 13 kimlik: değişim 0 (11 `fark_var`, 1 `fark_yok` D-son, 1 `fark_yok:iki_taraf_tuzak`: aşağıda kör nokta); N1-c 23 / 23 `fark_var` kaldı; N1-d 0 / 160 `fark_yok`, imza `5a295570…` = GK-E5; N1-e (bekleniyor). **Geçiş 0.**
+- **Mutant:** 9 saf + 2 öykünücülü = **11 / 11 öldü**.
+
+#### (d) b-1 belgeli içe aktarılanın argüman dışı yazmaçları — anahtar `oykun.ARAYUZ_B_KURALI` (`d`)
+
+- **Kanıt koşulu** (ön kayıt §3): çağrılanın belgeli imzası (imza tablosu, D-tablo'yla tek tanım); değişken argümanlı, takma ad, kayan parametreli, > 8 parametreli, tek yazmaçlık listesi dışında tipli ya da nesnede tanımlı ad kuralı kapatır; yalnız x(n)…x7 ve d0…d7 silinir; argüman yazmacındaki fark kayıtta kalır.
+- **Geçiş (tek:d):** GK-G1 0; DÖ1 0; VT3 arayüz → `fark_yok` 1, → `hükümsüz` 2; V-İ arayüz → `fark_yok` 2, → `hükümsüz` 5; Ölçüm 1 ateşleme 0; Ölçüm 2 (bekleniyor); N1-d 11 ateşleme, hüküm değişimi 0 (imza eşit). `hükümsüz`'e geçişler kapsam kapısıdır (kayıt silinince hüküm `fark_yok` olacaktı ama dal kapsamı < 0,75: kabul yönünde değil).
+- **N1:** N1-a … N1-d geçiş 0 (yukarıdaki gibi); N1-e (bekleniyor).
+- **Elle:** tek başına geçen 3 çift (6, 7, 8) + birlikte geçen 2 (3, 4): hepsi eşdeğer; silinen her kayıt argüman sayısının ötesindeki yazmaçta.
+- **Mutant:** **8 / 8 öldü**.
+
+#### (d) b-2 yerel çağrılanın okumadığı yazmaç — anahtar `oykun.ARAYUZ_YEREL_KURALI` (`d2`)
+
+- **Kanıt koşulu** (ön kayıt §3.1): çağrılanın özgün kodunda (çağırdıkları dahil) yazmacın girişteki değeri hiçbir yoldan okunmuyor (`goruntu.canlilik_tara`; komutun kullanım / tanım kümesi Ghidra P-code'undan, komut yalnız ÇÖZÜLÜR); temkinli yön "okur". Varsayımlar V1–V4 (ön kayıt) yazılı.
+- **Geçiş (tek:d2):** GK-G1 arayüz → `fark_yok` 1; DÖ1 0; VT3 arayüz → `hükümsüz` 1; V-İ arayüz → `hükümsüz` 1; Ölçüm 1 ateşleme 0; Ölçüm 2 (bekleniyor); `fark_var`'ı tek başına değiştirdiği çift 0 (E-d2.3 tuttu).
+- **N1:** N1-a … N1-c geçiş 0; N1-d / N1-e yapım gereği ateşleme 0 (b-2 yalnız ürün yolunda bağlanır; `D_zstd` sayacında `arayüz_b_yerel` yok).
+- **Elle:** tek başına 1 (5) + birlikte 6 (1–4, 9, 10): silinen her yazmacın çağrılanda okunmadan yazıldığı dökümde görüldü.
+- **Mutant:** 10 çekirdek + 7 bağlama = **17 / 17 öldü**.
+- **Hata onarımı (önceki ajanın, `1afbb7a8`):** P-code'u boş ipucu komutları (`nop`, `bti`, `paciasp`) "çözülemedi" sayılıyordu; bu yüzden B kayıtlarında b-2 hiç ateşlemiyordu (`B_g1` geçersiz).
+
+#### Kanal d (dönüş yazmacı) — kural YOK
+
+Çağıran kanıtı (işlevin bütün çağrı yerlerinde dönüş sonrası canlılık) kurulmadı; hüküm `fark_var_arayuz` kalır (gönderim hükmü 4). Örnek: zstd `FUN_0018afe0` (c-i)'yle `fark_var`'dan çıkıp `x1,x1_32` dönüş farkıyla arayüzde durdu.
+
 Görev metni `docs/arge/2026-11-23_dalga1/gonderim/GKE5b.md`; ön kayıt `GK-E5b_on_kayit.md` (bölüm bölüm; commit'leri aşağıda). Bağlayıcı kararlar A-46, A-47, A-48, A-49.
 
 ## Künye
