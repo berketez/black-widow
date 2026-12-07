@@ -1,0 +1,185 @@
+{
+ "_comment": "S-2 dar kural (karadul/ghidra/imza_isleme.py donus_daraltma_gecisi + saf kanıt koşulu, headless.py imza bayrakları bloğu) mutasyon koruması: bayrak kapısı (acik_donus), acik'ın S-1 davranışı, alan yokken kapalı, imza işleme açıkken atlama, kanıt koşulunun yarıları (16 bayt, x0:x1 deposu, x1'i okuyan çağıran), çağıransız ve okuyansız işlevde tutucu davranış, boy seçimi, okuma sınırı (SUBPIECE ofseti, tam kullanım), depo denetimi, parametre kanıtı, atlama, tip kilidi, rapor yeri (GK-AD1).",
+ "mutants": [
+  {
+   "id": "s2_bayrak_degeri",
+   "desc": "acik_donus değeri daraltmayı açmaz",
+   "module": "karadul/ghidra/headless.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_bayrak_degeri",
+   "find": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"kapali\") == \"acik_donus\"",
+   "replace": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"kapali\") == \"acik_donuss\"",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_alan_yoksa",
+   "desc": "alan yokken daraltma açılır",
+   "module": "karadul/ghidra/headless.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_alan_gercekten_yoksa_daraltma_yok",
+   "find": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"kapali\") == \"acik_donus\"",
+   "replace": "stack_chk_donus = getattr(_analiz_ayari, \"stack_chk_imzasi\", \"acik_donus\") == \"acik_donus\"",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_acik_kapisi",
+   "desc": "acik_donus S-1'in kapısını açmaz",
+   "module": "karadul/ghidra/headless.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_bayrak_degeri",
+   "find": "stack_chk_acik = stack_chk_acik or stack_chk_donus",
+   "replace": "stack_chk_acik = stack_chk_acik and stack_chk_donus",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_acikta_daraltma",
+   "desc": "S-1'in acik değerinde de daraltma koşar (acik davranışı değişir)",
+   "module": "karadul/ghidra/headless.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_bayrak_degeri",
+   "find": "if stack_chk_donus:",
+   "replace": "if stack_chk_acik:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_imza_isleme_atla",
+   "desc": "imza işleme açıkken daraltma atlanmaz",
+   "module": "karadul/ghidra/headless.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_imza_isleme_ya_da_tablo_acikken_atlanir",
+   "find": "if imza_isleme_acik or imza_tablosu_acik:",
+   "replace": "if imza_tablosu_acik:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_16_kosulu",
+   "desc": "16 bayt koşulu yok",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_kanitin_oburyarilari",
+   "find": "if donus_boy != GENIS_DONUS_BOY:",
+   "replace": "if donus_boy is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_depo_kosulu",
+   "desc": "kanıt yarısı 1: x0:x1 deposu aranmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_kanitin_oburyarilari",
+   "find": "if not depo_x0x1:",
+   "replace": "if depo_x0x1 is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_ust_yari",
+   "desc": "kanıt yarısı 2: x1'i okuyan çağıran engellemez (meşru 16 bayt bozulur)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_ust_yariyi_okuyan_tek_cagiran_daraltmayi_engeller",
+   "find": "if any(s > ALT_YARI_BOY for s in sinirlar):",
+   "replace": "if any(s > GENIS_DONUS_BOY for s in sinirlar):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_cagiransiz",
+   "desc": "çağıransız işlev tutucu kalmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_kanitin_oburyarilari",
+   "find": "if not gelen:",
+   "replace": "if gelen is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_okuyan_yok",
+   "desc": "okuyan yokken karar düşer",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_kanitin_oburyarilari",
+   "find": "if not okuyan:",
+   "replace": "if okuyan is None:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_boy_secimi",
+   "desc": "boy en dar okuma",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_kanit_tutunca_okuyanlarin_en_genis_boyu",
+   "find": "return NEDEN_DARALT, max(okuyan)",
+   "replace": "return NEDEN_DARALT, min(okuyan) or 0",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_tam_kullanim",
+   "desc": "tam kullanımda çıkış boyu yerine 8",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_okunan_ust_sinir",
+   "find": "sinir = max(sinir, int(cikis_boy))",
+   "replace": "sinir = max(sinir, 8)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_subpiece_ofset",
+   "desc": "SUBPIECE ofseti sayılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_okunan_ust_sinir",
+   "find": "sinir = max(sinir, ofset + boy)",
+   "replace": "sinir = max(sinir, boy)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_depo_iki_yazmac",
+   "desc": "depo denetimi yalnız x0'ı ister",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_depo_x0x1_mi",
+   "find": "return adlar == X0X1_YAZMACLARI",
+   "replace": "return \"x0\" in adlar",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_depo_boy",
+   "desc": "depo denetimi yazmaç boyuna bakmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_depo_x0x1_mi",
+   "find": "if not vn.isRegister() or int(vn.getSize()) != ALT_YARI_BOY:",
+   "replace": "if not vn.isRegister():",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_param_karari",
+   "desc": "parametre kanıtı tutarsızken de daraltılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_gecis_yalniz_kanitli_isleve_dokunur",
+   "find": "if pk.eylem == K.EYLEM_ISLENMEZ:",
+   "replace": "if pk.eylem == \"yok\":",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_atlama",
+   "desc": "işlenemeyen (thunk) işlev aday sayılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_gecis_yalniz_kanitli_isleve_dokunur",
+   "find": "        if k.atlama is not None:\n            continue\n        boy16 = _donus_boyu(k)",
+   "replace": "        if False:\n            continue\n        boy16 = _donus_boyu(k)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_ikinci_isleme",
+   "desc": "daraltılanlar ikinci kez (tip kilidi) işlenmez",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_gecis_yalniz_kanitli_isleve_dokunur",
+   "find": "    rapor[\"gecis_2\"] = gecis(program, ikinci, funcs, sure, is_parcacigi, cagrilar_da=False)",
+   "replace": "    ikinci = []\n    rapor[\"gecis_2\"] = gecis(program, ikinci, funcs, sure, is_parcacigi, cagrilar_da=False)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_rapor_adi",
+   "desc": "rapor ghidra_imza_isleme kipini açan ada yazılır (GK-AD1)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_bayrak_degerleri",
+   "find": "DONUS_DARALTMA_RAPORU = \"stack_chk_donus.json\"",
+   "replace": "DONUS_DARALTMA_RAPORU = \"imza_isleme.json\"",
+   "expect": "killed"
+  },
+  {
+   "id": "s2_okuma_subpiece",
+   "desc": "okuma toplayıcı SUBPIECE'i tam kullanım sayar",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2_donus_daraltma.py::test_cagri_okumalari",
+   "find": "                if d.getOpcode() == PcodeOp.SUBPIECE and d.getOutput() is not None:\n                    okumalar.append(",
+   "replace": "                if False:\n                    okumalar.append(",
+   "expect": "killed"
+  }
+ ]
+}

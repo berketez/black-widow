@@ -170,6 +170,7 @@ def test_depo_x0x1_mi():
     assert not I.depo_x0x1_mi(p, _depo(_DVn("q0", 16)))                   # SIMD (double / yapı)
     assert not I.depo_x0x1_mi(p, _depo(_DVn("x2", 8), _DVn("x0", 8)))     # başka yazmaç
     assert not I.depo_x0x1_mi(p, _depo(_DVn("w1", 4), _DVn("x0", 8)))     # boy 8 değil
+    assert not I.depo_x0x1_mi(p, _depo(_DVn("x1", 4), _DVn("x0", 8)))     # x1'in yalnız 4 baytı
     assert not I.depo_x0x1_mi(p, _depo(_DVn(None, 8), _DVn("x0", 8)))     # yığın
     assert not I.depo_x0x1_mi(p, object())                                 # okunamayan depo
 
