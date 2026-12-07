@@ -1,0 +1,85 @@
+{
+ "_comment": "PK-6b (2026-12-07): sürüm merdiveni ölçüm betiğinin saf hesapları (scripts/arge/kimlik/merdiven_olc.py): uzaklık, sıra, Fisher aralığı, ρ hükmü, eşik altı sınıfı, birim eşlemesi, A-14, küçük sınama eşitliği, derleyici sürümü, sürüm bileşeni. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk6b.json",
+ "mutants": [
+  {
+   "id": "pk6b_m1_uzaklik_mutlak_deger",
+   "desc": "uzaklık: büyük sürüm farkının mutlak değeri kalkar (yön bağımlı uzaklık)",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "    return (abs(x[0] - y[0]), abs(x[1] - y[1]), abs(x[2] - y[2]))",
+   "replace": "    return ((x[0] - y[0]), abs(x[1] - y[1]), abs(x[2] - y[2]))"
+  },
+  {
+   "id": "pk6b_m2_esit_sira_ortalamasi",
+   "desc": "sıralar: eşitlere ortalama sıra yerine ilk sıra verilir",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "        ort = (i + j) / 2 + 1",
+   "replace": "        ort = i + 1"
+  },
+  {
+   "id": "pk6b_m3_fisher_katsayi",
+   "desc": "Spearman aralığı: Fieller 1,06 katsayısı 1'e iner (aralık daralır)",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "FISHER_SE_KATSAYI = 1.06 ",
+   "replace": "FISHER_SE_KATSAYI = 1.0 "
+  },
+  {
+   "id": "pk6b_m4_rho_hukmu_esik",
+   "desc": "ρ hükmü: üst sınır 0'ın biraz üstündeyken de 'sıralıyor' denir",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "    if aralik[1] < 0:",
+   "replace": "    if aralik[1] < 0.05:"
+  },
+  {
+   "id": "pk6b_m5_n_yetmez_ayrimi",
+   "desc": "eşik altı sınıfı: n yetmez ayrımı kalkar (küçük n kesinlik düşük sayılır)",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "    return \"n_yetmez\" if n < n_esigi(esik) else \"kesinlik_dusuk\"",
+   "replace": "    return \"kesinlik_dusuk\""
+  },
+  {
+   "id": "pk6b_m6_redis_birimi",
+   "desc": "birim eşlemesi: redis-tools ikilileri redis programına havuzlanmaz",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "    prog = \"redis\" if p[1] == \"redis-tools\" else p[1]",
+   "replace": "    prog = p[1]"
+  },
+  {
+   "id": "pk6b_m7_a14_program_sayisi",
+   "desc": "A-14 gevşek okuma: en az 3 program şartı kalkar",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "    gevsek = bool(altlar) and all(a is not None and a >= esik for a in altlar) and len(olculen) >= en_az",
+   "replace": "    gevsek = bool(altlar) and all(a is not None and a >= esik for a in altlar)"
+  },
+  {
+   "id": "pk6b_m8_esitlik_yanlis_alani",
+   "desc": "küçük sınama eşitliği: yanlış sayısı karşılaştırılmaz",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "ESITLIK_ALANLARI = (\"nufus\", \"tavan\", \"dogru\", \"yanlis\", \"adsiz\", \"hukumsuz\")",
+   "replace": "ESITLIK_ALANLARI = (\"nufus\", \"tavan\", \"dogru\", \"adsiz\", \"hukumsuz\")"
+  },
+  {
+   "id": "pk6b_m9_gcc_en_buyuk",
+   "desc": "derleyici: .comment'teki en büyük yerine en küçük GCC sürümü (CRT nesnesi)",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "    return surumler[-1] if surumler else None",
+   "replace": "    return surumler[0] if surumler else None"
+  },
+  {
+   "id": "pk6b_m10_eksik_bilesen",
+   "desc": "sürüm bileşenleri: rakamla başlamayan parça 0 yerine 1 sayılır",
+   "module": "scripts/arge/kimlik/merdiven_olc.py",
+   "test": "tests/test_pk6b_merdiven.py",
+   "find": "        out.append(int(m.group(0)) if m else 0)",
+   "replace": "        out.append(int(m.group(0)) if m else 1)"
+  }
+ ]
+}
