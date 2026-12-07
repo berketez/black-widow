@@ -50,3 +50,24 @@ geçen adlar ile `bindiff_confidence_map` arası (`_config_source`).
 **Mach-O hedef (S8 mac/tmux, ürünün adları):** S8 tabanında (`ANA/s8_taban_21583a47`) ürünün `FUN_` anahtarlı 236 adının
 236'sı öneksiz; `urun_olc` Mac GT'sini öneksize indirip karşılaştırır. Yani Mach-O hedefte de koddaki doğru yazım C
 adıdır; kural hedefin biçimine bağlı değil. (mac/tmux ← Mac tmux başvurulu koşusu kuyrukta.)
+
+## Hüküm 6 — `olc()` öntanımı ve haritayı okuyan betikler (`69802ac0`)
+
+- **Seçim: "çağıranlara açık parametre".** Betikler `olc()`'u değil `haritayi_oku`'yu doğrudan çağırıyordu; `olc()`'un
+  öntanımını `son` yapmak onları düzeltmezdi. Yeni `urun_olc.harita_oku(kosu, harita="son")` tek giriş noktası; beş betik
+  (`scripts/arge/olcu/{taban_dok,catisma}.py`, `scripts/arge/olgu/olgu_tablosu.py`, `scripts/measurement/ustveri_olc.py`
+  `urun`, `scripts/measurement/ustveri_urun.py` `urun`) `--harita` seçeneğiyle okur, **öntanım `son`**; `ilk` eski
+  davranış. Eski ürün ağacında (`harita_oku` yok) `son` istenirse betik durur (sessizce eskiye düşmez).
+- **`olc()`'un kitaplık öntanımı `ilk` kaldı:** denendi, `son` yapılınca `tests/test_urun_olc.py`'nin 9 sınaması ve
+  `tests/test_olcum_araci_d0.py::test_urun_olc_bitmislik_ozeti` kırılıyor (sentetik köklerde yalnız ilk harita var).
+  `test_urun_olc.py` bu paketin dosya listesinde değil; CLI öntanımı zaten `son` (PK-4b). Ana oturum isterse öntanım
+  değişikliği o dosyanın yamasıyla birlikte yapılır (ayrı küçük iş).
+- `ustveri_urun.urun`'un `nufusta_dogru.c_namer` alanı `son`da koda giden BÜTÜN adları sayar (alan adı tarihsel;
+  docstring'de yazılı).
+- Değişen sınama yok (öntanımı değişen işlevlerin sınaması yoktu); `tests/test_pk4c_onek.py`'ye 4 sınama eklendi.
+- **S8 sayımı (B10; `ANA/s8_taban_21583a47`, sekiz ikili, `ozet/olcum/s8_{son,ilk}.json`):** `ilk` 505 ad / 399 doğru /
+  nüfusta doğru 363 → `son` **492 / 386 / 363**: ad verilen ve doğru **−13**, nüfusta doğru **0 fark**. Fark sınıfı tek:
+  `yalniz_ilk` 13 (PK-4b'nin `entry` / `_FINI_0` sınıfı, `46847c4f` tabanıyla aynı sayı). **B10 tuttu.** Yani bu
+  betiklerin geçmiş çıktılarında, birleştiricisiz kollarda tam ad kapsamı değişmez; ad verilen ve doğru Debian ikilisi
+  başına 1–2 eksilir. Birleştirici kararı olan (başvurulu) kollarda betikler artık koda giden adı görür (geçmiş yeniden
+  ölçülmedi).
