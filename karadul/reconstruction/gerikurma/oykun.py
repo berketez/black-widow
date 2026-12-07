@@ -109,6 +109,7 @@ TEK_YAZMAC_TIPLERI = frozenset({
 KURAL_SAYACI: collections.Counter = collections.Counter()
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
 COZME_TABANI = 0x6000_0000      # GK-E5b (d) b-2: komutların yalnız ÇÖZÜLDÜĞÜ ayrı yorumlayıcıdaki adres (yürütme yok)
+IPUCU_UZAYI = 0xD503201F        # ``(w & 0xFFFFF01F)`` bu değerse komut ipucudur (nop, bti, pac / aut ipuçları …)
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
 
 FARK_VAR = "fark_var"
@@ -1445,7 +1446,11 @@ class Oykunucu:
         th.stepPcodeOp()                                        # ilk adım: komutu çözer, çerçeveyi kurar (yürütmez)
         ops = list(th.getInstruction().getPcode())
         th.dropInstruction()
-        if not ops or any(int(op.getOpcode()) == PcodeOp.UNIMPLEMENTED for op in ops):
+        if not ops:
+            # P-code'u boş komut: yalnız ipucu uzayında (nop, bti, paciasp / autiasp …) "etkisiz" sayılır; bu
+            # komutlar argüman yazmacına dokunmaz. Başka boş komut (ön getirme, sistem) çözülemedi sayılır.
+            return (frozenset(), frozenset()) if (w & 0xFFFFF01F) == IPUCU_UZAYI else None
+        if any(int(op.getOpcode()) == PcodeOp.UNIMPLEMENTED for op in ops):
             return None
         dalli = any(int(op.getOpcode()) in (PcodeOp.BRANCH, PcodeOp.CBRANCH) and op.getInput(0).isConstant()
                     for op in ops)

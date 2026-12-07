@@ -265,8 +265,14 @@ def test_oykunucu_kullanim_pcodedan():
         0x39400021: (B({"x1"}), B({"x1"})),             # ldrb w1,[x1]
         0xD63F0100: (B(), B()),                         # blr x8 (x8 argüman yazmacı değil)
         0xA9BF7BFD: (B(), B()),                         # stp x29,x30,[sp,#-16]!
-        0xD503201F: (B(), B()),                         # nop
+        0xD503201F: (B(), B()),                         # nop (P-code'u boş; ipucu uzayı: etkisiz)
+        0xD503245F: (B(), B()),                         # bti c
+        0xD503233F: (B(), B()),                         # paciasp
+        0xD50323BF: (B(), B()),                         # autiasp
     }
+    # ipucu uzayı DIŞINDA P-code'u boş komut "etkisiz" sayılmaz: ön getirme ya çözülemedi ya da tabanını okur
+    on_getirme = oyk.kullanim(0xF9800020)               # prfm pldl1keep,[x1]
+    assert on_getirme is None or "x1" in on_getirme[0]
     for w, k in beklenen.items():
         assert oyk.kullanim(w) == k, hex(w)
     assert oyk.kullanim(0xAA0103E0) is oyk._kullanim[0xAA0103E0]            # bellekli
