@@ -90,6 +90,7 @@ KURAL_D_TABLO, KURAL_D_SON, KURAL_TUZAK = "dönmez_tablo", "dönmez_son", "iki_t
 YEREL_DONMEZ_KURALI = False     # (c-i): özgün görüntüde dönmezliği yapısal olarak gösterilen YEREL işleve çağrı /
 #                                 kuyruk dalı izin sonudur (``goruntu.donmez_tara``); yalnız ürün yolunda
 KURAL_D_YEREL = "dönmez_yerel"
+E5B_KURALLARI = (KURAL_D_YEREL,)    # GK-E5b kurallarının kayıt adları (ölçüm betiği: hangi çiftte ateşledi)
 KURAL_SAYACI: collections.Counter = collections.Counter()
 DIL_KIMLIGI = "AARCH64:LE:64:v8A"
 GHIDRA_DIZINI = Path.home() / "Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC"
