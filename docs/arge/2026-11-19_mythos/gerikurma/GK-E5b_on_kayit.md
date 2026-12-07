@@ -120,3 +120,25 @@ Bu bölüm (c-ii)'nin keşif koşusundan ÖNCE yazıldı (09:5x). O ana kadar g�
 - **E-c2.1:** tek taraf tuzak çifti — Ölçüm 2: 6 (GK-E5 kaydıyla aynı motor: tam 6); GK-G1: 2; GK-DÖ1 kimlikleri: 8–16 (kayıt GK-E3 öncesi motorun: 14); GK-VT3: 2–5.
 - **E-c2.2:** `screen_resize_cursor`'ın düştüğü mekanik alt sınıf (özgün tuzağa düşer; öbür taraf yerel işleve çağrı yapar) "fark değil" ya da "yanlış alarm" etiketli en az bir çifti DE içerir ya da gerçek fark etiketli çiftlerle aynı özellikleri taşıyan etiketsiz çiftlerle doludur: ölçüt (2) tutmaz, **kural yok**.
 - **E-c2.3:** hiçbir alt sınıf ölçütün üçünü birden sağlamaz (TAHMİN: kural yok).
+
+## 3.1 Ek — kural (d) b-2: yerel çağrılanın okumadığı yazmaç (anahtar `oykun.ARAYUZ_YEREL_KURALI`; ölçümde `d2`; öntanım KAPALI)
+
+Bu ek 10:0x'te, b-1 ve b-2'nin hiçbir "sonra" ölçümü yapılmadan yazıldı. §3'ün tablosunda b-2 "yazılmaz" denmişti; (c-i)'nin GK-G1 kümesindeki ilk sonucu (beş çift `fark_var`'dan çıkıp yerel dönmez çağrının kendisindeki artık yazmaç yüzünden arayüzde kaldı: `değer:0x107780:x1`) ve P-code çözme yoklaması (`GKE5b/ozet/gunluk/probe_pcode.log`: 15 / 15 elle yazılmış komutun kullanım / tanım kümesi doğru; öykünme yok, hedef ikili okunmadı) üzerine yazılmasına karar verildi. §3'ün b-1 ve kanal d satırları değişmedi (kanal d: kural yok).
+
+**Kural.** Bir çağrı / kuyruk olayında (tür ve hedef iki tarafta eşit) hedef adsız bir özgün adresse (`değer:<adres>`: yerel işlev ya da dolaylı çağrının değeri) ve farklı yazmacın GİRİŞTEKİ değerini o adresteki kodun — çağırdıkları dahil — hiçbir yoldan okuyamayacağı özgün ikiliden gösterilebiliyorsa, o yazmaçtaki fark kanal b kaydı olmaz. Gösterilemeyen yazmaç kayıtta kalır.
+
+**Kanıt koşulu (çağrılanın özgün kodu; `goruntu.canlilik_tara`, durağan).** Girişten erişilebilen her yolda yazmaç okunmadan önce TÜMÜYLE yazılır ya da yol biter. Yol şunlarla biter: `ret`; tuzak (`brk` / `udf`); belgeli, değişken argümansız içe aktarılana — yazmacı argüman almayan (b-1'in tanımı, tek tanım) — çağrı ya da kuyruk dalı. Şunlar "okur"dur (kural ateşlemez): yazmacın herhangi bir parçasını girdi alan komut; `blr`; `br` ailesi, `svc`, tanınmayan dal öbeği komutu; çözülemeyen ya da P-code'u gerçeklenmemiş komut; kod bölgesinin dışı, çözülemeyen sayfa; değişken argümanlı ya da belgesiz içe aktarılan; 4 096 komut sınırı; iç içe derinlik 4; özyineleme. Yerel çağrılana `bl`: o da aynı yolla sorgulanır; okumuyorsa tarama çağrının ARDINDAN sürer (yazmaç ölmez: derleyici, bozmadığını bildiği yerel çağrılandan sonra yazmacı kullanabilir).
+
+Komutun okuduğu / yazdığı yazmaçlar Ghidra'nın P-code'undan alınır (`Oykunucu.kullanim`): komut ayrı bir yorumlayıcıda yalnız ÇÖZÜLÜR (yürütülmez; A-46 değişmedi), P-code işlemlerinin girdi / çıktı değişkenleri okunur. Kısmi yazma yazma sayılmaz; komut içi P-code dalı varsa (koşullu seçim) hiçbir yazma sayılmaz ve örtüşen her girdi okumadır.
+
+**Varsayımlar (yazılı; kuralın geçerliliği bunlara bağlı).** (V1) belgeli içe aktarılan, belgeli parametrelerinin ötesindeki argüman yazmaçlarını okumaz (b-1'le aynı); (V2) dış çağrıdan sonra çağıran-kaydeden yazmaç giriş değerini taşımaz sayılır (ABI'ye uyan derleyici çıktısı; elle yazılmış çevirici kodunda tutmayabilir); (V3) P-code'un işlenen kümesi doğrudur (A-47 S6 P-code'un ANLAMINDAKİ hatayı gösterdi; işlenen kümesindeki hata ölçülmedi); (V4) çağrılanın kodu çalışma anında değişmez.
+
+**N1 (§1) ve yapay olumsuzlar.** Saf (`tests/test_gk_e5b_canlilik.py`): doğrudan okuma, belleğe saklama, koşullu dalın iki yolu, argümanı okuyan / değişken argümanlı / belgesiz içe aktarılan, okuyan yerel çağrılan, yerel çağrıdan sonra okuma, `blr`, `br`, `svc`, çözülemeyen komut, kod dışı, sınır, özyineleme. Bağlama (`tests/test_gk_e5b_arayuz.py`): okunan yazmaç kalır, başka adres, adlı hedef, sorgu yokken (nesne ↔ nesne) kural yok. Öykünücülü: `kullanim`'ın 16 komuttaki çıktısı elle yazılmış beklenenle.
+
+**Beklentiler.**
+
+- **E-d2.1 (N1):** N1-a … N1-c'de `fark_var` → `fark_yok` **0**; N1-d / N1-e nesne ↔ nesne: kural yapım gereği ateşlemez (ateşleme 0).
+- **E-d2.2 (geçiş; TAHMİN; üç anahtar `c1,d,d2` açıkken):** `fark_var_arayuz`'dan çıkan çift (→ `fark_yok` ya da kapsam kapısıyla `hükümsüz`) — GK-G1: 4–10 (dört `xalloc_die` çiftinin en az 2'si dahil); Ölçüm 2: 4–15; GK-VT3 V-İ kapalı: 2–8; V-İ `kanit`: 4–14. Keşifteki üst sınır (kanal b'si yalnız yerel + belgeli içe aktarılan olan, kanal d kaydı olmayan çiftler) ölçülmedi; kanal d kayıtları çiftlerin çoğunu arayüzde tutar.
+- **E-d2.3:** `d2`'nin tek başına (`a,b,d2`) `fark_var`'ı değiştirdiği çift: 0 (kural yalnız kanal b kaydını siler).
+- **E-d2.4 (elle okuma):** `d2`'nin katkısıyla `fark_yok`'a geçen çiftlerden tohum `20261207` ile en az 10'u (azsa hepsi): çağrılanın özgün dökümünde silinen yazmacın gerçekten okunmadığı elle doğrulanır; okunduğu görülen 1 çift kuralı reddettirir.
+- **Mutantlar:** çekirdek 10 (`mutation_specs_gk_e5b.json`, `gke5b_d2_*`; ön kayıttan önce yazıldı ve öldü) + bağlama ≥ 4 (anahtar, okunan yazmacın silinmesi, sorgu yokken uygulama, öntanım).
