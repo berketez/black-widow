@@ -264,7 +264,8 @@ N1_EN_AZ = 8
 _CEVRILMIS_RE = re.compile(r"_Static_assert\(sizeof\((?P<taban>[^;]*?)\) >= (?P<son>\d+), "
                            + re.escape(KE.ASSERT_ILETISI) + r"\); typedef (?P<tip>[^;]*?) __attribute__"
                            r"[^;]*; \([^;]*\)\(\(unsigned char \*\)&\((?P=taban)\) \+ (?P<o>\d+)\); \}\)\)")
-_TIP_BOY = {"unsigned char": 1, "unsigned short": 2, "unsigned int": 4, "unsigned long long": 8, KE.TIP_16: 16}
+_TIP_BOY = {"signed char": 1, "short": 2, "int": 4, "long long": 8, "__int128": 16,
+             "unsigned char": 1, "unsigned short": 2, "unsigned int": 4, "unsigned long long": 8, "unsigned __int128": 16}
 
 
 def _jsonl(yol: Path) -> dict[str, dict]:
@@ -349,6 +350,46 @@ def aday(acik: Path, kapali_derle: Path, acik_derle: Path, s8_taban: Path, kok: 
     return ozet
 
 
+def kol(kapali: Path, kapali_derle: Path, hedef: Path, a: str) -> dict:
+    """Ölçüm kolu (ürünün birim / kapı / geri alma yolundan bağımsız): bayrak kapalı ürün çıktısındaki her
+    geçişli birimin metnine (dönüşüm kopyası varsa o, yoksa ``src``) yalnız ``kismi_erisim.cevir`` uygulanır;
+    ürünün komutuyla (önsöz, hedef; yalnız dosya değişir) ``-fsyntax-only``. Çevrilmeyen birimin sonucu
+    kapalı kolun derlemesinden. Ek GK-DÖ1 turu YOK (ürün çeviriden sonra tur yapar: fark bu)."""
+    from karadul.reconstruction.gerikurma import birim as BR
+    _cikti_denetle(kapali, hedef)
+    proje = proje_dizini(kapali, a)
+    komutlar = {k["file"]: k for k in json.loads((proje / "geri_kurma" / "compile_commands.json").read_text(encoding="utf-8"))}
+    k0 = _jsonl(kapali_derle / f"{a.replace('/', '__')}.jsonl")
+    bilgi = json.loads((proje / "geri_kurma" / "geri_kurma.json").read_text(encoding="utf-8"))
+    int128 = (bilgi.get("donusum") or {}).get("veri_modeli", {}).get("isaretci") == 8
+    isler = []
+    for f, k in komutlar.items():
+        if not f.endswith(".c") or "/veri/" in f:
+            continue
+        b = f[len("geri_kurma/birim/"):] if f.startswith("geri_kurma/birim/") else f
+        metin = (proje / f).read_text(encoding="utf-8", errors="replace")
+        if "._" not in metin:
+            continue
+        c = KE.cevir(metin, DN.kod_maskesi(metin), int128)
+        if not c.cevrilen:
+            continue
+        yol = hedef / a / b
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        yol.write_text(c.metin, encoding="utf-8")
+        arg = list(k["arguments"])
+        arg[-1] = str(yol)
+        isler.append((b, {"arguments": arg}))
+    siteli = {b: set() for b, _ in isler}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=IS_SAYISI) as h:
+        sonuc = dict(zip([b for b, _ in isler], h.map(lambda t: _derle_tek(proje, t[1], siteli), isler)))
+    gecen = sum(1 for b, r in k0.items() if (sonuc[b]["gecti"] if b in sonuc else r["gecti"]))
+    return {"ikili": a, "cevrilen_birim": len(isler), "gecen_kapali": sum(r["gecti"] for r in k0.values()),
+            "gecen_kol": gecen, "yeni": sorted(b for b, r in sonuc.items() if r["gecti"] and not k0[b]["gecti"]),
+            "dusen": sorted(b for b, r in sonuc.items() if not r["gecti"] and k0[b]["gecti"]),
+            "uye_kapali": sum(r["uye"] for r in k0.values()),
+            "uye_kol": sum((sonuc[b]["uye"] if b in sonuc else r["uye"]) for b, r in k0.items())}
+
+
 def _betik_yukle(ad: str):
     yol = Path(__file__).resolve().parent / f"{ad}.py"
     spec = importlib.util.spec_from_file_location(f"ke_{ad}", yol)
@@ -378,6 +419,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--s8-taban", type=Path, required=True)
     p.add_argument("--kok", type=Path, required=True, help="nesnelerin yazılacağı kök")
     p.add_argument("--cikti", type=Path, required=True)
+    p = alt.add_parser("kol")
+    p.add_argument("--kapali", type=Path, required=True, help="bayrak kapalı yeniden oynatma kökü")
+    p.add_argument("--kapali-derle", type=Path, required=True)
+    p.add_argument("--hedef", type=Path, required=True)
+    p.add_argument("--ozet", type=Path, required=True)
+    p.add_argument("--yalniz", action="append", default=[])
     p = alt.add_parser("derle")
     p.add_argument("--kok", type=Path, required=True)
     p.add_argument("--taban", type=Path)
@@ -398,6 +445,9 @@ def main(argv: list[str] | None = None) -> int:
     for a in ikililer:
         if args.komut == "yeniden":
             r = yeniden(args.taban, args.hedef, args.kip, a)
+            out = args.ozet
+        elif args.komut == "kol":
+            r = kol(args.kapali, args.kapali_derle, args.hedef, a)
             out = args.ozet
         else:
             _cikti_denetle(args.kok, args.cikti) if args.taban is None else None

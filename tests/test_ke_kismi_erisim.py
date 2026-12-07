@@ -84,9 +84,28 @@ def test_ifade_bicimi():
 
 
 def test_c_tipi():
+    """İşaretli: Ghidra tipi bilinmeyen parçayı int sayar (typeop.cc TypeOpSubpiece::getOutputToken)."""
     assert [KE.c_tipi(s, True) for s in (1, 2, 4, 8, 16)] == [
-        "unsigned char", "unsigned short", "unsigned int", "unsigned long long", "unsigned __int128"]
+        "signed char", "short", "int", "long long", "__int128"]
     assert KE.c_tipi(16, False) is None and KE.c_tipi(3, True) is None
+
+
+@pytest.mark.skipif(shutil.which("clang") is None and not os.path.exists("/usr/bin/clang"), reason="clang yok")
+def test_isaret_ghidra_ontanimi_bolme(tmp_path):
+    """mac/tmux FUN_10002a218 biçimi: ``(x._4_4_ - (int)x) / 2`` özgünde işaretli bölme (asr)."""
+    m = ("#include <stdio.h>\nint main(void) {\n  unsigned long long x = 0x0000000100000005ULL;\n"
+         "  int r = (x._4_4_ - (int)x) / 2;\n  signed char c = 0; unsigned long long y = 0x80;\n"
+         "  long long w = y._0_1_;\n  printf(\"%d %lld\\n\", r, w);\n  return 0;\n}\n")
+    c = KE.cevir(m, DN.kod_maskesi(m), True)
+    kaynak = tmp_path / "isaret.c"
+    kaynak.write_text(c.metin, encoding="utf-8")
+    exe = tmp_path / "isaret"
+    clang = shutil.which("clang") or "/usr/bin/clang"
+    d = subprocess.run([clang, "-O1", "-std=c11", "-Wno-gnu-statement-expression", str(kaynak), "-o", str(exe)],
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+    assert d.returncode == 0, d.stderr
+    r = subprocess.run([str(exe)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert r.stdout.split() == ["-2", "-128"]
 
 
 # ---------------------------------------------------------------------------

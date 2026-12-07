@@ -19,8 +19,11 @@ Anlam (Ghidra 12.1.2 kaynağından; satır künyesi ön kayıtta):
 O + S, …); typedef T __attribute__((__may_alias__, __aligned__(1))) karadul_kismi_t;
 (karadul_kismi_t *)((unsigned char *)&(B) + O); }))`` — sol değer olarak da geçerli, takma ad kuralı
 (``may_alias``) ve hizalama (``aligned(1)``) tanımlı; taban C'de ofset + boydan kısaysa derleme hatası
-(sessizce sınır dışı erişim üretilmez). ``T`` S baytlık işaretsiz tamsayı (Ghidra'nın tipsiz
-``undefinedN``'i ürünün ``types.h``'ında işaretsiz). Satır sayısı değişmez (yeni satır yazılmaz).
+(sessizce sınır dışı erişim üretilmez). ``T`` S baytlık İŞARETLİ tamsayı: Ghidra tipi bilinmeyen parçayı
+``int`` sayar (``TypeOpSubpiece::getOutputToken``, ``typeop.cc`` 2158–2160: "If output is unknown, treat as
+cast to int") ve dönüşüm basma kararlarını bu tipe göre verir (ke-1 işaretsizdi; K2 mac/tmux
+``FUN_10002a218``'de ``param_9._4_4_``'ün işaretli bölmesini ``sdiv``-benzeri ``asr`` ile gösterdi:
+``K-E.md``). Satır sayısı değişmez (yeni satır yazılmaz).
 
 Saf: dosya okumaz, süreç başlatmaz; yorum / dizgi maskesini çağıran verir. Belirlenimci.
 """
@@ -31,11 +34,11 @@ import dataclasses
 import re
 from typing import Iterable
 
-KISMI_SURUMU = "ke-1"
+KISMI_SURUMU = "ke-2"     # ke-2: parça tipi işaretli (ke-1: işaretsiz)
 
-#: S (bayt) → C tipi (işaretsiz). 16 bayt yalnız hedefte ``__int128`` varsa.
-_TIPLER = {1: "unsigned char", 2: "unsigned short", 4: "unsigned int", 8: "unsigned long long"}
-TIP_16 = "unsigned __int128"
+#: S (bayt) → C tipi (işaretli; Ghidra'nın tipsiz parça öntanımı TYPE_INT). 16 bayt yalnız hedefte ``__int128`` varsa.
+_TIPLER = {1: "signed char", 2: "short", 4: "int", 8: "long long"}
+TIP_16 = "__int128"
 TIP_ADI = "karadul_kismi_t"
 ASSERT_ILETISI = '"karadul-kismi: taban ofset + boydan kisa"'
 

@@ -14,16 +14,16 @@
    "desc": "S = 2 için 4 baytlık tip — genişlik",
    "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "2: \"unsigned short\"",
-   "replace": "2: \"unsigned int\""
+   "find": "2: \"short\"",
+   "replace": "2: \"int\""
   },
   {
    "id": "ke_isaret",
-   "desc": "S = 4 için işaretli tip — işaret",
+   "desc": "S = 4 için işaretsiz tip (ke-1'in seçimi; K2 FUN_10002a218) — işaret",
    "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "4: \"unsigned int\"",
-   "replace": "4: \"int\""
+   "find": "4: \"int\"",
+   "replace": "4: \"unsigned int\""
   },
   {
    "id": "ke_may_alias",
