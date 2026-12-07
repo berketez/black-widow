@@ -6,7 +6,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 
 ## 1. Bu oturum
 
-- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `6e0d919d`'deki gibidir (7 Aralık sabahı main'e giren PK-9, V-İ, S-2, PK-4c dahil; sonrası yalnız belge). Son ölçülmüş tam takım: **13 595 geçti / 74 atlandı / 0 kaldı** (`21583a47`); bugünkü main'in tam takımı ana oturumda koşuyor (sonucu `DURUM.md`'de).
+- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `6e0d919d`'deki gibidir (7 Aralık sabahı main'e giren PK-9, V-İ, S-2, PK-4c dahil; sonrası yalnız belge). **Tam takım: 13 756 geçti / 74 atlandı / 0 kaldı** (`122a92fb`; 665 sn, yük altında).
 - Aynı anda en çok **5** ajan, hepsi Opus (Berke, 7 Aralık oturum 12). Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
 - İş listesi: `IS_LISTESI.md`. Durum ve bugünkü kayıt: `DURUM.md`. Karar A-51: ad / analiz doğruluğu, kimlik hattı ve geri kurma yuvaları paylaşır.
 
@@ -74,7 +74,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
   ```
 
   Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_21583a47/kos.sh`.
-- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. Bugünkü ürün koduyla yeni taban `ANA/s8_taban_6e0d919d/` ana oturumca koşuluyor (12:2x; kökte `BITTI` varsa hazırdır); öbür tabanlarla eşitlik sonucu `DURUM.md`'ye yazılır, fark çıkarsa ana oturum bildirir. O zamana dek K kolu `s8_taban_21583a47`. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
+- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. Bugünkü ürün koduyla yeni taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bundan sonra bu taban (öbür ikisi de geçerli). Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
 
 ## 7. Veri ve disk
 
