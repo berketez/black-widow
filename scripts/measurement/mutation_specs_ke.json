@@ -1,5 +1,5 @@
 {
- "_comment": "K-E (kısmi erişim x._O_S_ → geçerli C: gerikurma/kismi_erisim.py + donusum.py çağrı yeri ve bayrak okuması) mutasyon koruması. Anlam mutantları (ofset, boy tipi, işaret, may_alias, hizalama, boy denetimi, int128), bulucu (dizi / ok zinciri, iç içe, sol değer, yorum maskesi, satır), dönüşüm katmanı (kapı, yeni hata eşiği, çevirisiz yeniden deneme, bayrak öntanımı, int128, geçiş kapısı, kayıt turu). tests/test_ke_kismi_erisim.py KIRMIZI olmalı (anlam sınaması clang ile UBSan açık derlenip çalıştırılır). Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ke.json KE2 (2026-12-09): bağlama yamaları koda uygulandı; birim.py (bg_*) ve pipeline/steps/geri_kurma.py (adim_*) mutantları eklendi.",
+ "_comment": "K-E (kısmi erişim x._O_S_ → geçerli C: gerikurma/kismi_erisim.py + donusum.py çağrı yeri ve bayrak okuması) mutasyon koruması. Anlam mutantları (ofset, boy tipi, işaret, may_alias, hizalama, boy denetimi, int128), bulucu (dizi / ok zinciri, iç içe, sol değer, yorum maskesi, satır), dönüşüm katmanı (kapı, yeni hata eşiği, çevirisiz yeniden deneme, bayrak öntanımı, int128, geçiş kapısı, kayıt turu). tests/test_ke_kismi_erisim.py KIRMIZI olmalı (anlam sınaması clang ile UBSan açık derlenip çalıştırılır). Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ke.json KE2 (2026-12-09): bağlama yamaları koda uygulandı; birim.py (bg_*) ve pipeline/steps/geri_kurma.py (adim_*) mutantları eklendi. KE3 (2026-12-09): acik2 eklenince bayatlayan 7 find düzeltildi (ke_boy_denetimi, dn_gecis_kapisi, bg_kismi_hep_acik, bg_kapi_yok, bg_cagri_kismi_yok, bg_kayit_kismi_yok, bg_modul_surumu_yok).",
  "mutants": [
   {
    "id": "ke_ofset",
@@ -46,8 +46,8 @@
    "desc": "_Static_assert ofset + boy yerine yalnız ofset — sınır dışı erişim sessiz kalır",
    "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": ">= {ofset + boy}, {ASSERT_ILETISI}",
-   "replace": ">= {ofset}, {ASSERT_ILETISI}"
+   "find": ">= {ofset + boy}, {ASSERT_ILETISI}); \"\n            f\"typedef {tip} __attribute__",
+   "replace": ">= {ofset}, {ASSERT_ILETISI}); \"\n            f\"typedef {tip} __attribute__"
   },
   {
    "id": "ke_int128",
@@ -166,8 +166,8 @@
    "desc": "çevrilemeyen geçiş de birimi denetir",
    "module": "karadul/reconstruction/gerikurma/donusum.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "return any(s.cevrilir for s in KE.bul(",
-   "replace": "return any(True for s in KE.bul("
+   "find": "and any(s.cevrilir for s in KE.bul(",
+   "replace": "and any(True for s in KE.bul("
   },
   {
    "id": "dn_kayit_turu",
@@ -182,7 +182,7 @@
    "desc": "birim: bayrak değeri yok sayılır, çeviri hep açık — kapalı eşitlik",
    "module": "karadul/reconstruction/gerikurma/birim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "kismi = ayar.kismi == DN.KISMI_ACIK",
+   "find": "kismi = ayar.kismi in DN.KISMI_ACIKLAR",
    "replace": "kismi = ayar.kismi in (DN.KISMI_ACIK, DN.KISMI_KAPALI)"
   },
   {
@@ -190,7 +190,7 @@
    "desc": "birim: deneme kapısında kısmi geçiş dalı yok — açıkken birim denenmez",
    "module": "karadul/reconstruction/gerikurma/birim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "kismi and DN.kismi_gecisi_var(metin, baglam))",
+   "find": "kismi and DN.kismi_gecisi_var(metin, baglam, ayar.kismi))",
    "replace": "kismi and False)"
   },
   {
@@ -198,8 +198,8 @@
    "desc": "birim: turlu_donustur'a bayrak geçmez",
    "module": "karadul/reconstruction/gerikurma/birim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "birim=birim, kismi=kismi)",
-   "replace": "birim=birim)"
+   "find": "birim=birim, kismi=kismi,",
+   "replace": "birim=birim,"
   },
   {
    "id": "bg_ozet_kismi_yok",
@@ -214,7 +214,7 @@
    "desc": "birim: kaydın kismi bölümü yazılmaz",
    "module": "karadul/reconstruction/gerikurma/birim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "if ayar.kismi == DN.KISMI_ACIK:",
+   "find": "if ayar.kismi in DN.KISMI_ACIKLAR:",
    "replace": "if False:"
   },
   {
@@ -230,8 +230,8 @@
    "desc": "birim: açıkken kismi_erisim.py modül sürümüne yazılmaz",
    "module": "karadul/reconstruction/gerikurma/birim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "if donusum.kismi == DN.KISMI_ACIK:",
-   "replace": "if donusum.kismi == DN.KISMI_ACIK and False:"
+   "find": "if donusum.kismi in DN.KISMI_ACIKLAR:",
+   "replace": "if donusum.kismi in DN.KISMI_ACIKLAR and False:"
   },
   {
    "id": "bg_ontanim_acik",
