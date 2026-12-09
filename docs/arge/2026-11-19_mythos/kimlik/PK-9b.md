@@ -17,8 +17,8 @@ Ağa çıkılmadı; hiçbir ikili çalıştırılmadı; Ghidra koşusu yok (bayt
 | 5 ölçüm A ve B | bitti: bayt **48 → 444 doğru, yanlış 0**; B **229 → 230 / 232** | — |
 | 5b ölçüm sonrası düzeltme (yalnız Ghidra girdisinde 1 yanlış) | bitti (+2 sınama) | `62568bfe` |
 | 6 mutasyon | bitti: PK-9b **15 / 15**, PK-9 **14 / 14** öldü | — |
-| 7 tam takım | bkz. "Tam takım" | — |
-| 8 kapanış | bkz. "Disk ve ayak izi" | — |
+| 7 tam takım | bitti: **14 235 geçti / 76 atlandı / 0 kaldı** | — |
+| 8 kapanış | bitti | bu commit |
 
 ## Hüküm 1 — önce say (kod değişmeden; ayrıntı ön kayıt §1)
 
@@ -134,7 +134,11 @@ Dört çiftte 1 → **2 doğru**, 3 → 2 `bilinmiyor`, 0 yanlış.
 
 ## Tam takım
 
-(sürüyor; sonuç aşağıya eklenecek)
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, worktree `62568bfe` (yama yok; ORTAK §2'nin yedi
+veri bağıyla), 10:26:44 – 10:40:24, 804 sn, **yük altında** (yük ortalaması başta 22,9, sonda 12,4 / 14 çekirdek):
+**14 235 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi). Tabanın (`d89419f6`) tam takımı bu pakette koşulmadı; son
+kayıtlı sayı 14 144 / 76 / 0 (PK-4d, `20cd0f95`). Farkın 41'i bu paketin yeni sınamaları; kalanı ayrılmadı (ölçülmedi).
+Günlük `ozet/tam_takim.log`.
 
 ## Öntanım önerisi
 
@@ -165,3 +169,16 @@ kapsamını Ghidra + bayt girdisinde 12 → 116 / 125'e çıkarıyor, yanlış 0
 - Ölçüm B'nin "önce"si bu paketin koşusu değil, PK-9'un kendi çıktısı (`PK9/ozet/olcum_b.json`; kod aynı). İlk koşuda
   `ozet/once/olcum_b.json` yanlışlıkla yeni kodla üretilmişti; PK-9'unkiyle değiştirildi.
 - Ad hattı kapısı / S8 bayt eşitliği koşulmadı: decompile metni ve ad kanalı girdisi değişmiyor, yol bayrak arkasında.
+
+## Disk ve ayak izi
+
+- Disk (Volume Used): 10:11'de 696,4 GB, 10:41'de 701,7 GB (öbür ajanlar da yazıyor; bu paketin payı < 1 MB).
+- Koşu kökünde `ozet/` dışında ara ürün oluşmadı (yeniden oynatma ağacı, Ghidra projesi, kopya girdi yok); silinecek bir
+  şey yok. Kalan `ozet/` 600 KB: `once/`, `sonra/` (ön kayıtlı kurallar), `sonra2/` (ölçüm sonrası kapı), `once_say.json`,
+  mutasyon ve tam takım günlükleri, `betik/once_say.py`, `betik/kos.sh`.
+- Worktree'deki yedi veri bağı (`vendor`, `scripts/node_modules`, `sigs`, `signatures_homebrew.json`,
+  `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`) ORTAK §2 gereği SİLİNMEDİ; izlenmeyen
+  dosya, commit'lenmedi.
+- Ortak scratchpad'de keşif betikleri (`…/scratchpad/pk9b/`, 16 KB; dizgi çıktısı dosyaya yazılmadı).
+
+## PAKET BİTTİ
