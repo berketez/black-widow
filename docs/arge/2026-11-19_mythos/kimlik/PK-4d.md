@@ -14,11 +14,11 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK4d/` (özetler ve betikl
 | 3 hüküm 2 (`olc()` öntanımı `son`) | bitti | `412e685e` |
 | 4 ön kayıt | bitti | `f344fc90` |
 | 5 hüküm 3 + 4 (yön kapısı, Ghidra adlı işlev) | bitti (kod + 29 sınama) | `e9808510` |
-| 6 ölçüm | "önce" kolu dört hedef bitti; "sonra" sort bitti (küçük sınama tuttu); htop, Debian tmux, Mac tmux ve başvurusuz S8 (cat, sort, tree, sqlite3, htop) kuyrukta | — |
-| 7 hüküm 5 | bekliyor | — |
+| 6 ölçüm | bitti: dört çift önce / sonra (sort küçük sınama önce); başvurusuz S8 beş ikili bayt eşit | `8abb930e`, `81265ab6` |
+| 7 hüküm 5 | bitti: Mac htop ← GCC htop 56 / 59; havuz 337 / 344 (0,9586), 2 program → kapıda kalır | `2879c3ca` |
 | 8 mutasyon | bitti: pk4d 16 / 16; pk4c 15 / 15 (m1 find düzeltildi), pk1 11 / 11, pk4 18 / 18, pk4b 15 / 15 | `30258301` |
-| 9 tam takım | bekliyor | — |
-| 10 kapanış | bekliyor | — |
+| 9 tam takım | bitti: 14 138 geçti / 76 atlandı / 0 kaldı | `2879c3ca` (belge) |
+| 10 kapanış | bitti: ara ürün silindi, `ozet/` 696 KB | (son commit) |
 
 ## Koşu düzeni
 
@@ -220,3 +220,44 @@ PK-4c'nin "sonra" sayılarıyla birebir (tmux 94 / 100, htop 14 / 14, sort 5 / 5
    (PK-3 çifti: `call_pattern` yanlış 51 / 50 → 33; `cfg_similarity` 53 / 728 ve 60 / 721 → 58 / 724). Ad yazan
    yöntemler değişmedi. PK-1'in yöntem tablosu (`OLCULMUS_SAYIM`) tohumu kaydedilmemiş koşudan; yeniden ölçülürse
    artık tek sayı verir.
+
+## Başvurusuz S8 bayt eşitliği (T8)
+
+- Dalın ürünü (worktree; `urun_kos` künyesinde `isci_koku` worktree'nin `karadul/__init__.py`'si, `kirli` boş; ürün
+  kodu `e9808510`), ANA'nın `kos.sh`'ının aynısı (`ozet/betik/s8_kos.sh`; taban sırası, ilk beş ikili; ortak
+  `KARADUL_CACHE_DIR`), 09:08–09:46, kuyrukta, yük 8–12 / 14 çekirdek. Karşılaştırma `ANA/s8_taban_b1a76c34` ile
+  (`scripts/arge/hiz/s8_esitlik.py`; `ozet/olcum/s8_esitlik.{json,md}`): **cat, sort, tree, sqlite3, htop: 5 / 5 fark
+  birimi yok** (Ghidra çıktıları, `.c`, üç ad haritası: `out/`, `reconstructed/src/`, `src_iter1/`). Debian tmux, zstd,
+  Mac tmux koşulmadı (zaman; kod gereği: `_config_source` başvuru yokken ilk satırda döner, birim sınaması
+  `test_basvurusuz_kosuda_kapilar_calismaz`; hüküm 1'in değişikliği yalnız `ref_db` / başvuru yollarında, bu makinede
+  `ref_db` boş).
+
+## Beklentiler (ön kayıt §2) — sonuç
+
+| | Beklenti | Sonuç |
+|---|---|---|
+| T1 | ürün düzeyinde iki tohumda fark 0 (dört çift) | **tuttu** (sonra 4 / 4 fark 0; önce 4 / 4 fark 1, kanıt satırlarında) |
+| T2 | ELF ← Mach-O yolun koda yazdığı ad 119 → 0 | **tuttu** (113 / 119 → 0; tmux 100, htop 14, sort 5 → 0) |
+| T3 | doğru tmux 140–152, htop 1–4, sort 8–11; ad tmux 160–178, htop 2–6, sort 9–12 | **tuttu** (146, 2, 9; 164, 3, 10) |
+| T4 | kanıt satırı tmux 176, htop 14, sort 5 | **tuttu** (176, 14, 5) |
+| T5 | başka kanal doğru → yanlış 0, değişen ad yalnız yol adreslerinde | **tuttu** (ELF üç hedef; Mac tmux'ta ek 2 adres yalnız bir kolda: işlev kümesi farkı, ad değil) |
+| T6 | Mac tmux 285 → 0; toplam doğru 486 → 195–215 | **tuttu** (281 / 285 → 0; 205) |
+| T7 | htop Ghidra adlı 0 → 0, `bilinen_sorgu` 8 (`ayni_ad` 8); öbürleri 0 | **tuttu** |
+| T8 | başvurusuz S8 ad haritası bayt eşit (en az cat, htop) | **tuttu** (5 / 5: cat, sort, tree, sqlite3, htop) |
+| T9 | hüküm 5: iki program daha; A-14 tutarsa öneri | **kısmen**: diskte yalnız bir program daha (Mac htop ← GCC htop 56 / 59); havuz 337 / 344, alt 0,9586 ama 2 program → A-14 tutmuyor, yön kapıda |
+| T10 | ≥ 8 mutant, hepsi ölür | **tuttu** (16 / 16) |
+
+## Disk ve ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/PK4d/`: `ozet/` dışı silindi (tek deneme, `rm -rf`, çıkış 0):
+  `kol/` (iki kol × beş hedef, 10 ürün koşusu, 1,7 GB), `s8_sonra/` (beş S8 koşusu, 295 MB), `basvuru/` (iki
+  `--stage static` analizi + bağlar, 70 MB), `gecici/` (boş). Silmeden önce künyeler `ozet/`'e alındı
+  (`ozet/betik/kunye_topla.sh`: `kollar/<kol>/<hedef>/{karadul.yaml,kosu.log,BITTI,agac.txt}`, `basvuru/`,
+  `s8_sonra/`). Kalan `ozet/` 696 KB. `diskutil` "Volume Used" 705,6 → 703,3 GB (başka ajanlar da yazıyor).
+- Scratchpad'deki `git archive` tarı (71 MB) silindi.
+- Ürün ağacı silinmedi (ORTAK §6): `~/karadul_olcum/urun-e9808510` (`git archive` + altı veri bağı, ~71 MB; git deposu
+  değil, `urun_kos` onu kabul etmiyor — kol koşuları için yeterli).
+- Worktree'deki veri bağları (`vendor`, `sigs`, `scripts/node_modules`, `signatures.lmdb`, `signatures_homebrew.json`,
+  `signatures_homebrew_bytes.json`, `sigs_macos_system.json`) bırakıldı (ORTAK §2), izlenmeyen dosya.
+
+## PAKET BİTTİ
