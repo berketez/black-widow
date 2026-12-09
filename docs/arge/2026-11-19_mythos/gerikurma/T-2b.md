@@ -12,11 +12,11 @@
 | 2 | Hüküm 1 (keşif) | bitti 11:42 (öntanım + `a14` yedi ikili); mac/tmux ve ayrıştırıcı düzeltmesinden sonraki yeniden sayım 11:47 (§1) |
 | 3 | Ön kayıt | bitti (`e7da6d6d`) |
 | 4 | Kural ve sınamalar | bitti (`cee258a1`; yama `ee23ba6c`) |
-| 5 | Küçük sınama | cat bitti 11:50 (tuttu, §3); htop kuyrukta |
-| 6 | S8 kolları | `a14` + `tutarli` (taban) bitti 11:42; `a14` + `tutarli2` ve öntanım + `tutarli2` kuyrukta (paketin sabit ürün ağacı `~/karadul_olcum/urun-t2b-cee258a1`) |
-| 7 | Ölçüm ve K2 | `a14` + `tutarli` K4P / K5P sürüyor |
-| 8 | Mutasyon | sürüyor (t2b 18 / 18 + 1 eşdeğer; t2, t1, eski tanımlar) |
-| 9 | Tam takım | bekliyor |
+| 5 | Küçük sınama | bitti 11:55 (cat + htop; tuttu, §3) |
+| 6 | S8 kolları | `a14` + `tutarli` (taban) bitti 11:42; `a14` + `tutarli2` (cat, htop bitti; kalan altısı kuyrukta) ve öntanım + `tutarli2` (cat bitti; kalanlar kuyrukta) paketin sabit ürün ağacından (`~/karadul_olcum/urun-t2b-cee258a1`); kuyrukta dört paket ve ANA var (yük 17 – 25), tahmini bitiş 12:45 – 13:05 |
+| 7 | Ölçüm ve K2 | `a14` + `tutarli` K4P 1 962 / K5P 2 871 (§4); bayt eşitliği B10 bitti (§5); öntanım tabanı K4P / K5P sürüyor |
+| 8 | Mutasyon | bitti 11:55 (§6) |
+| 9 | Tam takım | sürüyor (11:59'da başladı) |
 | 10 | Kapanış ve temizlik | bekliyor |
 
 **Sıra sapması (gerekçeli):** `a14` + `tutarli` taban kolu kod yazılmadan kuyruğa verildi (ORTAK §6 "kuyruğa kod bittikten sonra"). Neden: kol bu paketin kodunu kullanmıyor (sabit ürün ağacı `urun-e5205d18`), `a14`'ün gövdeleri diskte yok (T-2 ağaçlarını sildi) ve hüküm 1'in `a14` sayımı bu koşunun `typed` ağacı olmadan yapılamaz; sert son 14:00.
@@ -51,3 +51,26 @@ Yöntem: `scripts/arge/gerikurma/tip_tutarlilik_olc.py hakem` + `kural`. Yeni se
 ## 3. Küçük sınama (ürün koşusu)
 
 Paketin sabit ürün ağacı `~/karadul_olcum/urun-t2b-cee258a1` (`git worktree add --detach`, `cee258a1`, altı veri bağı); künyede `agac` bu ağaç, `kirli` boş. `cat` (`a14` + `tutarli2`; 57 sn; yük 17): öneri kaydı `kip: tutarli2`, `kullanim_kurali: t2/2`, bildirime yazılan 1, kanıtlı 1 (`aligned_alloc`, tablo, + boş karşılaştırma), `cagri_imzasi_sayisi` 397. Yeniden oynatmanın öngördüğüyle aynı.
+
+htop (`a14` + `tutarli2`; kuyrukta 2,5 dk bekleme, 90 sn koşu): bildirime yazılan 0, öneri 232 (kullanım 224, isabet tablosu 8): yeniden oynatmanın öngördüğü gibi htop'ta artış yok. İki ikilide düşen derlenebilir dosya beklenmiyor (yeni yazılan tek bildirim, cat'te, tabanı zaten derlenmeyen birimde; §1); A-42 koşulu sağlandı, S8 kolları sürdürüldü.
+
+## 4. Taban kolun ölçümü (`a14` + `tutarli`, bugünkü main'in ürün kodu `urun-e5205d18`; ölçüldü)
+
+- Ürünün öneri kaydı (`ozet/kalan_say.py`, ilk yineleme): bildirime yazılan **23**, öneri **4 082** (kullanım 3 974, isabet tablosu 108): T-2'nin sayısının aynısı (T-2.md §5).
+- Ölçüm kolu (`urun_onsoz_olc.py olc --hedef urun --is 4`; `T2B/derle_a14_tutarli/`): **K4P 1 962, K5P 2 871** (ikili başına K4P: cat 47, sort 102, tree 31, sqlite3 106, htop 160, Debian tmux 450, zstd 444, mac/tmux 622): T-2'nin `a14` + `tutarli` sayılarının aynısı.
+
+## 5. Bayt eşitliği, yeniden oynatma (B10; ölçüldü)
+
+`T2B/ozet/kip_esitlik.sh` (T-2'nin `kip_esitlik.py`'sinin kopyası): öntanım S8'in (`ANA/s8_taban_e5205d18`) 10 316 `typed` dosyasının geri alınmış metni üstünde dosya işlevi iki kod ağacıyla (taban `urun-e5205d18` ↔ paket `urun-t2b-cee258a1`); dosya başına sha256(metin) ve sha256(öneri listesi):
+
+| Kip | Taban: yazılan / öneri | Paket: yazılan / öneri | Sonuç |
+|---|---|---|---|
+| `eski` | 250 / 0 | 250 / 0 | **bayt eşit, 10 316 / 10 316** |
+| `olculmus` | 223 / 27 | 223 / 27 | **bayt eşit, 10 316 / 10 316** |
+| `tutarli` | 17 / 233 | 17 / 233 | **bayt eşit, 10 316 / 10 316** |
+
+## 6. Mutasyon (ölçüldü; 11:52 – 11:55, yük 25 → 17; worktree'de başka koşu yokken; ürün koşuları ayrı ağaçtan)
+
+- `mutation_specs_t2b.json`: 19 mutant → **18 öldü, 1 eşdeğer** (`t2b_cift_ve_denetimi_yok`, `expect: survived`: `&&` denetimi kaldırılınca da ardındaki `(,` denetimi aynı durumu eliyor; ilk koşuda hayatta kaldı, gerekçe yazılıp eşdeğer işaretlendi). İlk koşuda hayatta kalan `t2b_islev_isaretcisi_normu` için sınamaya `tip_normu("int (*)")` girdisi eklendi → öldü.
+- Bayatlayan dört `find` güncellendi (kip listesi ve dal koşulu değişti): `mutation_specs_t1.json` `t1_eski_kip_oneri_dosyasi_yazar`; `mutation_specs_t2.json` `t2_tutarli_dali_calismaz`, `t2_oneri_dosyasi_tutarlida_yazilmaz`, `t2_kip_listesinde_tutarli_yok`.
+- Sonuç: t2 **18 / 18**, t1 **14 / 14**, p05c + p09 + p15b'den bu iki ürün dosyasına bakanlar **12 / 12** (5 + 6 + 1). Bitişte ürün dosyalarında fark yok (yalnız güncellenen tanımlar ve sınama). Günlükler `T2B/ozet/mutasyon/`.
