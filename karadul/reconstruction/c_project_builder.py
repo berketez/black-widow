@@ -1604,8 +1604,8 @@ class CProjectBuilder:
             str(record[key]) for record in (data_records + (symbol_records or []))
             if isinstance(record, dict)
             for key in ("ad", "ghidra_adi", "name") if isinstance(record.get(key), str))
-        reserved = C_ANAHTAR_SOZCUKLER | frozenset(
-            name for name, _start, _end in code_identifiers(types_content))
+        reserved = frozenset(name for name, _start, _end in code_identifiers(types_content)) \
+            | C_ANAHTAR_SOZCUKLER
         plan = plan_elf_data_renames(
             file_contents, imports, elf_import_data_names(imports, function_names), fmt, reserved,
             program_names)
