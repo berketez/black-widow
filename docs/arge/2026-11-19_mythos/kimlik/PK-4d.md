@@ -194,3 +194,29 @@ PK-4c'nin "sonra" sayılarıyla birebir (tmux 94 / 100, htop 14 / 14, sort 5 / 5
   (bu paketin dosyası değil; yerel adlar için `yerel_ad_olcumu.onerileri_topla` örnek). Yama bırakılmadı (ürün koşusunda
   sınanamazdı); ana oturuma öneri.
 - `YON_OLCUMU`'nun Mach-O ← Mach-O satırı hüküm 5'ten sonra güncellenmedi (davranışı değiştirmez; öneri aşağıda).
+
+## Öneriler (ana oturuma)
+
+1. **Öntanım (hüküm 3, bayraksız):** başvurulu koşuda eski yol iki ölçülmüş yönde de artık ad yazmıyor. Bedel açık
+   yazılmalı: beş hedefte kod 450 doğru adı bırakıyor (ELF ← Mach-O 113, Mach-O ← Mach-O 337), 13 yanlış gidiyor
+   (6 + 7). A-14'ün gereği bu; ama başvuru veren kullanıcı için bugünkü öntanımda başvurunun ad katkısı sıfır.
+   Başvurulu koşunun ad kaynağı olarak çapalı kanalın (PK-4, `enable_anchored_reference_matching`) açılma kararı
+   öne alınmalı (PK-4: aynı hedeflerde 0,929 / 0,954, o da yön başına program sayısını bekliyor).
+2. **Mach-O ← Mach-O:** iki programın havuzu 337 / 344, Wilson alt 0,9586 (≥ 0,909) ama 2 program. Diskte üçüncü
+   bağımsız Mac derleme çifti yok. Bir çift yerel derlemeyle (ör. `kimlik_v1` kaynaklarından tree / zstd / sqlite3'ün
+   clang ↔ GCC Mach-O derlemesi; indirme gerekmez) ölçülürse ve havuz eşiği tutarsa `YON_OLCUMU`'na satır yazmak yön
+   kapısını kendiliğinden açar (kural tablodan). Şimdilik satır (337, 344, 2) yapılabilir; davranış değişmez.
+3. **ELF ← Mach-O'da birim:** kodda kalan alt küme 113 / 119 (0,894) eşiğin altında, yöntem kapısından geçen geniş
+   küme 186 / 195 (0,915) üstünde: yanlışlar başka kanalın ad vermediği adreslerde yoğun. Kapının birimi kodda kalan ad
+   (doğru birim); ama bu, yolun yanlışlarının "boşta kalan" işlevlerde olduğunu gösteriyor (ayrı küçük inceleme).
+4. **Belge bloğunda gösterim:** yön kapısının satırları şimdi köken kaydında (`reference_evidence`, neden
+   `yon_kapisi`, `c_adi`). İşlevin C belge bloğunda "öneri" satırı olarak görünmesi için `c_comment_generator.py`
+   yaması (GK-AD4'ün `onerileri_topla` düzeni) ayrı küçük iş.
+5. **Kapsanmayanlar:** evrensel (fat) Mach-O başvuru `olgu._platform_tani`'de `bilinmiyor` (yalnız ince Mach-O
+   tanınıyor) → ad normalleşmez ve yön ölçülmemiş sayılır (PK-4c'den kalan açık; `olgu.py` bu paketin dosyası değil).
+   ELF ← ELF ve Mach-O ← ELF yönleri ölçülmedi (bugünkü gibi ad yazar). Kaynak (b) (`ref_db`) kapıların dışında (bu
+   makinede boş).
+6. Hüküm 1'in yan etkisi: eşitlikte en küçük adresli aday seçildiği için ad yazmayan yöntemlerin sayıları değişti
+   (PK-3 çifti: `call_pattern` yanlış 51 / 50 → 33; `cfg_similarity` 53 / 728 ve 60 / 721 → 58 / 724). Ad yazan
+   yöntemler değişmedi. PK-1'in yöntem tablosu (`OLCULMUS_SAYIM`) tohumu kaydedilmemiş koşudan; yeniden ölçülürse
+   artık tek sayı verir.
