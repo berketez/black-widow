@@ -324,6 +324,9 @@ def test_channel_flag_off_is_disabled(pair, no_dwarf) -> None:
     write(_bid_path(pair.root), pair.dbg)
     cands, ch = _run(_index(0x1100), pair.ikili, [str(pair.root)])
     assert cands == {} and ch["durum"] == "kapali"          # m3
+    # başka bir K-4 kanalı açıkken de (erken dönüş yok) bu kanal kapalı kalır
+    cands, ch = _run(_index(0x1100), pair.ikili, [str(pair.root)], bn_symbol=True)
+    assert cands == {} and ch["durum"] == "kapali"
 
 
 def test_channel_wrong_build_id_writes_no_name(pair, no_dwarf) -> None:

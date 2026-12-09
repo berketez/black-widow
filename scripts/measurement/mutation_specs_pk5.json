@@ -1,0 +1,125 @@
+{
+ "_comment": "PK-5 (2026-12-09): ayrık .debug kanalı dwarf_ayrik (analyzers/ayrik_debug.py, _feedback_naming_candidates._add_separate_debug, _feedback_naming_merger.k4_inputs). Ön kayıt kimlik/PK-5_on_kayit.md §5'in mutantları (m1–m12) + 3 ek (m3b, m13, m14). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk5.json",
+ "mutants": [
+  {
+   "id": "pk5_m1_build_id_karsilastirmasi_yok",
+   "desc": "bulmada build-id karşılaştırması kalkar: build-id'si okunabilen ilk aday eşleşmiş sayılır",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "            if aday_bid == bid:\n                bulma.yol, bulma.duzen = aday, duzen\n",
+   "replace": "            if aday_bid is not None:\n                bulma.yol, bulma.duzen = aday, duzen\n"
+  },
+  {
+   "id": "pk5_m2_delta_uygulanmaz",
+   "desc": "kanal adresi Ghidra görüntü tabanı farkını geri alır (delta etkisiz: PIE adresi tutmaz)",
+   "module": "karadul/pipeline/steps/_feedback_naming_candidates.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "            source=src, addr=rec.adres, symbol=None, qualified=rec.ad,",
+   "replace": "            source=src, addr=rec.adres - index.delta, symbol=None, qualified=rec.ad,"
+  },
+  {
+   "id": "pk5_m3_bayrak_okunmaz",
+   "desc": "kanalın kapısı bayrağa bakmaz (hep açık)",
+   "module": "karadul/pipeline/steps/_feedback_naming_candidates.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "    if flags.get(SOURCE_SEPARATE_DEBUG):\n",
+   "replace": "    if True:\n"
+  },
+  {
+   "id": "pk5_m3b_bayrak_adi_yanlis",
+   "desc": "kanal başka bir bayrağa bağlanır (enable_pdb_naming, öntanımda açık): ayar okunmaz",
+   "module": "karadul/pipeline/steps/_feedback_naming_candidates.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "    \"dwarf_ayrik\": \"enable_separate_debug_naming\",",
+   "replace": "    \"dwarf_ayrik\": \"enable_pdb_naming\","
+  },
+  {
+   "id": "pk5_m4_build_id_dizini_yanlis_bolunur",
+   "desc": ".build-id/xx/ alt dizini ilk 3 haneyle kurulur",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "    bas, kalan = bid[:2], bid[2:]",
+   "replace": "    bas, kalan = bid[0:3], bid[3:]"
+  },
+  {
+   "id": "pk5_m5_paket_dizini_aranmaz",
+   "desc": "bir düzey alt dizin (açılmış dbgsym paketi) araması kalkar",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "    for alt in altlar[:DUZ_TARAMA_SINIRI]:",
+   "replace": "    for alt in altlar[:0]:"
+  },
+  {
+   "id": "pk5_m6_not_sahibi_denetlenmez",
+   "desc": "sahibi GNU olmayan tür 3 notu (stapsdt) build-id sayılır",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "                if tur == _NT_GNU_BUILD_ID and ad == b\"GNU\" and tanimboy > 0:",
+   "replace": "                if tur == _NT_GNU_BUILD_ID and tanimboy > 0:"
+  },
+  {
+   "id": "pk5_m7_klon_eki_soyulmaz",
+   "desc": "derleyici eki (.part.0 …) soyulmaz",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "        ad = klon_tabani(ozgun)\n",
+   "replace": "        ad = ozgun\n"
+  },
+  {
+   "id": "pk5_m8_yurutulebilir_aralik_denetlenmez",
+   "desc": "ikilinin yürütülebilir aralığı dışındaki adres atlanmaz",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "        if araliklar and not _aralikta(adres, araliklar):",
+   "replace": "        if False and not _aralikta(adres, araliklar):"
+  },
+  {
+   "id": "pk5_m9_boyut_siniri_gevsek",
+   "desc": "dosya boyu üst sınırı 1024 kat gevşer",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "    if boy > DOSYA_BOYU_SINIRI:",
+   "replace": "    if boy > DOSYA_BOYU_SINIRI * 1024:"
+  },
+  {
+   "id": "pk5_m10_global_onceligi_ters",
+   "desc": "aynı adreste LOCAL ad GLOBAL'in önüne geçer",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "        secim = sorted(adresler[adres], key=lambda t: (not t[1], t[0]))",
+   "replace": "        secim = sorted(adresler[adres], key=lambda t: (t[1], t[0]))"
+  },
+  {
+   "id": "pk5_m11_dizinler_gecirilmez",
+   "desc": "birleştirici debug_file_dirs'i kanala geçirmez",
+   "module": "karadul/pipeline/steps/_feedback_naming_merger.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "        \"debug_file_dirs\": debug_dirs,",
+   "replace": "        \"debug_file_dirs\": [],"
+  },
+  {
+   "id": "pk5_m12_bag_tabani_denetlenmez",
+   "desc": ".debug'ın bağlama tabanı ikilininkiyle karşılaştırılmaz",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "            if dbg_taban is not None and hedef.bag_tabani is not None and dbg_taban != hedef.bag_tabani:",
+   "replace": "            if False:"
+  },
+  {
+   "id": "pk5_m13_dwarf_symtab_adini_ezer",
+   "desc": "DWARF kaydı .symtab'ın adlandırdığı adreste de ad ekler (birincil kaynak kuralı kalkar)",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "            if adres in symtab_ad:\n",
+   "replace": "            if adres in ():\n"
+  },
+  {
+   "id": "pk5_m14_uyusmazlik_veri_yok_sayilir",
+   "desc": "build-id uyuşmazlığı hata değil veri_yok durumu yazar",
+   "module": "karadul/pipeline/steps/_feedback_naming_candidates.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "    \"build_id_uyusmuyor\": (CH_ERROR, \"build_id_uyusmuyor\"),",
+   "replace": "    \"build_id_uyusmuyor\": (CH_NO_DATA, \"build_id_uyusmuyor\"),"
+  }
+ ]
+}
