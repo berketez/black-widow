@@ -116,4 +116,19 @@ Debian tmux 176 / 79 → 0 / 255, Mac tmux 463 / 140 → 0 / 603.
 
 | Hedef ← başvuru | yolun koda yazdığı ad (doğru / ad) önce → sonra | toplam ad / doğru / nüfusta doğru önce → sonra | yön kapısı kanıt satırı (koda yazılsaydı doğru / yanlış) | başka kanal: kod düzeyi değişen / doğru → yanlış |
 |---|---|---|---|---|
-| Debian sort ← gsort 9.12 (küçük sınama) | 5 / 5 → **0 / 0** | 15 / 14 / 12 → 10 / 9 / 7 | 5 (5 / 0) | 0 / 0 (239 aynı; 5 yol adresi FUN_'a döndü) |
+| Debian sort ← gsort 9.12 (küçük sınama) | 5 / 5 → **0 / 0** | 15 / 14 / 12 → 10 / 9 / 7 | 5 (5 / 0) | 0 / 0 (239 aynı; 5 yol adresi) |
+| Debian htop ← GCC htop 3.5.3 | 14 / 14 → **0 / 0** | 17 / 16 / 12 → 3 / 2 / 0 | 14 (14 / 0) | 0 / 0 (594 aynı; 14 yol adresi) |
+| Debian tmux ← Mac tmux 3.8 | 94 / 100 → **0 / 0** | 264 / 240 / 227 → 164 / 146 / 136 | 176 (167 / 9) | 0 / 0 (1 817 aynı; 100 yol adresi) |
+
+- Kod düzeyindeki fark (`onek_olc fark`, `kod`): değişen işlev adının HEPSİ bu yolun adreslerinde; hüküm geçişleri
+  yalnız `yol:doğru→yok` (sort 5, htop 14, tmux 94) ve `yol:yanlış→yok` (tmux 6). Başka kanal doğru → yanlış 0.
+- Harita ↔ kod uyuşmazlığı (PK-4b'nin c_namer sınıfı): Debian tmux 3 / 3 → **0 / 0** (o üç ad bu yolun adıydı); htop,
+  sort 0 → 0.
+- Kanıt satırına inen adların "koda yazılsaydı" hükmü (yön kapısının satırları, `degerlendir_elf`): kodda kalan
+  yol adından GENİŞ küme (yöntem kapısından geçen bütün adlar; kodda bunların bir kısmını başka kanal eziyordu):
+  tmux 176 satır 167 doğru, htop 14 / 14, sort 5 / 5.
+- Ghidra adlı işlev (hüküm 4): kod düzeyinde bu yoldan değişen ad önce 0, sonra 0 (üç hedef); karar düzeyinde htop'ta
+  8 öneri (`bindiff_known_target.bilinen_sorgu` 8, `ayni_ad` 8: hepsi PK-4c'nin no-op sınıfı), tmux 0, sort 0.
+- Yerel / parametre ad haritası (`pk4d_olc param`, kaba; doğruluk ölçülmedi): sort 33 → 37 yeniden adlandırma
+  (ortak işlevde değişen 0), htop 117 → 120 (değişen 2), tmux 298 → 346 (ortak işlevde değişen 20, işlev anahtarı
+  yalnız sonra 31: adı FUN_'a dönen işlevler). İşlev adları yerel ad kanallarının girdisi olduğu için beklenen yan etki.
