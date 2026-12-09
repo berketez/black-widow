@@ -1,0 +1,133 @@
+{
+ "_comment": "PK-4d (2026-12-09): hüküm 1 (BinaryDiffer / ReferenceDiffer tohumdan bağımsız: adres sıralı yineleme), hüküm 2 (urun_olc.olc() öntanımı son), hüküm 3 (eski yolun yön kapısı, A-14) ve hüküm 4 (Ghidra adlı işlev yeniden adlandırılmaz). Ön kayıt §3 m1–m15 + m16. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4d.json",
+ "mutants": [
+  {
+   "id": "pk4d_m1_bindiff_kalan_sirasiz",
+   "desc": "m1: compare'in kalan işlev listesi küme sırasıyla (tohuma bağlı)",
+   "module": "karadul/analyzers/bindiff.py",
+   "test": "tests/test_pk4d_tohum.py",
+   "find": "    return [by_addr[a] for a in sorted(unmatched, key=_addr_key)]",
+   "replace": "    return [by_addr[a] for a in unmatched]"
+  },
+  {
+   "id": "pk4d_m2_cagri_hedef_sirasiz",
+   "desc": "m2: _strategy_call_pattern hedef adres kümesi sırasız",
+   "module": "karadul/analyzers/bindiff.py",
+   "test": "tests/test_pk4d_tohum.py",
+   "find": "        target_order = sorted(target_addrs, key=_addr_key)",
+   "replace": "        target_order = list(target_addrs)"
+  },
+  {
+   "id": "pk4d_m3_cagri_basvuru_sirasiz",
+   "desc": "m3: _strategy_call_pattern başvuru adres kümesi sırasız",
+   "module": "karadul/analyzers/bindiff.py",
+   "test": "tests/test_pk4d_tohum.py",
+   "find": "        for r_addr in sorted(ref_addrs, key=_addr_key):",
+   "replace": "        for r_addr in ref_addrs:"
+  },
+  {
+   "id": "pk4d_m4_refdiffer_kalan_sirasiz",
+   "desc": "m4: ReferenceDiffer.match_direct'in kalan işlev listesi küme sırasıyla",
+   "module": "karadul/reconstruction/reference_differ.py",
+   "test": "tests/test_pk4d_tohum.py",
+   "find": "    return [by_addr[a] for a in sorted(unmatched, key=_addr_key) if a in by_addr]",
+   "replace": "    return [by_addr[a] for a in unmatched if a in by_addr]"
+  },
+  {
+   "id": "pk4d_m5_adres_dizgi_sirasi",
+   "desc": "m5: _addr_key sayıya çevirmeden (dizgi sırası: 0x100 < 0x20)",
+   "module": "karadul/analyzers/bindiff.py",
+   "test": "tests/test_pk4d_tohum.py",
+   "find": "        return (0, int(str(addr), 16), str(addr))",
+   "replace": "        return (0, 0, str(addr))"
+  },
+  {
+   "id": "pk4d_m6_bilinen_suzulmuyor",
+   "desc": "m6: drop_known_targets Ghidra adlı işlevi düşürmüyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "        if _olgu.jenerik_ad(anahtar, _adres_sayisi(addr_of.get(anahtar))):",
+   "replace": "        if True:"
+  },
+  {
+   "id": "pk4d_m7_bilinen_adres_yok",
+   "desc": "m7: jenerik ad denetimine adres verilmiyor (kendi adresini taşıyan yapısal ad bilinen sayılır)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "        if _olgu.jenerik_ad(anahtar, _adres_sayisi(addr_of.get(anahtar))):",
+   "replace": "        if _olgu.jenerik_ad(anahtar, ()):"
+  },
+  {
+   "id": "pk4d_m8_program_sarti_yok",
+   "desc": "m8: yön kararı A-14'ün program şartını atlıyor (Mach-O ← Mach-O tek programla açılır)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "\"a14\": bool(alt >= AD_ESIGI and program >= A14_EN_AZ_PROGRAM)})",
+   "replace": "\"a14\": bool(alt >= AD_ESIGI)})"
+  },
+  {
+   "id": "pk4d_m9_esik_yanlis",
+   "desc": "m9: yön kararının eşiği 0,85 (ELF ← Mach-O 0,894 geçer)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "\"a14\": bool(alt >= AD_ESIGI and program >= A14_EN_AZ_PROGRAM)})",
+   "replace": "\"a14\": bool(alt >= 0.85 and program >= A14_EN_AZ_PROGRAM)})"
+  },
+  {
+   "id": "pk4d_m10_bilinmeyen_hedef_acik",
+   "desc": "m10: hedef biçimi bilinmiyorken satır aranmıyor (kapı açılır)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "        anahtarlar = sorted(k for k in YON_OLCUMU if k[1] == basvuru)",
+   "replace": "        anahtarlar = []"
+  },
+  {
+   "id": "pk4d_m11_kapi_hep_acik",
+   "desc": "m11: direction_gate her zaman adı koda geçiriyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "    if izin:\n        st[\"ad\"] += len(named)",
+   "replace": "    if izin or True:\n        st[\"ad\"] += len(named)"
+  },
+  {
+   "id": "pk4d_m12_kanit_ozgun_ad_c_adi",
+   "desc": "m12: yön kapısının kanıt satırında ozgun_ad = C adı (başvurudaki özgün ad kaybolur)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "        ozgun = (original.get(anahtar) or (c_name,))[0]",
+   "replace": "        ozgun = c_name"
+  },
+  {
+   "id": "pk4d_m13_evrensel_macho_degil",
+   "desc": "m13: evrensel Mach-O hedef Mach-O sayılmıyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "    if tur in (\"macho_binary\", \"universal_binary\"):",
+   "replace": "    if tur in (\"macho_binary\",):"
+  },
+  {
+   "id": "pk4d_m14_yon_kaniti_kayboluyor",
+   "desc": "m14: yön kapısının kanıt satırları köken kaydına gitmiyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "            evidence = evidence + yon_kaniti",
+   "replace": "            evidence = list(evidence)"
+  },
+  {
+   "id": "pk4d_m15_olc_oentanimi_ilk",
+   "desc": "m15: urun_olc.olc() öntanımı yeniden ilk",
+   "module": "scripts/measurement/urun_olc.py",
+   "test": "tests/test_pk4c_onek.py",
+   "find": "        harita: str = HARITA_SON) -> dict[str, Any]:",
+   "replace": "        harita: str = \"ilk\") -> dict[str, Any]:"
+  },
+  {
+   "id": "pk4d_m16_bilinen_kurali_yolda_yok",
+   "desc": "m16: _config_source drop_known_targets'ı çağırmıyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "            named = drop_known_targets(named, matches, stats=stats)",
+   "replace": "            named = dict(named)"
+  }
+ ]
+}

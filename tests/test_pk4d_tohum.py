@@ -49,13 +49,16 @@ hedef = {"functions": [fn(f"0x{0x40000 + 0x40 * i:x}", f"FUN_{0x40000 + 0x40 * i
 # Çağrı deseni: iki çapalı komşu (CFG parmak izi tekil) + N eşit aday
 r_cg = {"nodes": {}}
 t_cg = {"nodes": {}}
+# İki başvuru işlevi aynı en iyi hedefe eşit puanla aday (açgözlü seçimde başvuru sırası belirleyici)
 ref_cp = {"functions": [fn("0x2000", "capa_a", size=300, conv="x"), fn("0x2100", "capa_b", size=301, conv="x"),
-                        fn("0x2200", "ortadaki", size=40, conv="y")]}
+                        fn("0x2200", "ortadaki", size=40, conv="y"), fn("0x2300", "ortadaki2", size=40, conv="y")]
+                       + [fn(f"0x{0x3000 + 0x40 * i:x}", f"ek_{i}", size=40, conv="y") for i in range(N)]}
 hedef_cp = {"functions": [fn("0x9000", "FUN_00009000", size=300, conv="x"),
                           fn("0x9100", "FUN_00009100", size=301, conv="x")]
             + [fn(f"0x{0xa000 + 0x40 * i:x}", f"FUN_{0xa000 + 0x40 * i:08x}", size=40, conv="z")
                for i in range(N)]}
-r_cg["nodes"]["0x2200"] = {"callees": [{"address": "0x2000"}, {"address": "0x2100"}], "callers": []}
+for r in ["0x2200", "0x2300"] + [f"0x{0x3000 + 0x40 * i:x}" for i in range(N)]:
+    r_cg["nodes"][r] = {"callees": [{"address": "0x2000"}, {"address": "0x2100"}], "callers": []}
 for i in range(N):
     t_cg["nodes"][f"0x{0xa000 + 0x40 * i:x}"] = {
         "callees": [{"address": "0x9000"}, {"address": "0x9100"}], "callers": []}
@@ -125,7 +128,9 @@ def test_esitlikte_en_kucuk_adres(ciktilar):
     assert c["bindiff_boyut"][0][1] == "0x40000"
     assert c["refdiffer"][0][1] == "0x40000"
     cp = [m for m in c["bindiff_cagri"] if m[2] == "call_pattern"]
-    assert [m[1] for m in cp] == ["0xa000"]
+    # N + 2 başvuru işlevi, N hedef: hepsi aynı en iyi hedefe (en küçük adres) aday; açgözlü seçimde en küçük
+    # adresli başvuru kazanır, öbürleri o hedef kullanıldığı için düşer
+    assert [(m[0], m[1]) for m in cp] == [("0x2200", "0xa000")]
 
 
 def test_adres_anahtari():

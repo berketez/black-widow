@@ -6,8 +6,8 @@
    "desc": "m1: _config_source'ta normalleştirme çağrılmaz (Mach-O başvurunun _ öneki koda gider)",
    "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
    "test": "tests/test_pk4c_onek.py",
-   "find": "            named = normalize_reference_names(\n                named, reference_platform(Path(ref_binary)), stats=stats)",
-   "replace": "            _ = reference_platform(Path(ref_binary))"
+   "find": "            named = normalize_reference_names(named, ref_platform, stats=stats)",
+   "replace": "            _ = ref_platform"
   },
   {
    "id": "pk4c_m2_bicim_hep_bilinmiyor",

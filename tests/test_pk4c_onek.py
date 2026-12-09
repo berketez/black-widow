@@ -185,6 +185,11 @@ def test_hedefin_kendi_adi_yazilmaz(tmp_path, yon_olculmemis):
     # PK-4d: Ghidra'nın adlı bulduğu işlev normalleştirmeden önce düşer (hedef_adi sınıfını kapsar)
     assert stats[FB.KNOWN_TARGET_STAT] == {"bilinen_sorgu": 1, "ayni_ad": 1, "jenerik": 1}
     assert stats[FB.NAME_NORMALIZATION_STAT]["hedef_adi"] == 0
+    # normalleştiricinin kendi kuralı (yolda artık PK-4d'nin süzgecinden sonra; doğrudan çağrıda sınanır)
+    st2: dict = {}
+    out = FB.normalize_reference_names({"Settings_write": ("_Settings_write", 0.85, "string_refs")},
+                                       olgu.MACHO, stats=st2)
+    assert out == {} and st2[FB.NAME_NORMALIZATION_STAT]["hedef_adi"] == 1
     assert stats[FB.NAME_NORMALIZATION_STAT]["onek"] == 1
 
 
