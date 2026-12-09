@@ -8,14 +8,24 @@ Taban: main `0555341b` (ürün kodu `e5205d18` + ADK + T3b; KE2'nin kodu dahil).
 | 1 | Okuma | bitti 11:35 |
 | 2 | Hüküm 1 (önce say; KE2 kolu Ghidra'sız yeniden oynatma, `ANA/s8_taban_e5205d18`) | bitti 11:33: KE2 kolu birebir yeniden üretildi (2 873; `uye_erisimi_tip` 749); sayım ön kayıt §1'de |
 | 3 | Ön kayıt | `5d9b09fe` (11:36; ölçümden önce) |
-| 4 | Hüküm 2, 3, 4 | `9db041b6` (11:45; tek commit, aşağıda "sapmalar"); sınama `tests/test_ke3_dizi_bayt.py` 14 / 14; K-E + dönüşüm katmanı sınamaları 342 / 342 |
+| 4 | Hüküm 2, 3, 4 | `9db041b6` (11:45; tek commit, aşağıda "sapmalar"); düzeltme `a377152b` (11:56; dizi dönüşü yalnız x0:x1 kanıtlıysa: aşağıda "bulgu: q0 dönüşü"); `mutation_specs_ke.json`'da bayatlayan 7 `find` `53c0b532`; sınama `tests/test_ke3_dizi_bayt.py` 16 / 16; ilgili sınamalar 358 / 358 |
 | 5 | Küçük sınama (zstd + cat; Ghidra'sız yeniden oynatma, ürün kodu) | bitti 11:42: 597 → 601 (zstd 538 → 542), düşen 0 → tuttu |
-| 6 | S8 iki kol | yeniden oynatma bitti 11:48: **2 873 → 2 878** (+5: zstd 4, htop 1), düşen 0. Gerçek ürün koşusu (`acik2`, Ghidra) 11:45'te başladı; bekleniyor, tahmini bitiş 12:25 |
+| 6 | S8 iki kol | yeniden oynatma (son kod `a377152b`) bitti 12:00: **2 873 → 2 877** (+4, hepsi zstd), düşen 0 (`9db041b6` ile 2 878'di: htop `sumPositiveValues` yanlış ABI ile derleniyordu, aşağıda). İlk gerçek koşu (`s8_ACIK2`, `9db041b6`) kod düzeltmesi için 3 ikilide durduruldu (11:55; geçersiz). Gerçek koşu `s8_ACIK2b` (`a377152b`) 11:56'da kuyruğa girdi, cat 12:01'de bitti; kuyruk dolu (EOE1, PK5, T2B, ANA), tahmini bitiş 12:50 |
 | 7 | K2 ve nesne kodu | — |
 | 8 | Ad hattı | — |
 | 9 | Mutasyon | tanım yazıldı (`mutation_specs_ke3.json`, 16 mutant); gerçek koşu bitince koşulacak (koşu worktree kodunu yüklüyor) |
 | 10 | Tam takım | — |
 | 11 | Kapanış ve temizlik | — |
+
+## Bulgu: q0 dönüşü (nesne kodu, 11:53)
+
+`9db041b6` ile htop `sumPositiveValues` (dönüş `uint8_t [16]`) yeni derleniyordu. Nesne kodu karşılaştırması bunun yanlış olduğunu gösterdi:
+- Özgün işlev değeri `d0`'da döndürüyor (`movi d0,#0`; `fadd d0,d0,d31`; `ret`).
+- Aday `unsigned __int128` dönüşüyle değeri `fcvtzs x0,d0` ile tamsayıya çeviriyor ve `x0`'da döndürüyor.
+- Ghidra'nın pcode kaydında bu işlevin `RETURN` girdisi `(register, 0x5000, 16)` = q0. zstd `FUN_0011962c`'ninki join uzayı (`[5, 0, 16]`) = x0:x1. Yani Ghidra `undefined1 [16]` dönüşünü iki ayrı yerde görebiliyor (`AARCH64.cspec` `<output>`: önce `q0`–`q3` kayan noktalı girdileri, sonra x0, x1).
+- Ön kayıt §2'nin ABI gerekçesi yalnız x0:x1 durumu için doğru. q0 durumunu kapsamıyordu.
+
+Onarım (`a377152b`): dönüş yeri birimin özgün makine kodu dökümünden (Karadul'un `DISASSEMBLY` bloğu) hesaplanır (`kismi_erisim.donus_yazmaci_x01`). Koşul: v0 ailesine (`q0`/`d0`/`s0`/`h0`/`b0`/`v0`) yazan komut yok ve 16 baytta `x1`/`w1`'e yazan komut var. Kanıt yoksa ne tanım ne önsöz bildirimi değişir (`x01_donuslu_islevler`). Sonuç: htop'un iki işlevi (`sumPositiveValues`, `Platform_setCPUValues`) çevrilmiyor, S8 kazancı 5 → 4. Denetim (`ozet/donus_yeri.json`): S8'in 10 dizi dönen işlevinde dökümden verilen karar Ghidra'nın pcode `RETURN` depolamasıyla **10 / 10** aynı (8 join = x0:x1 → çevrilir; 2 q0 → çevrilmez).
 
 ## Sapmalar
 
