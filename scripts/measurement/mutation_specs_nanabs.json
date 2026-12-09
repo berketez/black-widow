@@ -1,0 +1,109 @@
+{
+  "_comment": "NANABS (P-code başlığında kayan nokta aileleri NAN / ABS ve sabitler NAN / INFINITY: gerikurma/pcode_baslik.py) mutasyon koruması. Anlam mutantları: NaN sınaması, NaN / sonsuz sabitinin değeri, işareti ve sessiz / sinyalli ayrımı, mutlak değerin işareti, tip genişliği (double → float), çıktı boyu (FLOAT_NAN 1 bayt, FLOAT_ABS girdi boyu), tip süzgeci; ayrıca ad çözümlemesi. tests/test_nanabs_kayan.py KIRMIZI olmalı (anlam sınaması clang ile derlenip çalıştırılır). Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_nanabs.json",
+  "mutants": [
+    {
+      "id": "nanabs_isnan_tersi",
+      "desc": "NAN(x): sonuç ters (NaN değilse 1) — NaN sınaması",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "return (_Bool)__builtin_isnan(v);",
+      "replace": "return (_Bool)!__builtin_isnan(v);"
+    },
+    {
+      "id": "nanabs_nan_sabiti_sonsuz",
+      "desc": "NAN sabiti NaN değil +∞ — sabit değeri",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "AILE_NAN: '__builtin_nanf(\"\")'",
+      "replace": "AILE_NAN: '__builtin_inff()'"
+    },
+    {
+      "id": "nanabs_nan_sabiti_isaretli",
+      "desc": "NAN sabitinin işaret biti 1 (printc.cc: işaretli NaN -NAN basılır) — işaret",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "AILE_NAN: '__builtin_nanf(\"\")'",
+      "replace": "AILE_NAN: '(-__builtin_nanf(\"\"))'"
+    },
+    {
+      "id": "nanabs_nan_sabiti_sinyalli",
+      "desc": "NAN sabiti sinyalli NaN (<math.h> NAN sessiz) — sessiz / sinyalli",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "AILE_NAN: '__builtin_nanf(\"\")'",
+      "replace": "AILE_NAN: '__builtin_nansf(\"\")'"
+    },
+    {
+      "id": "nanabs_nan_sabiti_yok",
+      "desc": "Çıplak NAN tanımlanmaz (yalnız işleç makrosu) — sabit biçimi",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "return ([f\"static const float {a} __attribute__((unused)) = {_SABIT_DEGERI[AILE_NAN]};\"]",
+      "replace": "return ([]"
+    },
+    {
+      "id": "nanabs_infinity_isaret",
+      "desc": "INFINITY sabiti −∞ — işaret",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "AILE_INFINITY: \"__builtin_inff()\"",
+      "replace": "AILE_INFINITY: \"(-__builtin_inff())\""
+    },
+    {
+      "id": "nanabs_fabs_isaret",
+      "desc": "ABS(double): sonuç eksi işaretli — mutlak değer",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "\"double\": \"__builtin_fabs\",",
+      "replace": "\"double\": \"-__builtin_fabs\","
+    },
+    {
+      "id": "nanabs_double_float_daralma",
+      "desc": "double argüman float işlevine gider (değer daralır) — tip genişliği",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "secim = \", \".join(f\"{t}: {f}_{k}\" for t, k in _KAYAN_TIPLER)",
+      "replace": "secim = \", \".join(f\"{t}: {f}_{'f' if k == 'd' else k}\" for t, k in _KAYAN_TIPLER)"
+    },
+    {
+      "id": "nanabs_suzgec_ontanimli",
+      "desc": "_Generic'e öntanımlı dal: tamsayı argüman sessizce double'a döner — tip süzgeci",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "return f\"#define {ad}(x) _Generic((x), {secim})(x)\"",
+      "replace": "return f\"#define {ad}(x) _Generic((x), {secim}, default: {f}_d)(x)\""
+    },
+    {
+      "id": "nanabs_nan_donus_int",
+      "desc": "NAN(x) dönüşü int (FLOAT_NAN çıktısı 1 bayt) — çıktı boyu",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "{_NITELIK} _Bool {f}_{k}({t} v)",
+      "replace": "{_NITELIK} int {f}_{k}({t} v)"
+    },
+    {
+      "id": "nanabs_abs_donus_double",
+      "desc": "ABS(x) dönüşü hep double (FLOAT_ABS: çıktı girdi boyunda) — çıktı boyu",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "f\"{_NITELIK} {t} {f}_{k}({t} v) {{ return {_FABS[t]}(v); }}\"",
+      "replace": "f\"{_NITELIK} double {f}_{k}({t} v) {{ return {_FABS[t]}(v); }}\""
+    },
+    {
+      "id": "nanabs_ad_deseni_infinity_yok",
+      "desc": "Ad deseninde INFINITY yok: sabit yazılmaz — çözümleme",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "|FLOOR|TRUNC|FLOAT2FLOAT|INT2FLOAT|INFINITY)(\\d*)$\")",
+      "replace": "|FLOOR|TRUNC|FLOAT2FLOAT|INT2FLOAT)(\\d*)$\")"
+    },
+    {
+      "id": "nanabs_kayan_aile_cozulmez",
+      "desc": "Kayan nokta aileleri çözümlenmez (eksiz ad: ek_yok) — çözümleme",
+      "module": "karadul/reconstruction/gerikurma/pcode_baslik.py",
+      "test": "tests/test_nanabs_kayan.py",
+      "find": "    if aile in KAYAN_AILELER:     # NANABS",
+      "replace": "    if aile in ():     # NANABS"
+    }
+  ]
+}

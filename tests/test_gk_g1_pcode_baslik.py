@@ -196,7 +196,7 @@ def test_cozumle_genislik_ve_nedenler():
     assert P.cozumle("LZCOUNT")[0] == P.Islec("LZCOUNT", "LZCOUNT")
     assert P.cozumle("LZCOUNT4") == (None, P.NEDEN_DESEN_DISI)
     assert P.cozumle("POPCOUNT") == (None, P.NEDEN_AILE)
-    assert P.cozumle("NAN") == (None, P.NEDEN_AILE)
+    assert P.cozumle("SQRT") == (None, P.NEDEN_AILE)    # NANABS: NAN / ABS artık yazılıyor
     assert P.cozumle("CONCAT044") == (None, P.NEDEN_GENISLIK)
     assert P.cozumle("FUN_1234") == (None, P.NEDEN_DESEN_DISI)
     # int128'siz hedef: 8 baytı aşan genişlik yazılmaz
@@ -205,15 +205,15 @@ def test_cozumle_genislik_ve_nedenler():
 
 
 def test_baslik_yalniz_verilen_adlar_sirali_ve_belirlenimci():
-    b1 = P.baslik(["SUB84", "CONCAT44", "NAN", "CONCAT44", "ZEXT1632"])
-    b2 = P.baslik(["ZEXT1632", "NAN", "CONCAT44", "SUB84"])
+    b1 = P.baslik(["SUB84", "CONCAT44", "POPCOUNT", "CONCAT44", "ZEXT1632"])
+    b2 = P.baslik(["ZEXT1632", "POPCOUNT", "CONCAT44", "SUB84"])
     assert b1 == b2
     assert b1.yazilan == ("CONCAT44", "SUB84")
-    assert b1.yazilmayan == (("NAN", P.NEDEN_AILE), ("ZEXT1632", P.NEDEN_GENISLIK))
+    assert b1.yazilmayan == (("POPCOUNT", P.NEDEN_AILE), ("ZEXT1632", P.NEDEN_GENISLIK))
     assert b1.metin.startswith(P.BASLIK_BASI + "\n")
     assert "#define CONCAT44(a, b)" in b1.metin and "#define SUB84(v, c)" in b1.metin
-    assert "ZEXT1632" not in b1.metin and "NAN" not in b1.metin
-    assert P.baslik(["NAN"]).metin == ""
+    assert "ZEXT1632" not in b1.metin and "POPCOUNT" not in b1.metin
+    assert P.baslik(["POPCOUNT"]).metin == ""
     assert P.baslik([]).metin == ""
 
 
@@ -341,7 +341,7 @@ from tests.test_gk_m1_birim import _betik, _birim, _yapay  # noqa: E402
 
 GOVDE_P = ("unsigned long k(unsigned long a, unsigned int b)\n{\n"
            "  return CONCAT44(b, (unsigned int)a) + (unsigned long)SUB168((unsigned __int128)a * a, 8)"
-           " + (unsigned long)LZCOUNT(b) + (unsigned long)NAN(a);\n}")
+           " + (unsigned long)LZCOUNT(b) + (unsigned long)POPCOUNT(a);\n}")
 
 
 def _pcode_projesi(tmp_path, program=None):
@@ -360,7 +360,7 @@ def test_urun_onsozune_baslik_yalniz_islec_cagiran_birime(tmp_path):
         if k == "src/p.c":
             b = P.birim_basligi(ham.yazilmayan, B.NEDEN_PCODE)
             assert b.yazilan == ("CONCAT44", "LZCOUNT", "SUB168")
-            assert b.yazilmayan == (("NAN", P.NEDEN_AILE),)
+            assert b.yazilmayan == (("POPCOUNT", P.NEDEN_AILE),)
             assert o.metin == ham.metin + b.metin and o.metin.endswith(b.metin) and b.metin
             assert o.yazilmayan == ham.yazilmayan and o.bildirimler == ham.bildirimler
         else:
@@ -404,7 +404,7 @@ def test_kayit_pcode_sayaci(tmp_path):
 
 @pytest.mark.skipif(_CLANG is None, reason="clang yok")
 def test_urun_komutuyla_islecli_birim_derlenir(tmp_path):
-    """Ürünün ``compile_commands.json`` komutu (``-c`` → ``-fsyntax-only``): yalnız ``NAN`` kalır."""
+    """Ürünün ``compile_commands.json`` komutu (``-c`` → ``-fsyntax-only``): yalnız ``POPCOUNT`` kalır."""
     proje, statik = _pcode_projesi(tmp_path)
     BR.yaz(proje, BR.girdi_oku(proje, statik))
     komutlar = json.loads((proje / "geri_kurma" / "compile_commands.json").read_text(encoding="utf-8"))
@@ -412,8 +412,8 @@ def test_urun_komutuyla_islecli_birim_derlenir(tmp_path):
     arg = [_CLANG if a == "clang" else ("-fsyntax-only" if a == "-c" else a) for a in k["arguments"]]
     d = subprocess.run(arg, cwd=k["directory"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
     hatalar = [s for s in d.stderr.splitlines() if "error:" in s]
-    assert hatalar and all("'NAN'" in s for s in hatalar), d.stderr
-    GOVDE_P2 = GOVDE_P.replace(" + (unsigned long)NAN(a)", "")
+    assert hatalar and all("'POPCOUNT'" in s for s in hatalar), d.stderr
+    GOVDE_P2 = GOVDE_P.replace(" + (unsigned long)POPCOUNT(a)", "")
     (proje / "src" / "p.c").write_text(_birim("k", "00004000", GOVDE_P2), encoding="utf-8")
     BR.yaz(proje, BR.girdi_oku(proje, statik))
     d = subprocess.run(arg, cwd=k["directory"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)

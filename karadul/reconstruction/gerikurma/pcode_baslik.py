@@ -39,7 +39,30 @@ gömülür, nesnede yardımcı simge kalmaz), ad ise ince bir işlev biçimli ma
 
 Yazılmayan (sayılır): eksiz aile adı (``CONCAT``, ``SUB`` …), çözümü birden çok olan ek
 (``CONCAT112`` = 1+12 mi 11+2 mi), 16 baytı aşan genişlik ya da hedefte ``__int128`` yoksa 8 baytı
-aşan genişlik, bu pakette yazılmayan aileler (``POPCOUNT``; kayan nokta ``NAN`` / ``ABS`` / ``SQRT`` …).
+aşan genişlik, yazılmayan aileler (``POPCOUNT``; kayan nokta ``SQRT`` / ``CEIL`` / ``FLOOR`` / ``ROUND`` …).
+
+NANABS (gönderim ``docs/arge/2026-11-23_dalga1/gonderim/NANABS.md``; ön kayıt
+``docs/arge/2026-11-19_mythos/gerikurma/NANABS_on_kayit.md``): kayan nokta aileleri ``NAN`` ve ``ABS`` ile
+Ghidra'nın kayan nokta sabit belirteçleri ``NAN`` / ``INFINITY``. Kaynak kurulu Ghidra 12.1.2:
+
+* ``NAN(x)``: ``typeop.cc`` 1777–1783 ``TypeOpFloatNan`` (ad ``NAN``, çıktı ``TYPE_BOOL``, girdi ``TYPE_FLOAT``);
+  ``opbehavior.cc`` 610–618 ``OpBehaviorFloatNan`` → ``float.cc`` 521–528 ``FloatFormat::opNan`` (girdi NaN
+  sınıfındaysa 1: üs hep 1, kesir ≠ 0; ``float.cc`` 228–254 ``getHostFloat``); ``pcodedescription.html``
+  FLOAT_NAN 2847–2884 (çıktı 1 bayt). Basım ``printc.hh`` 320 ``opFloatNan`` → ``opFunc`` (işlev sözdizimi);
+* ``ABS(x)``: ``typeop.cc`` 1825–1831 ``TypeOpFloatAbs`` (çıktı ve girdi ``TYPE_FLOAT``); ``opbehavior.cc``
+  670–678 → ``float.cc`` 590–596 ``FloatFormat::opAbs`` (``fabs``); ``pcodedescription.html`` FLOAT_ABS
+  2622–2659 (girdi ve çıktı aynı boy; NaN girdide NaN). Basım ``printc.hh`` 326 → ``opFunc``;
+* sabitler: ``printc.cc`` 1443–1487 ``PrintC::push_float``: kodlama sonsuzsa ``INFINITY``, NaN ise ``NAN``
+  (NaN'ın yükü ve sessiz / sinyalli ayrımı basılmaz), işaret biti 1 ise önünde ``-`` (1454–1465).
+  Bu yüzden ``NAN`` adı hem işlev (işleç) hem sabit olarak geçer; ikisi birlikte yazılır: işlev biçimli
+  makro ``NAN(x)`` yalnız ardından ``(`` gelince açılır, çıplak ``NAN`` ise ``static const float`` sabittir
+  (``<math.h>``'ın ``NAN`` / ``INFINITY``'si gibi ``float`` tipli sessiz NaN / artı sonsuz; tip dönüşümü
+  değeri korur).
+
+Kayan nokta işleçlerinde argüman ``_Generic`` ile ``float`` / ``double`` / ``long double``'a göre işleve
+dağıtılır; başka tipli argüman (tamsayı, işaretçi …) DERLEME HATASIDIR (tamsayının değeri kayan noktaya
+sessizce dönüşüp yanlış sınanırdı). Gövde ``__builtin_isnan`` / ``__builtin_fabs*`` (``-fno-builtin``'den
+etkilenmez); ``always_inline`` (K2 profili).
 
 Saf: derleyici çağırmaz, hiçbir şey çalıştırmaz.
 """
@@ -49,7 +72,7 @@ import dataclasses
 import re
 from typing import Any, Iterable, Mapping
 
-BASLIK_SURUMU = "gk-g1/1"
+BASLIK_SURUMU = "gk-g1/2"   # gk-g1/2: NANABS kayan nokta aileleri (NAN, ABS) ve sabitler (NAN, INFINITY)
 BASLIK_BASI = "/* GK-G1 P-code işleç başlığı (karadul.reconstruction.gerikurma.pcode_baslik) */"
 
 #: Bayt cinsinden en büyük düğüm (``__int128``); hedefte yoksa 8.
@@ -68,12 +91,19 @@ AILE_CARRY = "CARRY"
 AILE_SCARRY = "SCARRY"
 AILE_SBORROW = "SBORROW"
 AILE_LZCOUNT = "LZCOUNT"
-#: Bu pakette yazılan aileler (sıra: başlıktaki tanım sırası değil; o ada göre).
+AILE_NAN = "NAN"              # NANABS: FLOAT_NAN işleci ve NaN sabiti (printc.cc push_float)
+AILE_ABS = "ABS"              # NANABS: FLOAT_ABS
+AILE_INFINITY = "INFINITY"    # NANABS: sonsuz sabiti (printc.cc push_float; işleç değil)
+#: NANABS: kayan nokta aileleri (eksiz ad; argüman ``float`` / ``double`` / ``long double``).
+KAYAN_AILELER = (AILE_ABS, AILE_INFINITY, AILE_NAN)
+#: Yazılan aileler (sıra: başlıktaki tanım sırası değil; o ada göre).
 YAZILAN_AILELER = (AILE_CONCAT, AILE_SUB, AILE_ZEXT, AILE_SEXT, AILE_CARRY, AILE_SCARRY, AILE_SBORROW,
-                   AILE_LZCOUNT)
-#: Tanınan ama yazılmayan aileler (bildirim._PCODE_RE ile aynı kökler).
-YAZILMAYAN_AILELER = ("POPCOUNT", "NAN", "ABS", "SQRT", "ROUND", "CEIL", "FLOOR", "TRUNC", "FLOAT2FLOAT",
-                      "INT2FLOAT")
+                   AILE_LZCOUNT) + KAYAN_AILELER
+#: Tanınan ama yazılmayan aileler (bildirim._PCODE_RE ile aynı kökler). ``SQRT`` / ``CEIL`` / ``FLOOR`` S8'de
+#: geçmiyor (K2 ile sınanamaz); ``ROUND``'un eşitlik kuralı C'nin ``round``'uyla aynı olduğu kaynaktan
+#: doğrulanmadı; ``TRUNC`` / ``FLOAT2FLOAT`` / ``INT2FLOAT`` Ghidra'da tip dönüşümü olarak basılır
+#: (``printc.hh`` 328–330).
+YAZILMAYAN_AILELER = ("POPCOUNT", "SQRT", "ROUND", "CEIL", "FLOOR", "TRUNC", "FLOAT2FLOAT", "INT2FLOAT")
 
 NEDEN_EK_YOK = "ek_yok"                  # eksiz aile adı (genişlik bilinmiyor)
 NEDEN_BELIRSIZ_EK = "belirsiz_ek"        # ekin birden çok geçerli bölünüşü var
@@ -82,7 +112,7 @@ NEDEN_AILE = "aile_yazilmadi"            # bu pakette yazılmayan aile
 NEDEN_DESEN_DISI = "desen_disi"          # işleç adı değil
 
 _AD_RE = re.compile(r"^(CONCAT|SUB|ZEXT|SEXT|CARRY|SCARRY|SBORROW|LZCOUNT|POPCOUNT|NAN|ABS|SQRT|ROUND|CEIL"
-                    r"|FLOOR|TRUNC|FLOAT2FLOAT|INT2FLOAT)(\d*)$")
+                    r"|FLOOR|TRUNC|FLOAT2FLOAT|INT2FLOAT|INFINITY)(\d*)$")
 _IKI_BOYLU = (AILE_CONCAT, AILE_SUB, AILE_ZEXT, AILE_SEXT)
 _TEK_BOYLU = (AILE_CARRY, AILE_SCARRY, AILE_SBORROW)
 
@@ -137,6 +167,8 @@ def cozumle(ad: str, en_buyuk: int = EN_BUYUK_BOY) -> tuple[Islec | None, str | 
         return None, NEDEN_AILE
     if aile == AILE_LZCOUNT:
         return (Islec(ad, aile), None) if ek == "" else (None, NEDEN_DESEN_DISI)
+    if aile in KAYAN_AILELER:     # NANABS: eksiz ad; genişlik argümanın C tipinden
+        return (Islec(ad, aile), None) if ek == "" else (None, NEDEN_DESEN_DISI)
     if ek == "":
         return None, NEDEN_EK_YOK
     if aile in _TEK_BOYLU:
@@ -179,6 +211,13 @@ _ISARETLI = {1: "signed char", 2: "short", 4: "int", 8: "long long", 16: "__int1
 _TAM_SUZGECI = ("#define __GKG1_TAM(x) _Generic((x), float: (void)0, double: (void)0, "
                 "long double: (void)0, default: (x))")
 _NITELIK = "static inline __attribute__((always_inline, unused))"
+#: NANABS: kayan nokta argüman tipi → işlev soneki. ``_Generic`` yalnız bunları kabul eder (``default`` yok):
+#: tamsayı / işaretçi / yapı argümanı derleme hatasıdır.
+_KAYAN_TIPLER = (("float", "f"), ("double", "d"), ("long double", "l"))
+#: ``FloatFormat::opAbs`` (float.cc 590–596: ``fabs``) tip başına.
+_FABS = {"float": "__builtin_fabsf", "double": "__builtin_fabs", "long double": "__builtin_fabsl"}
+#: Sabitler (``printc.cc`` 1454–1465): ``<math.h>``'taki gibi ``float`` tipli sessiz NaN ve artı sonsuz.
+_SABIT_DEGERI = {AILE_NAN: '__builtin_nanf("")', AILE_INFINITY: "__builtin_inff()"}
 
 
 def _kap(n: int) -> int:
@@ -257,6 +296,30 @@ def _tanim(isl: Islec) -> list[str]:
                 f"v &= (n >= 8 ? (~0ULL) : ((1ULL << (8 * n)) - 1)); "
                 f"return v == 0 ? (int)(8 * n) : __builtin_clzll(v) - (int)(64 - 8 * n); }}",
                 f"#define {a}(x) ((void)sizeof(char[({kosul}) ? 1 : -1]), {f}(__GKG1_TAM(x), sizeof(x)))"]
+    if isl.aile in KAYAN_AILELER:
+        return _kayan_tanim(isl)
+    raise ValueError(isl.aile)
+
+
+def _kayan_secici(ad: str, f: str) -> str:
+    """``AD(x)`` → argümanın tipine göre ``f_<sonek>(x)``; x bir kez değerlendirilir (``_Generic`` denetimi değerlendirmez)."""
+    secim = ", ".join(f"{t}: {f}_{k}" for t, k in _KAYAN_TIPLER)
+    return f"#define {ad}(x) _Generic((x), {secim})(x)"
+
+
+def _kayan_tanim(isl: Islec) -> list[str]:
+    """NANABS: ``NAN`` (işleç + sabit), ``ABS`` (işleç), ``INFINITY`` (sabit)."""
+    a, f = isl.ad, f"__gkg1_{isl.ad}"
+    if isl.aile == AILE_INFINITY:
+        return [f"static const float {a} __attribute__((unused)) = {_SABIT_DEGERI[AILE_INFINITY]};"]
+    if isl.aile == AILE_NAN:
+        # Çıplak `NAN` sabittir; `NAN(` işlev biçimli makroyu açar (makro yalnız ardından `(` gelince açılır).
+        return ([f"static const float {a} __attribute__((unused)) = {_SABIT_DEGERI[AILE_NAN]};"]
+                + [f"{_NITELIK} _Bool {f}_{k}({t} v) {{ return (_Bool)__builtin_isnan(v); }}" for t, k in _KAYAN_TIPLER]
+                + [_kayan_secici(a, f)])
+    if isl.aile == AILE_ABS:
+        return ([f"{_NITELIK} {t} {f}_{k}({t} v) {{ return {_FABS[t]}(v); }}" for t, k in _KAYAN_TIPLER]
+                + [_kayan_secici(a, f)])
     raise ValueError(isl.aile)
 
 
