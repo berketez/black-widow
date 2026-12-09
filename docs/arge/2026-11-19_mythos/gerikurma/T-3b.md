@@ -84,3 +84,19 @@ Betik `T3b/ozet/u8_taban_say.py` (S8 `src`, `ANA/s8_taban_b1a76c34`; T-1'in DWAR
 - **Belirteç düzeyi fark (`kol_fark`):** `src` 10 316 / 10 316 eşit; `typed` 2 323 dosya, fark türü **yalnız `int32_t → uint32_t`** (10 972); son çıktı 2 395 dosya, `int32_t → uint32_t` 11 783 (başlık bildirimleri dahil) + 1 dosyada yalnız boşluk / kod dışı fark (araç ayrıntı dökmüyor; doğrulanmadı).
 - **Oynatma ↔ ürün (`kiyasla`, `typed`):** 10 315 / 10 316 dosya bayt eşit; tek fark zstd `FUN_001063c0` `local_160` (oynatmanın hizalayamadığı 1 geçiş; ürün orada da `uint32_t` yazıyor). Oynatmanın derleme / nesne / K2 sonuçları bu tek belirteç dışında ürüne aynen geçer.
 - **Ad hattı kapısı (`ad_bagi_olc.py`, `s8_A` ↔ `s8_isaret`):** `yapisal` korundu 23 132, belirsiz 15 500, kaydı / adı değişti / düştü / eklendi **0**; `islev_adi` değişen işlev adı **0**; `dogruluk` (Debian 7) K ve E birebir aynı (8 431 eşlenen; gevşek doğru 597, tam 230; geçiş yalnız `dogru_kaldi` / `yanlis_kaldi`) → **doğru → yanlış 0**.
+- **Derlenebilirlik (ürünün kendi çıktısı, `--hedef urun`; 10:55 – 10:57; `T3b/derle_urun_isaret/`):** **K4P 1 945 → 1 945, K5P 2 869 → 2 869; düşen 0, kazanılan 0**; sekiz ikilinin sekizinde ikili başına aynı (`derle_kiyas_urun_isaret.json`). Oynatmanın hizalayamadığı tek belirtecin dosyası (zstd `FUN_001063c0`) iki kolda da derlenmiyor (K hatası K4P 1 919, K5P 1 796): nesne ve K2 sonuçları ürüne aynen geçer.
+
+### Ön kayıtla kıyas (`0b177867`)
+
+| # | Beklenti (TAHMİN) | Ölçülen | Hüküm |
+|---|---|---|---|
+| C1 | `undefined4` → `uint32_t` 10 700 – 10 971 | oynatma: son çıktı 10 970 (hizalanamayan 1); ürün: `typed` 10 971 (`int32_t` 10 971 → 0) | **tuttu** |
+| C2 | K4P 1 943 – 1 950; düşen 0 | ürün ve oynatma: 1 945 → 1 945; düşen 0, kazanılan 0 | **tuttu** |
+| C3 | K5P 2 867 – 2 875; düşen 0 | ürün ve oynatma: 2 869 → 2 869; düşen 0, kazanılan 0 | **tuttu** |
+| C4 | nesne farkı 20 – 36 işlev; ≥ %90 bayt eşit | 28 işlev (K4P 8, K5P 20); 581 / 609 = %95,4 bayt eşit | tuttu |
+| C5 | `fark_yok` artışı 6 – 14; `fark_var` artışı 0; kötüleşen 0 | `fark_yok` 1 → 11 (+10); `fark_var` 1 → 1; kötüleşen 0 | **tuttu** |
+| C6 | değişen işlev adı 0 – 5; doğru → yanlış 0 – 2 | 0; 0 (`yapisal` değişim 0) | tuttu |
+| C7 | `eski` / `genislik` eşlemesi değişmez | sınama (`test_eski_ve_genislik_degismez`; mutant M9 öldü) | tuttu |
+| C8 | `uint32_t` tam 110 / 176 (T-3 sayımı) | yeniden sayıldı: 110 / 176 (çıkarsanan; ürün koşusundan yeniden yargılanmadı) | tuttu |
+
+**Karar ölçütü:** K2'de kötüleşen 0 ✓, K4P / K5P düşen 0 ✓ (ürünün kendi çıktısında ve oynatmada) → **kalem 3 kabul** (bayrak arkasında, öntanım `eski`).
