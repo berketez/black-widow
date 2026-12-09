@@ -82,13 +82,13 @@ class TestBilgisizKonum:
 class TestCeliskiKalir:
     @pytest.mark.parametrize("baslik,donus,parametreler", [
         ("int FUN_1000(uint64_t a)", "int", ("undefined4",)),                   # boy farkı
-        ("int FUN_1000(long a)", "int", ("undefined8",)),                       # boy çıkarılamaz (veri modeli)
-        ("int FUN_1000(ulong a)", "int", ("undefined8",)),                      # boy çıkarılamaz
-        ("int FUN_1000(size_t a)", "int", ("undefined8",)),                     # boy çıkarılamaz
+        # S-2d E2: `long` / `ulong` / `size_t` ↔ `undefined8` artık bilgisiz (test_s2d_gk_c3_e.py).
+        ("int FUN_1000(long a)", "int", ("undefined4",)),                       # boy çıkarılamaz (veri modeli)
         ("int FUN_1000(mytype a)", "int", ("undefined8",)),                     # tablo dışı typedef
         ("int FUN_1000(struct foo *a)", "int", ("undefined8 *",)),              # gösterilen boy bilinmiyor
         ("int FUN_1000(void *a)", "int", ("undefined8 *",)),                    # void gösterilen
-        ("int FUN_1000(char *a)", "int", ("undefined8",)),                      # derinlik: tanım işaretçi
+        ("int FUN_1000(char **a)", "int", ("undefined8",)),                     # derinlik 2 (S-2d E1 yalnız 1)
+        ("int FUN_1000(char *a)", "int", ("undefined4",)),                      # derinlik: E1 yalnız undefined8
         ("int FUN_1000(uint64_t a)", "int", ("undefined8 *",)),                 # derinlik: Ghidra işaretçi
         ("int FUN_1000(char **a)", "int", ("undefined *",)),                    # çıplak da derinlik ister
         ("int FUN_1000(uint64_t a,int b)", "int", ("undefined8",)),             # parametre sayısı
@@ -176,8 +176,10 @@ class TestKaynakVeDegismeyenler:
     ("uint64_t *", "undefined8 *", False, B.KONUM_BILGISIZ_BOY),
     ("uint64_t", "undefined8", True, B.KONUM_BILGISIZ_BOY),
     ("uint32_t", "undefined8", False, B.KONUM_BOY_FARKI),
-    ("long", "undefined8", False, B.KONUM_BOY_BILINMIYOR),
-    ("char *", "undefined8", False, B.KONUM_DERINLIK_T),
+    ("long", "undefined8", False, B.KONUM_BILGISIZ_LP64),        # S-2d E2
+    ("long", "undefined4", False, B.KONUM_BOY_BILINMIYOR),
+    ("char *", "undefined8", False, B.KONUM_BILGISIZ_ISARETCI),  # S-2d E1
+    ("char *", "undefined4", False, B.KONUM_DERINLIK_T),
     ("uint64_t", "undefined8 *", False, B.KONUM_DERINLIK_G),
     ("char *", "undefined *", False, B.KONUM_BILGISIZ_BOYSUZ),
     ("void", "undefined", True, B.KONUM_VOID_DEGER),

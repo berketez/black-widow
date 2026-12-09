@@ -27,6 +27,8 @@ Uydurma yok (tasarım §9.2 risk 2; gönderim hükmü 2)
   ve N'ye eşit, dizi / işlev işaretçisi yok, dönüşte ``void`` ↔ değer yok; parametre
   sayısı farkı her zaman çelişki (``konum_karsilastir``; GK-C3_on_kayit.md §2). Çelişki
   böyle kalkınca bildirim yine tanımın başlığının kopyasıdır (kaynak ``tanimdan``).
+  S-2d (E): Ghidra'da tam olarak ``undefined8`` ↔ tanımda tek düzeyli işaretçi ya da
+  ``long`` / ``size_t`` … de bilgisizdir (aynı decompile'ın 8 baytlık yuvası; S-2d_on_kayit.md §6).
 * Ghidra'nın imzayı bilmediği taslak (dönüş ``undefined``, parametre yok) için
   bildirim yazılmaz (``imza_bilinmiyor``): taslağın ``void f(void)`` gösterimi
   bilgi değil, öntanımdır.
@@ -423,8 +425,21 @@ KONUM_DERINLIK_T = "derinlik_t_fazla"          # `undefined8` ↔ `char *`
 KONUM_BOY_FARKI = "boy_farki"                  # `undefinedN` ↔ N'den farklı boylu tip
 KONUM_BOY_BILINMIYOR = "boy_bilinmiyor"        # tanım tipinin boyu çıkarılamıyor
 KONUM_BILGILI_FARK = "bilgili_fark"            # Ghidra tipi `undefined` ailesinden değil
+# S-2d hüküm 5 (E; ``gerikurma/S-2d_on_kayit.md`` §6): kilitli `undefined8` yuvasını decompiler yalnız 8 baytlık
+# bir tiple gösterir (iki taraf aynı decompile'ın iki görünümü), yani tanımdaki tek düzeyli işaretçi ya da
+# `long` / `size_t` … o programda 8 bayttır; veri modeli ayrıca varsayılmaz. Ghidra'da işaretçi ↔ tanımda
+# tamsayı (`derinlik_g_fazla`) ve öbür sınıflar çelişki kalır.
+KONUM_BILGISIZ_ISARETCI = "bilgisiz_isaretci"  # E1: `undefined8` ↔ tek düzeyli işaretçi (`char *`)
+KONUM_BILGISIZ_LP64 = "bilgisiz_lp64"          # E2: `undefined8` ↔ 8 baytlık veri modeli tipi (`long`)
+#: E'nin Ghidra tarafı: yalnız tam olarak bu tip (``undefined`` / ``undefined4`` … değil).
+E_GHIDRA_TIPI = "undefined8"
+#: E2: boyu veri modeline bağlı (``TIP_BOYLARI``'nda olmayan), `undefined8` yuvasında 8 bayt görünen temel tipler.
+E2_TEMEL_TIPLER = frozenset({"long", "long int", "signed long", "signed long int", "unsigned long",
+                             "unsigned long int", "ulong", "size_t", "ssize_t", "intptr_t", "uintptr_t",
+                             "ptrdiff_t", "off_t"})
 #: Kuralın çelişki saymadığı konum sınıfları.
-BILGISIZ_KONUMLAR = frozenset({KONUM_BILGISIZ_BOY, KONUM_BILGISIZ_BOYSUZ})
+BILGISIZ_KONUMLAR = frozenset({KONUM_BILGISIZ_BOY, KONUM_BILGISIZ_BOYSUZ, KONUM_BILGISIZ_ISARETCI,
+                               KONUM_BILGISIZ_LP64})
 
 _C3_NITELEYICILER = frozenset({"const", "volatile", "restrict", "__restrict", "__restrict__"})
 _UNDEFINED_AILESI_RE = re.compile(r"^undefined(\d*)$")
@@ -490,11 +505,15 @@ def konum_karsilastir(tanim_tipi: str, ghidra_tipi_: str, donus: bool, tipler: f
     if gd > td:
         return KONUM_DERINLIK_G
     if gd < td:
+        if gt == E_GHIDRA_TIPI and gd == 0 and td == 1:
+            return KONUM_BILGISIZ_ISARETCI   # S-2d E1
         return KONUM_DERINLIK_T
     if not m.group(1):
         return KONUM_BILGISIZ_BOYSUZ
     boy = tip_boyu(tt, tipler)
     if boy is None:
+        if gt == E_GHIDRA_TIPI and td == 0 and tt in E2_TEMEL_TIPLER:
+            return KONUM_BILGISIZ_LP64       # S-2d E2
         return KONUM_BOY_BILINMIYOR
     return KONUM_BILGISIZ_BOY if boy == int(m.group(1)) else KONUM_BOY_FARKI
 
