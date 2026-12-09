@@ -172,3 +172,25 @@ PK-4c'nin "sonra" sayılarıyla birebir (tmux 94 / 100, htop 14 / 14, sort 5 / 5
   **14 138 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi: `pyproject` işaretleri). Taban `b1a76c34` 14 097 / 77 / 0:
   +40 bu paketin yeni sınamaları (`test_pk4d_tohum` 11, `test_pk4d_kapi` 29), +1 / −1 atlanan → geçen (bu paketle
   ilgisiz; worktree'nin `scripts/node_modules` bağı ile açılan bir sınama olabilir, ayrılmadı). Kalan yok.
+
+## Sapmalar
+
+- **S8 koşusu ilk denemede ağaç künyesinde düştü:** `urun_kos.py` ağacın git deposu olmasını ister (`git status`);
+  `git archive` ağacı (`urun-e9808510`) reddedildi (09:00, `s8_sonra/kos.log`'un başı; cat `cikis=1`, Ghidra
+  başlamadı). Zincir durduruldu, kuyruktaki bekleyen bilet (sort) öldürüldü; S8 dalın ürünüyle worktree'den koşuldu
+  (`isci_koku` worktree; ürün kodu `e9808510` ile aynı, sonraki commit'ler yalnız belge / sınama / ölçüm betiği).
+  Kol koşuları (`kol_kos.sh`) `PYTHONPATH` ile ağaçtan koştuğu için etkilenmedi.
+- **Koşan betiğin üstüne yazma (riskli, düzeltildi):** hüküm 5 için `kol_kos.sh`'a `mhtop` hedefi eklendi; aynı betik o
+  sırada S zincirinde (zsh) koşuyordu. zsh betiği komut komut okuduğu için döngü bitince kaydırılmış metni okuyabilirdi:
+  dosya hemen özgün baytlarına döndürüldü (`diff` ile doğrulandı) ve hedef ayrı betiğe (`kol_kos_h5.sh`) taşındı. S
+  zincirinin üç koşusu da `cikis 0` ve "BITTI_HEPSI" satırı yazıldı (`ozet/zincir_S2.log`).
+- **Ön kayıttan sonra eklenen ölçüm aracı alt komutları:** `pk4d_olc param` (yan etki sayımı) ve `ozet` (havuz +
+  Wilson) ön kayıttan sonra yazıldı; beklentilerin eşiğine dokunmaz, yalnız rapor.
+- **pk4c_m15 hayatta kaldı → sınama güçlendirildi:** PK-4d'nin süzgeci (hüküm 4) yolda normalleştirmeden önce çalıştığı
+  için PK-4c'nin "hedefin kendi adı" kuralı yolda erişilmez oldu; `test_hedefin_kendi_adi_yazilmaz` normalleştiricinin
+  kuralını doğrudan da sınar (15 / 15 öldü).
+- **Belge bloğunda gösterim yapılmadı:** gönderim "belge bloğundaki öneri / kanıt satırı" diyor. Ad, köken kaydına PK-1'in
+  kanıt satırı biçiminde iniyor; C çıktısının işlev belge bloğunda görünmesi `c_comment_generator.py` değişikliği ister
+  (bu paketin dosyası değil; yerel adlar için `yerel_ad_olcumu.onerileri_topla` örnek). Yama bırakılmadı (ürün koşusunda
+  sınanamazdı); ana oturuma öneri.
+- `YON_OLCUMU`'nun Mach-O ← Mach-O satırı hüküm 5'ten sonra güncellenmedi (davranışı değiştirmez; öneri aşağıda).
