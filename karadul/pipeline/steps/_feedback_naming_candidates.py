@@ -610,7 +610,18 @@ def _add_separate_debug(
         _set_status(stats, src, CH_NO_DATA, ".debug dosyasında işlev adı yok")
         return
     short_id = (result.build_id or "")[:12]
+    # Ghidra'da aynı adı taşıyan birden çok adsız işlev (ör. iki ``thunk_FUN_…``): ad haritasının anahtarı
+    # belirsiz (iki tanım aynı adı alırdı) → bu anahtarlara ad yazılmaz (sayaç ``belirsiz_anahtar``).
+    seen_names: dict[str, int] = {}
+    for gname in index.by_addr.values():
+        seen_names[gname] = seen_names.get(gname, 0) + 1
+    ambiguous = {n for n, c in seen_names.items() if c > 1 and _is_unnamed(n)}
+    ch = _channel(stats, src)
     for rec in result.adlar:
+        key, _outcome = index.key_for(rec.adres)
+        if key is not None and key in ambiguous:
+            ch["belirsiz_anahtar"] = ch.get("belirsiz_anahtar", 0) + 1
+            continue
         reason = f"ayrık .debug {rec.kaynak} (build-id {short_id}…)"
         if rec.konum:
             reason += f" {rec.konum}"

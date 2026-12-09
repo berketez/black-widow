@@ -330,6 +330,17 @@ def test_channel_keeps_exact_identifier(pair, no_dwarf) -> None:
                                                        "FUN_00001200": "_one"}
 
 
+def test_channel_skips_ambiguous_ghidra_key(pair, no_dwarf) -> None:
+    """Ghidra'da aynı adlı iki adsız işlev (zstd'de iki ``thunk_FUN_…``): anahtar belirsiz, ad yazılmaz."""
+    write(_bid_path(pair.root), pair.dbg)
+    idx = FC.GhidraFunctionIndex(by_addr={0x1100: "thunk_FUN_00009999", 0x1200: "thunk_FUN_00009999",
+                                          0x1300: "FUN_00001300"},
+                                 names=frozenset({"thunk_FUN_00009999", "FUN_00001300"}))
+    cands, ch = _run(idx, pair.ikili, [str(pair.root)], dwarf_ayrik=True)
+    assert {k: v[0].name for k, v in cands.items()} == {"FUN_00001300": "emit_line"}
+    assert ch["belirsiz_anahtar"] == 2
+
+
 def test_add_resolved_default_still_strips() -> None:
     """Öbür K-4 kanallarının davranışı değişmez (``exact_identifier`` öntanımda kapalı)."""
     cands: dict = {}
