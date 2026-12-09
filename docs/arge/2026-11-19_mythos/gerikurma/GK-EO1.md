@@ -18,7 +18,7 @@
 | 6 | S8 iki kol | sürüyor: 7 ELF iki kolda bitti (K 12:05, A 12:09; hepsi çıkış 0); mac/tmux kuyrukta (K 12:05'ten, A 12:09'dan beri bekliyor; kuyrukta dört paket daha var); bekleniyor, TAHMİN bitiş 12:30 |
 | 7 | Ölçüm + K2 | bekliyor |
 | 8 | Mutasyon | bitti: 16 / 16; eski 148 / 148 |
-| 9 | Tam takım | sürüyor (12:01'de başladı; TAHMİN bitiş 12:15) |
+| 9 | Tam takım | bitti: 14 378 / 76 / 0 |
 | 10 | Kapanış | bekliyor |
 
 ## Kalem 2–3 — önce say ve ön kayıt (`9a86ec47`)
@@ -88,3 +88,7 @@ Araç `baglama_yokla.py olc` (değiştirilmedi; K4 + `-c` + `nm`; eşzamanlı de
 
 - D-1(b)'nin 66 başvurusunun 66'sı artık ham içe aktarım eşitliğinden çözülüyor (aday `X`'e başvuruyor); hükümler birebir. GK-E5 §7'nin kabul ölçütü ("içe aktarılan veri adı" satırı 0'a iner) bu örneklemde tuttu: kural öntanımda açılırsa D-1(b) dalı ölçümle kaldırılabilir (`veri_adi_esle`, `VERI_ADI_ESLEME`, …; bu pakette yapılmadı).
 - Örneklemde `fark_yok` yok: hükümsüzlerin nedeni değişmez veri kopyası (4), SIMD (3), kapsam (6); bu sınıf K2'nin genel sınırları, dönüşümle ilgisiz (iki kolda aynı).
+
+## Kalem 9 — tam takım (12:00:45–12:15:16; yük altında: `uptime` 17,65 / 16,75 / 14,47 → 11,94 / 13,45 / 14,24)
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -rs` (worktree kökünden, HEAD `6799f9bf`; çalışma verisi bağları kurulu, commit'lenmedi; koşu sırasında yalnız belge commit'lendi): **14 378 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi), 867,8 sn. Beklenen: son main tam takımı 14 344 / 76 / 0 (`f90f941d`, DURUM) + bu paketin 34 testi = 14 378: **aynı.** Günlük `ozet/tam_takim.log`, künye `ozet/tam_takim.kunye`.
