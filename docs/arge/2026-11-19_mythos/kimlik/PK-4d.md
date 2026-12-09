@@ -5,6 +5,54 @@ Gönderim metni: `docs/arge/2026-11-23_dalga1/gonderim/PK4d.md`. Ajan: Opus 5.5.
 Ön kayıt: `kimlik/PK-4d_on_kayit.md` (`f344fc90`, hüküm 3 / 4'ün ölçümünden önce).
 Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK4d/` (özetler ve betikler `ozet/`; yalnız sayı, ad listesi yok).
 
+## Devam (ana oturum düzeltmesi; 2026-12-09 09:50 – 10:1x, sert son 10:45)
+
+Ana oturumun iletisi: hüküm 3'ün yön kapısı bayrak arkasına alınır. KARARLAR A-50 madde 3 öntanım değişikliğinin
+bayrakla başlamasını ve hedef seti ölçümünden sonra Berke'ye gelmesini ister ("ad kanalı susturulmaz, düzeltilir");
+gönderimdeki "öntanım davranışını değiştirir" cümlesi ana oturumun hatası. Aşağıdaki bölümlerde "bayrak yok /
+öntanım değişti" diye yazılan yön kapısı bu bölümle **bayrak arkasındadır**; açık kipin sayıları (ölçüm bölümü)
+geçerli.
+
+| Kalem | Durum | Commit |
+|---|---|---|
+| 1 ayar alanı (yalnız yama) | `yamalar/PK4d__config.py.patch`: `binary_reconstruction.bindiff_yon_kapisi: str = "kapali"` (`kapali` \| `acik`; açıklamada PK-4d, A-14, A-50(3), ölçüm kaynağı). `git apply --check` temiz; yamalı kopyada (`git archive` + `patch`) bayrak / ayar sınamaları + pk4d / pk4c: 253 geçti / 18 atlandı (kopyada veri bağı yok) | `1bb2ae17` |
+| 2–5 kod | `direction_gate_mode(pc)`: `getattr(br, "bindiff_yon_kapisi", "kapali")`; dizgi olmayan değer `kapali`, bilinmeyen dizgi `ValueError` (yalnız başvurulu koşuda okunur; `run_bindiff`'in hata listesine `BinDiff hatasi` olarak çıkar, bu kaynaktan ad yazılmaz). `kapali` (öntanım): adlar PK-4c'deki gibi koda; `stats["bindiff_direction_gate"]` yine yazılır (`kip`, yön, ölçüm satırları, `ad_verebilir`, `kapida_kalacakti`). `acik`: önceki davranış (eşik altı yönde kanıt satırı). Hüküm 1 (tohum) ve hüküm 4 (`drop_known_targets`) öntanımda | `6de79e2e` |
+| 6 tablo | `YON_OLCUMU` Mach-O ← Mach-O = (337, 344, 2) (PK-4c tmux 281 / 285 + hüküm 5 htop 56 / 59); 2 program A-14'ü sağlamadığı için karar aynı | `6de79e2e` |
+| 7 sınamalar | `tests/test_pk4d_kapi.py` 29 → 35: kapalı / alan yok → ad koda + sayaç dolu (`kapida_kalacakti` 2); ölçülmemiş yönde sayaç; kip okuyucusu (alan yok, ayar yok, `acik`, `kapali`, dizgi olmayan, bilinmeyen → hata); bilinmeyen değerde `run_bindiff` hatası ve ad yok; başvurusuz koşuda kip okunmaz. Var olan kapı sınamaları açık kipte | `6de79e2e` |
+| 7 mutasyon | pk4d **23 / 23** öldü (m11'in find'ı yeni satıra; yeni m17 öntanım açık, m18 bilinmeyen değer sessiz, m19 kapalı kipte kapı, m20 kip geçirilmiyor, m21 `kapida_kalacakti` dolmuyor, m22 dizgi olmayan değer, m23 Mach-O satırı program sayısı); pk4c **15 / 15**; `git diff` temiz | `2f61eb96` |
+| 8 kapalı kip = önce | aşağıda (Ghidra koşusu gerekmedi) | `f61be565` (betik) |
+| 9 tam takım | yamasız, `6de79e2e`, 09:53:48 – 10:06:18, 749 sn, yük 8,0 – 9,6 / 14 çekirdek: **14 144 geçti / 76 atlandı / 0 kaldı** (önceki koşuya göre + 6: `test_pk4d_kapi`'nin yeni sınamaları) | — |
+
+**Kapalı kipin ürün çıktısı = önceki ürün (`urun-b1a76c34`).**
+
+- Ürünün değişen kodu yalnız `_config_source` (+ `bindiff.py` / `reference_differ.py`'nin sırası). Ürünün
+  `_config_source`'u gerçek girdiyle, alt süreçte, iki ağaçta ve iki tohumla koşuldu (`pk4d_olc.py tohum --kip`;
+  `ozet/olcum/esit_{dtmux,mtmux}_{once,alanyok,kapali,acik}.json`). Hedef `static/`'leri S8 taban koşusundan
+  (`runs/urun-onarim-a62f15e`), başvuru sembollü Mac tmux 3.8. `ad_sha` = koda giden ad haritası (`bindiff_names`)
+  + güven haritası (`bindiff_confidence_map`), içerik VE yinelenme sırası:
+
+  | Çift | önce (`urun-b1a76c34`; tohum 0 = 1) | dal, alan yok (tohum 0 = 1) | dal, `kapali` | dal, `acik` |
+  |---|---|---|---|---|
+  | Debian tmux ← Mac tmux 3.8 | `3809d7e110d7575b`, 176 ad | **`3809d7e110d7575b`**, 176 ad | **aynı** | 0 ad, 176 kanıt satırı |
+  | Mac tmux ← Mac tmux 3.8 | `1c93b90d70a22813`, 463 ad | **`1c93b90d70a22813`**, 463 ad | **aynı** | 0 ad, 463 kanıt satırı |
+
+  Kanıt satırlarının sayısı da aynı (79, 140). Tek fark hüküm 1'in belirlenimcilik onarımı: önce ağacında yöntem
+  kapısının kanıt satırları (`size_params`) iki tohumda farklı (içerik farkı 1), dalda iki tohumda aynı (0). Bu
+  satırlar koda gitmez (köken kaydının `reference_evidence` bölümü).
+- htop ve sort: başvuru analizleri kapanışta silinmişti, bu karşılaştırma yapılmadı. Ölçülmüş sayaçlardan çıkarım:
+  htop'ta hüküm 4'ün düşürdüğü 8 anahtarın 8'i PK-4c'nin no-op sınıfı (`ayni_ad` 8 = önce kolundaki `hedef_adi` 8);
+  sort'ta 0. Öbür adlar iki ağaçta aynı yoldan geçer.
+- Başvurusuz koşu: kip okunmaz (birim sınaması); S8 beş ikili bayt eşit (önceki bölüm).
+- Ghidra koşusu yapılmadı (ana oturumun izniyle: var olan çıktı + birim sınaması yetti).
+
+**Bayrağın bedeli (açık kip; Berke'ye taşınacak bilgi):** beş hedefte kod 450 doğru adı bırakır (ELF ← Mach-O 113,
+Mach-O ← Mach-O 337), 13 yanlış gider (6 + 7). Kapalı kipte bu adlar koda yazılmaya devam eder; sayaç
+(`kapida_kalacakti`) açık kipte kaç adın ineceğini her koşuda gösterir.
+
+**Devamın ayak izi:** koşu kökünde yeniden kurulan başvuru bağ dizini (`basvuru/duz/macsym_tmux`, bağlar) ve
+`gecici/` (alt süreç dizinleri) silindi; scratchpad'deki yamalı kopya (`git archive` + yama, 72 MB) ve tarı (69 MB)
+silindi. Kalan `ozet/` 800 KB. Yeni ürün ağacı yok; worktree'nin veri bağları duruyor (izlenmeyen).
+
 ## Durum
 
 | Kalem | Durum | Commit |
@@ -13,7 +61,7 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK4d/` (özetler ve betikl
 | 2 hüküm 1 (tohum) | bitti: PK-3 çifti iki tohumda özet sha aynı | `d5ba2059` |
 | 3 hüküm 2 (`olc()` öntanımı `son`) | bitti | `412e685e` |
 | 4 ön kayıt | bitti | `f344fc90` |
-| 5 hüküm 3 + 4 (yön kapısı, Ghidra adlı işlev) | bitti (kod + 29 sınama) | `e9808510` |
+| 5 hüküm 3 + 4 (yön kapısı, Ghidra adlı işlev) | bitti (kod + 29 sınama); devamda yön kapısı bayrak arkasına (`6de79e2e`) | `e9808510` |
 | 6 ölçüm | bitti: dört çift önce / sonra (sort küçük sınama önce); başvurusuz S8 beş ikili bayt eşit | `8abb930e`, `81265ab6` |
 | 7 hüküm 5 | bitti: Mac htop ← GCC htop 56 / 59; havuz 337 / 344 (0,9586), 2 program → kapıda kalır | `2879c3ca` |
 | 8 mutasyon | bitti: pk4d 16 / 16; pk4c 15 / 15 (m1 find düzeltildi), pk1 11 / 11, pk4 18 / 18, pk4b 15 / 15 | `30258301` |
@@ -92,7 +140,7 @@ Debian tmux 176 / 79 → 0 / 255, Mac tmux 463 / 140 → 0 / 603.
   `tests/test_olcum_araci_d0.py::test_urun_olc_bitmislik_ozeti`; `tests/test_pk4c_onek.py::
   test_olc_kitaplik_oentanimi_degismedi` → `test_olc_kitaplik_oentanimi_son`.
 
-## Hüküm 3 ve 4 — yön kapısı ve Ghidra adlı işlev (`e9808510`)
+## Hüküm 3 ve 4 — yön kapısı ve Ghidra adlı işlev (`e9808510`; devam: yön kapısı bayrak arkasında, öntanım `kapali`)
 
 - **Hüküm 4:** `drop_known_targets`: yöntem kapısından sonra anahtarı (hedefin Ghidra adı) jenerik olmayan eşleşme
   düşer (`olgu.jenerik_ad(anahtar, adres)`; çapalı kanalın `Fonksiyon.bilinen` tanımı). Sayaç `bindiff_known_target`
@@ -197,7 +245,7 @@ PK-4c'nin "sonra" sayılarıyla birebir (tmux 94 / 100, htop 14 / 14, sort 5 / 5
 
 ## Öneriler (ana oturuma)
 
-1. **Öntanım (hüküm 3, bayraksız):** başvurulu koşuda eski yol iki ölçülmüş yönde de artık ad yazmıyor. Bedel açık
+1. **Öntanım (hüküm 3; devam: bayrak arkasında, öntanım `kapali`):** açık kipte eski yol iki ölçülmüş yönde de ad yazmıyor. Bedel açık
    yazılmalı: beş hedefte kod 450 doğru adı bırakıyor (ELF ← Mach-O 113, Mach-O ← Mach-O 337), 13 yanlış gidiyor
    (6 + 7). A-14'ün gereği bu; ama başvuru veren kullanıcı için bugünkü öntanımda başvurunun ad katkısı sıfır.
    Başvurulu koşunun ad kaynağı olarak çapalı kanalın (PK-4, `enable_anchored_reference_matching`) açılma kararı
