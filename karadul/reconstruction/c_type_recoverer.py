@@ -1139,7 +1139,10 @@ _TYPE_SIZES: dict[str, int] = {
     "int64_t": 8,
     "double": 8,
     "undefined8": 8,
-    "undefined": 8,  # varsayilan 8 (ARM64)
+    # T-3b: düz ``undefined`` Ghidra'da 1 bayttır; projenin ``types.h``'si de
+    # ``typedef uint8_t undefined;`` der (eski değer 8, işaretçi boyuyla karışmıştı).
+    # ``eski`` kipte bayt eşitlik için 8 geri yazılır: ``tip_boyutlari``.
+    "undefined": 1,
     "void *": 8,
     "char *": 8,
     "code *": 8,
@@ -1195,6 +1198,23 @@ def tip_esleme_kipi(config: Any) -> str:
             f"(geçerli: {TIP_ESLEME_KIPLERI})")
     return kip
 
+
+# T-3b: ``_TYPE_SIZES``'ın kipe göre hâli. Düz ``undefined``'ın değerini okuyan iki yol var:
+# ``_get_type_size`` (``*(undefined *)(taban + N)`` erişiminin alan boyu; yapı adayı ve çakışma
+# işareti) ve ``_load_ghidra_types`` (Ghidra yapı üyesi ``undefined`` ve ``size <= 0``).
+# ``_same_width`` ve ``_offset_scale`` bu değeri okumaz (ilki kendi 1'ini kullanır, ikincisi
+# ``undefined``'ı ``_BYTE_POINTEES``'te bulup tabloya ulaşmadan 1 döner). S8'de iki yolun ateşlemesi 0 (T-3b.md); ``eski`` kipte yine de eski 8 yazılır ki
+# bayrak kapalıyken çıktı her girdide bayt eşit kalsın. Öbür kiplerde ``types.h`` ile aynı 1.
+_ESKI_BOYUT_DUZELTMESI: dict[str, int] = {"undefined": 8}
+
+
+def tip_boyutlari(kip: str = TIP_ESLEME_ESKI) -> dict[str, int]:
+    """Kipin tip boyu tablosu (yeni sözlük; çağıran değiştirebilir)."""
+    if kip == TIP_ESLEME_ESKI:
+        return {**_TYPE_SIZES, **_ESKI_BOYUT_DUZELTMESI}
+    if kip in TIP_ESLEME_KIPLERI:
+        return dict(_TYPE_SIZES)
+    raise ValueError(f"bilinmeyen tip_esleme kipi: {kip!r} (geçerli: {TIP_ESLEME_KIPLERI})")
 
 # K-1 bekletmesi (Berke, 2026-11-18): koda bağlanmayan yapı adayları
 # ``types.h``'ye değil bu dosyaya yazılır.  Uzantı bilerek ``.h``/``.c`` değil:
@@ -2427,6 +2447,7 @@ class CTypeRecoverer:
         #   ``uint64_t *p; *(int *)(p + 1)`` bayt 8'dir, 1 değil.  Bildirimi
         #   bulunamayan ya da öğe boyutu bilinmeyen taban kanıt sayılmaz.
         declared = result.get("declared_types", {})
+        boyutlar = tip_boyutlari(tip_esleme_kipi(self.config))   # T-3b: kipe göre "undefined"
         for base, offset_str, raw_type, func, line in result["field_accesses"]:
             decl = declared.get(func, {}).get(base)
             scale = self._offset_scale(decl)
@@ -2436,7 +2457,7 @@ class CTypeRecoverer:
             offset = self._parse_int(offset_str) * scale
             c_type = self._normalize_type(raw_type)
             c_type = self._deref_cast_type(c_type)
-            size = self._get_type_size(c_type)
+            size = self._get_type_size(c_type, boyutlar)
 
             key = (func, base)
             if key not in self._field_accesses:
@@ -2615,6 +2636,8 @@ class CTypeRecoverer:
         if not isinstance(data, dict):
             return structs, enums
 
+        boyutlar = tip_boyutlari(tip_esleme_kipi(self.config))   # T-3b: kipe göre "undefined"
+
         # -- Struct'lari yukle --
         for entry in data.get("structures", []):
             name = entry.get("name", "")
@@ -2647,7 +2670,7 @@ class CTypeRecoverer:
                 fld_type = fld_type.replace("undefined *", "void *")
 
                 if fld_size <= 0:
-                    fld_size = _TYPE_SIZES.get(fld_type, 8)
+                    fld_size = boyutlar.get(fld_type, 8)
 
                 fields.append(StructField(
                     offset=fld_offset,
@@ -4018,14 +4041,15 @@ class CTypeRecoverer:
         return t if t else cast_type
 
     @staticmethod
-    def _get_type_size(c_type: str) -> int:
-        """C tipi icin byte boyutunu dondur."""
+    def _get_type_size(c_type: str, boyutlar: dict[str, int] | None = None) -> int:
+        """C tipi icin byte boyutunu dondur (``boyutlar``: kipin tablosu, T-3b; yoksa ``_TYPE_SIZES``)."""
+        tablo = _TYPE_SIZES if boyutlar is None else boyutlar
         # Pointer tiplerini kontrol et
         if c_type.endswith("*"):
             return 8  # ARM64 pointer = 8 byte
         # Exact match
-        if c_type in _TYPE_SIZES:
-            return _TYPE_SIZES[c_type]
+        if c_type in tablo:
+            return tablo[c_type]
         # Pointer iceren tipler
         if "*" in c_type:
             return 8
