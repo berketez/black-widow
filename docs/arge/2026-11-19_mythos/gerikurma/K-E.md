@@ -1,5 +1,29 @@
 # K-E — Ghidra'nın kısmi erişim yazımının (`x._O_S_`) geçerli C'ye çevrilmesi
 
+## Devam (oturum 13; paket KE2)
+
+Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/KE_devam.md`. Ajan: Opus. Başlangıç: 2026-12-09 08:34. **Sert son 11:30** (10:45'ten sonra yeni ölçüm kalemi yok).
+Taban: main `551be063` (ürün kodu `b1a76c34`); eski dalın 14 commit'i cherry-pick (`fbfd197d..5b709b8d` → `0b6ebf81 … d620d052`; çakışma yok). Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/KE2/` (özet `ozet/`). Worktree'ye yedi veri bağı kuruldu (commit'lenmez, silinmez). Disk başta 691,8 GB.
+Eski ajanın aşağıdaki iddiaları hipotezdir; bu bölümde kendi dalımda yeniden ölçülenler yazılır.
+
+| Sıra | Kalem | Durum |
+|---|---|---|
+| 1 | Okuma + ff + cherry-pick | bitti 08:40 |
+| 2 | Eski testler + mutasyon (ke, gk_do1) yeniden | — |
+| 3 | Yamalar koda (birim, geri_kurma; ayrı commit) | — |
+| 4 | Ön kayıt eki (E12 …) | — |
+| 5 | Yeni yollar için sınama + mutasyon | — |
+| 6 | Küçük sınama (`cat`, zstd; gerçek ürün) | — |
+| 7 | S8 iki kol (gerçek ürün) | — |
+| 8 | Ad hattı + bayt eşitlik | — |
+| 9 | K2 (≥ 30 işlev) + nesne kodu (≥ 10 işlev) | — |
+| 10 | Tam takım (yamasız) | — |
+| 11 | Kapanış ve temizlik | — |
+
+---
+
+# Önceki ajanın kaydı (oturum 12, 7 Aralık)
+
 Gönderim: `docs/arge/2026-11-23_dalga1/gonderim/KE.md`. Ajan: Opus. Başlangıç: 2026-12-07 14:06. Sert son: 17:15 → **16:00** (koordinatör, 14:42; 15:50'de dur).
 Taban: main `fbfd197d` (ürün kodu `6e0d919d`). Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/KE/` (özet `ozet/`).
 Ön kayıt: `K-E_on_kayit.md` → `0c2a2fc1` (14:21; bayrak açık kol ölçülmeden önce).
