@@ -124,8 +124,8 @@ HARITA_REL = Path("reconstructed") / "src" / "naming_map.json"
 KOKEN_REL = HARITA_REL.with_name(naming_labels.NAMING_PROVENANCE_FILE)
 # PK-4b: ad kaynağı. ``son`` = ürünün koda yazdığı son ad (``kod_adi``: ``out/src`` dosyalarındaki tanım
 # adı; birleştiricinin uyguladığı adlar ve sonraki yinelemeler dahil); ``ilk`` = eski davranış (Faz 2'nin
-# İLK yinelemesinde c_namer'ın haritası, ``HARITA_REL``). CLI öntanımı ``son``; ``olc()``'un öntanımı ``ilk``
-# (sentetik kökte yalnız ilk harita olan sınamalar). PK-4c: haritayı doğrudan okuyan betikler
+# İLK yinelemesinde c_namer'ın haritası, ``HARITA_REL``). CLI öntanımı ``son``; PK-4d'den beri ``olc()``'un
+# öntanımı da ``son`` (eski davranış açık ``harita=HARITA_ILK`` ile). PK-4c: haritayı doğrudan okuyan betikler
 # (``taban_dok``, ``catisma``, ``olgu_tablosu``, ``ustveri_olc``, ``ustveri_urun``) ``harita_oku`` ile ve açık
 # ``--harita`` seçeneğiyle okur; onların öntanımı ``son``.
 HARITA_SON = "son"
@@ -734,7 +734,7 @@ def ayni_dosyalar(birimler: dict[str, dict[str, Any]]) -> list[list[str]]:
 def olc(elfler: list[Any], mac_veri: Optional[Path], indir: Optional[Path],
         beklenen: Optional[dict[str, int]] = ks1.BEKLENEN_ELF, eksik_izinli: bool = False,
         kol: Optional[dict[str, Any]] = None, siniflayici: Optional[dict[str, Any]] = None,
-        harita: str = HARITA_ILK) -> dict[str, Any]:
+        harita: str = HARITA_SON) -> dict[str, Any]:
     """Bir kolun ölçümü. Eksik ya da bitmemiş koşu varsa durur (``eksik_izinli`` değilse).
     ``siniflayici``: ``siniflayici_denetle`` sonucu (verilirse çıktıya ``siniflayici`` alanı olarak girer).
     ``harita``: ad kaynağı (``HARITA_YONTEMLERI``). ``son``da ikili başına ``ilk`` yöntemiyle fark

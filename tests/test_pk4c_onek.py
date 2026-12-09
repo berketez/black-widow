@@ -292,9 +292,9 @@ def test_harita_oku_son_ve_ilk(tmp_path):
         uo.harita_oku(ws, "baska")
 
 
-def test_olc_kitaplik_oentanimi_degismedi():
-    # test_urun_olc.py'nin sentetik kökleri yalnız ilk haritayı taşır; kitaplık öntanımı ilk kalır
-    assert inspect.signature(uo.olc).parameters["harita"].default == uo.HARITA_ILK
+def test_olc_kitaplik_oentanimi_son():
+    # PK-4d hüküm 2: kitaplık öntanımı da ``son`` (CLI ile aynı); sentetik kökler açık ``harita=ilk`` verir
+    assert inspect.signature(uo.olc).parameters["harita"].default == uo.HARITA_SON
 
 
 def test_cagiran_betik_harita_secimi(tmp_path):

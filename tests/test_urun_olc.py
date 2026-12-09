@@ -465,6 +465,8 @@ def olc_kos(tmp_path, monkeypatch, ad="taban", yeni=False, **kw):
     mac, deb = kok_kur(tmp_path, ad, yeni)
     gt_tablosu(monkeypatch)
     kw.setdefault("beklenen", BEKLENEN)
+    # PK-4d: ``olc()``'un öntanımı ``son``; sentetik kökler yalnız ilk haritayı taşır (bu sınamalar ``ilk`` yolunu ölçer)
+    kw.setdefault("harita", uo.HARITA_ILK)
     return uo.olc(ks1.elfleri_topla(mac, deb), None, None, kol={"ad": ad}, **kw)
 
 
@@ -546,7 +548,7 @@ def test_koken_dosyasi_yoksa_kanal_koken_yok(tmp_path, monkeypatch):
     deb = tmp_path / "debian"
     alan_kur(deb, "debian", "tmux", "tmux", [fonk(0x101000)], {"FUN_00101000": "urun_ad_bir"}, None)
     monkeypatch.setattr(ks1, "gt_elf", lambda e, indir: gt({0x101000: ["urun_ad_bir"]}))
-    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen={"debian/tmux": 1})
+    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen={"debian/tmux": 1}, harita=uo.HARITA_ILK)
     o = s["birimler"]["debian/tmux"]["ozet"]
     assert list(o["kanal"]) == ["koken_yok"] and list(o["etiket"]) == ["etiketsiz"]
     assert s["kol_kimligi"] == {'{"genel_esik": null, "koken_var": false, "susturma": null}': 1}
@@ -569,22 +571,22 @@ def test_eksiksizlik_ikili_sayisi_bitmemis_ve_haritasiz(tmp_path, monkeypatch):
     elfler = ks1.elfleri_topla(mac, deb)
     # beklenen sayı tutmuyor: ölçüm durur
     with pytest.raises(uo.OnkosulHatasi, match="debian/zstd: 2 ELF bulundu, beklenen 3"):
-        uo.olc(elfler, None, None, beklenen={**BEKLENEN, "debian/zstd": 3})
+        uo.olc(elfler, None, None, beklenen={**BEKLENEN, "debian/zstd": 3}, harita=uo.HARITA_ILK)
     # varsayılan beklenti geliştirme setinin tamamıdır (119 ikili)
     with pytest.raises(uo.OnkosulHatasi, match="debian/coreutils: 0 ELF bulundu, beklenen 106"):
-        uo.olc(elfler, None, None)
+        uo.olc(elfler, None, None, harita=uo.HARITA_ILK)
     # ad haritası yazılmamış koşu bitmemiş sayılır
     (ks1.debian_elfleri(deb)[0].kosu / uo.HARITA_REL).unlink()
     elfler = ks1.elfleri_topla(mac, deb)
     with pytest.raises(uo.OnkosulHatasi, match="1 ELF bitmemiş"):
-        uo.olc(elfler, None, None, beklenen=BEKLENEN)
-    s = uo.olc(elfler, None, None, beklenen=BEKLENEN, eksik_izinli=True)
+        uo.olc(elfler, None, None, beklenen=BEKLENEN, harita=uo.HARITA_ILK)
+    s = uo.olc(elfler, None, None, beklenen=BEKLENEN, eksik_izinli=True, harita=uo.HARITA_ILK)
     assert len(s["nufus"]["sorunlar"]) == 1 and "debian/tmux/tmux" in s["nufus"]["sorunlar"][0]
     assert "debian/tmux" not in s["birimler"] and s["nufus"]["eksik_izinli"] is True
     # BITTI dosyası olmayan Debian koşusu da bitmemiştir
     (deb / "zstd" / "zstd" / "BITTI").unlink()
     with pytest.raises(uo.OnkosulHatasi, match="2 ELF bitmemiş"):
-        uo.olc(ks1.elfleri_topla(mac, deb), None, None, beklenen=BEKLENEN)
+        uo.olc(ks1.elfleri_topla(mac, deb), None, None, beklenen=BEKLENEN, harita=uo.HARITA_ILK)
 
 
 def test_haritasizlari_isaretle(tmp_path):
@@ -604,7 +606,7 @@ def test_ayni_dosyalar_listelenir(tmp_path, monkeypatch):
         alan_kur(deb, "debian", "redis", elf, [fonk(0x101000)], {}, {},
                  dosya="ayni" if elf != "redis-c" else "ayri")
     monkeypatch.setattr(ks1, "gt_elf", lambda e, indir: gt({}))
-    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen={"debian/redis": 3})
+    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen={"debian/redis": 3}, harita=uo.HARITA_ILK)
     assert s["ayni_dosyalar"] == [["debian/redis/redis-a", "debian/redis/redis-b"]]
 
 

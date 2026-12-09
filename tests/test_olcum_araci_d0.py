@@ -133,15 +133,17 @@ def test_urun_olc_bitmislik_ozeti(tmp_path, monkeypatch):
     monkeypatch.setattr(ks1, "gt_elf", lambda e, indir: bos)
     beklenen = {"debian/zstd": 2, "debian/tree": 1}
     with pytest.raises(ks1.OnkosulHatasi, match="kısmi 1, hatalı 1"):
-        uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen=beklenen)
-    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen=beklenen, eksik_izinli=True)
+        uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen=beklenen, harita=uo.HARITA_ILK)
+    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen=beklenen, eksik_izinli=True,
+                   harita=uo.HARITA_ILK)
     assert s["nufus"]["durumlar"]["kismi"] == 1 and s["nufus"]["durumlar"]["hatali"] == 1
     assert list(s["birimler"]) == ["debian/zstd"] and list(s["birimler"]["debian/zstd"]["elfler"]) == ["zstd"]
     md = uo.olc_markdown(s)
     assert "tamam 1, kısmi 1, hatalı 1, bekliyor 0, çıktısız 0 (işaret: `0` × 1)" in md
     # ad haritası olmayan "bitmiş" ikili çıktısız sayılır (haritasizlari_isaretle)
     (next((deb / "zstd" / "zstd" / "ws").rglob("naming_map.json"))).unlink()
-    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen=beklenen, eksik_izinli=True)
+    s = uo.olc(ks1.elfleri_topla(None, deb), None, None, beklenen=beklenen, eksik_izinli=True,
+                   harita=uo.HARITA_ILK)
     assert s["nufus"]["durumlar"]["ciktisiz"] == 1 and s["nufus"]["durumlar"]["tamam"] == 0
     assert "veri yok" in uo.bitmislik_cumlesi({})
 
