@@ -7,11 +7,11 @@
 | Sıra | Kalem | Durum |
 |---|---|---|
 | 1 | Okuma | bitti |
-| 2 | Hüküm 1 (önce say) | sürüyor |
-| 3 | Ön kayıt | bekliyor |
-| 4 | B-2c, B-2a / B-2b, I-1, I-3 | bekliyor |
-| 5 | Küçük sınama | bekliyor |
-| 6 | S8 açık kol | bekliyor |
+| 2 | Hüküm 1 (önce say) | bitti (ön kayıt §1; `b2i_olc.py say`, 25 sn) |
+| 3 | Ön kayıt | bitti, `0c943dde` |
+| 4 | B-2c, B-2a / B-2b, I-1, I-3 | bitti, `00638ebc` (tek commit: zaman; gönderim "her biri ayrı commit" diyordu, sapma), `dbd24b48` (mutasyon tanımı + davranışı aynı satır düzeni) |
+| 5 | Küçük sınama | bitti: açık kol `cat` 44 sn, köken kaydında `b2i` bölümü var (b2a 15 = hüküm 1'in cat sayısı, b2b 4); bayrak ürüne ulaşıyor |
+| 6 | S8 iki kol | sürüyor (12:51'den; kapalı `urun-00638ebc`, açık `urun-00638ebc-b2i` = aynı commit + config yaması, künyede `kirli: M karadul/config.py`); **beklenen bitiş 13:20 – 13:35** (kuyruğa bağlı) |
 | 7 | Ölçüm | bekliyor |
 | 8 | Mutasyon | bekliyor |
 | 9 | Tam takım | bekliyor |
