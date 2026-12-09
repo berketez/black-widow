@@ -1,4 +1,4 @@
-# Ortak brif (güncel; 2026-12-07)
+# Ortak brif (güncel; 2026-12-09)
 
 Bu dosya ajanların okuduğu TEK ortak briftir. `ORTAK_D0.md` ve on dört ekli `ORTAK_D1.md`'nin bugün geçerli olan kuralları burada birleştirildi; eskileri `arsiv/` altında durur ve okunmaz. Kural değişirse bu dosya düzenlenir, ek yazılmaz.
 
@@ -6,8 +6,8 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 
 ## 1. Bu oturum
 
-- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `6e0d919d`'deki gibidir (7 Aralık sabahı main'e giren PK-9, V-İ, S-2, PK-4c dahil; sonrası yalnız belge). **Tam takım: 13 756 geçti / 74 atlandı / 0 kaldı** (`122a92fb`; 665 sn, yük altında).
-- Aynı anda en çok **5** ajan, hepsi Opus (Berke, 7 Aralık oturum 12). Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
+- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `b1a76c34`'teki gibidir (7 Aralık öğleden sonra main'e giren T-2, GK-E5b, S-2b + S-2c, T-3, R1-K, PK-6b dahil; sonrası yalnız belge). **Tam takım: 14 097 geçti / 77 atlandı / 0 kaldı** (`b1a76c34`; 613 sn, yük altında).
+- Aynı anda en çok **4** ajan, hepsi Opus (Berke, 9 Aralık oturum 13). Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
 - İş listesi: `IS_LISTESI.md`. Durum ve bugünkü kayıt: `DURUM.md`. Karar A-51: ad / analiz doğruluğu, kimlik hattı ve geri kurma yuvaları paylaşır.
 
 ## 2. Ortam
@@ -59,7 +59,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 - Kuyruğa kod, test ve mutasyon bittikten sonra gir; Ghidra'sız yeniden oynatmayla verilebilen her hüküm önce onunla verilir.
 - Uzun koşu arka planda (Bash `run_in_background`), süre sınırıyla (`urun_kos.py --zaman-asimi` ya da `timeout`). `until grep … sleep` biçiminde süresiz bekleme döngüsü bırakma.
 - `PYTHONHASHSEED=0`; koşuya özel `KARADUL_CACHE_DIR`; gerekirse `GHIDRA_INSTALL_DIR=$HOME/Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC`.
-- **Sabit ürün ağacı (bugünkü main'in ürün kodu):** `~/karadul_olcum/urun-6e0d919d` (eskisi `urun-21583a47`: 5 Aralık kodu). Kendi dalının ürününü kendi worktree'nden koşabilirsin (`urun_kos` künyesindeki `isci_koku` worktree'ni göstermeli; dönüş mesajına yaz) ya da `git -C /Users/apple/Black_Widow worktree add --detach ~/karadul_olcum/urun-<kısa-hash> <hash>` + aynı altı bağ (`ls -la ~/karadul_olcum/urun-6e0d919d | grep -- '->'`). Bu ağaçları silme.
+- **Sabit ürün ağacı (bugünkü main'in ürün kodu):** `~/karadul_olcum/urun-b1a76c34` (9 Aralık; altı bağ kurulu). Eskisi `urun-6e0d919d` (7 Aralık sabahı kodu) de duruyor. Kendi dalının ürününü kendi worktree'nden koşabilirsin (`urun_kos` künyesindeki `isci_koku` worktree'ni göstermeli; dönüş mesajına yaz) ya da `git -C /Users/apple/Black_Widow worktree add --detach ~/karadul_olcum/urun-<kısa-hash> <hash>` + aynı altı bağ (`ls -la ~/karadul_olcum/urun-6e0d919d | grep -- '->'`). Bu ağaçları silme.
 - **S8 koşusu** (ikili başına bir çağrı, bu sırayla):
 
   ```
@@ -74,7 +74,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
   ```
 
   Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_21583a47/kos.sh`.
-- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. Bugünkü ürün koduyla yeni taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bundan sonra bu taban (öbür ikisi de geçerli). Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
+- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. 7 Aralık ürün koduyla taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bu taban. 9 Aralık sabahı ana oturum `b1a76c34` koduyla `ANA/s8_taban_b1a76c34/`'ü koşuyor ve 6e0d919d'ye eşitliğini ölçüyor; sonucu DURUM.md'de. Fark çıkarsa ana oturum sana bildirir. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
 
 ## 7. Veri ve disk
 
