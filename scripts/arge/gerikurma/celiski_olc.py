@@ -57,6 +57,7 @@ if str(DEPO) not in sys.path:
     sys.path.insert(0, str(DEPO))
 
 from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # noqa: E402  (ALT: -std tek tanım)
 
 _UO_YOLU = DEPO / "scripts" / "arge" / "gerikurma" / "urun_onsoz_olc.py"
 _spec = importlib.util.spec_from_file_location("gk_c3_urun_onsoz_olc", _UO_YOLU)
@@ -489,7 +490,7 @@ def komut_davranis_derle(args: argparse.Namespace) -> int:
         onsoz = UO._onsoz_yolu(Path(olcum) / KOL / e.replace("/", "__") / "onsoz", dosya)
         ek = ["--target=" + ("arm64-apple-macos" if macho else "aarch64-unknown-linux-gnu"),
               *([] if macho else k1.ELF_EK_BAYRAKLARI), f"-I{g.proje / 'include'}",
-              "-include", str(g.proje / "include" / "types.h"), "-include", str(onsoz), "-std=c11"]
+              "-include", str(g.proje / "include" / "types.h"), "-include", str(onsoz), DIL_BAYRAGI]
         ad = hashlib.sha1(f"{kol}:{e}:{dosya}".encode()).hexdigest()[:20]
         nesneler, hatalar = {}, {}
         for p in (*kk.DERLEME_PROFILLERI, "K2"):

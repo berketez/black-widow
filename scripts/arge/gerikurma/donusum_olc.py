@@ -42,6 +42,7 @@ if str(DEPO) not in sys.path:
     sys.path.insert(0, str(DEPO))
 
 from karadul.reconstruction.gerikurma import donusum as DN  # noqa: E402
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # noqa: E402  (ALT: -std tek tanım)
 
 
 def _betik(ad: str):
@@ -452,7 +453,7 @@ def birimi_derle(CK, K2, c: Cikti, kok: Path, kume: str, dosya: str, kaynak: Pat
                  profiller: tuple[str, ...]) -> dict:
     """Bir birimi korumalı düzende derler: K1 düzeyleri + ``k2`` (K2 profili). Ürün kipi önsözü."""
     ortak = [*c.hedef_bayraklari(K2), f"-I{c.proje / 'include'}", "-include", str(c.proje / "include" / "types.h"),
-             "-include", str(onsoz), "-std=c11"]
+             "-include", str(onsoz), DIL_BAYRAGI]
     sonuc: dict = {"nesne": {}, "hata": {}}
     for p in profiller:
         if p == "k2":

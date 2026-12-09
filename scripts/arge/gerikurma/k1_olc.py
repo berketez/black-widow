@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from karadul.reconstruction.gerikurma import karsilastir_komut as kk  # noqa: E402
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # noqa: E402  (ALT: -std tek tanım)
 from karadul.reconstruction.gerikurma.karsilastir_komut import DERLEME_PROFILLERI  # noqa: E402
 
 KURAL_BILESIMLERI = {
@@ -306,7 +307,7 @@ def aday_koku(etiket: str, dizin: Path, cikti: Path, O, CK) -> dict:
         for p in DERLEME_PROFILLERI:
             hedef = kok / "obj" / p.lstrip("-") / f"{ad}.o"
             hedef.parent.mkdir(parents=True, exist_ok=True)
-            komut = [*CK.korumali(CK.KOK), CK.CLANG, "-c", "-std=c11", f"--target={uclu}", p,
+            komut = [*CK.korumali(CK.KOK), CK.CLANG, "-c", DIL_BAYRAGI, f"--target={uclu}", p,
                      *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI, *ek, f"-I{proje / 'include'}", f"-D{O.D.TYPES_H_KORUMASI}",
                      "-include", str(gk0), "-include", str(onsoz), "-o", str(hedef), str(proje / anahtar)]
             s = subprocess.run(komut, cwd=str(kok), stdin=subprocess.DEVNULL, capture_output=True, check=False,

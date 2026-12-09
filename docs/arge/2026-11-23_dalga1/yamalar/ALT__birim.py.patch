@@ -1,0 +1,21 @@
+--- a/karadul/reconstruction/gerikurma/birim.py
++++ b/karadul/reconstruction/gerikurma/birim.py
+@@ -46,6 +46,7 @@
+ from typing import Any, Mapping
+ 
+ from karadul.core.safe_subprocess import safe_env
++from karadul.reconstruction.c_project_builder import C_STANDARD_FLAG
+ from karadul.reconstruction.gerikurma import bildirim as B
+ from karadul.reconstruction.gerikurma import donusum as DN
+ from karadul.reconstruction.gerikurma import imza_tablosu as I
+@@ -84,8 +85,9 @@
+ 
+ #: Derleme komutu: ölçüm kolunun bayrakları (``derlenebilirlik.TEMEL_BAYRAKLAR``'ın dili ve
+ #: ``-I<proje>/include``; iki ``-include``). Ölçüm ``-c`` yerine ``-fsyntax-only`` koyar.
++#: Dil bayrağının tek tanımı kurucuda (``c_project_builder.C_STANDARD_FLAG``; ALT, CLAUDE.md §11).
+ DERLEYICI = "clang"
+-DIL_BAYRAGI = "-std=c11"
++DIL_BAYRAGI = C_STANDARD_FLAG
+ DERLE_BAYRAGI = "-c"
+ METIN_KODLAMASI = "utf-8"
+ 

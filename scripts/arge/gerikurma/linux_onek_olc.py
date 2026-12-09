@@ -41,6 +41,7 @@ import macho_onek_olc as M  # noqa: E402
 
 from karadul.reconstruction import c_project_builder as CPB  # noqa: E402
 from karadul.reconstruction.gerikurma import goruntu as G  # noqa: E402
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # noqa: E402  (ALT: -std tek tanım)
 
 #: Özete örnek olarak yazılabilen adlar (standart C kitaplığı verisi; üçüncü taraf adı değil).
 ORNEK_VERI_ADLARI = ("stderr", "stdout", "stdin", "optind", "optarg", "environ")
@@ -243,7 +244,7 @@ def k2(kok: Path, k1_kok: Path, aday_kok: Path, ornek: Path, cikti: Path, n: int
         ek = [f"--target={uclu}", *K2.K2_PROFILI[1:], *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI,
               f"-I{c.proje / 'include'}", f"-D{ON.D.TYPES_H_KORUMASI}",
               "-include", str(c.a_kok / "gk0_onsoz.h"),
-              "-include", str(c.a_kok / "onsoz" / f"{K2.birim_adi(k['dosya'])}.h"), "-std=c11"]
+              "-include", str(c.a_kok / "onsoz" / f"{K2.birim_adi(k['dosya'])}.h"), DIL_BAYRAGI]
         tamam, _hata, _sure = CK.derle(aday_kok, c.proje, CK.CLANG, K2.K2_PROFILI[0], [], k["dosya"],
                                        c.k2_nesnesi(k), tuple(ek))
         derleme[k["dosya"]] = tamam
@@ -314,7 +315,7 @@ def k2p(kok: Path, k1_kok: Path, k4p_kok: Path, aday_kok: Path, ornek: Path, cik
         onsoz = k4p_kok / "K4P" / et / "onsoz" / (hashlib.sha1(k["dosya"].encode("utf-8")).hexdigest()[:20] + ".h")
         ek = [f"--target={uclu}", *K2.K2_PROFILI[1:], *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI,
               f"-I{c.proje / 'include'}", "-include", str(c.proje / "include" / "types.h"),
-              "-include", str(onsoz), "-std=c11"]
+              "-include", str(onsoz), DIL_BAYRAGI]
         tamam, _hata, _sure = CK.derle(aday_kok, c.proje, CK.CLANG, K2.K2_PROFILI[0], [], k["dosya"],
                                        c.k2_nesnesi(k), tuple(ek))
         derleme[k["dosya"]] = tamam

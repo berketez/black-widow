@@ -37,6 +37,7 @@ if str(DEPO) not in sys.path:
 from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
 from karadul.reconstruction.gerikurma import imza_tablosu as I  # noqa: E402
 from karadul.reconstruction.gerikurma import tip_kumesi as T  # noqa: E402
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # noqa: E402  (ALT: -std tek tanım)
 
 KOSU = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23"
 S8_BUGUN = KOSU / "ANA/s8_taban_82595172"
@@ -300,7 +301,7 @@ def komut_k2_derle(a: argparse.Namespace) -> int:
                 ek = ["--target=" + ("arm64-apple-macos" if macho else "aarch64-unknown-linux-gnu"),
                       *([] if macho else K2.K1.ELF_EK_BAYRAKLARI), *K2.K2_PROFILI[1:], *K2.kk.TANIMSIZ_DAVRANIS_BAYRAKLARI,
                       f"-I{proje / 'include'}", f"-D{ON.D.TYPES_H_KORUMASI}",
-                      "-include", str(a_kok / "gk0_onsoz.h"), "-include", str(onsoz), "-std=c11"]
+                      "-include", str(a_kok / "gk0_onsoz.h"), "-include", str(onsoz), DIL_BAYRAGI]
                 tamam, hata, sure = CK.derle(kok, proje, CK.CLANG, K2.K2_PROFILI[0], [], dosya, hedef, tuple(ek))
                 kayit.update({"derlendi": tamam, "hata": hata, "sure_sn": round(sure, 2), "nesne": str(hedef)})
             kayitlar.append(kayit)

@@ -1,0 +1,13 @@
+--- a/scripts/measurement/mutation_specs_gk_b.json
++++ b/scripts/measurement/mutation_specs_gk_b.json
+@@ -118,8 +118,8 @@
+       "desc": "Derleme dosyaları -ffreestanding yazmaz",
+       "module": "karadul/reconstruction/c_project_builder.py",
+       "test": "tests/test_gk_b_types_h.py::test_program_bilgisi_yoksa_ucluyu_uydurmaz",
+-      "find": "    return [*flags, \"-ffreestanding\", \"-std=c11\", \"-w\", \"-Iinclude\"]\n",
+-      "replace": "    return [*flags, \"-std=c11\", \"-w\", \"-Iinclude\"]\n"
++      "find": "    return [*flags, \"-ffreestanding\", C_STANDARD_FLAG, \"-w\", \"-Iinclude\"]\n",
++      "replace": "    return [*flags, C_STANDARD_FLAG, \"-w\", \"-Iinclude\"]\n"
+     },
+     {
+       "id": "gkb_onarim_cagrilmaz",

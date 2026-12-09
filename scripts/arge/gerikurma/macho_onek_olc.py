@@ -42,6 +42,7 @@ from typing import Any
 
 from karadul.reconstruction.gerikurma import bildirim as B
 from karadul.reconstruction.gerikurma import imza_tablosu as I
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # ALT: -std tek tanım
 
 #: Örnek olarak özete yazılabilen adlar (standart C kitaplığı; üçüncü taraf adı değil).
 ORNEK_ADLAR = ("free", "malloc", "strcmp", "strlen", "memcpy", "memset", "printf", "exit")
@@ -461,7 +462,7 @@ def k2(kok: Path, k1_kok: Path, aday_kok: Path, ornek: Path, cikti: Path, n: int
         ek = ["--target=arm64-apple-macos", *K2.K2_PROFILI[1:], *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI,
               f"-I{c.proje / 'include'}", f"-D{ON.D.TYPES_H_KORUMASI}",
               "-include", str(c.a_kok / "gk0_onsoz.h"),
-              "-include", str(c.a_kok / "onsoz" / f"{K2.birim_adi(k['dosya'])}.h"), "-std=c11"]
+              "-include", str(c.a_kok / "onsoz" / f"{K2.birim_adi(k['dosya'])}.h"), DIL_BAYRAGI]
         tamam, _hata, _sure = CK.derle(aday_kok, c.proje, CK.CLANG, K2.K2_PROFILI[0], [], k["dosya"],
                                        c.k2_nesnesi(k), tuple(ek))
         derleme[k["dosya"]] = tamam

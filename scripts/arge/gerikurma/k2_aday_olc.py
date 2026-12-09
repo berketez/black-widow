@@ -38,6 +38,7 @@ from karadul.reconstruction.gerikurma import goruntu as G  # noqa: E402
 from karadul.reconstruction.gerikurma import karsilastir_komut as kk  # noqa: E402
 from karadul.reconstruction.gerikurma import oykun as O  # noqa: E402
 from karadul.reconstruction.gerikurma import yerlestir as Y  # noqa: E402
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # noqa: E402  (ALT: -std tek tanım)
 
 KOSU = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23"
 S8 = KOSU / "ANA/s8_taban_534e252b"
@@ -212,7 +213,7 @@ def derle(a: argparse.Namespace) -> None:
               *([] if macho else K1.ELF_EK_BAYRAKLARI), *K2_PROFILI[1:], *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI,
               f"-I{c.proje / 'include'}", f"-D{ON.D.TYPES_H_KORUMASI}",
               "-include", str(c.a_kok / "gk0_onsoz.h"),
-              "-include", str(c.a_kok / "onsoz" / f"{birim_adi(k['dosya'])}.h"), "-std=c11"]
+              "-include", str(c.a_kok / "onsoz" / f"{birim_adi(k['dosya'])}.h"), DIL_BAYRAGI]
         tamam, hata, sure = CK.derle(ADAY_KOKU, c.proje, CK.CLANG, K2_PROFILI[0], [], k["dosya"], hedef, tuple(ek))
         kayit = {"cikti": e, "dosya": k["dosya"], "nesne": str(hedef), "derlendi": tamam, "hata": hata,
                  "sure_sn": round(sure, 2)}

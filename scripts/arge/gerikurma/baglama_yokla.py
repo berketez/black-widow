@@ -51,6 +51,7 @@ if str(DEPO) not in sys.path:
 
 from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
 from karadul.reconstruction.gerikurma import imza_tablosu as I  # noqa: E402
+from karadul.reconstruction.gerikurma.birim import DIL_BAYRAGI  # noqa: E402  (ALT: -std tek tanım)
 from karadul.reconstruction.gerikurma.karsilastir_komut import TANIMSIZ_DAVRANIS_BAYRAKLARI  # noqa: E402
 
 KOK = Path.home() / "karadul_olcum/runs/dalga1-2026-11-23/GKH0"
@@ -412,7 +413,7 @@ def _sha_dosya(yol: Path) -> str:
 
 
 def nesne_bayraklari(uclu: str, proje: Path, onsoz: Path) -> list[str]:
-    return [f"--target={uclu}", "-ffreestanding", "-std=c11", PROFIL, *TANIMSIZ_DAVRANIS_BAYRAKLARI,
+    return [f"--target={uclu}", "-ffreestanding", DIL_BAYRAGI, PROFIL, *TANIMSIZ_DAVRANIS_BAYRAKLARI,
             "-fno-color-diagnostics", f"-I{proje / 'include'}", "-include", str(proje / "include" / "types.h"),
             "-include", str(onsoz)]
 
