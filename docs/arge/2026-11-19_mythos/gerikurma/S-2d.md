@@ -1,5 +1,22 @@
 # S-2d — dönüş daraltmasında kalan sınıflar (dar boy, sort q0), A6'nın tek ağaçtan temiz koşusu ve P-a2'nin tip bedeli — ilerleme
 
+## Devam (ana oturum kararı: acik_donus = A5 + Q')
+
+**Karar (koordinatörün iletisi, 10:12):** `acik_donus` = A5 + Q' (A6q); D ayrı değere (`acik_donus_d` = A5 + Q' + D; ölçüm ve geçiş 3 için); `acik_donus_s2c` = A5 aynen; bilinmeyen değer hatası korunur. A6q'nun tek ağaçtan, tek kökten S8 koşusu (K = `ANA/s8_taban_b1a76c34`); önce küçük sınama (cat + htop); `kapali` bayt eşitliği koşulmaz (ana oturum gün sonunda). Sert son 11:30.
+
+| Sıra | Kalem | Durum |
+|---|---|---|
+| D1 | Değer düzeni + sınamalar + config yaması | bitti, `129c3de0` (10:13) |
+| D2 | Mutasyon (s2d, s2c, s2, s2b, s1) + tam takım | 10:14'te başladı (sıralı, arka planda) |
+| D3 | A6q S8 (ürün ağacı `~/karadul_olcum/urun-129c3de0`, kök `S2d/s8_A6q`) | 10:14'te kuyrukta: cat, htop (küçük sınama) önce, ardından öbür altı aynı betikte (süre yüzünden; küçük sınama tutmazsa kalanlar durdurulur). Bekliyorum: ≈ 10:50 |
+| D4 | K'nın (b1a76c34) ürün yeniden oynatması | 10:15'te başladı (Ghidra'sız) |
+
+- **Değer düzeni (`129c3de0`):** `STACK_CHK_DONUS_KURALLARI` = A5 + `q_govde`; yeni `STACK_CHK_DONUS_D_KURALLARI` (= + `d`) `acik_donus_d` değerinde.
+- **Bayatlayan sınamalar:** `test_s2_donus_daraltma.py::test_bayrak_degerleri` (kapı değerlerine `acik_donus_d`), `::test_bayrak_degeri` (`acik_donus_d` satırı); `test_s2d_dar_boy_q_govde.py::test_bayrak_a6` (yeni düzen + `acik_donus_d` + bilinmeyen değer), `::test_acik_donus_a6` (A6 artık `acik_donus_d`, `acik_donus` D'siz). İlgili 14 dosya 472 geçti.
+- **Bayat `find`:** s2d'de 1 (`s2d_acik_donus_kume`); yeni mutant 3 (`s2d_acik_donus_d_icinde`, `s2d_acik_donus_d_kume`, `s2d_acik_donus_d_deger`); s2c, s2, s2b, s1, gk_as1, gk_as2, gk_c3'te bayat `find` yok.
+- **Config yaması** `S2d__config.py.patch` yeni düzene göre yeniden üretildi; `git apply --check` geçiyor.
+- Önceki teşhis kolunun (htop) künyesi ve raporu `ozet/kunye/A6q_teshis/`, `ozet/rapor_tam/A6q_teshis/` adına taşındı (yeni A6q onları ezmesin).
+
 ## İlk satır
 
 **Ürünün kendi çıktısıyla S8 `donusum` (7 127 birim) K → A5 → A6: 2 869 → 3 107 → 3 102 (`onsoz` 1 945 → 2 037 → 2 037); ölçüm kolu (K5P / K4P `--hedef urun`) A5 3 107 / 2 037, A6 3 102 / 2 037, ürün ↔ kol dosya dosya fark 0. Teşhis kolu A6q = A5 + Q' (D'siz; htop yeniden koşuldu, öbür yedi ikili A6'nınki): `donusum` 3 109, `onsoz` 2 039.**
@@ -202,4 +219,4 @@ Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve ti
 - Worktree'deki izlenmeyen veri bağları (silinmedi): `vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `scripts/node_modules`.
 - Arka planda süreç: yok.
 
-## PAKET BİTTİ
+(İlk bölüm 10:11'de bitti; devam başta.)
