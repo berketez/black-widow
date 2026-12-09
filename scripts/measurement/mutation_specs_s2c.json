@@ -210,9 +210,9 @@
   },
   {
    "id": "s2c_acik_donus_a5",
-   "desc": "acik_donus A5 değil (S-2b'nin A3'ü)",
+   "desc": "acik_donus A6 değil (S-2b'nin A3'ü); S-2d'den beri A5 acik_donus_s2c'de, sınama S-2d'nin",
    "module": "karadul/ghidra/imza_isleme.py",
-   "test": "tests/test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_bayrak_a6",
    "find": "STACK_CHK_DONUS_DEGERI: STACK_CHK_DONUS_KURALLARI,",
    "replace": "STACK_CHK_DONUS_DEGERI: frozenset({KURAL_PB, KURAL_G}),",
    "expect": "killed"
