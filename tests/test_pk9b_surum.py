@@ -155,6 +155,31 @@ def test_k5_baglam_yoksa_yine_yok():
     assert S.program_surumu(["1.3.1", "inflate failed (%d)", "libz.so.1"], "prog3").durum == S.OKUMA_YOK
 
 
+# ---------------------------------------------------------------- yalın kümenin tamlığı (ölçüm sonrası)
+def test_yalin_kurallari_kapali():
+    assert S.program_surumu(["GNU pkg", "2.6.36"], "df", yalin_kurallari=False).durum == S.OKUMA_YOK
+    assert S.program_surumu(["prog %s", "3.8"], "prog", yalin_kurallari=False).durum == S.OKUMA_YOK
+    # B ve V kuralları etkilenmez
+    assert S.program_surumu(["prog 3.4.1"], "prog", yalin_kurallari=False).surum == "3.4.1"
+    assert S.program_surumu(["v1.5.7"], "prog", yalin_kurallari=False).surum == "1.5.7"
+
+
+def test_etiket_bayt_yoksa_yalin_kurali_yok(tmp_path):
+    import json
+    st = tmp_path / "static"
+    st.mkdir()
+    (st / "ghidra_strings.json").write_text(json.dumps({"strings": [{"value": "GNU pkg"}, {"value": "2.6.36"}]}))
+    et = S.surum_etiketi(st, None, None, None)
+    assert et["hedef"]["durum"] == S.OKUMA_YOK
+    et = S.surum_etiketi(st, tmp_path / "olmayan_ikili", None, None)
+    assert et["hedef"]["durum"] == S.OKUMA_YOK
+    ik = tmp_path / "df"
+    ik.write_bytes(b"\x7fELF\x00GNU pkg\x009.7\x00")
+    et = S.surum_etiketi(st, ik, None, None)
+    # bayt girdisiyle yalın küme tam: iki yalın sayı → belirsiz (yanlış tek sürüm yok)
+    assert et["hedef"]["durum"] == S.OKUMA_BELIRSIZ and et["hedef"]["kural"] == S.KURAL_YG
+
+
 def test_etiket_c_dizgileri_kontrollu(tmp_path):
     # ürün yolu (``surum_etiketi``) bayt girdisini K0'lı okuyucuyla alır
     ik = tmp_path / "prog"

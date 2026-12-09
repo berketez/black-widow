@@ -104,6 +104,22 @@
    "test": "tests/test_pk9b_surum.py",
    "find": "    if len(gnu) > 1:",
    "replace": "    if False:"
+  },
+  {
+   "id": "pk9b_m14_yalin_kapisi_yok",
+   "desc": "ölçüm sonrası: yalın kurallar kapalıyken de uygulanır (yalnız Ghidra dökümüyle df başka sayıyı tek sürüm sanar)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "    if not yalin_kurallari:\n        return ProgramSurumu(OKUMA_YOK)",
+   "replace": "    if False:\n        return ProgramSurumu(OKUMA_YOK)"
+  },
+  {
+   "id": "pk9b_m15_etiket_bayt_denetimi_yok",
+   "desc": "ölçüm sonrası: etiket, ikilinin baytları okunamasa da yalın kuralları uygular",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "        bayt_var = ik is not None and Path(ik).is_file()",
+   "replace": "        bayt_var = True"
   }
  ]
 }

@@ -224,9 +224,14 @@ def _tek(surumler: Iterable[str]) -> list[str]:
     return sorted({s.lower() for s in surumler})
 
 
-def program_surumu(strings: Any, program: Optional[str]) -> ProgramSurumu:
-    """İkilinin program sürümü (kural sırası B → V → Y-B). ``program`` hedefin adı (dosya adı); yoksa B ve Y-B
-    uygulanamaz, yalnız V."""
+def program_surumu(strings: Any, program: Optional[str], yalin_kurallari: bool = True) -> ProgramSurumu:
+    """İkilinin program sürümü (kural sırası B → V → Y-B → Y-G). ``program`` hedefin adı (dosya adı); yoksa B ve
+    Y-B uygulanamaz.
+
+    ``yalin_kurallari=False`` (PK-9b, ölçüm sonrası): yalın sürüm kuralları (Y-B, Y-G) uygulanmaz. Y kuralları yalın
+    kümenin TAMAMINI görmeyi varsayar ("tek yalın sürüm"); Ghidra dizgi dökümü kısa dizgileri (``9.7``, ``3.5a``)
+    çoğunlukla taşımadığı için yalnız dökümle bu varsayım tutmaz (ölçüm A: Ghidra girdisinde ``df`` başka bir yalın
+    sayıyı tek sürüm sandı). Bayt girdisi yoksa çağıran bunu ``False`` verir."""
     degerler = dizgi_degerleri(strings)
     adaylar = surum_dizgileri(degerler)
     prog = (program or "").strip().lower()
@@ -244,6 +249,8 @@ def program_surumu(strings: Any, program: Optional[str]) -> ProgramSurumu:
     if len(v) > 1:
         return ProgramSurumu(OKUMA_BELIRSIZ, None, KURAL_V, tuple(v))
 
+    if not yalin_kurallari:
+        return ProgramSurumu(OKUMA_YOK)
     yb = bool(prog) and _bicim_baglami(degerler, prog)
     gnu = [] if yb else gnu_paketleri(degerler)
     if not yb and not gnu:
@@ -367,11 +374,14 @@ def surum_etiketi(hedef_static: Optional[Path | str], hedef_ikili: Optional[Path
     """İki tarafın program sürümü ve hükmü (``AYNI`` / ``FARKLI`` / ``BILINMIYOR``): PK-4 köken kaydına etiket.
 
     Program adı ikilinin dosya adıdır (ikili yoksa ad yok: yalnız V kuralı). Ad kararını etkilemez.
+    İkilinin baytları okunamıyorsa (yalnız Ghidra dökümü) yalın sürüm kuralları uygulanmaz (``program_surumu``).
     """
     taraflar = []
     for st, ik in ((hedef_static, hedef_ikili), (basvuru_static, basvuru_ikili)):
         program = Path(ik).name if ik is not None else None
-        taraflar.append((program_surumu(calisma_alani_dizgileri(st, ik), program), program))
+        bayt_var = ik is not None and Path(ik).is_file()
+        taraflar.append((program_surumu(calisma_alani_dizgileri(st, ik), program, yalin_kurallari=bayt_var),
+                         program))
     (ph, hp), (pb, bp) = taraflar
     hukum = surum_karsilastir(ph.surum if ph.durum == OKUMA_TAMAM else None,
                               pb.surum if pb.durum == OKUMA_TAMAM else None)

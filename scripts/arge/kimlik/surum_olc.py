@@ -273,8 +273,10 @@ def komut_a(a) -> dict[str, Any]:
             ds = _static_dizgileri(b.static)
             pg = S.program_surumu(ds, _program_adi(b))
             pb = S.program_surumu(ds + b.dizgiler, _program_adi(b))
+            # PK-9b (ölçüm sonrası): yalnız Ghidra dökümüyle yalın kurallar kapalı (ürünün ``surum_etiketi`` yolu)
+            pk = S.program_surumu(ds, _program_adi(b), yalin_kurallari=False)
             r.update(ghidra=_hukum(pg, b.gt_surum), ghidra_kural=pg.kural, birlesik=_hukum(pb, b.gt_surum),
-                     birlesik_kural=pb.kural)
+                     birlesik_kural=pb.kural, ghidra_kapili=_hukum(pk, b.gt_surum))
         satir.append(r)
     out: dict[str, Any] = {"birim": len(satir)}
     for etiket, suz in (("hepsi", lambda r: True), ("yazim_disi", lambda r: not r["yazim_seti"]),
@@ -285,6 +287,7 @@ def komut_a(a) -> dict[str, Any]:
         if st:
             out[etiket]["ghidra"] = _say(st, "ghidra")
             out[etiket]["birlesik"] = _say(st, "birlesik")
+            out[etiket]["ghidra_kapili"] = _say(st, "ghidra_kapili")
             out[etiket]["ghidra_alt_kume_bayt"] = _say(st, "bayt")
     # paket ve kaynak kırılımı (bayt girdisi)
     kir: dict[str, dict] = {}
