@@ -81,3 +81,7 @@ Yeni belirteçler `acik_donus_olcum:` ile ayrıca açılabilir. A5 = eski `acik_
 - **TAHMİN (aralıklı):** D5a düşen 0 … 3 (`onsoz`'da çağıranın tamsayı argümanı işaretçi parametreye: tamsayı → işaretçi örtük dönüşümü clang'de hata), `donusum`'da 0 … 1; D5b sınıf isabeti A6 %15 … %25 → A6p %45 … %60 (K'nın %60'ına yakın); kapalı yeniden oynatma bayt eşit (K'da GK-C3 çağrılmıyor).
 - Mutantlar (E): (13) E1'in derinlik koşulu (`gd == 0 and td == 1`) gevşer; (14) E'nin `undefined8` koşulu `undefined` ailesine genişler; (15) E2 tablosundan bir ad çıkar; (16) yeni sınıflar `BILGISIZ_KONUMLAR`'dan çıkar.
 - Saat sınırı: A6p'nin üç koşusu 10:45'e kadar bitmezse yalnız kod + sınama + tasarım notu, ölçüm "kalan".
+
+## 7. Ek (10:10; A6'nın S8 sonucunu gördükten SONRA — ön kayıt dışı teşhis koşusu)
+
+A6'nın S8 ölçümünde A5 → A6 `donusum`'da 7, `onsoz`'da 2 dosya düştü (htop; hepsi `[16]`: `RichString_appendWide` / `_appendnWide` / `_writeWide` A6'da 16 baytlık dönüşlü; üçü de D'nin 4 → 8 yaptığı `FUN_00128e40`'ı çağırıyor). C2 / C4 TUTMADI (değiştirilmez). **Teşhis kolu A6q = A5 + Q'** (`acik_donus_olcum:pa2+pb2+g+g_arti+w+z_tutarsiz+q_govde`), yalnız htop (D yalnız htop'ta ateşledi: öbür yedi ikilinin raporunda `d_once` yok, o ikililerde A6 = A5 + Q'). Amaç: düşüşün D'den geldiğini ölçümle ayırmak; kabul hükmü değildir, `acik_donus` bu pakette değişmez.
