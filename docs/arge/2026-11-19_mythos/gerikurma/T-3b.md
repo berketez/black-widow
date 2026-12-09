@@ -69,3 +69,8 @@ Betik `T3b/ozet/u8_taban_say.py` (S8 `src`, `ANA/s8_taban_b1a76c34`; T-1'in DWAR
 
 - **Tam takım** (`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, `4426e83e` = son ürün kodu, config yaması uygulanmadan; günlük `T3b/ozet/tam_takim.log`): **14 181 geçti, 76 atlandı, 152 seçilmedi, 1 kaldı** (823,5 sn, yük altında). Kalan: `tests/test_struct_parallel_solve.py::test_solve_parallel_deterministic` (`cand_direct_a8_s8` ≠ `cand_direct_a2_s8`: paralel çözümde aday adı). Bu paketle ilgisiz: sınama `karadul.computation.struct_recovery`'yi kullanıyor, `c_type_recoverer`'a ve `tip_esleme`'ye dokunmuyor; tek başına dosya 15 / 15, sınama 4 / 4 koşuda geçti → yük altında paralel belirlenimsizlik. (Taban sayısı `b1a76c34`'te 14 097 / 77 / 0; main o günden beri K-E, R1-K2 sınamalarıyla büyüdü.)
 - **Mutasyon:** `scripts/measurement/mutation_specs_t3b.json` M1 – M10 hepsi öldü (`T3b/ozet/mutasyon_t3b.log`); T-3'ün takımı bayatlayan iki `find` düzeltildikten sonra 10 / 10 (`mutasyon_t3.log`). T-3'ün `t3_isci_ustune_yazmaz` mutantında `find` ile `replace` aynı uzunlukta (T-3'ten kalma; dokunulmadı, `PYTHONDONTWRITEBYTECODE=1` ile koşuldu).
+
+## Bekleme (10:44)
+
+- S8 ürün koşusu `genislik_isaret` (`T3b/s8_isaret/`): 6 / 8 bitti (cat 10:23 … Debian tmux 10:41), zstd sürüyor, sonra mac/tmux; **tahmini bitiş 10:55**. Ardından `T3b/ozet/urun_olc.sh` (eşitlik, `say`, `kol_fark`, oynatma ↔ ürün, ad hattı kapısı, K4P / K5P; ~12 dk).
+- S8 ürün koşusu `eski` (bayt eşitlik kolu; aynı ürün ağacı `urun-28919ad9`; `T3b/s8_eski/`) 10:43'te kuyruğa girdi; **tahmini bitiş 11:15 – 11:25** (kuyruğa bağlı). Ardından `s8_esitlik.py` (`ANA/s8_taban_b1a76c34` ↔ `T3b/s8_eski`). 11:35'te bitmeyen ikililer "ölçülmedi" yazılır.
