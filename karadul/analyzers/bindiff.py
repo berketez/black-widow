@@ -147,6 +147,24 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
 
 
+def _addr_key(addr: object) -> tuple[int, int, str]:
+    """PK-4d: adreslerin kararlı sıra anahtarı (onaltılık sayı; okunamazsa dizgi, sayılardan sonra).
+
+    Eşleşmemiş işlevler adres KÜMESİNDE tutulur; küme yinelemesi ``PYTHONHASHSEED``'e bağlıdır ve eşitlikte
+    "ilk gelen" seçen stratejilerde (boyut + parametre, çağrı deseni) hangi hedefin seçildiğini değiştiriyordu
+    (PK-3: aynı girdide iki tohumda farklı eşleşme sayısı). Kümeler bu anahtarla sıralı yinelenir.
+    """
+    try:
+        return (0, int(str(addr), 16), str(addr))
+    except (TypeError, ValueError):
+        return (1, 0, str(addr))
+
+
+def _remaining(by_addr: dict[str, dict], unmatched: set[str]) -> list[dict]:
+    """Eşleşmemiş işlevler, adrese göre sıralı (``_addr_key``; küme sırası çıktıya sızmasın)."""
+    return [by_addr[a] for a in sorted(unmatched, key=_addr_key)]
+
+
 # ---------------------------------------------------------------------------
 # Internal helper: fonksiyon-string haritasi
 # ---------------------------------------------------------------------------
@@ -250,8 +268,8 @@ class BinaryDiffer:
                     unmatched_target_addrs.discard(m.target_address)
 
         # --- Strateji 2: CFG Fingerprint ---
-        remaining_ref = [ref_by_addr[a] for a in unmatched_ref_addrs]
-        remaining_target = [target_by_addr[a] for a in unmatched_target_addrs]
+        remaining_ref = _remaining(ref_by_addr, unmatched_ref_addrs)
+        remaining_target = _remaining(target_by_addr, unmatched_target_addrs)
 
         matches = self._strategy_cfg_fingerprint(remaining_ref, remaining_target)
         for m in matches:
@@ -262,8 +280,8 @@ class BinaryDiffer:
 
         # --- Strateji 3: String referans fingerprint ---
         if ref_strings and target_strings:
-            remaining_ref = [ref_by_addr[a] for a in unmatched_ref_addrs]
-            remaining_target = [target_by_addr[a] for a in unmatched_target_addrs]
+            remaining_ref = _remaining(ref_by_addr, unmatched_ref_addrs)
+            remaining_target = _remaining(target_by_addr, unmatched_target_addrs)
 
             matches = self._strategy_string_refs(
                 remaining_ref, remaining_target, ref_strings, target_strings,
@@ -275,8 +293,8 @@ class BinaryDiffer:
                     unmatched_target_addrs.discard(m.target_address)
 
         # --- Strateji 4: Size + params ---
-        remaining_ref = [ref_by_addr[a] for a in unmatched_ref_addrs]
-        remaining_target = [target_by_addr[a] for a in unmatched_target_addrs]
+        remaining_ref = _remaining(ref_by_addr, unmatched_ref_addrs)
+        remaining_target = _remaining(target_by_addr, unmatched_target_addrs)
 
         matches = self._strategy_size_params(remaining_ref, remaining_target)
         for m in matches:
@@ -287,8 +305,8 @@ class BinaryDiffer:
 
         # --- Strateji 5: Call graph pattern ---
         if ref_call_graph and target_call_graph:
-            remaining_ref = [ref_by_addr[a] for a in unmatched_ref_addrs]
-            remaining_target = [target_by_addr[a] for a in unmatched_target_addrs]
+            remaining_ref = _remaining(ref_by_addr, unmatched_ref_addrs)
+            remaining_target = _remaining(target_by_addr, unmatched_target_addrs)
 
             matches = self._strategy_call_pattern(
                 remaining_ref, remaining_target,
@@ -756,8 +774,10 @@ class BinaryDiffer:
 
         used_targets: set[str] = set()
         candidates: list[tuple[float, str, str]] = []
+        # PK-4d: kümeler adres sırasıyla (eşitlikte en küçük adresli aday; tohumdan bağımsız)
+        target_order = sorted(target_addrs, key=_addr_key)
 
-        for r_addr in ref_addrs:
+        for r_addr in sorted(ref_addrs, key=_addr_key):
             r_node = ref_nodes.get(r_addr)
             if not r_node:
                 continue
@@ -785,7 +805,7 @@ class BinaryDiffer:
             best_score = 0.0
             best_target = ""
 
-            for t_addr in target_addrs:
+            for t_addr in target_order:
                 t_node = target_nodes.get(t_addr)
                 if not t_node:
                     continue

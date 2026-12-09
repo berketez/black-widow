@@ -52,6 +52,8 @@ from typing import TYPE_CHECKING, Any, Optional
 if TYPE_CHECKING:
     from karadul.reconstruction.reference_populator import ReferencePopulator
 
+from karadul.analyzers.bindiff import _addr_key
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -709,6 +711,16 @@ class ReferenceDB:
         index_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
+def _remaining(by_addr: dict[str, dict], unmatched: set[str]) -> list[dict]:
+    """PK-4d: eşleşmemiş işlevler adrese göre sıralı (``bindiff._addr_key``).
+
+    Eşleşmemiş adresler KÜMEDE tutulur; küme yinelemesi ``PYTHONHASHSEED``'e bağlıdır ve eşitlikte "ilk gelen"
+    seçen CFG benzerliği stratejisinde hangi hedefin seçildiğini değiştiriyordu (PK-3: tmux ← Mac tmux
+    ``ReferenceDiffer`` 359 / 770 ↔ 366 / 763). Kalan listeler bu sırayla kurulur.
+    """
+    return [by_addr[a] for a in sorted(unmatched, key=_addr_key) if a in by_addr]
+
+
 # ---------------------------------------------------------------------------
 # ReferenceDiffer -- ana eslestirme sinifi
 # ---------------------------------------------------------------------------
@@ -887,8 +899,8 @@ class ReferenceDiffer:
 
         # --- Strateji 2: CFG feature similarity ---
         if ref_cfg and target_cfg:
-            remaining_ref = [ref_by_addr[a] for a in unmatched_ref if a in ref_by_addr]
-            remaining_target = [target_by_addr[a] for a in unmatched_target if a in target_by_addr]
+            remaining_ref = _remaining(ref_by_addr, unmatched_ref)
+            remaining_target = _remaining(target_by_addr, unmatched_target)
 
             matches = self._strategy_cfg_similarity(
                 remaining_ref, remaining_target, ref_cfg, target_cfg,
@@ -901,8 +913,8 @@ class ReferenceDiffer:
 
         # --- Strateji 3: Call graph propagation ---
         if ref_call_graph and target_call_graph and result.matches:
-            remaining_ref = [ref_by_addr[a] for a in unmatched_ref if a in ref_by_addr]
-            remaining_target = [target_by_addr[a] for a in unmatched_target if a in target_by_addr]
+            remaining_ref = _remaining(ref_by_addr, unmatched_ref)
+            remaining_target = _remaining(target_by_addr, unmatched_target)
 
             matches = self._strategy_call_propagation(
                 remaining_ref, remaining_target,
@@ -916,8 +928,8 @@ class ReferenceDiffer:
                     unmatched_target.discard(m.target_address)
 
         # --- Strateji 4: Size + constant matching ---
-        remaining_ref = [ref_by_addr[a] for a in unmatched_ref if a in ref_by_addr]
-        remaining_target = [target_by_addr[a] for a in unmatched_target if a in target_by_addr]
+        remaining_ref = _remaining(ref_by_addr, unmatched_ref)
+        remaining_target = _remaining(target_by_addr, unmatched_target)
 
         matches = self._strategy_size_constant(remaining_ref, remaining_target)
         for m in matches:
