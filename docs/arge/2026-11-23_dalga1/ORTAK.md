@@ -74,7 +74,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
   ```
 
   Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_21583a47/kos.sh`.
-- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. 7 Aralık ürün koduyla taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bu taban. 9 Aralık sabahı ana oturum `b1a76c34` koduyla `ANA/s8_taban_b1a76c34/`'ü koşuyor ve 6e0d919d'ye eşitliğini ölçüyor; sonucu DURUM.md'de. Fark çıkarsa ana oturum sana bildirir. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
+- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. 7 Aralık ürün koduyla taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bu taban. 9 Aralık'ta `b1a76c34` koduyla **`ANA/s8_taban_b1a76c34/`** koşuldu: `s8_taban_6e0d919d` ile 8 / 8 ikilide bayt eşit. K kolu için ikisi de geçerli; yeni paketler `s8_taban_b1a76c34`'ü kullanır. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
 
 ## 7. Veri ve disk
 
