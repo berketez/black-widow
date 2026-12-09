@@ -1,0 +1,133 @@
+{
+ "_comment": "K-E3 (geri_kurma_kismi = acik2: dizi dönen işlev, dizi ataması, S ∉ {1,2,4,8,16} bayt görünümü) mutasyon koruması. Anlam (tip, ofset, bit alanı genişliği / işareti / packed), bulucu (önceki belirteç, sağ yan, return), dönüşüm katmanı (kapı, bayt bayrağı, geri alma sırası), bayrak ve önsöz kapısı. tests/test_ke3_dizi_bayt.py KIRMIZI olmalı (anlam sınamaları clang ile UBSan açık derlenip çalıştırılır). Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_ke3.json",
+ "mutants": [
+  {
+   "id": "ke3_donus_16_8",
+   "desc": "16 baytlık dizi dönüşü 8 baytlık tamsayıyla (ABI: x1 kaybolur)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "16: \"unsigned __int128\"}",
+   "replace": "16: \"unsigned long long\"}"
+  },
+  {
+   "id": "ke3_onsoz_acikta_da",
+   "desc": "önsöz bildirimi acik'ta da değişir (bayrak kapısı; acik bayt eşit kalmalı)",
+   "module": "karadul/reconstruction/gerikurma/birim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "if donusum is not None and donusum.kismi == DN.KISMI_ACIK2:",
+   "replace": "if donusum is not None and donusum.kismi in DN.KISMI_ACIKLAR:"
+  },
+  {
+   "id": "ke3_onsoz_yazilmaz",
+   "desc": "önsözdeki dizi dönen bildirim değişmez (yalnız tanım)",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "s = KE.dizi_donus_basligi(b.satir, int128) if b.tur == \"islev\" else None",
+   "replace": "s = KE.dizi_donus_basligi(b.satir, int128) if b.tur == \"yok\" else None"
+  },
+  {
+   "id": "ke3_tanim_yazilmaz",
+   "desc": "tanım başlığı değişmez (yalnız önsöz)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "ekle(m.start(), m.end(\"ad\"), DIZI_DONUS, m[\"ad\"], boy, tip, f\"{tip} {m['ad']}\")",
+   "replace": "pass"
+  },
+  {
+   "id": "ke3_gorunum_ofset",
+   "desc": "dizi görünümünün ofseti 0 → 1",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "return ifade(\" \".join(taban.split()), 0, boy, tip)",
+   "replace": "return ifade(\" \".join(taban.split()), 1, boy, tip)"
+  },
+  {
+   "id": "ke3_sag_dizi_yok",
+   "desc": "sağ yan dizi görünümle okunmaz (dizi → işaretçi dönüşümü)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "if a and diziler.get(a.group()) == boy and",
+   "replace": "if a and diziler.get(a.group()) == -1 and"
+  },
+  {
+   "id": "ke3_return_yok",
+   "desc": "dizi dönen işlevde return dizi; çevrilmez",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "    if donus_boylari:\n        for m in re.finditer(",
+   "replace": "    if not donus_boylari:\n        for m in re.finditer("
+  },
+  {
+   "id": "ke3_bit_genisligi",
+   "desc": "bit alanı 8·S − 8 bit (bir bayt eksik)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "{{ {tip} v : {8 * boy}; }}",
+   "replace": "{{ {tip} v : {8 * boy - 8}; }}"
+  },
+  {
+   "id": "ke3_bit_isaretsiz",
+   "desc": "S < 8 bit alanı işaretsiz (K-E'nin işaretli tipsiz parça öntanımı bozulur)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "BIT_ALANI_8 = \"long long\"",
+   "replace": "BIT_ALANI_8 = \"unsigned long long\""
+  },
+  {
+   "id": "ke3_packed_yok",
+   "desc": "bayt görünümünde packed yok (yapı boyu S'den büyük)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "f\"typedef struct __attribute__((__packed__, __may_alias__, __aligned__(1))) \"",
+   "replace": "f\"typedef struct __attribute__((__may_alias__, __aligned__(1))) \""
+  },
+  {
+   "id": "ke3_kapi_dizi_yok",
+   "desc": "acik2 geçiş kapısı yalnız x._O_S_'e bakar (dizi dönen / atama birimi denenmez)",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "return ke3 and \"[\" in metin and bool(KE.dizi_cevir(",
+   "replace": "return False and \"[\" in metin and bool(KE.dizi_cevir("
+  },
+  {
+   "id": "ke3_deger_yok",
+   "desc": "KISMI_DEGERLERI'nde acik2 yok",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "KISMI_DEGERLERI = (KISMI_KAPALI, KISMI_ACIK, KISMI_ACIK2)",
+   "replace": "KISMI_DEGERLERI = (KISMI_KAPALI, KISMI_ACIK)"
+  },
+  {
+   "id": "ke3_geri_alma_cevirisiz",
+   "desc": "ke3 yakınsamazsa doğrudan çevirisiz (acik2 acik'tan kötü olabilir)",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "zorla, birim, kismi=True)",
+   "replace": "zorla, birim, kismi=False)"
+  },
+  {
+   "id": "ke3_bayt_bayragi_yok",
+   "desc": "acik2'de bayt görünümü kapalı (S ∉ çevrilmez)",
+   "module": "karadul/reconstruction/gerikurma/donusum.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "ceviri = KE.cevir(metin, kod_maskesi(metin), kismi_int128(baglam), ke3)",
+   "replace": "ceviri = KE.cevir(metin, kod_maskesi(metin), kismi_int128(baglam), False)"
+  },
+  {
+   "id": "ke3_birim_ke3_yok",
+   "desc": "birim acik2'yi dönüşüm katmanına geçirmez",
+   "module": "karadul/reconstruction/gerikurma/birim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "ke3=ayar.kismi == DN.KISMI_ACIK2)",
+   "replace": "ke3=False)"
+  },
+  {
+   "id": "ke3_once_yildiz",
+   "desc": "önceki belirteç denetiminde * yok (*dizi = x ataması çevrilir)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "or once in \".>*&]-+\"",
+   "replace": "or once in \".>&]-+\""
+  }
+ ]
+}
