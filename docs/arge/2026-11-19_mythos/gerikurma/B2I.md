@@ -11,11 +11,13 @@
 | 3 | Ön kayıt | bitti, `0c943dde` |
 | 4 | B-2c, B-2a / B-2b, I-1, I-3 | bitti, `00638ebc` (tek commit: zaman; gönderim "her biri ayrı commit" diyordu, sapma), `dbd24b48` (mutasyon tanımı + davranışı aynı satır düzeni) |
 | 5 | Küçük sınama | bitti: açık kol `cat` 44 sn, köken kaydında `b2i` bölümü var (b2a 15 = hüküm 1'in cat sayısı, b2b 4); bayrak ürüne ulaşıyor |
-| 6 | S8 iki kol | bitti: kapalı 12:51 – 13:09:47, açık 12:51 – 13:10 (8 / 8 çıkış 0; yük altında 8 – 17). Üçüncü kol `acik_r1` (açık + `semantic_namer` yaması) 13:20'de başladı, **beklenen bitiş 13:40 – 13:50** |
-| 7 | Ölçüm | iki kol bitti (aşağıda); üçüncü kol bekleniyor |
+| 6 | S8 kolları | bitti: kapalı 12:51 – 13:09:47, açık 12:51 – 13:10, açık + R1 yaması 13:14 – 13:28:46 (8 / 8 çıkış 0 her kolda; yük altında 5 – 17) |
+| 7 | Ölçüm | bitti (aşağıda; 13:11 – 13:31) |
 | 8 | Mutasyon | bitti: **17 / 17 öldü** (ilk koşu 16 / 17: `b2i_b2b_kazanan_sinamasi_yok` hayatta; sınama eklendi `33d43584`, yeniden koşuda öldü). GK-AD4'ün tanımı yeniden koşuldu: 28 / 28 (c_namer'a dokunan eski tanımlarda bayatlayan `find` yok; `gkad4_rakip_secimi`'nin metni benim satırımla çakışıyordu, benim satırım değiştirildi) |
 | 9 | Tam takım | bitti: **14 412 geçti / 76 atlandı / 0 kaldı** (871 sn; kod `014d35a7`, yamasız; yük altında 14,7 → 8,0) |
-| 10 | Kapanış | bekliyor |
+| 10 | Kapanış | bitti: `ozet/` dışı silindi (S8 kolları, K4P çıktıları, ad dökümü, bağ düzeyi ad dosyaları ≈ 3,8 GB; `Volume Used` 705,5 → 701,2 GB, öbür koşular da yazıyor); `ozet/` 1,1 MB |
+
+**Dönüş satırı (ürünün kendi çıktısı, S8 Debian 7, DIE başına gevşek, kapalı → açık):** dört kural, yamasız: doğru → yanlış **18**, yanlış → doğru 9, doğru → yok 5 (R1 boşluğu dolduruyor; yeni kanal ateşlemesi R1 `call_context` 4 → 284); dört kural + `B2I__semantic_namer.py.patch`: doğru → yanlış **0**, yanlış → doğru 0, doğru → yok 59, yanlış → yok 413. İşlev adı doğru → yok 9 / yanlış → yok 16 (hepsi i1). **I-3 sayacı 1 → 0.** Ölçüm kolu K4P 1 945 → 1 945 (düşen 0, kazanılan 0). Kapalı kol K ile ad haritası / Ghidra / c_namer `.c` 8 / 8 eşit.
 
 ## Kurallar (kod `00638ebc`; `karadul/reconstruction/c_namer.py`)
 
@@ -151,3 +153,12 @@ Yamayla b2a / b2b "ad koda girmez"i uçtan uca sağlıyor: kaldırılan 472 DIE'
 ## Koşu kökü
 
 `~/karadul_olcum/runs/dalga1-2026-11-23/B2I/`: `s8_kapali`, `s8_acik`, `s8_acik_r1` (S8 kolları), `olcum/` (K4P), `olc/` (ad dökümü), `ozet/` (özetler, günlükler, betikler: `kos_urun.sh`, `olc.sh`, `olc_r1.sh`, `derle.sh`, `derle_kiyas.py`, `esit_kapali.py`; künyeler `ozet/kunye/`). Ürün ağaçları `~/karadul_olcum/urun-00638ebc` (kapalı), `urun-00638ebc-b2i` (+ config yaması), `urun-00638ebc-b2i-r1` (+ config + semantic_namer yaması).
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/B2I/`: yalnız `ozet/` kaldı (1,1 MB); en çok ≈ 3,8 GB'a çıkmıştı (silindi).
+- Ürün ağaçları (silinmedi; her biri ≈ 73 MB, bağlar dahil değil): `~/karadul_olcum/urun-00638ebc`, `urun-00638ebc-b2i` (config yaması uygulanmış), `urun-00638ebc-b2i-r1` (config + semantic_namer yaması uygulanmış); üçünde de altı veri bağı. `git worktree` kaydı ana depoda.
+- Worktree'deki veri bağları (izlenmeyen, silinmedi): `vendor`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules`.
+- Scratchpad: `b2i_*` küçük betikler ve iki yama çalışma kopyası (< 2 MB).
+
+## PAKET BİTTİ
