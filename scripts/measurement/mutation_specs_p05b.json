@@ -94,8 +94,8 @@
       "desc": "K2: Mach-O _ önekli dizgi işlevi tanınmaz",
       "module": "karadul/reconstruction/engineering/semantic_namer.py",
       "test": "tests/test_p05b_kanit.py::test_dizgi_kaniti_bicimleri",
-      "find": "        if positions is None and fname.startswith(\"_\"):",
-      "replace": "        if positions is None and fname.startswith(\"_\") and 0:"
+      "find": "        if positions is None and fname.startswith(\"_\"):\n            positions = _STRING_ARG_FUNCS.get(fname[1:])",
+      "replace": "        if positions is None and fname.startswith(\"_\") and 0:\n            positions = _STRING_ARG_FUNCS.get(fname[1:])"
     },
     {
       "id": "p05b_k2_karakter_karsilastirma_yok",
