@@ -16,7 +16,7 @@ Worktree dalı `worktree-agent-a2b123bddd2630098`, taban main `0555341b`. Koşu 
    `f625bbe5` (`yamalar/PK5__config.py.patch`; `git apply --check` geçti; yamalı kopyada ETKİSİZ / bayrak takımları
    211 geçti).
 6. Mutasyon takımı — `17fe18d5` (ilk 15 mutant 15 öldü); son kodla (`d8b4e8ab`, 17 mutant: m1–m16 + m3b) **17 / 17 öldü** (ayrı kopyada koşuldu: ürün koşuları worktree kodunu yüklerken worktree dosyaları değiştirilmesin; `ozet/mutasyon.log`).
-7. Yeniden oynatmada (ölçüm kolu) bulunan iki kusur ve onarımı:
+7. Yeniden oynatmada (ölçüm kolu) bulunan üç ürün kusuru ve onarımı:
    - `d199a3df`: `c_identifier` baştaki `_` / `__`'yi soyuyordu (`__argmatch_die`, `__eqtf2`,
      `_obstack_begin_worker.isra.0` → 7 yanlış). `_add_resolved`'a `exact_identifier` (öntanım kapalı; öbür K-4
      kanalları aynen), `dwarf_ayrik` açar. Mutant m15.
@@ -24,9 +24,17 @@ Worktree dalı `worktree-agent-a2b123bddd2630098`, taban main `0555341b`. Koşu 
      (sayaç `belirsiz_anahtar`). Mutant m16.
    - Ölçüm betiğinin kendi kusuru (22 "yanlış"): `thunk_FUN_…` anahtarları adrese çevrilmiyordu; betikte Ghidra
      dizininden ters eşlemeyle onarıldı (ürün kusuru değil).
-   - **Ürün kodu `d8b4e8ab`'de donduruldu**; bütün ürün koşuları bu kodla (sonraki commit'ler yalnız belge / ölçüm
-     betiği).
-8. Ölçüm betiği — `65c43168` (`scripts/arge/kimlik/ayrik_debug_olc.py`).
+   - `e3b95cc6`: planın 116 ELF'lik oynatmasında (117 ikili) 10 yanlış: AArch64 bağlayıcısının Cortex-A53 kaplama
+     simgeleri (`e843419@…`; redis-check-aof / redis-check-rdb, aynı dosya). Klon eki soyulduktan sonra C
+     tanımlayıcısı olmayan ad yazılmaz (sayaç `tanimlayici_degil`). Değişiklik yalnız `ayrik_debug.py`'de (bayrak
+     kapalıyken modül yüklenmez). Mutant m17.
+   - Ölçüm betiğinin kendi iki kusuru (ürün kusuru değil): `thunk_FUN_…` anahtarları adrese çevrilmiyordu (22 sahte
+     "yanlış"); yanlış build-id sınaması redis-check-aof'a aynı build-id'li kopyasının dosyasını veriyordu (907 aday;
+     kanal doğru davrandı). İkisi de betikte onarıldı (`d82fe197`).
+   - **Ürün kodu `e3b95cc6`'da donduruldu.** S8 kapalı kolunun bir bölümü `d8b4e8ab` / kirli ağaçla başladı; aradaki
+     fark yalnız `ayrik_debug.py` (bayrak kapalıyken yüklenmez) → kapalı kol için kod aynıdır. Açık kol `s8_ACIK4`
+     baştan `e3b95cc6` ile.
+8. Ölçüm betiği — `65c43168`, `d82fe197` (`scripts/arge/kimlik/ayrik_debug_olc.py`; `--hepsi`).
 
 ## Ölçüm kolu (yeniden oynatma, Ghidra'sız; S8 tabanı `ANA/s8_taban_e5205d18`, 7 Debian ikilisi) — DÖNGÜSEL
 
@@ -47,7 +55,23 @@ GT ile aynı kaynak (`.debug`'ın `.symtab`'ı): adres bağlamanın ve boru hatt
 Onarımdan önceki sayılar (aynı ölçüm, kayıt için): ilk koşu 4 095 / 4 125 (30 "yanlış": 22 ölçüm betiğinin
 `thunk_FUN_` kusuru, 7 alt çizgi soyma, 1 belirsiz anahtar); `d199a3df`'ten sonra 4 124 / 4 125.
 
-Yanlış build-id sınaması: her ikiliye bir sonrakinin `.debug`'ı üç düzende (`.build-id/xx/yyyy.debug` yolu,
+Son kodla (`e3b95cc6`) aynı sayılar (bu yedi ikilide `tanimlayici_degil` 0).
+
+### Planın 116 ELF'lik oynatması (`urun-onarim-a62f15e`'nin 117 Debian ELF'i; `ozet/oynat_117.json`)
+
+| | Son kod (`e3b95cc6`) | `d8b4e8ab` |
+|---|---|---|
+| build-id eşleşen | 117 / 117 (hepsi `paket_dizini` düzeni) | 117 / 117 |
+| aday doğru / aday | **20 921 / 20 921** (Wilson alt 0,9998) | 20 921 / 20 931 (10 kaplama simgesi) |
+| kapsam (Ghidra'da adsız ∩ GT, crt / ihraç dışı) | 20 463 / 20 481 (%99,91; eksik 8 belirsiz anahtar + 10 kaplama) | 20 473 / 20 481 |
+| yanlış build-id: aday | 0 (117 / 117 `hata` / `build_id_uyusmuyor`) | |
+| okuma süresi | toplam 8,7 sn, ikili başına en çok 0,99 sn (yük altında) | |
+
+Sayaçlar (117 ikili toplamı): `.symtab` işlevi 30 819; Ghidra'nın adlı bulduğu 9 880 (ihraçlar / önceki adlar;
+kanal dokunmaz); klon eki soyulan 1 245; DWARF ↔ `.symtab` aynı 3 626, farklı 0; DWARF'ın eklediği 0; aralık dışı 0;
+çok uzun ad 0. Planın nüfus tanımı (OLGU, 18 229) bu betikte kurulmadı; kapsam paydası yukarıdaki tanımla.
+
+Yanlış build-id sınaması (S8): her ikiliye bir sonrakinin `.debug`'ı üç düzende (`.build-id/xx/yyyy.debug` yolu,
 `<build-id>.debug`, `x.debug`) → **7 / 7 ikilide 0 aday**, durum `hata`, neden `build_id_uyusmuyor`.
 
 DWARF ↔ `.symtab`: DWARF'ın adresli kaydı olan her adreste ad aynı (2 716 / 2 716; çelişki 0); DWARF'ın `.symtab`'a
@@ -55,6 +79,8 @@ eklediği adres 0. cat'te (dwz) DWARF adresli kayıt 0.
 
 ## Ürün kolu (sürüyor)
 
-Bayrak kapalı = `ANA/s8_taban_e5205d18`; açık = bu dalın ürünü (`d8b4e8ab`), kol `s8_ACIK3` (cat, tree, htop),
-ikili başına `karadul.yaml` (`ozet/betik/karadul_acik.yaml`). S8 kapalı kolu `s8_KAPALI` (8 ikili). Eski `s8_ACIK`,
-`s8_ACIK2` kolları kod değişmeden önceki / yarıda kesilen koşular (kullanılmaz; kapanışta silinir).
+Bayrak kapalı = `ANA/s8_taban_e5205d18`; açık = bu dalın ürünü (`e3b95cc6`), kol `s8_ACIK4` (cat, tree, htop),
+ikili başına `karadul.yaml` (`ozet/betik/karadul_acik.yaml`; yamasız ağaçta alan var, yükleyici yalnız "etkisiz"
+uyarısı basar). S8 kapalı kolu `s8_KAPALI` (8 ikili) ve `s8_KAPALISON` (cat, son koddan sonra). Eski `s8_ACIK`,
+`s8_ACIK2`, `s8_ACIK3` kolları kod değişmeden önceki / yarıda kesilen koşular (kullanılmaz; kapanışta silinir).
+Betikler `ozet/betik/{kos.sh,olc.sh}`.
