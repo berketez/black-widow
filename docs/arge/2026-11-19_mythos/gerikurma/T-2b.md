@@ -16,7 +16,7 @@
 | 6 | S8 kolları | `a14` + `tutarli` (taban) bitti 11:42; `a14` + `tutarli2` (cat, htop bitti; kalan altısı kuyrukta) ve öntanım + `tutarli2` (cat bitti; kalanlar kuyrukta) paketin sabit ürün ağacından (`~/karadul_olcum/urun-t2b-cee258a1`); kuyrukta dört paket ve ANA var (yük 17 – 25), tahmini bitiş 12:45 – 13:05 |
 | 7 | Ölçüm ve K2 | `a14` + `tutarli` K4P 1 962 / K5P 2 871 (§4); bayt eşitliği B10 bitti (§5); öntanım tabanı K4P / K5P sürüyor |
 | 8 | Mutasyon | bitti 11:55 (§6) |
-| 9 | Tam takım | sürüyor (11:59'da başladı) |
+| 9 | Tam takım | bitti 12:14 (§8): 14 439 / 76 / 1 (kalan 1 yük altında belirlenimsizlik; tek başına 3 / 3 geçti) |
 | 10 | Kapanış ve temizlik | bekliyor |
 
 **Sıra sapması (gerekçeli):** `a14` + `tutarli` taban kolu kod yazılmadan kuyruğa verildi (ORTAK §6 "kuyruğa kod bittikten sonra"). Neden: kol bu paketin kodunu kullanmıyor (sabit ürün ağacı `urun-e5205d18`), `a14`'ün gövdeleri diskte yok (T-2 ağaçlarını sildi) ve hüküm 1'in `a14` sayımı bu koşunun `typed` ağacı olmadan yapılamaz; sert son 14:00.
@@ -45,7 +45,7 @@ Yöntem: `scripts/arge/gerikurma/tip_tutarlilik_olc.py hakem` + `kural`. Yeni se
 - `xtride_typer.kullanim_tutarliligi(…, cagri_imzalari=None)`: verilmezse `t2/1` ile bayt eşit (sonuçta `kanit` alanı yok, sürüm `t2/1`); verilirse sürüm `t2/2`, dört ek biçim (ön kayıt §1): (a) `cagri_donusu_kaniti`, (b) `adres_argumani_kaniti`, (c) `deger_argumani_kaniti`, (d) `bos_karsilastirma`. Örtük atanabilirlik `isaretci_atanabilir` (aynı tip; `void *` ↔ nesne işaretçisi; hedefte `const` eklemek serbest; kaynakta `const` / `volatile` yok; işlev işaretçisi hayır).
 - İmza haritası `cagri_imzalari_kur`: önce belgeli kitaplık tablosu (`gerikurma.imza_tablosu.TABLO`; `_feedback_typing_extras.xtride_tablo_imzalari`, Mach-O'da `_` önekli), sonra dizindeki tanım başlıkları (`islev_tanimi`); farklı imzalı iki tanım düşer.
 - Ürün adımı (`run_xtride_typing`): `tutarli2`'de harita bir kez kurulur (biçim `static/ghidra_combined_results.json`'dan; okunamazsa ELF adları); öneri kaydına `kullanim_kurali: t2/2`, `bildirime_yazilan_kanitli`, `kanitli_dosyalar` (çağrılan, tip, kaynak), `cagri_imzasi_sayisi`. `tutarli` kaydı değişmez.
-- Sınamalar: yeni `tests/test_t2b_genisleme.py` 95; bayatlayan `tests/test_t2_kullanim_tutarliligi.py::test_kip_listesi_ve_okuma` (kip listesi) güncellendi. XTRIDE / tip adımına değen 14 dosya 478 geçti.
+- Sınamalar: yeni `tests/test_t2b_genisleme.py` 96 (mutasyondan sonra iki girdi eklendi); bayatlayan `tests/test_t2_kullanim_tutarliligi.py::test_kip_listesi_ve_okuma` (kip listesi) güncellendi. XTRIDE / tip adımına değen 14 dosya 478 geçti.
 - Yama: `docs/arge/2026-11-23_dalga1/yamalar/T2B__config.py.patch` (yalnız yorum; `git apply --check` geçti; uygulanmadı).
 
 ## 3. Küçük sınama (ürün koşusu)
@@ -81,3 +81,10 @@ K2 (öykünmeyle davranış kıyası) derlenmiş nesne ister. Yeniden oynatmada 
 
 - **Araç sağlaması (taban ↔ taban):** 7 / 7 birim kod eşit.
 - **Negatif kontrol** (`k2_kontrol.py`; aynı 7 birimde yeni yazılan değişkenin bildirimi adımı 4 bayt olan `int *` yapılır, iki yan da `-Wno-error=int-conversion` ile): **7 / 7 kod farklı**: vekil adım değişikliğini görüyor.
+
+## 8. Tam takım (bu dalın kodu; yamasız; ölçüldü)
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` (11:58 – 12:14, 950 sn; yük 16,4 → 11,5; aynı anda iki Ghidra kuyruğu zinciri ve öbür paketler): **14 439 geçti / 76 atlandı / 1 kaldı** (152 seçim dışı). Günlük `T2B/ozet/tam_takim/tam_takim.log`.
+
+- Kalan: `tests/test_struct_parallel_solve.py::test_solve_parallel_deterministic` (paralel yapı çözücüsünde iki koşunun aynı aday adını seçmesi: `cand_direct_a2_s8` ↔ `cand_direct_a8_s8`). Bu paketin dosyalarına değmiyor (`git diff 0555341b HEAD -- karadul/` yalnız `xtride_typer.py` ve `_feedback_typing_extras.py`); dosya tek başına üç kez koşuldu: **3 / 3 kez 15 / 15 geçti**. Hüküm: yük altında belirlenimsizlik, bu paketin değişikliğinden değil (çıkarım; ana oturumun tam takımında da izlenmeli).
+- Sayı sağlaması: main'in son tam takımı (DURUM `ef4bcd1a`) 14 344 / 76 / 0; bu dal + 96 yeni sınama = 14 440 = 14 439 + 1.
