@@ -245,3 +245,14 @@ def test_rename_her_kosuda_sayac_sifirlanir(tmp_path):
                        rec / "semantic_named")
     assert namer._r1k2_r2_onceligi is None
     assert sem.R1K2_R2_ONCELIGI_ALANI not in res.provenance
+
+
+def test_rename_a14_ikinci_kosu_sayaci_tasimaz(tmp_path):
+    """Aynı nesneyle ikinci ``a14`` koşusu öncekinin sayacını taşımaz (iki katına çıkmaz)."""
+    d = _rename(tmp_path / "1", _cfg("a14"), R2)
+    namer = d["namer"]
+    ilk = dict(namer._r1k2_r2_onceligi)
+    rec = tmp_path / "1" / "reconstructed"
+    res = namer.rename(rec / "struct_recovered", tmp_path / "1" / "f.json", tmp_path / "1" / "cg.json",
+                       rec / "semantic_named")
+    assert ilk and res.provenance[sem.R1K2_R2_ONCELIGI_ALANI] == ilk

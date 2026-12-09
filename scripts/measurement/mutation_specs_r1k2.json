@@ -1,0 +1,101 @@
+{
+ "_comment": "R1-K2 (a14'te K2a: R2 önceliği, K2b: çelişkili kaynaktan yayılma yok) mutasyon koruması. Her mutant bir kuralı bozar; ilgili sınama KIRMIZI olmalı (killed). find dosyada tekil, replace farklı uzunlukta (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_r1k2.json",
+ "mutants": [
+  {
+   "id": "r1k2_k2a_suzgec_yok",
+   "desc": "K2a süzgeci hiç uygulanmaz",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py",
+   "find": "        if not self._r1k_oneriler or not adaylar:\n            return adaylar\n",
+   "replace": "        if True:\n            return adaylar\n"
+  },
+  {
+   "id": "r1k2_k2a_yalniz_yayilim",
+   "desc": "K2a yalnız yayılıma uygulanır (Faz 1 adayları süzülmez)",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py::test_rename_a14_faz1_kanallari_da_duser",
+   "find": "            candidates = list(self._r2_oncelikli(func_name, phase1_by_func.get(func_name, [])))\n",
+   "replace": "            candidates = list(phase1_by_func.get(func_name, []))\n"
+  },
+  {
+   "id": "r1k2_k2a_yalniz_faz1",
+   "desc": "K2a yalnız Faz 1'e uygulanır (yayılım süzülmez)",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py::test_rename_a14_r2_onerisi_olan_parametreye_yayilim_onerisi_yok",
+   "find": "                candidates.extend(self._r2_oncelikli(\n                    func_name, self._propagate_from_callers(func_name, params, known_so_far),\n                ))\n",
+   "replace": "                candidates.extend(\n                    self._propagate_from_callers(func_name, params, known_so_far),\n                )\n"
+  },
+  {
+   "id": "r1k2_k2a_islev_adiyla",
+   "desc": "K2a anahtarı dosya adı yerine işlev adıyla aranır",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py::test_suzgec_dosya_adiyla_arar",
+   "find": "        r2_kayitlari = self._r1k_oneriler.get(self._r1k_stem.get(func_name, func_name))\n",
+   "replace": "        r2_kayitlari = self._r1k_oneriler.get(func_name)\n"
+  },
+  {
+   "id": "r1k2_k2a_butun_parametreler",
+   "desc": "K2a işlevde R2 kaydı varsa bütün parametreleri düşürür",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py::test_suzgec_yalniz_r2_onerisi_olan_parametreyi_dusurur_kanal_sayar",
+   "find": "            if sn.original_name in r2_kayitlari:\n",
+   "replace": "            if r2_kayitlari:\n"
+  },
+  {
+   "id": "r1k2_k2a_parametresiz_dal",
+   "desc": "K2a parametresiz dalda uygulanmaz",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py::test_rename_a14_parametresiz_dal_da_suzulur",
+   "find": "                faz1 = self._r2_oncelikli(func_name, phase1_by_func.get(func_name, []))\n",
+   "replace": "                faz1 = phase1_by_func.get(func_name, [])\n"
+  },
+  {
+   "id": "r1k2_k2a_sayac_yok",
+   "desc": "r2_onceligi sayacı artırılmaz",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py",
+   "find": "                    self._r1k2_r2_onceligi[sn.source] = self._r1k2_r2_onceligi.get(sn.source, 0) + 1\n",
+   "replace": "                    pass\n"
+  },
+  {
+   "id": "r1k2_k2a_alan_kapalida",
+   "desc": "r2_onceligi alanı bayrak kapalıyken de yazılır (boş)",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py::test_rename_kapali_r2_kaydi_okunmaz_cikti_ayni",
+   "find": "            self._r1k_stem = {}\n            self._r1k2_r2_onceligi = None\n",
+   "replace": "            self._r1k_stem = {}\n            self._r1k2_r2_onceligi = {}\n"
+  },
+  {
+   "id": "r1k2_k2a_sayac_sifirlanmaz",
+   "desc": "a14'te sayaç koşu başında sıfırlanmaz",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_r2_onceligi.py::test_rename_a14_ikinci_kosu_sayaci_tasimaz",
+   "find": "            self._r1k2_r2_onceligi = {}\n        else:\n",
+   "replace": "            self._r1k2_r2_onceligi = self._r1k2_r2_onceligi if self._r1k2_r2_onceligi is not None else {}\n        else:\n"
+  },
+  {
+   "id": "r1k2_k2b_yok",
+   "desc": "K2b hiç ateşlemez (çelişkili kayıt kaynak sayılır)",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_celiski_kaynak.py",
+   "find": "        if kayit.get(\"sinif\") == _yerel_ad.SINIF_CELISKI:\n",
+   "replace": "        if kayit.get(\"sinif\") == \"__hicbiri__\":\n"
+  },
+  {
+   "id": "r1k2_k2b_ayni_ad",
+   "desc": "K2b ayni_ad sınıfında da ateşler",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_celiski_kaynak.py::test_celiskisiz_siniflar_kaynak",
+   "find": "        if kayit.get(\"sinif\") == _yerel_ad.SINIF_CELISKI:\n",
+   "replace": "        if kayit.get(\"sinif\") in (_yerel_ad.SINIF_CELISKI, _yerel_ad.SINIF_AYNI_AD):\n"
+  },
+  {
+   "id": "r1k2_k2b_dongu_durur",
+   "desc": "K2b'de çelişkili kayıttan sonra döngü durur (sonraki çağrı denenmez)",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_r1k2_celiski_kaynak.py::test_ayni_caginda_sonraki_cagri_denenir",
+   "find": "            # çağıran döngüsü sonraki çağrıya / çağırana devam eder\n            return None\n",
+   "replace": "            # çağıran döngüsü sonraki çağrıya / çağırana devam eder\n            return \"\", kayit\n"
+  }
+ ]
+}
