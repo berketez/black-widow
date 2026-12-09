@@ -159,7 +159,8 @@ Ek ölçüm (ön kayıtta yoktu; planın 116 ELF'lik oynatması): 20 921 / 20 92
 - **Bu pakette `enable_separate_debug_naming` öntanımı `False` kalır** (gönderim hükmü 3; yama yalnız ETKİSİZ kaydını
   kaldırır).
 - A-14 açısından: aynı derlemenin `.debug`'ı verildiğinde kanalın kesinliği 6 bağımsız programda (coreutils, tree,
-  sqlite3, htop, tmux, zstd; 117 ikilide redis-tools ve openssl de) Wilson alt ≥ 0,98; ürün kolunda üç programda
+  sqlite3, htop, tmux, zstd; 117 ikilide redis-tools ve openssl de) ikili başına Wilson alt 0,964–0,998, havuz
+  0,9991 (117 ikilide 0,9998); ürün kolunda üç programda
   433 / 434 (alt 0,987). Ölçüm döngüseldir (GT aynı dosya), yani doğrulanan şey adres bağlaması ve boru hattıdır;
   aynı derlemenin simgesinin doğru ad olduğu tanım gereğidir.
 - Öneri (karar Berke'nin): **dizin verildiyse aç.** Kanal `debug_file_dirs` boşken hiçbir şey yapmaz (`veri_yok`);
