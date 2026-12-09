@@ -122,9 +122,10 @@ karadul = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --tb=short -m 'not integration and not benchmark'"
+# network: ağsız koşu öntanım (ALT kalem 4); ağ isteyen sınamalar yalnız `pytest -m network` ile koşar.
+addopts = "-v --tb=short -m 'not integration and not benchmark and not network'"
 markers = [
-    "network: tests that require network access",
+    "network: tests that require network access (deselected by default; run with -m network)",
     "integration: tests that need root/SIP/external daemon (Frida spawn etc.)",
     "benchmark: long-running performance tests (skipped in default suite)",
     "requires_external_binary: tests that need system libs (libsqlite3, libcrypto) present on host",
