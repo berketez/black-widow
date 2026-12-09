@@ -313,3 +313,13 @@ Berke: "en zor tasarım işleri (4) bunları Mythos'a vermek lazım; o yüzden s
 - **Riskler (ajan):** başlık varsayılan sessiz NaN yazıyor (özgün NaN yükü başkaysa bit farkı, sınıf aynı); `NAN` / `INFINITY` sabit ifade değil (dosya kapsamında ilk değerde kullanılırsa derlenmez; S8'de yok); bir birim `<math.h>` içerirse çift tanım (bugün yok).
 - **Ana oturumun doğrulaması:** `dogrulama-d2` = `0b27481e`'de NANABS + GK-G1 + bildirim + dönüşüm katmanı sınamaları 356 geçti / 2 atlandı; mutasyon `nanabs` **13 / 13**, `gk_g1` **26 / 26**, `gk_c` **18 / 18** (yamalı `bildirim.py` dahil), `git diff` temiz. Ajanın tam takımı (yamasız) 14 427 / 78 / 0.
 - **Berke (13:2x):** push ve çöp silme oturum kapanmadan önce yapılacak ("iki işi de kapatmadan önce yaparsın"). Ana oturum: öğleden sonranın birleşik main'i için S8 tabanı `ANA/s8_taban_0b27481e` (EOE1, PK5, KE3, T2B, NANABS dahil) 13:2x'te başladı.
+
+### ALT (altyapı: test ve ölçüm araçlarının küçük işleri; Opus): bitti 13:2x, main'de (10 commit + ana oturumun uyguladığı beş yama `3f9e934c`)
+
+- **Testlerin veri bağları:** bağsız worktree'de tam takım **7 kaldı → 0 kaldı** (14 304 → 14 315 geçti). `tests/conftest.py` veri eksikse `KARADUL_SIG_DATA_DIR`'ı (ürünün çözücüsünün okuduğu değişken) ana çalışma ağacına ayarlar; gnulib / pycdc sınamaları veri yolunu çözücüden okur; `scripts/node_modules` değişkenle verilemediği için 4 node sınaması atlama kalıbına alındı (bağsız worktree'de 48 node sınaması atlanır; koşmak isteyen yalnız bu bağı kurar). **Ajan gönderimlerinden "yedi veri bağını kur" maddesi kalkabilir.**
+- **`urun_onsoz_olc.py --hedef` öntanımı `urun`** (`HEDEF_ONTANIM`); konak hedefli üç eski betiğe açık `hedef=HEDEF_KONAK`.
+- **`p05b_k2_macho_onek_yok` `find`'ı tekil** (p05b 25 / 25).
+- **Ağ isteyen 9 sınama öntanımlı koşuda seçilmez** (`pyproject.toml` `addopts`'a `and not network`; `-m network` ile koşar). CI de ağ sınamalarını öntanımda koşmuyor (isteğe bağlı ayrı adım önerisi).
+- **C standardı tek tanım** (CLAUDE.md §11): `c_project_builder.C_STANDARD{,_YEAR,_FLAG}`; beş üretim noktası ve `birim.DIL_BAYRAGI` bunu kullanır; sekiz ölçüm betiği içe aktarır. Değer aynı (`-std=c11`); yeniden oynatmada S8 ürün çıktısı 14 571 dosyanın 14 563'ü eşit, kalan 8'i yalnız `geri_kurma.json`'daki `birim.py` sha256'sı.
+- **`kripto_tanima_olc.py`:** `_` öneki yalnız Mach-O'da soyulur (`macho_mi` ilk dört bayttan). KR-1 gerçek koşusu yeniden yapılmadı.
+- **Ana oturumun doğrulaması:** `dogrulama-d1` = `3f9e934c`'te ilgili sınamalar 400 geçti / 2 atlandı; mutasyon `gk_b` **22 / 22**, `gk_tk2` **16 / 16**, `p05b` **25 / 25**, `git diff` temiz; tam takım kapanışta.

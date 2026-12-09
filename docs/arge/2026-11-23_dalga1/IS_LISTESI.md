@@ -61,10 +61,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | İş | Not |
 |---|---|
-| Testlerin veri bağları | testler imza verisini ortam değişkeniyle bulsun; ajanlar worktree'ye bağ açmak zorunda kalmasın |
-| `urun_onsoz_olc.py --hedef` öntanımı `urun` | karar verildi, kodda değil |
-| `mutation_specs_p05b.json`: `p05b_k2_macho_onek_yok`'un `find` metni tekil değil (R1K2 bildirdi, 9 Aralık) | mutasyon tanımı düzeltilmeli (MUTBAKIM-2 ile) |
-| 2 Aralık planının küçük bulguları (9 Aralık'ta listeye eklendi) | GK-MÖ1'in Mac ad dönüşümü işlev ile veriyi ayırmıyor (bugün etkisiz); GK-VT3'ün düşürdüğü 3 dosya (Ghidra'nın dönüş tipi tamsayı; F-3 ile); `c_comment_generator`'ın `if (...)` sonrası satır sonu penceresi (OP-1); `-std` sabitinin tek yere toplanması; KR-1'in `kripto_tanima_olc.py`'sinde Mach-O önek varsayımı; `tests/test_source_matcher_core.py::…highlight_js` ağa çıkıyor (işaretlenmeli); zstd'de `analysis/algorithms.md` satır sırası koşudan koşuya değişiyor (§1'deki belirlenimsizlikle birlikte). Kaynak `arsiv/PLAN_KOTU_HABERLER.md` "Ayrıca" |
+| 2 Aralık planının küçük bulguları (9 Aralık'ta listeye eklendi) | GK-MÖ1'in Mac ad dönüşümü işlev ile veriyi ayırmıyor (bugün etkisiz); GK-VT3'ün düşürdüğü 3 dosya (Ghidra'nın dönüş tipi tamsayı; F-3 ile); `c_comment_generator`'ın `if (...)` sonrası satır sonu penceresi (OP-1); zstd'de `analysis/algorithms.md` satır sırası koşudan koşuya değişiyor (§1'deki belirlenimsizlikle birlikte). Kaynak `arsiv/PLAN_KOTU_HABERLER.md` "Ayrıca" |
+| ALT'ın önerileri (9 Aralık) | node betikleri için paket kökü ayarı (ürün; bağsız worktree'de 48 node sınaması atlanıyor); CI'a isteğe bağlı `-m network` adımı; KR-1 gerçek koşusunun önek düzeltmesiyle yenilenmesi |
 
 ## 6. Öntanım kararları (hiçbiri hazır değil)
 
