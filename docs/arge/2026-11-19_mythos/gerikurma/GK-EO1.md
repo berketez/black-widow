@@ -12,14 +12,14 @@
 |---|---|---|
 | 1 | Okuma | bitti (11:35) |
 | 2 | Hüküm 1: önce say | bitti (ön kayıt §1; 8 604 birebir yeniden üretildi) |
-| 3 | Ön kayıt | bitti (bu commit) |
+| 3 | Ön kayıt | bitti, `9a86ec47` |
 | 4 | Kural + sınama | bitti, `c97ccd76` (34 test; kurucuya bakan 24 dosya 862 geçti / 2 atlandı) |
 | 5 | Küçük sınama (cat + zstd) | bitti (aşağıda): tuttu, düşen 0 |
-| 6 | S8 iki kol | sürüyor: 7 ELF iki kolda bitti (K 12:05, A 12:09; hepsi çıkış 0); mac/tmux kuyrukta (K 12:05'ten, A 12:09'dan beri bekliyor; kuyrukta dört paket daha var); bekleniyor, TAHMİN bitiş 12:30 |
-| 7 | Ölçüm + K2 | bekliyor |
+| 6 | S8 iki kol | bitti: 8 / 8 iki kolda çıkış 0; zstd kapali yinelemesi (`s8_K2`) |
+| 7 | Ölçüm + K2 | bitti (7a–7e) |
 | 8 | Mutasyon | bitti: 16 / 16; eski 148 / 148 |
 | 9 | Tam takım | bitti: 14 378 / 76 / 0 |
-| 10 | Kapanış | bekliyor |
+| 10 | Kapanış | bitti (aşağıda) |
 
 ## Kalem 2–3 — önce say ve ön kayıt (`9a86ec47`)
 
@@ -149,3 +149,39 @@ Açılmaya aday: ölçülen her ölçütte kayıp yok (K4P / K5P düşen 0, ad h
 - K2'nin olağan (K1 A kümesi) havuzu dönüşen dosyalarda boş; K2 yalnız K4P önsözüyle derlenen 20 zstd çiftinde ölçüldü (küçük örneklem; `fark_yok` 0 olduğu için kabul yönlü değişim gözlenemezdi; hüküm ve çözüm yolu birebir).
 - `_` + içe aktarılan İŞLEV (7 geçiş: `_fileno`, `_kill`) kapsam dışı bırakıldı.
 - Ölçüm ağacı (`urun-c97ccd76`) bu dalın `c97ccd76`'sı + config yaması; sonraki `a201e905` yalnız aynı değerin yazımını değiştirdi (davranış aynı; testler ve mutasyonlar sonraki uçta koşuldu).
+
+## Kalem 7e — kapali kolunun zstd yinelemesi (`s8_K2`; kuyrukta 12:19–12:26 bekleme, koşu 12:26:44–12:30:15) ve ölçüm kolu
+
+- `FUN_001063c0.c` beş tabanla aynı md5'e döndü. `s8_esitlik` taban ↔ `s8_K2` (zstd): **`.c` 0 / 1 444, ad haritası 0 / 3**; JSON farkı yalnız BSim (`ghidra_bsim.json`, `bsim_matches.json`, `bsim_shadow.json`, `combined_results.summary.bsim_matches`): taze `KARADUL_CACHE_DIR` ile koşulan ilk ikilide BSim sorgusu atlanır (ORTAK §5; bu paketin değişikliği değil). `out/src`: yalnız `compile_commands.json` (kök yolu) ve `analysis/algorithms.md`'de aynı güvenli (70 %) iki bölümün sırası (her koşu çiftinde görülen sıra gürültüsü: taban ↔ K, K ↔ A, taban ↔ K2).
+- **Ölçüm kolu (yeniden oynatma, 7 ELF; `ozet/derle_oynat.sh`, 12:25–12:30): K4P 1 323 → 1 323, K5P 1 765 → 1 765; düşen 0, kazanılan 0, K hata sayısı aynı** — ürün koşusuyla her alan eşit.
+
+## Ön kaydın hükmü (E1–E8)
+
+| | Beklenti (TAHMİN) | Ölçülen | Hüküm |
+|---|---|---|---|
+| E1 | açıkken `_` + içe aktarılan veri 8 604 → 0–50; dönüşen ad 40–45; kapalıyken 8 604 | **8 604 → 0** (S8 gerçek koşu ve yeniden oynatma); dönüşen ad **45**; kapalı 8 604 | **tuttu** |
+| E2 | K4P / K5P kazanç 0–20, düşen 0 | K4P 1 945 → 1 945, K5P 2 869 → 2 869; kazanç **0**, düşen **0** | **tuttu** (alt sınırda) |
+| E3 | "vi diğer" önce 5–45 ad → sonra 0–2 | **13 ad (77) → 0 (0)**; sınıf i +13 (+77); çekirdek 923 → 932 | **tuttu** |
+| E4 | ad hattı: değişen işlev adı 0, doğru → yanlış 0 | işlev adı değişen **0**; yapısal düşen / kayan / adı değişen 0; doğru → yanlış **0** | **tuttu** |
+| E5 | `kapali` S8 `s8_esitlik` 8 / 8; mac/tmux açık kolda bayt eşit | ilk koşu **7 / 8** (zstd'de 1 işlevin Ghidra decompile çıktısı farklı); zstd yinelemesinde `.c` 1 444 / 1 444 ve ad haritası eşit, JSON farkı yalnız BSim (taze önbellek); mac/tmux K ↔ A yalnız `compile_commands.json` kök yolu | **harfiyen tutmadı** (ilk koşu 7 / 8); fark kurucudan önceki aşamada, yinelemeyle gürültü olduğu gösterildi |
+| E6 | K2 yeni `fark_var` 0; "içe aktarılan veri adı" çözümü → 0 | 20 / 20 çift hüküm birebir, yeni `fark_var` **0**; çözüm satırı **66 → 0** | **tuttu** (olağan K1 havuzu boş olduğu için K4P önsözüyle; bkz. bulgu) |
+| E7 | ≥ 6 mutant, hepsi ölür | **16 / 16**; eski tanımlar 148 / 148 | **tuttu** |
+| E8 | tam takım 0 kalan | **14 378 / 76 / 0** | **tuttu** |
+
+## Kapanış
+
+- Commit'ler (dal `worktree-agent-a6165e5629c2f509c`): `9a86ec47` ön kayıt; `c97ccd76` kural + 34 test + ölçüm aracı + config yaması; `075a72ba` küçük sınama + mutasyon tanımı; `a201e905` eski mutant `find` tekilliği + ölçüm aracına k1 / k2 / derle-kiyas; `6799f9bf` bağlama + mutasyon + k2p; `6c6dbca3` K1 bulgusu + eski mutasyon; `7c9122fc` K2; `20f58a65` kuyruk notu; `0ca01a91` tam takım; `c2a52baa` S8 7 ELF; `d75443f1` S8 tam + kapanış bölümleri; bu commit (zstd yinelemesi, ön kayıt hükmü, kapanış).
+- Yama (uygulanmadı; `git apply --check` temiz): `docs/arge/2026-11-23_dalga1/yamalar/EOE1__config.py.patch` (`BinaryReconstructionConfig.elf_ice_veri_adi: str = "kapali"`). Yamasız kod alanı `getattr` ile okur (öntanım kapalı); `karadul.yaml` ile açmak için yama gerekir (katı yükleyici bilinmeyen anahtarı reddeder).
+- Dokunulan ürün dosyası yalnız `karadul/reconstruction/c_project_builder.py`; `saplama.py` / `imza_tablosu.py` gerekmedi (ELF'te `imza_tablosu.Arayici.veri` hem `X` hem `_X` yazımını zaten karşılıyor). Bayatlayan test 0; eski mutasyon tanımlarında değişiklik 0.
+- Ölçüm ağacı `~/karadul_olcum/urun-c97ccd76` (yamalı; ORTAK §6 gereği silinmedi).
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/EOE1/`: ara ürünlerin silinmesi aşağıda (Ayak izi).
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/EOE1/`: ara ürünler 12:32'de silindi (S8 kolları `s8_K` 1,2 GB + `s8_A` 1,2 GB + `s8_K2`, yeniden oynatma ağaçları `oynat/` 96 MB, bağlama koşuları 2 × 70 MB, derleme ölçümleri `olc/` 293 MB + `derle_kucuk/` 60 MB + `derle_oynat/` 18 MB, K1 `k1/` 43 MB, K2 nesneleri, boş `_oynat/`, `yaml_sina/`; toplam ≈ 3,1 GB). Kalan yalnız `ozet/` (2,5 MB): sayımlar, kıyaslar, bağlama tabloları, ad hattı kapısı, derleme özetleri, K1 / K2 özetleri, mutasyon ve tam takım günlükleri, koşu künyeleri, yeniden üretme betikleri. Girdi kökü `ANA/s8_taban_e5205d18` değişmedi (yeniden oynatma köklerindeki `ws` bağları yalnız bağ olarak silindi).
+- Ölçüm ağacı `~/karadul_olcum/urun-c97ccd76` (≈ 73 MB; `git worktree add --detach`, config yaması `patch -p1` ile; altı veri bağı): ORTAK §6 gereği bırakıldı.
+- Worktree'deki veri bağları (7: `vendor`, `sigs`, `scripts/node_modules`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`): izlenmeyen dosya olarak bırakıldı, commit'lenmedi.
+- Disk (`diskutil`, makinenin tamamı; başka paketler de koşuyordu): 698,1 GB (11:30) → 710,2 GB (12:31, silmeden önce) → 706,4 GB (12:32).
+- Arka planda bu paketin süreci yok.
+
+## PAKET BİTTİ
