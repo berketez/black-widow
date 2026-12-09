@@ -37,7 +37,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| T-2'nin adayları | (B) tipi koruyup tutarsız kullanıma dönüşüm; kuralın `t2/2` genişlemesi (çağrı dönüş tipi, `&v` ile dışarı verilen yerel); `eski` kipte 1 bayt adımlı olmayan işaretçide `v + k` (K2 sorusu) | T-2 main'de (7 Aralık); `tutarli` hazır, öntanım `eski` | Opus |
+| T-2'nin adayları (T2B main'de, 9 Aralık: `tutarli2`, `a14`'te bildirimde kalan tip 23 → 57, K4P aynı) | (B) tipi koruyup tutarsız kullanıma dönüşüm (`donusum.py`; GK-DÖ1 kuralıyla); hakemin tutarlı bulduğu 95 değişiklik için çağrılanın dönüş tipini gövdeden çıkaran kural; `eski` kipte 1 bayt adımlı olmayan işaretçide `v + k` (K2 sorusu); `tutarli2`'nin bayrak açık K2'si (öykünmeyle) | `tip_kapisi` öntanımı `eski`; `a14` açılırsa `tutarli2` | Opus |
 | T-3'ün kalanları (T3b main'de, 9 Aralık: bilinmeyen kip hatası, `undefined` boyu 1, yeni değer `genislik_isaret`) | (1) **`genislik` / `genislik_isaret` öntanımı**: 119'luk sette geriye gitme yok ölçümü (tek koşuda `genislik_isaret` ile; Berke'ye soruldu); (2) `undefined8` bağlama göre kuralı S8'de hiç ateşlemiyor (7 308 bildirimin 0'ı taban): işaretçi kanıtı çağrılanın imzasında, ayrı tasarım | S8'de ölçüldü (K4P / K5P aynı, K2 kötüleşen 0) | ana oturum |
 | B-2 kalanı | çelişkili / çağrı yerleri tutarsız değişkene ad yazmama; köken kaydına `api_param`'ın çağrılanı | küçük | Opus |
 | B-4 | Ad kayıtlarının depolama kimliğiyle anahtarlanması (yargılanamayan bağ payı %67–68) | tasarım | Mythos |
@@ -76,7 +76,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `analysis.geri_kurma_isaret` | `kapali` | `geri_kurma` öntanımıyla birlikte (A-4); izin doğrusal olması ve ikili boy sınırı (V-İ riskleri) |
 | `analysis.stack_chk_imzasi` | `kapali`; `acik_donus` (A5 + Q': `donusum` 3 109) AÇILAMAZ | S-2d'nin kalanları (§2): P-b2 sınıfı, ad hattı (ADK), hüküm 5, K2 örneklemi |
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
-| `binary_reconstruction.tip_kapisi` | `eski` | `tutarli` hazır (T-2: öntanım + `tutarli` K4P 1 962, düşen 0); `a14` ile birlikte açılır |
+| `binary_reconstruction.tip_kapisi` | `eski`; `tutarli`, `tutarli2` (9 Aralık) | `tutarli` (T-2: `a14` + `tutarli` K4P 1 962, düşen 0) ve `tutarli2` (T-2b: bildirimde 23 → 57, K4P aynı); `a14` ile birlikte açılır |
 | `binary_reconstruction.tip_esleme` | `eski`; `genislik`, `genislik_isaret` (9 Aralık) | Birleşik ağaçta S8: `genislik` K4P / K5P aynı, ad hattı farkı 0; `genislik_isaret` K2'de 10 işlev iyileşir, kötüleşen 0. Kalan: 119'luk sette geriye gitme yok ölçümü (uzun Ghidra koşusu; Berke'ye soruldu) |
 | `yerel_ad_esigi` | `kapali`; `a14` | **9 Aralık: R1-K2 main'de**: `a14` + `tutarli` kolunda yayılım 2 751 → 583, isabet %7,7 → %13,0, Y4 590 / 596, K4P 1 962; teknik önkoşul kalmadı. Kalan: hedef seti ölçümü ve Berke'nin kararı (A-50 madde 3) |
 | Üst veri okuyucuları: `binary_reconstruction.enable_{go,objc,swift}_metadata_recovery`, `enable_rtti_recovery`, `enable_objc_metadata_naming`, `enable_macho_entry_main`, `enable_go_metadata_integrity` (7 bayrak; 9 Aralık'ta listeye eklendi) | hepsi `False` | açılış ölçümü (A-14; P-ÜV9 kalem 3; §9 Üst veri). BA-1'in Ollama kabul koşusundaki 10 626 üst veri adının hangi yoldan geldiği ayrıca doğrulanacak |
