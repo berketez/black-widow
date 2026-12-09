@@ -1,0 +1,22 @@
+--- a/karadul/config.py
++++ b/karadul/config.py
+@@ -437,11 +437,14 @@
+     # daraltılanın işaretçi parametresi ``ulonglong``; (P-b2) çağıran büyümez; (G) çağıransız işlev, her
+     # dönüş yolunda x1'e son yazan ``mov x1,#0x0`` ise 8 bayt (tutucu yürüyüş: gövde dışı akış ve hesaplanan
+     # atlama kanıtı bozar); (G+) okuyan yok + kanıt + x8 girdisi yok → 8 bayt; (Z2) tutarsız parametre +
+-    # kanıt → işlevin kendi sayısı; (W) her dönüş yolunda ``w0`` yazımı ve okunan ≤ 4 → 4 bayt. Yeniden
+-    # üretim: "acik_donus_s2" (S-2, kuralsız), "acik_donus_s2b" (S-2b'nin A3'ü), "acik_donus_p2" (S-2b'nin
+-    # A4'ü). Yalnız ölçüm: "acik_donus_olcum:<kural>+<kural>…" (pa, pb, g, pa2, pb2, g_s2b, q, g_arti, w,
+-    # z_ust, z_tutarsiz; Q ve Z1 küçük sınamada tutmadı). Bilinmeyen değer / kural hata
+-    # (imza_isleme.stack_chk_bayragi).
++    # kanıt → işlevin kendi sayısı; (W) her dönüş yolunda ``w0`` yazımı ve okunan ≤ 4 → 4 bayt.
++    # S-2d: "acik_donus" = A6 = A5 + (D) daraltılanın her dönüş yolunda x0'a son yazan 64 bitlik yazımsa boy
++    # 8'in altına inmez + (Q') q0 deposu ve çağıran var: her dönüş yolunda v0'a son yazan ``d0`` / ``s0``
++    # skaler yazımı → ``double`` / ``float`` (okuyan şart değil; okuma kanıtın boyunu aşmamalı). Yeniden
++    # üretim: "acik_donus_s2c" (S-2c'nin A5'i), "acik_donus_s2" (S-2, kuralsız), "acik_donus_s2b" (S-2b'nin
++    # A3'ü), "acik_donus_p2" (S-2b'nin A4'ü). Yalnız ölçüm: "acik_donus_olcum:<kural>+<kural>…" (pa, pb, g,
++    # pa2, pb2, g_s2b, q, g_arti, w, z_ust, z_tutarsiz, d, q_govde; Q ve Z1 küçük sınamada tutmadı).
++    # Bilinmeyen değer / kural hata (imza_isleme.stack_chk_bayragi).
+     stack_chk_imzasi: str = "kapali"
+     # GK-M1 (A-41): derleme birimi. "kapali" (öntanım): adım Faz 3 listesine girmez, çıktı bugünküyle
+     # bayt eşit. "onsoz": proje köküne yalnız ``geri_kurma/`` yazılır (birim önsözü, derleme komutları,
