@@ -11,7 +11,7 @@ Taban: main `0555341b` (ürün kodu `e5205d18` + ADK + T3b; KE2'nin kodu dahil).
 | 4 | Hüküm 2, 3, 4 | `9db041b6` (11:45; tek commit, aşağıda "sapmalar"); düzeltme `a377152b` (11:56; dizi dönüşü yalnız x0:x1 kanıtlıysa: aşağıda "bulgu: q0 dönüşü"); `mutation_specs_ke.json`'da bayatlayan 7 `find` `53c0b532`; sınama `tests/test_ke3_dizi_bayt.py` 16 / 16; ilgili sınamalar 358 / 358 |
 | 5 | Küçük sınama (zstd + cat; Ghidra'sız yeniden oynatma, ürün kodu) | bitti 11:42: 597 → 601 (zstd 538 → 542), düşen 0 → tuttu |
 | 6 | S8 iki kol | yeniden oynatma (son kod `a377152b`) bitti 12:00: **2 873 → 2 877** (+4, hepsi zstd), düşen 0 (`9db041b6` ile 2 878'di: htop `sumPositiveValues` yanlış ABI ile derleniyordu, aşağıda). İlk gerçek koşu (`s8_ACIK2`, `9db041b6`) kod düzeltmesi için 3 ikilide durduruldu (11:55; geçersiz). Gerçek koşu `s8_ACIK2b` (`a377152b`) 11:56'da kuyruğa girdi, cat 12:01'de bitti; kuyruk dolu (EOE1, PK5, T2B, ANA), tahmini bitiş 12:50 |
-| 7 | K2 ve nesne kodu | aday 12:03 (8 işlev: zstd 4 + mac/tmux 4; hepsi K2 profiliyle derlendi); K2 zstd bitti 12:08; mac/tmux kuyrukta. Nesne kodu (zstd'nin 4 yeni işlevi) bitti 12:05 |
+| 7 | K2 ve nesne kodu | bitti 12:18: örneklem **8** işlev (hepsi); çeviriye bağlı yeni `fark_var` **0**; nesne kodu eşleşmeyen 0 (aşağıda) |
 | 8 | Ad hattı | — |
 | 9 | Mutasyon | bitti 12:12, ayrı kod klonunda (`KE3/kod_mut`: worktree'nin `karadul/`, `tests/`, `scripts/` APFS klonu; gerçek koşu worktree kodunu yüklediği için): `ke3` **19 / 19** (ilk koşuda `ke3_onsoz_izin_yok` yaşadı → ürün sınamasına q0 dönüşlü işlev eklendi `23f4629d`, yeniden 19 / 19), `ke` **34 / 34**; klon kodu worktree ile `diff` eşit |
 | 10 | Tam takım | 12:07'de başladı (`19c66558`, yamasız; yük altında) |
@@ -54,6 +54,24 @@ Onarım (`a377152b`): dönüş yeri birimin özgün makine kodu dökümünden (K
 - `acik`, bu dalın son kodu ↔ main kodu (`yeniden_ke2`, 11:27): **8 / 8 ikili dosya dosya eşit** (139 … 4 074 dosya); tek fark `geri_kurma.json` `modul_surumleri` (`bildirim.py`, `birim.py`, `donusum.py`, `kismi_erisim.py` sha256).
 - `kapali` (`geri_kurma = donusum`, kısmi yok), bu dalın kodu ↔ main kodu (`KE3/kod_main`: kod klonu + `git show main:` ile 4 ürün dosyası ve ölçüm betiği): **8 / 8 eşit**, tek fark aynı `modul_surumleri`.
 - `geri_kurma = kapali` (öntanım) iken adım hiç çalışmıyor (kod yolu değişmedi); S8 tabanı `s8_taban_e5205d18` ile ayrı Ghidra koşusu yapılmadı.
+
+### K2 (`ozet/k2_debian__zstd.json` imza `467b52c23d3620f6`, `ozet/k2_mac__tmux.json` imza `7bc13474f516038f`)
+
+Örneklem: `acik2` kolunda derlenen, `kapali` kolda derlenmeyen bütün işlevler (`kismi_erisim_olc.py aday`, kapalı kol = Ghidra'sız yeniden oynatma, `donusum` kipi): **8** (zstd 4 = K-E3'ün kazancı; mac/tmux 4 = K-E'ninki). Hepsi K2 profiliyle derlendi. **≥ 30 tutmadı** (ön kayıt F5: TAHMİN 4–9). N1 koşulmadı (gönderim istemiyor; `aday`'ın ürettiği 8 N1 mutantı K2 girdisinden çıkarıldı).
+
+| İşlev | hüküm | ayrıntı | çeviriyle bağı |
+|---|---|---|---|
+| zstd `FUN_001b05a0` (dizi dönüşü) | **fark_yok** | 128 girdi; a / b komut ve dal kapsamı 1,0 | — |
+| zstd `FUN_001dc940` (dizi dönüşü) | **fark_yok** | 98 girdi; kapsam 1,0 | — |
+| zstd `FUN_0011962c` (dizi dönüşü) | hükümsüz | yerleştirme: hedef içeriği çıkarılamadı | — |
+| zstd `FUN_0011c24c` (dizi ataması) | `fark_var` | kanal a, girdi 20, olay 1: aday `__fprintf_chk` çağırıyor ↔ özgün dönüyor; arayüz b `0x11962c` çağrısında `x4,x5` | **yok (koddan çıkarsandı):** özgün `ldr w5,[x4]`'ü çağrıdan önce yükleyip `bl`'den sonra `cmp w5,w1`'de kullanıyor (GCC, `FUN_0011962c`'nin x5'e dokunmadığını biliyor). K2'nin çağrı modeli her çağrıdan sonra x2–x17'yi bozuyor (`oykun.py` 135 `BOZULAN_X`, 467–474 `cagri_etkisi`); x0 / x1'i iki tarafta aynı değerle yazıyor. Aday değeri çağrıda korunan `w20`'de tutuyor. Fark özgünün ABI dışı yazmaç varsayımından; çevrilen okumalar (x0, w1, x1 >> 32) özgünle aynı (nesne kodu, aşağıda) |
+| mac/tmux `FUN_1000a6368` | hükümsüz | adım bütçesi | KE2 ile aynı |
+| mac/tmux `FUN_10002a218` | `fark_var_arayuz` | kanal b | KE2 ile aynı |
+| mac/tmux `FUN_10005fce4` | `fark_var` | kanal a | **yok (kanıtlı, KE2):** çevrilmiş 3 geçişin ofseti değişince `__text` aynı |
+| mac/tmux `FUN_10006ad8c` | `fark_var_arayuz` | kanal b | KE2 ile aynı |
+
+- **Çeviriye bağlı yeni `fark_var`: 0.** mac/tmux'un 4 işlevi `acik2`'de `acik`'takiyle aynı metin: K2 imzası KE2'ninkiyle birebir (`7bc13474f516038f`).
+- **Dizi dönüşünün davranış kanıtı:** iki dizi dönen işlev (`FUN_001b05a0`, `FUN_001dc940`) 226 girdide `fark_yok`. K2 dönüşte x0, x0_32, x1, x1_32, v0 … değerlerini karşılaştırıyor (`oykun.py` 491, 508–509 `donus_kayitlari`; kanal d); iki işlevde arayüz farkı da 0: `unsigned __int128` dönüşü x0:x1.i özgünle aynı dolduruyor.
 
 ### Nesne kodu (zstd'nin 4 yeni işlevi; `ozet/nesne/`, üçüncü taraf: commit'lenmez)
 
