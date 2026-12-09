@@ -1,5 +1,5 @@
 {
- "_comment": "PK-5 (2026-12-09): ayrık .debug kanalı dwarf_ayrik (analyzers/ayrik_debug.py, _feedback_naming_candidates._add_separate_debug, _feedback_naming_merger.k4_inputs). Ön kayıt kimlik/PK-5_on_kayit.md §5'in mutantları (m1–m12) + 5 ek (m3b, m13, m14, m15, m16). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk5.json",
+ "_comment": "PK-5 (2026-12-09): ayrık .debug kanalı dwarf_ayrik (analyzers/ayrik_debug.py, _feedback_naming_candidates._add_separate_debug, _feedback_naming_merger.k4_inputs). Ön kayıt kimlik/PK-5_on_kayit.md §5'in mutantları (m1–m12) + 6 ek (m3b, m13, m14, m15, m16, m17). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk5.json",
  "mutants": [
   {
    "id": "pk5_m1_build_id_karsilastirmasi_yok",
@@ -136,6 +136,14 @@
    "test": "tests/test_pk5_ayrik_debug.py",
    "find": "        if key is not None and key in ambiguous:\n",
    "replace": "        if key is not None and key in ambiguous and False:\n"
+  },
+  {
+   "id": "pk5_m17_tanimlayici_olmayan_ad_yazilir",
+   "desc": "C tanımlayıcısı olmayan ad (bağlayıcı kaplaması e843419@...) atlanmaz",
+   "module": "karadul/analyzers/ayrik_debug.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "        if not C_TANIMLAYICI_RE.fullmatch(ad):\n",
+   "replace": "        if False and not C_TANIMLAYICI_RE.fullmatch(ad):\n"
   }
  ]
 }

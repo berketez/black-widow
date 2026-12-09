@@ -111,6 +111,7 @@ DEBUG_SYMS = [
     ("g_table", 0x4000, STT_OBJECT, STB_GLOBAL),              # veri
     ("far_away", 0x9000, STT_FUNC, STB_LOCAL),                # ikilinin yürütülebilir aralığı dışında
     ("x" * (AD.AD_EN_UZUN + 1), 0x1600, STT_FUNC, STB_LOCAL),  # çok uzun ad
+    ("e843419@0196_000026a5_c4c8", 0x1800, STT_FUNC, STB_LOCAL),  # bağlayıcı kaplaması: C adı değil
 ]
 
 
@@ -226,6 +227,7 @@ def test_symtab_names_rules(pair, no_dwarf) -> None:
     assert r.sayac["klon_eki_soyuldu"] == 1
     assert r.sayac["aralik_disi"] == 1                    # m8 (far_away)
     assert r.sayac["ad_cok_uzun"] == 1
+    assert r.sayac["tanimlayici_degil"] == 1             # m17 (e843419@…)
 
 
 def test_global_name_preferred_at_same_address(pair, no_dwarf) -> None:

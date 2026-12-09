@@ -62,6 +62,8 @@ KAYNAK_DWARF = "dwarf"
 KLON_EKI_RE = re.compile(r"\.(?:isra|constprop|part|cold|lto_priv|clone|llvm|__uniq)(?:\.\d+)*$")
 # ARM / AArch64 eşleme simgeleri ($x, $d, $a, $t …): işlev değil
 ESLEME_SIMGESI_RE = re.compile(r"^\$[adtx](?:\..*)?$")
+# Kanal yalnız C tanımlayıcısı olan adı yazar (bağlayıcı kaplaması ``e843419@…`` gibi adlar atlanır)
+C_TANIMLAYICI_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 _ELF_MAGIC = b"\x7fELF"
 _SHT_SYMTAB = 2
@@ -512,7 +514,7 @@ def ayrik_debug_oku(ikili: Path | str, dizinler: Iterable[Path | str], *,
         adresler.setdefault(adres, []).append((ad, glob))
     adlar: list[IslevAdi] = []
     sayac.update(symtab_islev=len(adresler), aralik_disi=0, ad_cok_uzun=0, klon_eki_soyuldu=0,
-                 dwarf_kayit=0, dwarf_eklenen=0, dwarf_symtab_ayni=0, dwarf_symtab_farkli=0)
+                 tanimlayici_degil=0, dwarf_kayit=0, dwarf_eklenen=0, dwarf_symtab_ayni=0, dwarf_symtab_farkli=0)
 
     def _ekle(adres: int, ozgun: str, kaynak: str, konum: str = "") -> bool:
         if araliklar and not _aralikta(adres, araliklar):
@@ -522,6 +524,11 @@ def ayrik_debug_oku(ikili: Path | str, dizinler: Iterable[Path | str], *,
             sayac["ad_cok_uzun"] += 1
             return False
         ad = klon_tabani(ozgun)
+        if not C_TANIMLAYICI_RE.fullmatch(ad):
+            # C'de yazılamayan ad (AArch64 bağlayıcısının Cortex-A53 kaplaması ``e843419@…``, sürümlü
+            # simge ``foo@@VER``): dönüştürülmüş ad derleyicinin adı olmaz; yazılmaz (sayaç)
+            sayac["tanimlayici_degil"] += 1
+            return False
         if ad != ozgun:
             sayac["klon_eki_soyuldu"] += 1
         adlar.append(IslevAdi(adres=adres, ad=ad, ozgun_ad=ozgun, kaynak=kaynak, konum=konum))
