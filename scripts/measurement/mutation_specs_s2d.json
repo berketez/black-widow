@@ -1,0 +1,131 @@
+{
+ "_comment": "S-2d dar boy (D) ve q0 gövde kanıtı (Q') (karadul/ghidra/imza_isleme.py) mutasyon koruması. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_s2d.json",
+ "mutants": [
+  {
+   "id": "s2d_d_kati",
+   "desc": "D: bir yol 64 bit yeter (karışık sınıf kabul)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_d_boyu",
+   "find": "or set(sonuclar) != {X0_X}:",
+   "replace": "or X0_X not in set(sonuclar):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_d_buyutmez",
+   "desc": "D: boy 8'e çıkarılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_d_boyu",
+   "find": "        return boy\n    return ALT_YARI_BOY\n\n\ndef v0_sinifi",
+   "replace": "        return boy\n    return boy\n\n\ndef v0_sinifi",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_d_kapi",
+   "desc": "D: belirteç kapalıyken de uygulanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_d_dar_boyu_8e_cikarir",
+   "find": "    if KURAL_D in kurallar:\n        yeni = d_boyu(boy, x0)",
+   "replace": "    if True:\n        yeni = d_boyu(boy, x0)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_x0_yalniz_w",
+   "desc": "x0 yürüyüşü yalnız W açıkken (D tek başına çalışmaz)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_d_dar_boyu_8e_cikarir",
+   "find": "                if kurallar & {KURAL_W, KURAL_D} and daralt_nedeni not in Q_NEDENLERI:",
+   "replace": "                if KURAL_W in kurallar and daralt_nedeni not in Q_NEDENLERI:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_q_sinif_boy",
+   "desc": "Q': d0 / s0 boyları yer değiştirir",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_boyu",
+   "find": "Q_GOVDE_BOY = {V0_D: 8, V0_S: 4}",
+   "replace": "Q_GOVDE_BOY = {V0_D: 4, V0_S: 8, }",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_q_karisik",
+   "desc": "Q': karışık sınıf kümesi kanıt sayılır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_boyu",
+   "find": "    if len(s) != 1:\n        return None\n    return Q_GOVDE_BOY",
+   "replace": "    if not s:\n        return None\n    return Q_GOVDE_BOY",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_q_okuma",
+   "desc": "Q': okuma sınırı denetlenmez",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_karari",
+   "find": "    if max(okunan_ust_sinir(b, o) for b, o in gelen) > boy:\n        return NEDEN_Q0_UST_OKUNUYOR, None",
+   "replace": "    if False:\n        return NEDEN_Q0_UST_OKUNUYOR, None",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_q_cagiransiz",
+   "desc": "Q': çağıransız q0'a da uygulanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_cagiransiz_dokunmaz",
+   "find": "    if len(gelen) == 0:\n        return NEDEN_CAGIRAN_YOK, None\n    boy = q_govde_boyu",
+   "replace": "    if len(gelen) < 0:\n        return NEDEN_CAGIRAN_YOK, None\n    boy = q_govde_boyu",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_q_float",
+   "desc": "Q': float yerine double",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_kaydi",
+   "find": "dt = DoubleDataType.dataType if int(boy) == Q_GOVDE_BOY[V0_D] else FloatDataType.dataType",
+   "replace": "dt = DoubleDataType.dataType",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_v0_taban",
+   "desc": "v0 yazımı: taban yazmacına bakılmaz",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_v0_yaziyor_mu",
+   "find": "for ad in (lambda: o.getName(), lambda: o.getBaseRegister().getName()):",
+   "replace": "for ad in (lambda: o.getName(),):",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_v0_yuklem",
+   "desc": "v0 yürüyüşü v0 yüklemini kullanmaz (taban adı v0 sanılır)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_v0_son_yazanlar",
+   "find": "                        yaziyor=_v0_yaziyor_mu)",
+   "replace": "                        yaziyor=None)",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_acik_donus_kume",
+   "desc": "acik_donus'tan q_govde çıkar",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_bayrak_a6",
+   "find": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_D, KURAL_Q_GOVDE}",
+   "replace": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_D}",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_q_w_d",
+   "desc": "Q''ya W / D uygulanır",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_w_d_uygulanmaz",
+   "find": "                if kurallar & {KURAL_W, KURAL_D} and daralt_nedeni not in Q_NEDENLERI:",
+   "replace": "                if kurallar & {KURAL_W, KURAL_D}:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_q_govde_isleme",
+   "desc": "Q' kaydı işlemede kullanılmaz (V1 yolu)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_okuyan_yokken_double",
+   "find": "                elif k.adres in q_govde_islev:\n                    kk = _q_govde_kaydi(",
+   "replace": "                elif False:\n                    kk = _q_govde_kaydi(",
+   "expect": "killed"
+  }
+ ]
+}

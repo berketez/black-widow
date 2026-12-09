@@ -584,7 +584,10 @@ def komut_gkanit(args) -> int:
                     genis.append({"ikili": a, "adres": x["adres"], "neden": x.get("neden"), "dwarf": dsinif})
             liste.append({"ikili": a, "adres": x["adres"], "x1": x.get("x1"), "neden": x.get("neden"),
                           "boy": x.get("boy"), "dwarf": dsinif, "x0": x.get("x0"), "x8": x.get("x8"),
-                          "q0": x.get("q0", False)})
+                          "q0": x.get("q0", False),
+                          # S-2d: v0 yürüyüşü (Q'), D'nin büyüttüğü boyun önceki değeri; q0 adayında DWARF tipi.
+                          "v0": x.get("v0"), "d_once": x.get("d_once"),
+                          "dwarf_tip": g.get("tip") if (g is not None and x.get("q0")) else None})
         sonuc["ikili"][a] = dict(sorted(say.items()))
     sonuc["toplam"] = dict(sorted(top.items()))
     sonuc["kanit_ve_kaynak_16"] = sum(v for k, v in top.items() if k.startswith("kanit|") and k.endswith("kaynak_16"))

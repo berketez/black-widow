@@ -87,7 +87,7 @@
    "desc": "Q kararı V1'in undefined8 yoluna düşer",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2c_kalan_siniflar.py::test_q_q0_deposunu_double_isler",
-   "find": "donus_boy=None if neden == NEDEN_DARALT_Q else boy)",
+   "find": "donus_boy=None if neden in Q_NEDENLERI else boy)",
    "replace": "donus_boy=boy)",
    "expect": "killed"
   },
@@ -95,9 +95,9 @@
    "id": "s2c_q_kural_kapisi",
    "desc": "Q kural kapalıyken de uygulanır",
    "module": "karadul/ghidra/imza_isleme.py",
-   "test": "tests/test_s2c_kalan_siniflar.py::test_q_q0_deposunu_double_isler",
-   "find": "if neden == NEDEN_DEPO_X0X1_DEGIL and KURAL_Q in kurallar and depo_q0_mi(program, k.donus_depolama):",
-   "replace": "if neden == NEDEN_DEPO_X0X1_DEGIL and depo_q0_mi(program, k.donus_depolama):",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_kanit_yok_ve_q_yedegi",
+   "find": "            if boy is None and KURAL_Q in kurallar:",
+   "replace": "            if boy is None:",
    "expect": "killed"
   },
   {
@@ -168,8 +168,8 @@
    "desc": "W kural kapalıyken de x0'a bakar (daraltma dalı)",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2c_kalan_siniflar.py::test_w_govde_daraltilaninda_4_bayt",
-   "find": "                if KURAL_W in kurallar and daralt_nedeni != NEDEN_DARALT_Q:",
-   "replace": "                if daralt_nedeni != NEDEN_DARALT_Q:",
+   "find": "                if kurallar & {KURAL_W, KURAL_D} and daralt_nedeni not in Q_NEDENLERI:",
+   "replace": "                if daralt_nedeni not in Q_NEDENLERI:",
    "expect": "killed"
   },
   {
