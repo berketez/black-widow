@@ -97,9 +97,11 @@ from karadul.config import Config
 from karadul.core.target import TargetType
 from karadul.pipeline.steps import _feedback_naming_bindiff as FB
 from karadul.analyzers.bindiff import BinaryDiffer
-hedef_static, basvuru, bicim, tmp = sys.argv[1:5]
+hedef_static, basvuru, bicim, tmp, kip = sys.argv[1:6]
 cfg = Config()
 cfg.binary_reconstruction.reference_binary = basvuru
+if kip != "-":   # PK-4d devam: yön kapısının kipi (alan config.py yamasıyla gelir; "-" = alana dokunma)
+    setattr(cfg.binary_reconstruction, "bindiff_yon_kapisi", kip)
 tur = {"elf": TargetType.ELF_BINARY, "macho": TargetType.MACHO_BINARY}[bicim]
 pc = SimpleNamespace(config=cfg, workspace=SimpleNamespace(get_stage_dir=lambda n: Path(tmp) / n),
                      target=SimpleNamespace(target_type=tur, path=None))
@@ -114,8 +116,11 @@ cikti = {"conf": sorted(conf.items()), "names": sorted(names.items()), "evidence
 metin = json.dumps(cikti, sort_keys=True, default=str)
 # sıra da sınanır: sözlüklerin yinelenme sırası (çıktı yazıcılarına giden sıra)
 sira = json.dumps({"conf": list(conf), "names": list(names)}, default=str)
+# koda giden adlar: içerik + yinelenme sırası (kanıt satırları ve sayaçlar hariç)
+adlar = json.dumps({"conf": list(conf.items()), "names": list(names.items())}, default=str)
 print(json.dumps({"sha": hashlib.sha256(metin.encode()).hexdigest()[:16],
                   "sira_sha": hashlib.sha256(sira.encode()).hexdigest()[:16],
+                  "ad_sha": hashlib.sha256(adlar.encode()).hexdigest()[:16],
                   "ad": len(names), "kanit": len(ev),
                   "sayac": {k: stats.get(k) for k in ("bindiff_method_gate", "bindiff_known_target")},
                   "yon": {k: v for k, v in (stats.get("bindiff_direction_gate") or {}).items()
@@ -124,20 +129,21 @@ print(json.dumps({"sha": hashlib.sha256(metin.encode()).hexdigest()[:16],
 
 
 def tohum(hedef_static: Path, basvuru: Path, bicim: str, agac: Path, tmp: Path,
-          tohumlar: tuple[str, ...] = ("0", "1")) -> dict[str, Any]:
-    sonuc: dict[str, Any] = {"agac": str(agac), "tohumlar": {}}
+          tohumlar: tuple[str, ...] = ("0", "1"), kip: str = "-") -> dict[str, Any]:
+    sonuc: dict[str, Any] = {"agac": str(agac), "kip": kip, "tohumlar": {}}
     for t in tohumlar:
         env = dict(os.environ, PYTHONHASHSEED=t, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(agac))
         d = tmp / f"tohum{t}"
         d.mkdir(parents=True, exist_ok=True)
-        p = subprocess.run([sys.executable, "-c", _TOHUM_BETIGI, str(hedef_static), str(basvuru), bicim, str(d)],
+        p = subprocess.run([sys.executable, "-c", _TOHUM_BETIGI, str(hedef_static), str(basvuru), bicim, str(d), kip],
                            cwd=str(agac), env=env, capture_output=True, text=True, timeout=1200)
         if p.returncode != 0:
             raise SystemExit(f"tohum {t}: {p.stderr[-1500:]}")
         sonuc["tohumlar"][t] = json.loads(p.stdout.strip().splitlines()[-1])
     shalar = {v["sha"] for v in sonuc["tohumlar"].values()}
     siralar = {v["sira_sha"] for v in sonuc["tohumlar"].values()}
-    sonuc["fark"] = {"icerik": len(shalar) - 1, "sira": len(siralar) - 1}
+    sonuc["fark"] = {"icerik": len(shalar) - 1, "sira": len(siralar) - 1,
+                     "ad": len({v["ad_sha"] for v in sonuc["tohumlar"].values()}) - 1}
     return sonuc
 
 
@@ -223,6 +229,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     t.add_argument("--hedef-bicim", choices=("elf", "macho"), required=True)
     t.add_argument("--agac", type=Path, default=REPO)
     t.add_argument("--gecici", type=Path, required=True, help="alt süreçlerin çalışma dizini (silinebilir)")
+    t.add_argument("--kip", default="-", help="bindiff_yon_kapisi (kapali | acik); '-' = alana dokunma (öntanım)")
     pp = alt.add_parser("param")
     pp.add_argument("--once", type=Path, required=True)
     pp.add_argument("--sonra", type=Path, required=True)
@@ -240,7 +247,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     elif a.komut == "param":
         sonuc = param(a.once, a.sonra)
     else:
-        sonuc = tohum(a.hedef_static, a.basvuru, a.hedef_bicim, a.agac, a.gecici)
+        sonuc = tohum(a.hedef_static, a.basvuru, a.hedef_bicim, a.agac, a.gecici, kip=a.kip)
     a.json.parent.mkdir(parents=True, exist_ok=True)
     a.json.write_text(json.dumps(sonuc, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(sonuc, ensure_ascii=False, indent=1, sort_keys=True))
