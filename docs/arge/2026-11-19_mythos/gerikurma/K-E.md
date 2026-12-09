@@ -16,9 +16,28 @@ Eski ajanın aşağıdaki iddiaları hipotezdir; bu bölümde kendi dalımda yen
 | 6 | Küçük sınama (`cat`, zstd; gerçek ürün) | 08:44 başladı (kuyruk `KE2 S8{KAPALI,ACIK}`). `cat` (08:45): ürün kaydı `kismi` geçiş 4 / çevrilen 4 / yazılan 4; derlenen 59 → 59, `uye_erisimi_tip` 6 → 2, hata 306 → 302 (yeniden oynatmayla aynı); KAPALI'nın `geri_kurma/` ağacı ↔ main koduyla (`urun-b1a76c34`) yeniden oynatma: 138 / 138 dosya eşit, tek fark `modul_surumleri` (`birim.py`, `donusum.py`); künye `isci_koku` = `urun-ac5f793a`, `kirli` yalnız `karadul/config.py` (yama). zstd (08:53–08:54): derlenen 538 → 538, **`uye_erisimi_tip` 8 937 → 192** (yeniden oynatmayla birebir), hata 12 012 → 3 322; ürün kaydı geçiş 3 047, çevrilen 2 978, yazılan 2 891, `boy_c_tipi_yok` 69, geri alınan dosya 3 (`yakinsamadi`). **Küçük sınama tuttu** → AÇIK kalan 6 ikili 08:54'te kuyruğa |
 | 7 | S8 iki kol (gerçek ürün) | **bekliyorum:** kuyrukta 4 paket daha var (ANA, R1K2, PK4d, S2d); KAPALI kalan 6 ikili zstd'den hemen sonra zincirli; AÇIK kalan 6 ikili zstd'nin küçük sınaması tutarsa. Tahmini bitiş 09:40 (yük altında) |
 | 8 | Ad hattı + bayt eşitlik | — |
+| 9a | E20 nesne kodu (S8 bekleme süresinde; mac/tmux'un 4 işlevi, 14 geçiş) | bitti 09:00, aşağıda "E20" |
 | 9 | K2 (≥ 30 işlev) + nesne kodu (≥ 10 işlev) | — |
 | 10 | Tam takım (yamasız) | — |
 | 11 | Kapanış ve temizlik | — |
+
+### E20: nesne kodu (çevrilmiş geçişin yükleme / saklama komutu ↔ özgün komut)
+
+Yöntem: AÇIK kolda derlenen ve çeviri içeren 4 işlevin (hepsi mac/tmux) birimi, ürünün derleme komutuyla (hedef, `-include types.h`, `-include` önsöz) K2 profili (`-O1 -fno-inline -fno-builtin -fno-stack-protector -mno-outline`) + `-g` ile nesneye derlendi; satır tablosuyla her geçişin satırındaki komutlar `/usr/bin/objdump -d -l` ile çıkarıldı; özgün işlev `objdump --start-address/--stop-address` ile (Ghidra'nın işlev boyu). Birim metni Ghidra'sız yeniden oynatmadan (`KE2/yeniden_acik`, bu dalın kodu, `ANA/s8_taban_6e0d919d`'nin `out/src`'u); gerçek ürün kopyasıyla bayt eşitliği S8 bitince denetlenir. Dökümler `KE2/ozet/nesne/` (üçüncü taraf ikili: commit'lenmez).
+
+| İşlev | geçiş (taban, O, S, yer) | adayda komut | özgünde komut | hüküm |
+|---|---|---|---|---|
+| FUN_1000a6368 | `local_80` (struct msghdr, 48 B) 12 / 4 sol, 28 / 4 sol (= 0) | `stp xzr,xzr,[sp]` ([0,16) sıfır), `stp x8,x9,[sp,#0x18]` (x8 = 1 → [28,32) sıfır) | yapı `sp+0x20`: `str q0` / `stp q0,q0` ([0,48) sıfır) + `str w8,[sp,#0x38]` | eşleşti (iki tarafta da [O, O+S) sıfır; birleşik saklama) |
+| FUN_1000a6368 | `local_80` 40 / 8 sağ (`& 0xffffffff`) ×2 | `ldr w8,[sp,#0x28]` (taban + 40, 4 B) | `ldr w8,[sp,#0x48]` (taban `sp+0x20` + 40, 4 B) | eşleşti (ofset 40, boy 4: iki derleyici de maskeyi daralttı) |
+| FUN_10002a218 | `param_9` (yığın argümanı) 4 / 4 sağ, işaretli | `ldr x10,[x29,#0x10]` + `lsr x11,x10,#32` + `asr` | `ldp w11,w10,[x29,#0x10]` (w10 = fp + 0x14) + `asr` | eşleşti ([4,8) baytı, 32 bit, işaretli bölme; komut biçimi farklı) |
+| FUN_10006ad8c | `uStack_78` 4 / 4: sağ ×4, sol ×1 | **yok** (ölü değer: derleyici sildi) | `ldr w8,[sp,#0x3c]` ×2, `str w8,[sp,#0x3c]` (taban `sp+0x38` + 4, 4 B) | özgün komut çevirinin (O, S)'siyle uyumlu; adayda karşılığı yok |
+| FUN_10006ad8c | `CONCAT44_ret` 4 / 4 sağ (`CONCAT44(x._4_4_, status)`) | **yok** (ölü) | okuma komutu yok: üst yarı yerinde kalıyor, yalnız `str w0,[sp,#0x30]` (alt yarı); sonraki satırda `str w0,[sp,#0x34]` | adayda karşılığı yok (özgünde de okuma yok) |
+| FUN_10005fce4 | `CONCAT44_ret` 4 / 4 sağ ×3 (`CONCAT44(x._4_4_, uVar4)`) | **yok** (ölü) | okuma komutu yok: üst yarı yerinde kalıyor, yalnız `str w8,[sp,#0xa0]` (alt yarı, 4 B) | adayda karşılığı yok (özgünde de okuma yok) |
+
+- **Sayım:** 14 geçişin 5'inde adayda komut var ve 5'i de özgünle eşleşiyor (**eşleşmeyen 0**). 9 geçişte adayda komut yok.
+- **9 geçişin nedeni çeviri değil, değişken bölünmesi:** özgünde `uStack_78`, `CONCAT44_ret` tek bir yığın yapısının parçaları. FUN_10006ad8c'de bu yapı `sp+0x10`, 0x70 B; adresi `FUN_10004d314`'e geçiyor. FUN_10005fce4'te yapı `sp+0x70`'ten başlıyor, `FUN_10007d78c` onu okuyor. Ghidra bunları ayrı yerellere bölüyor (`local_a0`, `uStack_78`, `auStack_160 [32]`, `CONCAT44_ret` …). C'de ayrı yerel olunca yazılan değer hiç okunmuyor ve derleyici saklamayı siliyor. Çağrılan işlev ise özgünde o baytları okuyor.
+- Bu, K2'deki FUN_10005fce4 `fark_var`'ının (aday `bl 0x10007d78c`, özgün boş sayfa tuzağı) ve FUN_10006ad8c `fark_var_arayuz`'unun (kanal b: `0x10004d314`) aday nedeni. Ölçülmedi, çıkarsandı.
+- Gönderimin 10 işlev hedefine ulaşılamadı: tam birim nesnesine yalnız 4 işlev ulaşıyor (ön kayıt §5).
 
 ---
 
