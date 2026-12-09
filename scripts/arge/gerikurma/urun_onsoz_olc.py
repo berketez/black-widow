@@ -101,11 +101,15 @@ DONUSUM_TABAN_KOLU = "K4"
 PCODE_KOLLARI = {"K4P": "K4", "K5P": "K5"}
 PCODE_DONUSUM_TABAN_KOLU = "K4P"
 KOL_SECENEKLERI = (*OLCUM_KOLLARI, *PCODE_KOLLARI)
-#: GK-M2: derleme hedefi. ``konak`` (öntanım; bugünkü davranış: hedef üçlüsü verilmez, clang konak
-#: hedefiyle derler) | ``urun`` (ürünün ``compile_commands.json``'ındaki üçlü: ``birim.hedef_bayraklari``).
+#: GK-M2: derleme hedefi. ``konak`` (hedef üçlüsü verilmez, clang konak hedefiyle derler; 9 Aralık'a
+#: kadar öntanım) | ``urun`` (ürünün ``compile_commands.json``'ındaki üçlü: ``birim.hedef_bayraklari``).
 HEDEF_KONAK = "konak"
 HEDEF_URUN = "urun"
 HEDEF_SECENEKLERI = (HEDEF_KONAK, HEDEF_URUN)
+#: ALT kalem 2 (karar verildi; ORTAK §5: ölçüm kolları ``--hedef urun``): öntanım ürünün üçlüsü. Hem
+#: ``--hedef`` verilmeyen komut satırı hem ``hedef`` alanı olmayan ad alanıyla içe aktaran betik bunu
+#: alır; eski (konak) ölçümü yeniden üreten çağıran ``hedef`` / ``--hedef konak``'ı açıkça verir.
+HEDEF_ONTANIM = HEDEF_URUN
 #: Derleyicinin tanıya kaynak aralığı yazdıran bayrağı (dönüşümün yeri buradan okunur).
 ARALIK_BAYRAGI = "-fdiagnostics-print-source-range-info"
 GOLGE_DIZINI = "golge"
@@ -703,8 +707,8 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
     donusumlu = temel in DONUSUMLU_KOLLAR
     model = veri_modeli_oku(g) if donusumlu else None
     golge = golge_proje(kok_cikti, g) if donusumlu else None
-    hedef = getattr(args, "hedef", HEDEF_KONAK)
-    hedef_ek = hedef_bayraklari(g, hedef)            # GK-M2: `konak` → [] (bugünkü komut aynen)
+    hedef = getattr(args, "hedef", HEDEF_ONTANIM)
+    hedef_ek = hedef_bayraklari(g, hedef)            # GK-M2: `konak` → [] (eski komut aynen)
     taban: dict[str, dict] = {}
     if donusumlu:
         # K5: K4 aynı --cikti kökünde ölçüldüyse (ve önsöz kümesi ve hedef aynıysa) dönüşüm yalnız orada
@@ -770,7 +774,7 @@ def koku_olc(g: Girdi, kol: str, cikti: Path, args: argparse.Namespace) -> dict:
     ozet = D._ozetle(g.etiket, g.proje, len(birimler), len(birimler), 0, kayitlar, sure,
                      SimpleNamespace(dogrula_w=False))
     ozet["kol"] = kol
-    if hedef != HEDEF_KONAK:     # GK-M2: öntanımın özeti bugünküyle aynı kalır
+    if hedef != HEDEF_KONAK:     # GK-M2: `konak` koşusunun özeti eskisiyle aynı kalır (alan yok = konak)
         ozet["hedef"] = hedef
         ozet["hedef_bayraklari"] = hedef_ek
     ozet["types_h_sha256"] = _sha(types_h.read_bytes())
@@ -818,7 +822,7 @@ def komut_olc(args: argparse.Namespace) -> int:
         ozetler.append(o)
     kunye = _kunye(args)
     kunye["kol"] = args.kol
-    kunye["hedef"] = getattr(args, "hedef", HEDEF_KONAK)
+    kunye["hedef"] = getattr(args, "hedef", HEDEF_ONTANIM)
     (cikti / f"ozet_{args.kol}_{args.ad}.json").write_text(json.dumps(
         {"kunye": kunye, "ozetler": ozetler}, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
@@ -1309,8 +1313,8 @@ def main(argv: list[str] | None = None) -> int:
         if ad == "olc":
             p.add_argument("--kol", choices=KOL_SECENEKLERI, required=True)
             p.add_argument("--dosya-zaman-asimi", type=int, default=D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
-            p.add_argument("--hedef", choices=HEDEF_SECENEKLERI, default=HEDEF_KONAK,
-                           help="GK-M2: konak (öntanım; üçlüsüz) | urun (ürünün hedef üçlüsüyle)")
+            p.add_argument("--hedef", choices=HEDEF_SECENEKLERI, default=HEDEF_ONTANIM,
+                           help="GK-M2: urun (öntanım; ürünün hedef üçlüsüyle) | konak (üçlüsüz)")
     k = alt.add_parser("kiyas")
     k.add_argument("--olcum", required=True, type=Path)
     k.add_argument("--gkb", required=True, type=Path, help="GK-B koşu kökü (olcum_urun/)")

@@ -545,7 +545,8 @@ def komut_derlen(a: argparse.Namespace) -> int:
         if cikti == girdi or girdi in cikti.parents:
             raise SystemExit("çıktı girdi kökünün içinde olamaz")
     cikti.mkdir(parents=True, exist_ok=True)
-    args = SimpleNamespace(is_sayisi=a.is_sayisi, dosya_zaman_asimi=a.dosya_zaman_asimi)
+    # ALT: öntanım `urun`a döndü; GK-TK K2 zinciri konak hedefliydi (açık)
+    args = SimpleNamespace(is_sayisi=a.is_sayisi, dosya_zaman_asimi=a.dosya_zaman_asimi, hedef=U.HEDEF_KONAK)
     ozetler = []
     yuk0 = os.getloadavg()
     for e, an in S8_ANAHTARLARI.items():

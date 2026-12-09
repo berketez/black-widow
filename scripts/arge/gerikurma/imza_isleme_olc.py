@@ -560,8 +560,9 @@ def komut_derle(args) -> int:
     if hedef_ozet.exists() and not args.uzerine_yaz:
         raise CiktiHatasi(f"dosya var, üstüne yazılmadı (--uzerine-yaz): {hedef_ozet}")
     cikti.mkdir(parents=True, exist_ok=True)
+    # ALT: öntanım `urun`a döndü; GK-AS1 K2 ölçümü konak hedefliydi (açık)
     ns = argparse.Namespace(dosya_zaman_asimi=uo.D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN,
-                            is_sayisi=min(4, uo.EN_COK_IS))
+                            is_sayisi=min(4, uo.EN_COK_IS), hedef=uo.HEDEF_KONAK)
     toplam: dict = {}
     for anahtar in (args.yalniz or S8):
         proje = args.kok / anahtar / "out" / "src"

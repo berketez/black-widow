@@ -459,7 +459,9 @@ def _jsonl(yol: Path) -> list[dict]:
 def program_olc(g, kok_kosu: Path, is_sayisi: int) -> dict:
     U = _u()
     t0 = time.monotonic()
-    ns = SimpleNamespace(is_sayisi=is_sayisi, dosya_zaman_asimi=U.D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN)
+    # ALT: öntanım `urun`a döndü; GK-H0 K4 ölçümü konak hedefliydi (açık)
+    ns = SimpleNamespace(is_sayisi=is_sayisi, dosya_zaman_asimi=U.D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN,
+                         hedef=U.HEDEF_KONAK)
     U.koku_olc(g, KOL, kok_kosu / "k4", ns)
     k4_kok = kok_kosu / "k4" / KOL / g.etiket.replace("/", "__")
     kayitlar = _jsonl(k4_kok / "dosyalar.jsonl")
