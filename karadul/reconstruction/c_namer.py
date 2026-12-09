@@ -173,6 +173,10 @@ class _NamingCandidate:
     role_api: str = ""
     role_arg: int = -1
     role_caller: str = ""
+    # B2I (B-2c; yalnız ``api_param``): değişkenin argüman olduğu HER bilinen API çağrısı, gövde
+    # sırasıyla (çağrılan, argüman sırası 0'dan, o çağrı yerinin önerdiği ad). İlk öğe adı
+    # doğuran çağrıdır. Ad seçimine katılmaz (``b2b`` kuralı açıkken tutarlılığı okunur).
+    cagri_yerleri: tuple[tuple[str, int, str], ...] = ()
 
 
 @dataclass
@@ -357,6 +361,74 @@ STRING_CONTEXT_EVIDENCE_ORIGINS = ("string_ref", "body_literal")
 # Adaydan kayda tasinan kanit alanlari (bos olanlar yazilmaz).
 _PROVENANCE_EVIDENCE_FIELDS = ("evidence", "code_path", "rule", "evidence_origin")
 
+# B2I (gönderim ``docs/arge/2026-11-23_dalga1/gonderim/B2I.md``; ölçüm ``gerikurma/B2I.md``).
+#: B-2c: ``api_param`` adayının köken kaydındaki çağrı yeri listesi alanı (öntanımda yazılır;
+#: ad haritası ve ``.c`` çıktısı değişmez).
+CAGRI_YERLERI_ALANI = "cagri_yerleri"
+#: Ad kararını değiştiren kurallar (``binary_reconstruction.b2i_kurallari``; öntanım boş = kapalı):
+#: ``b2a`` çelişkili ``api_param`` ↔ ``body_param`` değişkeninde ad koda girmez; ``b2b`` çağrı
+#: yerleri farklı ad öneren ``api_param`` adı koda girmez; ``i1`` başka işlevde de geçen dizgi
+#: ``oz_ad`` kanıtı sayılmaz; ``i3`` tanımı işlenmeyen işlevin adı yalnız başvurulara yazılmaz.
+B2I_KURALLARI: tuple[str, ...] = ("b2a", "b2b", "i1", "i3")
+#: Ad kararını yerel anahtarda değiştiren kurallar (öneri satırına indirir).
+B2I_YEREL_KURALLARI: frozenset[str] = frozenset({"b2a", "b2b"})
+#: ``b2a``'nın çelişki çifti (GK-AD2 §9.1: ikisi de ≈ %10).
+B2I_CELISKI_CIFTI: tuple[str, str] = ("api_param", "body_param")
+#: ``i3``: tanımı bu koşuda işlenmeyen ama adı işlenen dosyalarda geçen işlevin eleme nedeni.
+I3_ELEME_NEDENI = "i3_tanim_islenmiyor"
+#: ``i1``: başka işlevde de geçen öz ad kanıtının eleme sayacı (köken kaydı ``b2i.i1``).
+I1_ELEME_NEDENI = "i1_baska_islevde"
+
+
+def b2i_kurallari(config: Any) -> frozenset[str]:
+    """``binary_reconstruction.b2i_kurallari`` → açık kurallar; alan yoksa boş (hepsi kapalı).
+
+    Liste / küme olmayan değer (sınama taklidi ``Mock`` ayarı) alan yokmuş gibi boş sayılır; dizgi
+    ve bilinmeyen kural açık hata verir (sessizce kapalıya düşmez).
+    """
+    deger = getattr(getattr(config, "binary_reconstruction", None), "b2i_kurallari", ())
+    if isinstance(deger, str):
+        raise ValueError(
+            f"binary_reconstruction.b2i_kurallari: liste bekleniyor, dizgi verildi {deger!r}")
+    if not isinstance(deger, (list, tuple, set, frozenset)):
+        return frozenset()
+    bilinmeyen = sorted(str(k) for k in deger if k not in B2I_KURALLARI)
+    if bilinmeyen:
+        raise ValueError(
+            f"binary_reconstruction.b2i_kurallari: bilinmeyen kural {bilinmeyen} "
+            f"(geçerli: {B2I_KURALLARI})")
+    return frozenset(deger)
+
+
+def api_param_cagri_yerleri(
+    body: str, call_re: re.Pattern | None, db: dict[str, list[str]], belirtecler: Any,
+) -> dict[str, tuple[tuple[str, int, str], ...]]:
+    """B-2c: belirteç başına, argüman olarak geçtiği HER bilinen API çağrısı (gövde sırasıyla).
+
+    Ayrıştırma ``APIParamDB.propagate_params``'ınkiyle aynıdır (aynı desen, basit virgül bölmesi;
+    argüman sırası parametre adı listesinin boyuyla sınırlı): ilk öğenin adı ``api_param``'ın
+    yazdığı addır. ``call_re`` yoksa boş.
+    """
+    istenen = set(belirtecler)
+    sonuc: dict[str, list[tuple[str, int, str]]] = {}
+    if call_re is None or not istenen:
+        return {}
+    for m in call_re.finditer(body):
+        api = m.group(1)
+        adlar = db.get(api)
+        if not adlar:
+            continue
+        args = [a.strip() for a in m.group(2).split(",")]
+        for i, (arg, pname) in enumerate(zip(args, adlar)):
+            if arg in istenen:
+                sonuc.setdefault(arg, []).append((api, i, pname))
+    return {k: tuple(v) for k, v in sonuc.items()}
+
+
+def cagri_yerleri_tutarsiz(yerler: tuple[tuple[str, int, str], ...]) -> bool:
+    """B-2b: birden çok çağrı yeri ve önerdikleri adlar farklı (GK-AD2 (k2t) ``coklu_tutarsiz``)."""
+    return len(yerler) >= 2 and len({n for _a, _i, n in yerler}) > 1
+
 
 def _string_evidence_origin(index: int, n_refs: int) -> str:
     """all_strings = strings + inline_strings icindeki indeksten kanit kaynagi.
@@ -427,6 +499,9 @@ class _ProvenanceRecorder:
         self.imza_param_kapi_daraltma: int | None = None
         # GK-AD4: bayrak ``a14``'te kip adı (bölüm yazılır); None iken bölüm yazılmaz.
         self.yerel_ad_esigi: str | None = None
+        # B2I: açık kurallar ve sayaçları (kural → ad almayan anahtar / atılan aday); None iken bölüm
+        # yazılmaz (kurallar kapalıyken kayıt aynı kalır).
+        self.b2i: dict[str, Any] | None = None
         # P12b / AD-01: kebap dizgisinin fonksiyondaki rolü (ad değil): anahtar -> [{string, role,
         # api, arg_index, api_distinct_strings, emitters, function_kebab_strings}]
         self.string_roles: dict[str, list[dict[str, Any]]] = {}
@@ -456,6 +531,10 @@ class _ProvenanceRecorder:
             val = getattr(cand, fld, "")
             if val:
                 entry[fld] = str(val)
+        # B2I (B-2c): api_param'ın çağrı yerleri (çağrılan, argüman sırası, önerilen ad)
+        yerler = getattr(cand, "cagri_yerleri", ())
+        if yerler:
+            entry[CAGRI_YERLERI_ALANI] = [[str(a), int(i), str(n)] for a, i, n in yerler]
         return entry
 
     def add_pre_name(
@@ -527,6 +606,8 @@ class _ProvenanceRecorder:
             if yazim is not None:
                 rec[_yerel_ad.YAZIM_ALANI] = str(yazim["yazim"])
                 rec["yazim_olcum_satiri"] = yazim.get("olcum_satiri")
+                if yazim.get("b2i_kural"):
+                    rec["b2i_kural"] = str(yazim["b2i_kural"])
             if func_name:
                 self.per_function.setdefault(func_name, {})[old_name] = rec
             else:
@@ -679,7 +760,19 @@ class _ProvenanceRecorder:
                 "kip": self.yerel_ad_esigi, "kaynak": _yerel_ad.YEREL_AD_OLCUM_KAYNAGI,
                 "yazim": dict(sorted(yazim_sayac.items())),
             }
+        if self.b2i is not None:
+            out["b2i"] = {"kurallar": sorted(self.b2i.get("kurallar") or ()),
+                          "sayim": dict(sorted((self.b2i.get("sayim") or {}).items()))}
         return out
+
+    def b2i_say(self, sayac: str, n: int = 1) -> None:
+        """B2I sayacı (yalnız kurallar açıkken bölüm vardır)."""
+        try:
+            if self.b2i is not None:
+                s = self.b2i.setdefault("sayim", {})
+                s[sayac] = s.get(sayac, 0) + n
+        except Exception:
+            self._fail()
 
 
 def _enclosing_call(body: str, token: str) -> tuple[str, int]:
@@ -2239,6 +2332,8 @@ class CVariableNamer:
         self._global_min_confidence = global_min_confidence
         # GK-AD4: yerel / parametre adı kapısı (``analysis.yerel_ad_esigi``; öntanım kapalı).
         self._yerel_ad_kipi = _yerel_ad.yerel_ad_esigi_kipi(config)
+        # B2I: ad kararını değiştiren kurallar (``binary_reconstruction.b2i_kurallari``; öntanım boş).
+        self._b2i: frozenset[str] = b2i_kurallari(config)
 
         # Dahili state -- analyze_and_rename sirasinda doldurulan
         self._functions: dict[str, _FunctionInfo] = {}     # address -> info
@@ -2320,6 +2415,86 @@ class CVariableNamer:
         karar["oneri"] = _yerel_ad.oneri_kaydi(
             old_name, str(best.new_name), str(best.strategy), karar, rakip, sinif)
         return karar
+
+    def _b2i_yerel_kurali(self, candidates: list[_NamingCandidate]) -> str | None:
+        """B2I: yerel adı öneriye indiren kural (``b2a`` önce) ya da None. ``candidates`` güvene göre
+        sıralı (kazanan önce); kanallar strateji başına en güvenli aday (GK-AD2 ile aynı)."""
+        kanallar = dict(_yerel_ad.aday_kanallari((c.strategy, c.new_name) for c in candidates))
+        a, b = B2I_CELISKI_CIFTI
+        if "b2a" in self._b2i and a in kanallar and b in kanallar and kanallar[a] != kanallar[b]:
+            return "b2a"
+        best = candidates[0]
+        if ("b2b" in self._b2i and best.strategy == "api_param"
+                and cagri_yerleri_tutarsiz(best.cagri_yerleri)):
+            return "b2b"
+        return None
+
+    @staticmethod
+    def _b2i_yazimi(old_name: str, candidates: list[_NamingCandidate], kural: str) -> dict[str, Any]:
+        """B2I: öneriye inen yerel adın kararı ve öneri kaydı (GK-AD4 öneri düzeni + ``b2i_kural``)."""
+        kanallar = _yerel_ad.aday_kanallari((c.strategy, c.new_name) for c in candidates)
+        sinif, _uzlasan = _yerel_ad.uzlasma_sinifi(kanallar)
+        best = candidates[0]
+        karar: dict[str, Any] = {"yazim": _yerel_ad.YAZIM_ONERI, "olcum_satiri": f"b2i:{kural}",
+                                 "b2i_kural": kural}
+        rakip = None
+        if sinif == _yerel_ad.SINIF_CELISKI:
+            rakip = next(((s, a) for s, a in kanallar[1:] if a != str(best.new_name)), None)
+        oneri = _yerel_ad.oneri_kaydi(old_name, str(best.new_name), str(best.strategy), karar,
+                                      rakip, sinif)
+        oneri["b2i_kural"] = kural
+        if kural == "b2b":
+            oneri[CAGRI_YERLERI_ALANI] = [[a, i, n] for a, i, n in best.cagri_yerleri]
+        karar["oneri"] = oneri
+        return karar
+
+    def _i1_ele(self) -> int:
+        """B2I i1: genel anahtarlarda, kanıt dizgisi adlandırılan işlevden BAŞKA bir işlevde de
+        geçen ``oz_ad`` adaylarını at; atılan aday sayısı döner.
+
+        Dizginin geçtiği işlevler: dizgi dökümündeki başvuranlar (``_string_refs_by_func``; anahtar
+        adres ya da ad) ∪ gövdelerinde ``"S"`` literali taşıyan işlevler (``_func_bodies``; strateji
+        gövde literallerini aynı desenle okur). Yerel anahtarlar ve öbür alt kanallar dokunulmaz.
+        """
+        def _oz_kanit(c: _NamingCandidate) -> str | None:
+            if c.evidence and self._string_sub_channel(c) == _alt_kanal.SUB_OWN_NAME:
+                return c.evidence
+            return None
+
+        yerler: dict[str, set[str]] = {}
+        for key, cands in self._candidates.items():
+            if self._is_local_name_key(key):
+                continue
+            for c in cands:
+                s = _oz_kanit(c)
+                if s is not None:
+                    yerler.setdefault(s, set())
+        if not yerler:
+            return 0
+        for ref, degerler in self._string_refs_by_func.items():
+            info = self._functions.get(ref)
+            ad = info.name if info is not None else ref
+            for v in degerler:
+                if v in yerler:
+                    yerler[v].add(ad)
+        for fname, body in self._func_bodies.items():
+            for lit in re.findall(r'"([^"]{3,80})"', body):
+                if lit in yerler:
+                    yerler[lit].add(fname)
+        atilan = 0
+        for key in sorted(self._candidates):
+            if self._is_local_name_key(key):
+                continue
+            islev = key.split("::", 1)[0]
+            kept: list[_NamingCandidate] = []
+            for c in self._candidates[key]:
+                s = _oz_kanit(c)
+                if s is not None and yerler.get(s, set()) - {islev}:
+                    atilan += 1
+                else:
+                    kept.append(c)
+            self._candidates[key] = kept
+        return atilan
 
     @staticmethod
     def _is_local_name_key(key: str) -> bool:
@@ -2727,6 +2902,8 @@ class CVariableNamer:
             prov.string_roles = string_roles
             prov.candidate_keys = sum(1 for c in self._candidates.values() if c)
             prov.pre_names_given = len(pre_names) if pre_names else 0
+            if self._b2i:
+                prov.b2i = {"kurallar": sorted(self._b2i), "sayim": {}}
 
         # Plan v2.2 N1 adım 3: genel adların güven etiketi ve susturma sayaçları
         label_map: dict[str, str] = {}
@@ -2750,6 +2927,29 @@ class CVariableNamer:
             }
             prov.global_min_confidence = global_min
 
+        # B2I i1: başka işlevde de geçen dizgi öz ad (``oz_ad``) kanıtı sayılmaz (çağıranın
+        # ``__func__``'ı ya da satır içi kopyası); aday atılır, sonraki dizgiye geçilmez (susturma
+        # gibi). Çağıran tarafına ad kuralı yazılmadı.
+        if "i1" in self._b2i:
+            i1_atilan = self._i1_ele()
+            if prov is not None:
+                prov.b2i_say(I1_ELEME_NEDENI, i1_atilan)
+
+        # B2I i3: tanımı bu koşuda işlenmeyen ama adı işlenen dosyalarda geçen işlevin adı yazılmaz
+        # (ad yalnız çağrı yerlerine yazılır, tanım / bildirim eski adda kalırdı: "çağrıda geçen
+        # ama tanımı / bildirimi olmayan ad"). Ya hepsi ya hiçbiri: burada hiçbiri.
+        i3_acik = "i3" in self._b2i
+        islenen_dosyalar = {c.stem for c in c_files}
+        i3_bellek: dict[str, bool] = {}
+
+        def _i3_engel(ad: str) -> bool:
+            if not i3_acik or ad in islenen_dosyalar or ad not in self._func_by_name:
+                return False
+            if ad not in i3_bellek:
+                desen = re.compile(r"\b" + re.escape(ad) + r"\b")
+                i3_bellek[ad] = any(desen.search(m) for m, _e in read_results if m)
+            return i3_bellek[ad]
+
         # Ad geçerliliği süzgeci: verilen her ad geçerli bir C tanımlayıcısı ve ikili içinde
         # tek anlamlı olsun (kurallar, listeler ve kaynakları: name_validity). Susturmadan
         # SONRA çalışır: susan aday burada yeniden sayılmaz, susturma sayaçları değişmez.
@@ -2767,6 +2967,10 @@ class CVariableNamer:
         if pre_names:
             for old_name, new_name in _baglama.ordered_pre_names(pre_names, pre_name_meta):
                 if not old_name or len(old_name) < 2:
+                    continue
+                if _i3_engel(old_name):
+                    if prov is not None:
+                        prov.b2i_say(f"{I3_ELEME_NEDENI}:pre_names")
                     continue
                 # Künye yalnız anlattığı ad hâlâ sözlükteki adsa geçerlidir
                 meta = _baglama.meta_for(pre_name_meta, old_name, new_name)
@@ -2844,6 +3048,8 @@ class CVariableNamer:
         yerel_oneriler: dict[str, list[dict[str, Any]]] = {}
         if yerel_a14 and prov is not None:
             prov.yerel_ad_esigi = self._yerel_ad_kipi
+        # B2I: b2a / b2b açıkken de öneri dosyası yazılır (öneriler GK-AD4 düzeninde).
+        b2i_yerel = bool(self._b2i & B2I_YEREL_KURALLARI)
         ordered_keys = [k for k in self._candidates if not self._is_local_name_key(k)]
         # GK-AD1: yerel anahtarlar işlev içinde depolama kimliği sırasıyla (ek, Ghidra adının
         # sırasını değil değişkeni izlesin); kimliği kurulamayan bugünkü sırayla sonra.
@@ -2896,6 +3102,12 @@ class CVariableNamer:
                     prov.count_eliminated("pre_named", key, candidates)
                 continue
 
+            # B2I i3: genel işlev adı, tanımı işlenmiyorsa hiçbir yere yazılmaz (yukarıdaki not).
+            if not func_name and _i3_engel(old_name):
+                if prov is not None:
+                    prov.b2i_say(f"{I3_ELEME_NEDENI}:{best.strategy}")
+                continue
+
             # Ürün eşiği (plan v2.2 N1 adım 3): genel adda en iyi aday eşiğin
             # altındaysa ad verilmez (ör. DAT_ -> global_<4 hane>, güven 0,30).
             # Yerel adlar etkilenmez. Öntanımlı None: uygulanmaz.
@@ -2903,6 +3115,19 @@ class CVariableNamer:
                 if prov is not None:
                     prov.count_eliminated("below_global_min_confidence", key, candidates)
                 continue
+
+            # B2I b2a / b2b: çelişkili ``api_param`` ↔ ``body_param`` değişkeninde ya da çağrı yerleri
+            # farklı ad öneren ``api_param`` adında ad koda girmez, öneri satırına iner.
+            if b2i_yerel and self._is_local_name_key(key):
+                kural = self._b2i_yerel_kurali(candidates)
+                if kural is not None:
+                    b2i_yazim = self._b2i_yazimi(old_name, candidates, kural)
+                    yerel_oneriler.setdefault(func_name, []).append(b2i_yazim["oneri"])
+                    if prov is not None:
+                        prov.add_rename(key, func_name, old_name, str(best.new_name),
+                                        candidates, yazim=b2i_yazim)
+                        prov.b2i_say(kural)
+                    continue
 
             # GK-AD4 (A-14, A-50): bayrak a14'te yerel / parametre adı ölçülmüş satırı eşiği
             # sağlamıyorsa koda yazılmaz, öneriye iner. Kod adı almaz, çakışma eki tüketmez.
@@ -3040,8 +3265,8 @@ class CVariableNamer:
         except OSError as e:
             logger.debug("naming_map.json yazilamadi (%s): %s", map_file, e, exc_info=True)
 
-        # GK-AD4: öneriye inen yerel adlar belge bloğu için dosyaya (yalnız bayrak a14).
-        if yerel_a14:
+        # GK-AD4: öneriye inen yerel adlar belge bloğu için dosyaya (bayrak a14 ya da B2I b2a / b2b).
+        if yerel_a14 or b2i_yerel:
             try:
                 _yerel_ad.oneri_dosyasi_yaz(
                     output_dir / _yerel_ad.ONERI_DOSYASI, "c_namer", yerel_oneriler,
@@ -4524,6 +4749,11 @@ class CVariableNamer:
 
         # Forward propagation: param_N -> anlamli isim
         renames = self._api_param_db.propagate_params(body)
+        # B2I (B-2c): her adın bütün çağrı yerleri (kayıt; ``b2b`` açıkken tutarlılığı okunur)
+        yerler = api_param_cagri_yerleri(
+            body, getattr(self._api_param_db, "_call_re", None),
+            getattr(self._api_param_db, "_db", {}) or {}, renames,
+        ) if renames else {}
         for old_name, new_name in renames.items():
             self._add_candidate(_NamingCandidate(
                 old_name=old_name,
@@ -4531,6 +4761,7 @@ class CVariableNamer:
                 confidence=0.70,
                 strategy="api_param",
                 reason="API parameter propagation (forward)",
+                cagri_yerleri=yerler.get(old_name, ()),
             ), func_name=func_info.name)
 
         # Reverse propagation: FUN_xxx bir API'ye geri çağrı olarak geçiyorsa ROLÜ (P12a /

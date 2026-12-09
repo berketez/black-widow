@@ -1,0 +1,16 @@
+--- a/karadul/config.py	2026-12-09 12:50:27
++++ b/karadul/config.py	2026-12-09 12:50:27
+@@ -871,6 +871,13 @@
+     anchored_reference_witness_gate: bool = False  # ETKİSİZ: PK-7 bağlayacak (INERT_SETTINGS)
+     # ÖZ KOD. ÖK-1: kanıt dizgisi tek tanımlayıcıysa ad dönüştürülmeden yazılır.
+     oz_ad_verbatim: bool = False  # okuyan: reconstruction/c_namer.py _oz_ad_verbatim_name (ÖK-1)
++    # B2I (2026-12-09): c_namer'da yanlış ad yazan üç durumun kuralları; liste, öntanım boş = hepsi kapalı
++    # (ad haritası ve `.c` bayt eşit). "b2a": `api_param` ile `body_param` farklı ad veriyorsa yerel ad
++    # koda girmez, öneri satırına iner; "b2b": çağrı yerleri farklı ad öneren `api_param` adı öneriye
++    # iner; "i1": başka işlevde de geçen dizgi `oz_ad` kanıtı sayılmaz; "i3": tanım dosyası işlenmeyen
++    # işlevin adı yalnız çağrı yerlerine yazılmaz. Okuyan reconstruction/c_namer.py `b2i_kurallari`
++    # (bilinmeyen kural ve dizgi değer hata). Ölçüm: docs/arge/2026-11-19_mythos/gerikurma/B2I.md.
++    b2i_kurallari: list[str] = field(default_factory=list)
+     # ÖK-2: R1 teklik kapısı; tutmayan oz_ad adayı ad değil kanıt satırı olur.
+     oz_ad_uniqueness_gate: bool = False  # ETKİSİZ: ÖK-2 bağlayacak (INERT_SETTINGS)
+     # ÖK-3: G1; fonksiyonun tek başına andığı tanımlayıcı dizgi ad olur.

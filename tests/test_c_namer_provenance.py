@@ -248,6 +248,9 @@ def _entry(c: _NamingCandidate) -> dict[str, Any]:
     for fld in ("evidence", "code_path", "rule", "evidence_origin"):
         if getattr(c, fld):
             e[fld] = getattr(c, fld)
+    # B2I (B-2c): api_param adayının çağrı yerleri
+    if c.cagri_yerleri:
+        e["cagri_yerleri"] = [list(x) for x in c.cagri_yerleri]
     return e
 
 
@@ -288,7 +291,7 @@ def test_provenance_file_schema(ws, tmp_path, serial_pool):
     required = {"key", "source", "new_name", "strategy", "confidence", "reason",
                 "n_candidates", "runners_up"}
     allowed = required | {"proposed_name", "evidence", "code_path", "rule",
-                          "evidence_origin"}
+                          "evidence_origin", "cagri_yerleri"}  # B2I (B-2c): yalnız api_param
     # plan v2.2 N1 adım 3: yalnız GENEL kayıtlara eklenen alanlar (yerel adlar etiket taşımaz)
     allowed_global = allowed | {"label", "sub_channel", "pre_name_kind", "ks1"}
     n_cand_global = n_local = 0
