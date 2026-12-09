@@ -2,6 +2,7 @@
 
 Gönderim metni: `docs/arge/2026-11-23_dalga1/gonderim/PK4d.md`. Ajan: Opus 5.5. Başlangıç 2026-12-09 08:34 (taban main
 `551be063`, `git merge --ff-only main`; ürün kodu `b1a76c34`). Sert son 11:30; 10:45'ten sonra yeni ölçüm kalemi yok.
+Ön kayıt: `kimlik/PK-4d_on_kayit.md` (`f344fc90`, hüküm 3 / 4'ün ölçümünden önce).
 Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK4d/` (özetler ve betikler `ozet/`; yalnız sayı, ad listesi yok).
 
 ## Durum
@@ -9,21 +10,110 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK4d/` (özetler ve betikl
 | Kalem | Durum | Commit |
 |---|---|---|
 | 1 okuma | bitti | — |
-| 2 hüküm 1 (tohum) | sürüyor | — |
-| 3 hüküm 2 (`olc()` öntanımı) | bekliyor | — |
-| 4 ön kayıt | bekliyor | — |
-| 5 hüküm 3 + 4 (kapı, Ghidra adlı işlev) | bekliyor | — |
-| 6 ölçüm | "önce" kolu (`urun-b1a76c34`) ve başvuru analizleri 08:36'da kuyruğa girdi | — |
+| 2 hüküm 1 (tohum) | bitti: PK-3 çifti iki tohumda özet sha aynı | `d5ba2059` |
+| 3 hüküm 2 (`olc()` öntanımı `son`) | bitti | `412e685e` |
+| 4 ön kayıt | bitti | `f344fc90` |
+| 5 hüküm 3 + 4 (yön kapısı, Ghidra adlı işlev) | bitti (kod + 29 sınama) | `e9808510` |
+| 6 ölçüm | "önce" kolu dört hedef bitti; "sonra" sort bitti (küçük sınama tuttu); htop, Debian tmux, Mac tmux ve başvurusuz S8 (cat, sort, tree, sqlite3, htop) kuyrukta | — |
 | 7 hüküm 5 | bekliyor | — |
-| 8 mutasyon | bekliyor | — |
+| 8 mutasyon | bitti: pk4d 16 / 16; pk4c 15 / 15 (m1 find düzeltildi), pk1 11 / 11, pk4 18 / 18, pk4b 15 / 15 | `30258301` |
 | 9 tam takım | bekliyor | — |
 | 10 kapanış | bekliyor | — |
 
 ## Koşu düzeni
 
-- "Önce" kolu `B`: sabit ürün ağacı `~/karadul_olcum/urun-b1a76c34` (main'in ürün kodu). Komut PK-4c'nin
+- "Önce" kolu `B`: sabit ürün ağacı `~/karadul_olcum/urun-b1a76c34` (main'in ürün kodu). "Sonra" kolu `S`: dalın ürünü
+  `git archive e9808510` → `~/karadul_olcum/urun-e9808510` + altı veri bağı (git deposu değil). Komut PK-4c'nin
   `kol_kos.sh`'ının aynısı (`ozet/betik/kol_kos.sh`; `reference_binary` + `enable_anchored_reference_matching: false`,
   `PYTHONHASHSEED=0`, koşuya özel `KARADUL_CACHE_DIR`, `ghidra_kuyruk.sh PK4d`).
 - Başvurular PK-4c'nin "düz" düzeni (`ozet/betik/basvuru_hazirla.sh`): sembollü Mac tmux 3.8 kalıcı girdi kökünden (bağ),
-  GCC htop 3.5.3 ve Homebrew gsort 9.12 `urun-b1a76c34` ile `--stage static` (PK-4c'ninkiler silinmişti).
-- Kuyruğa erken girildi (08:36): "önce" kolu kod değişikliğinden bağımsız; ANA'nın S8 koşuları iki yuvayı tutuyor.
+  GCC htop 3.5.3 ve Homebrew gsort 9.12 `urun-b1a76c34` ile `--stage static`.
+- Ölçüm: `scripts/arge/kimlik/onek_olc.py` (`olc`, `fark`; `urun_olc.harita_oku(…, "son")`) ve yeni
+  `scripts/arge/kimlik/pk4d_olc.py` (`kanit`: köken kaydının kanıt satırları + yön kapısının indirdiği adların hükmü +
+  ürün sayaçları; `tohum`: ürünün `_config_source`'u gerçek girdide iki tohumla, alt süreçte).
+- `kimlik_olc.py` worktree'den koşarken Mac GT kökü `KARADUL_KIMLIK_MAC_VERI=/Users/apple/Black_Widow/workspaces/olcum_mac`
+  (öntanım worktree'deki `workspaces/`'i arar; orada yok).
+
+## Hüküm 1 — tohum bağımlılığı (`d5ba2059`)
+
+**Bulunan sıra noktaları** (hepsi eşleşmemiş adres KÜMESİNİN yinelenmesi; eşitlikte "ilk gelen" seçen stratejilerde
+hangi hedefin / başvurunun seçildiğini belirliyordu):
+
+1. `bindiff.BinaryDiffer.compare`: dört yerde `remaining_ref` / `remaining_target` = `[by_addr[a] for a in <küme>]`
+   → `_strategy_cfg_fingerprint` (yalnız eşleşme listesinin sırası), `_strategy_size_params` (iç döngüde eşit puanlı
+   hedeften ilki; açgözlü seçimde eşit puanlı adayların sırası), `_strategy_call_pattern` (aynı).
+2. `bindiff._strategy_call_pattern`: `for r_addr in ref_addrs` ve `for t_addr in target_addrs` (ikisi de küme).
+3. `reference_differ.ReferenceDiffer.match_direct`: üç yerde kalan listeler kümeden → `_strategy_cfg_similarity`
+   (eşit kosinüste ilk hedef; açgözlü sıra), `_strategy_size_constant` (yalnız sıra), `_strategy_call_propagation`
+   (önceki eşleşmelerin sırası üzerinden).
+
+Sıraya bağlı OLMAYANLAR (denetlendi, değişmedi): `_strategy_string_refs` / `_strategy_string_fingerprint` (dizgi
+JSON'unun sırası; kümeler yalnız üyelik ve boyut için), `_strategy_decompiled_hash`, `transfer_names*` (eşleşme
+sırasından), `VersionDetector` (desen listesi sırası), `ReferenceDB` (sıralı dizin / JSON sırası),
+`_extract_constants` (yalnız boyut). `_feedback_naming_bindiff` kanıt satırlarını sıralı yazar.
+
+**Onarım:** kalan listeler ve adres kümeleri adrese göre sıralı (`bindiff._addr_key`: onaltılık sayı, okunamazsa
+dizgi, sayılardan sonra; `reference_differ` aynı anahtarı içe aktarır). Eşleşme mantığı aynı; eşitlikte en küçük
+adresli aday seçilir.
+
+**Sınama:** `tests/test_pk4d_tohum.py` (11): eşitlikli girdi (aynı boyutta 24 hedef; çağrı deseninde 26 başvuru tek
+hedefe yarışır) alt süreçte altı tohumla koşulur, çıktı bayt eşit; onarımsız kodda 11'in 9'u kalıyordu.
+
+**PK-3 çifti** (`kimlik_olc.py urun-yolu sinama_tmux`, `ozet/tohum/{once,sonra}_tohum{0,1}.{txt,json}`):
+
+| Yöntem (doğru / yanlış) | önce tohum 0 | önce tohum 1 | sonra (iki tohum) |
+|---|---|---|---|
+| `config` toplam | 328 / 175 | 328 / 174 | **328 / 174** |
+| `config` `size_params` | 2 / 117 | 2 / 116 | 2 / 116 |
+| `refdb` `call_pattern` | 87 / 51 | 89 / 50 | **87 / 33** |
+| `refdb` toplam | 415 / 226 | 417 / 224 | 415 / 207 |
+| `refdiffer` `cfg_similarity` | 53 / 728 | 60 / 721 | 58 / 724 |
+| `refdiffer` `call_propagation` | 2 / 6 | 2 / 6 | 2 / 5 |
+| `refdiffer` toplam | 359 / 770 | 366 / 763 | **364 / 765** |
+| ad yazan: `string_refs` / `string_fingerprint` | 326 / 16, 304 / 12 | aynı | aynı |
+| özet sha | `bb6a9282f06dbee8` | `926861f731c862e0` | `27e4e01f4bbc2862` (iki tohumda) |
+
+Önceki sayılar PK-3'ünkilerle birebir (tohum 0 ve 1). JSON çıktıları yalnız künyede (`pythonhashseed`, süre) farklı.
+
+**Ürün düzeyi (T1; `pk4d_olc.py tohum`, `ozet/olcum/tohum_*.json`):** ürünün `_config_source`'u B kolunun hedef
+`static/`'i + başvuruyla, alt süreçte tohum 0 / 1. Ağaç `urun-b1a76c34` (önce): dört çiftin dördünde içerik farkı 1
+(ad sayısı aynı, fark yöntem kapısının kanıt satırlarında: `size_params`); ağaç `urun-e9808510` (sonra): **dördünde
+fark 0** (içerik ve sıra). Sayılar (ad / kanıt satırı, önce → sonra): sort 5 / 43 → 0 / 48, htop 14 / 60 → 0 / 74,
+Debian tmux 176 / 79 → 0 / 255, Mac tmux 463 / 140 → 0 / 603.
+
+## Hüküm 2 — `urun_olc.olc()` öntanımı `son` (`412e685e`)
+
+- Öntanım `HARITA_SON`. `olc(` çağıranları (`urun_olc.olc`): yalnız `urun_olc`'un kendi CLI'ı (açık
+  `harita=a.harita`; CLI öntanımı zaten `son`) ve sınamalar. Başka betik `urun_olc.olc()`'u çağırmıyor: `ks1_olc`,
+  `harita_olc`, `onek_olc` kendi `olc`'larını tanımlar (`onek_olc` adı `harita_oku(…, HARITA_SON)` ile okur);
+  `ozkod_veri` yalnız `haritayi_oku`'yu kullanır (bu hükmün kapsamı dışı). Eski davranışa dayanan betik yok.
+- Bayatlayan sınamalar (açık `harita=uo.HARITA_ILK`; sentetik kökler yalnız ilk haritayı taşır):
+  `tests/test_urun_olc.py` (`olc_kos` yardımcısı + yedi doğrudan çağrı; dokuz sınama),
+  `tests/test_olcum_araci_d0.py::test_urun_olc_bitmislik_ozeti`; `tests/test_pk4c_onek.py::
+  test_olc_kitaplik_oentanimi_degismedi` → `test_olc_kitaplik_oentanimi_son`.
+
+## Hüküm 3 ve 4 — yön kapısı ve Ghidra adlı işlev (`e9808510`)
+
+- **Hüküm 4:** `drop_known_targets`: yöntem kapısından sonra anahtarı (hedefin Ghidra adı) jenerik olmayan eşleşme
+  düşer (`olgu.jenerik_ad(anahtar, adres)`; çapalı kanalın `Fonksiyon.bilinen` tanımı). Sayaç `bindiff_known_target`
+  (`bilinen_sorgu`, `ayni_ad`, `jenerik`). PK-4c'nin `hedef_adi` (no-op) sınıfını kapsar.
+- **Hüküm 3:** `direction_gate`: C adına indikten sonra; `YON_OLCUMU` = {ELF ← Mach-O: (113, 119, 3 program),
+  Mach-O ← Mach-O: (281, 285, 1)}; A-14 (Wilson alt ≥ `AD_ESIGI` ve ≥ `A14_EN_AZ_PROGRAM`) tablodan hesaplanır.
+  Sağlamayan yönde ad koda yazılmaz; `stats["bindiff_evidence"]`'e kanıt satırı (neden `yon_kapisi`, `ozgun_ad`
+  başvurudaki ad, `c_adi`, `yon`, `yon_olcumu`) → köken kaydının `reference_evidence` bölümü. Hedefin biçimi
+  `pc.target.target_type` (evrensel Mach-O → Mach-O), yoksa dosyanın ilk dört baytı; bilinmiyorsa başvuru biçimini
+  tutan bütün satırlar (biri bile A-14'ü sağlamıyorsa kapı kapalı). Ölçülmemiş yön (ELF ← ELF, Mach-O ← ELF) bugünkü
+  gibi. Sayaç `bindiff_direction_gate`.
+- Bugün iki ölçülmüş yön de kapıda: ELF ← Mach-O Wilson alt 0,894 < 0,909; Mach-O ← Mach-O 0,965 ama 1 program.
+- **Belge bloğu:** ad köken kaydına kanıt satırı olarak iner (PK-1'in `reference_evidence` satırının yönlü hâli).
+  C çıktısının işlev belge bloğuna öneri satırı olarak basılması `c_comment_generator.py`'de değişiklik ister
+  (yerel adlar için `yerel_ad_olcumu.onerileri_topla` var; işlev adı için yok): bu paketin dosyası değil, yapılmadı.
+- Sınamalar: `tests/test_pk4d_kapi.py` (29). `test_pk4c_onek.py`'nin üç bayat sınaması (C adı kuralı Mach-O başvuruyla)
+  ölçülmemiş yönde sınanır (`YON_OLCUMU` boş fixture'ı); `test_hedefin_kendi_adi_yazilmaz` artık `bindiff_known_target`
+  sayacını ve normalleştiricinin kendi kuralını (doğrudan çağrı) sınar.
+
+## Ölçüm (hüküm 3 / 4; ürünün kendi çıktısı, `urun_olc --harita son` tanımı)
+
+| Hedef ← başvuru | yolun koda yazdığı ad (doğru / ad) önce → sonra | toplam ad / doğru / nüfusta doğru önce → sonra | yön kapısı kanıt satırı (koda yazılsaydı doğru / yanlış) | başka kanal: kod düzeyi değişen / doğru → yanlış |
+|---|---|---|---|---|
+| Debian sort ← gsort 9.12 (küçük sınama) | 5 / 5 → **0 / 0** | 15 / 14 / 12 → 10 / 9 / 7 | 5 (5 / 0) | 0 / 0 (239 aynı; 5 yol adresi FUN_'a döndü) |
