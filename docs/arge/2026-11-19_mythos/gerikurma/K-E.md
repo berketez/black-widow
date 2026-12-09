@@ -14,10 +14,10 @@ Eski ajanın aşağıdaki iddiaları hipotezdir; bu bölümde kendi dalımda yen
 | 4 | Ön kayıt eki (E12–E20) | `5259f80a` (08:4x; ölçümden önce) |
 | 5 | Yeni yollar için sınama + mutasyon | 7 yeni sınama (adım: alan yokken / kapalı bayt eşit, açık sayaç, önsöz kipinde etkisiz, bilinmeyen değer yarım ağaç yazmaz; birim: çevrilemeyen geçiş birimi denetmez; gerçek `Config` ile öntanım); `test_ke_kismi_erisim.py` **28 / 28**. Mutasyon `ke`'ye 12 bağlama mutantı (`bg_*` birim.py, `adim_*` geri_kurma.py). Bayatlayan `find` taraması (birim / geri_kurma / donusum'a bakan 106 mutant): 1 bayat → `gkm2_wint_kapisi_yok` (`mutation_specs_gk_m2.json`; kapı satırı yamayla uzadı) düzeltildi |
 | 6 | Küçük sınama (`cat`, zstd; gerçek ürün) | 08:44 başladı (kuyruk `KE2 S8{KAPALI,ACIK}`). `cat` (08:45): ürün kaydı `kismi` geçiş 4 / çevrilen 4 / yazılan 4; derlenen 59 → 59, `uye_erisimi_tip` 6 → 2, hata 306 → 302 (yeniden oynatmayla aynı); KAPALI'nın `geri_kurma/` ağacı ↔ main koduyla (`urun-b1a76c34`) yeniden oynatma: 138 / 138 dosya eşit, tek fark `modul_surumleri` (`birim.py`, `donusum.py`); künye `isci_koku` = `urun-ac5f793a`, `kirli` yalnız `karadul/config.py` (yama). zstd (08:53–08:54): derlenen 538 → 538, **`uye_erisimi_tip` 8 937 → 192** (yeniden oynatmayla birebir), hata 12 012 → 3 322; ürün kaydı geçiş 3 047, çevrilen 2 978, yazılan 2 891, `boy_c_tipi_yok` 69, geri alınan dosya 3 (`yakinsamadi`). **Küçük sınama tuttu** → AÇIK kalan 6 ikili 08:54'te kuyruğa |
-| 7 | S8 iki kol (gerçek ürün) | **bekliyorum:** kuyrukta 4 paket daha var (ANA, R1K2, PK4d, S2d; ikili başına ~7 dk sıra). 09:33'te 6 / 8 ikili iki kolda bitti (cat, zstd, sort, tree, sqlite3, htop): derlenen 1 129 → 1 129, düşen 0, `uye_erisimi_tip` 9 529 → 438; hepsi yeniden oynatmayla aynı; ölçüm kolu aynı sayılar. `s8_esitlik.py` KAPALI ↔ AÇIK 6 / 6 eşit (JSON, `.c`, ad haritası). Kalan iki tmux; tahmini bitiş 09:55 (yük altında) |
-| 8 | Ad hattı + bayt eşitlik | — |
-| 9a | E20 nesne kodu (S8 bekleme süresinde; mac/tmux'un 4 işlevi, 14 geçiş) | bitti 09:00, aşağıda "E20" |
-| 9 | K2 (≥ 30 işlev) + nesne kodu (≥ 10 işlev) | — |
+| 7 | S8 iki kol (gerçek ürün) | bitti 09:55 (08:40–09:55, yük altında; ikili başına ~7 dk kuyruk): **2 869 → 2 873**, düşen 0; aşağıda "Devam sonuçları" |
+| 8 | Ad hattı + bayt eşitlik | bitti 09:58: ad hattı 0 / 0 / 0; KAPALI ↔ AÇIK 8 / 8 eşit; taban ↔ kollar `.c` / ad haritası eşit, BSim alanları farklı (koşu sırası); KAPALI ağacı ↔ main koduyla yeniden oynatma 8 / 8 |
+| 9a | E20 nesne kodu (S8 bekleme süresinde; mac/tmux'un 4 işlevi, 14 geçiş) | bitti 09:00, aşağıda "E20"; gerçek AÇIK çıktısının 4 birimi ve önsözü yeniden oynatmayla bayt eşit (09:51) |
+| 9 | K2 + nesne kodu | K2 bitti 09:59 (4 işlev, hepsi; çeviriye bağlı yeni `fark_var` 0); ölü çeviri kanıtı 10:02 |
 | 10 | Tam takım (yamasız) | **14 126 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 770,9 sn; 08:47–09:00, yük 8,1 → 11,7, Ghidra kuyruğu dolu: yük altında). Kod `d078bebe` (ürün kodu `ac5f793a` ile aynı; sonrası yalnız belge). Main `b1a76c34`: 14 097 / 77 / 0. Fark +29 geçen / −1 atlanan: bu paketin 28 sınaması (hepsi geçiyor; eski ajanın yamasız atlanan ürün sınaması artık koşuyor) + main'in bir atlanan sınaması burada koştu: `tests/test_p0_paket_koku.py` (ana depoda "kurulu karadul bu ağaç" diye atlanıyor, worktree'de koşuyor; ortam farkı, bu paketle ilgisiz; dosya başına `s` sayımı `KE2/ozet/betikler/atlanan_kiyas.py`). Kalan yok. Günlük `KE2/ozet/tam_takim.log` |
 | 11 | Kapanış ve temizlik | — |
 
@@ -71,9 +71,55 @@ Bu 33 birimin 33'ü derlenmiyor:
 
 Sayım betiği `ozet/betikler/dizi_donen_say.py`, sonuç `ozet/dizi_donen_ACIK.json`.
 
+### K2 (E19; gerçek ürün çıktısı, ke-2; `ozet/k2_mac__tmux.json`, imza `7bc13474f516038f`, 13,9 sn)
+
+Örneklem: AÇIK kolda derlenen ve çeviri içeren **bütün** işlevler, toplam **4** (hepsi mac/tmux). ≥ 30'a ulaşılamaz: geçişli 258 dosyadan AÇIK'ta yalnız bu 4'ü derleniyor (ön kayıt §5). zstd'nin SIMD işlevleri derlenmiyor; engelleri dizi dönen bildirim, dizi ataması, `cagri_tip`. N1 yeniden koşulmadı (gönderim hüküm 5): `aday` mutantları üretti, K2 girdisinden çıkarıldı.
+
+| İşlev | hüküm | ayrıntı | çeviriyle bağı |
+|---|---|---|---|
+| FUN_1000a6368 | hükümsüz | adım bütçesi | — |
+| FUN_10002a218 | `fark_var_arayuz` | kanal b, `0x100061428` çağrısında yalnız `x4` (4 argümanlı çağrıda artık yazmaç) | yok: çeviri bu işlevde canlı ve eski N1 mutantı (O 4 → 0) dal ayrışması veriyordu; doğru ofsetle o ayrışma yok, kalan fark arayüzde |
+| FUN_10005fce4 | `fark_var` | kanal a, girdi 97, olay 3: aday `bl 0x10007d78c` ↔ özgün boş sayfa tuzağı | **yok (kanıtlı)**: 3 çevrilmiş geçişin üçünün de ofseti değiştirilince `__text` baytları aynı (`ozet/betikler/olu_cevir_kanit.py`) |
+| FUN_10006ad8c | `fark_var_arayuz` | kanal b, `0x10004d314` çağrısında `x2,d0–d3` | **yok (kanıtlı)**: 6 geçişin altısının da ofseti değiştirilince `__text` aynı |
+
+- **Çeviriye bağlı yeni `fark_var`: 0.** Dağılım eski ajanın ke-2 yeniden oynatmasıyla aynı: `fark_var` 1, `fark_var_arayuz` 2, hükümsüz 1.
+- **Ölü çeviri kanıtı:** birimin bütün çevrilmiş geçişlerinde O → O' (`n1_mutant`), aynı ürün komutu ve K2 profiliyle nesne, sonra `otool -t` karşılaştırması. FUN_10005fce4 ve FUN_10006ad8c'de makine kodu bayt eşit: çeviri bu iki işlevin koduna hiç girmiyor. FUN_10002a218 ve FUN_1000a6368'de fark var: çeviri canlı.
+- **Bu iki işlevdeki farkların aday nedeni (E20):** Ghidra'nın yığın yapısını ayrı yerellere bölmesi. Ölçülmedi, nesne kodundan çıkarsandı.
+
+### Ön kayıt eki: tutan / tutmayan (E12–E20)
+
+| Kod | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| E12 | KAPALI 2 869 (± 0); AÇIK 2 871–2 877 | **2 869 → 2 873** | tuttu |
+| E13 | düşen 0 | **0** | tuttu |
+| E14 | aynı 4 dosya; başka ikilide yeni 0–3 | aynı 4 dosya; başka ikilide 0 | tuttu |
+| E15 | zstd 8 937 (± 0) → 150–260 | **8 937 → 192** | tuttu |
+| E16 | çevrilen ≥ 3 600; yazılan ≥ 3 450; geri alınan dosya ≤ 10; çevrilemeyen yalnız `boy_c_tipi_yok` | 3 711; 3 588; 4; `boy_c_tipi_yok` 105 | tuttu |
+| E17 | KAPALI ↔ taban 8 / 8; AÇIK ↔ taban 8 / 8; KAPALI ağacı ↔ main yeniden oynatma eşit | KAPALI ↔ AÇIK 8 / 8 tam eşit. Taban ↔ iki kol: `.c`, ad haritası, durum 8 / 8 eşit, JSON'da 7 ikilide yalnız BSim alanları farklı (koşu sırası, çıkarsanan). Ağaç ↔ main 8 / 8 eşit (tek fark modül sha256'ları) | **kısmen tuttu**: tabanla tam bayt eşitlik BSim yüzünden yok, tabanın sırasıyla yeniden koşu yapılmadı |
+| E18 | ad hattı 0 / 0 / 0 | işlev adı 0, yapısal kayma 0, doğru → yanlış 0, yeni kanal 0 | tuttu |
+| E19 | K2 örneklemi bütün derlenen çevirili işlevler (4–7); çeviriye bağlı yeni `fark_var` 0 | 4 işlev; **0** | tuttu |
+| E20 | nesne kodunda eşleşmeyen 0; 10 işlev ancak gevşek nesneyle | 14 geçişte adayda komutu olan 5 / 5 eşleşti, 9 ölü değer; 4 işlev, gevşek nesne denenmedi | eşleşmeyen 0 tuttu; 10 işlev hedefi tutmadı |
+
+### Öntanım önerisi
+
+**`kapali` kalsın.**
+- S8 kazancı +4 dosya (2 869 → 2 873), düşen 0, ad hattı 0, bayrak kapalıyken çıktı aynı. Kod açılmaya hazır.
+- Ama davranış kanıtı dar: K2'de 4 işlev, N1 8 mutanttan 1'ini ayırt ediyor (eski ajan).
+- Yeni bulgu: çevrilmiş 14 geçişin 9'u ölü değer, çünkü Ghidra yığın yapısını yerellere bölüyor. Çeviri doğru, ama işlevin özgün bellek etkisi yeniden üretilmiyor.
+- Açma koşulları:
+  - (1) dizi dönen bildirim (33 önsöz / 8 işlev) ve SIMD dizi ataması onarılınca K2 örneklemi ≥ 30 işleve çıksın ve orada çeviriye bağlı `fark_var` 0 kalsın;
+  - (2) değişken bölünmesi ayrı bir pakette ölçülsün.
+
+### Kalan
+
+1. **Gönderim 6(a): S ∉ {1, 2, 4, 8, 16} olan 105 geçişin çevirisi** (bayt dizisi + `memcpy` görünümü). Yapılmadı. Kod değişikliği yeni bir gerçek ürün koşusu ister, Ghidra kuyruğunda ikili başına ~7 dk bekleme vardı; sert sona sığmazdı.
+2. **Tabanla tam bayt eşitlik.** Tabanın sırasıyla (cat, sort, tree, sqlite3, htop, debian/tmux, zstd, mac/tmux) bir KAPALI koşusu ister. Bu koşuda yalnız BSim alanları farklı.
+3. **K2 ≥ 30 ve gevşek nesne.** Tam birim nesnesiyle ulaşılamıyor. Sonraki engeller onarılınca açılır: dizi dönen bildirim, SIMD değişkenine dizi ataması, `cagri_tip` 108, `deger_tip_uyusmazligi` 88.
+4. **Yeni paket adayı, değişken (yapı) bölünmesi.** Ghidra'nın tek yığın yapısını (`local_a0` … `uStack_78`, `auStack_160` … `CONCAT44_ret`) ayrı C yerellerine bölmesi. Adresi çağrılana geçen yapının parçaları C'de ölü kalıyor. K2'nin FUN_10005fce4 / FUN_10006ad8c farklarının aday nedeni bu.
+
 ### E20: nesne kodu (çevrilmiş geçişin yükleme / saklama komutu ↔ özgün komut)
 
-Yöntem: AÇIK kolda derlenen ve çeviri içeren 4 işlevin (hepsi mac/tmux) birimi, ürünün derleme komutuyla (hedef, `-include types.h`, `-include` önsöz) K2 profili (`-O1 -fno-inline -fno-builtin -fno-stack-protector -mno-outline`) + `-g` ile nesneye derlendi; satır tablosuyla her geçişin satırındaki komutlar `/usr/bin/objdump -d -l` ile çıkarıldı; özgün işlev `objdump --start-address/--stop-address` ile (Ghidra'nın işlev boyu). Birim metni Ghidra'sız yeniden oynatmadan (`KE2/yeniden_acik`, bu dalın kodu, `ANA/s8_taban_6e0d919d`'nin `out/src`'u); gerçek ürün kopyasıyla bayt eşitliği S8 bitince denetlenir. Dökümler `KE2/ozet/nesne/` (üçüncü taraf ikili: commit'lenmez).
+Yöntem: AÇIK kolda derlenen ve çeviri içeren 4 işlevin (hepsi mac/tmux) birimi, ürünün derleme komutuyla (hedef, `-include types.h`, `-include` önsöz) K2 profili (`-O1 -fno-inline -fno-builtin -fno-stack-protector -mno-outline`) + `-g` ile nesneye derlendi; satır tablosuyla her geçişin satırındaki komutlar `/usr/bin/objdump -d -l` ile çıkarıldı; özgün işlev `objdump --start-address/--stop-address` ile (Ghidra'nın işlev boyu). Birim metni Ghidra'sız yeniden oynatmadan (`KE2/yeniden_acik`, bu dalın kodu, `ANA/s8_taban_6e0d919d`'nin `out/src`'u); gerçek AÇIK koşusunun bu 4 birimi ve önsözü onunla bayt eşit (09:51 denetlendi): nesneler gerçek ürünün metninden. Dökümler `KE2/ozet/nesne/` (üçüncü taraf ikili: commit'lenmez).
 
 | İşlev | geçiş (taban, O, S, yer) | adayda komut | özgünde komut | hüküm |
 |---|---|---|---|---|
