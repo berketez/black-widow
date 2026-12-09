@@ -137,7 +137,7 @@ def kayip_kaynagi(once: dict, sonra: dict) -> dict:
         kayit = str(b.get("kanal", "?")).split(":", 1)[0]
         hedef = sonra["durum"].get(anah, {}).get("durum", "yok")
         if kayit == "R1" and b.get("r2_var"):
-            sinif = "K2a:r2_onerisi_olan_degisken"
+            sinif = f"K2a:r2_onerisi_olan_degisken:{b.get('kanal')}"
         elif b.get("kanal") == YAYILIM and b.get("kaynak_sinif") == Y.SINIF_CELISKI:
             sinif = "K2b:celiskili_kaynak"
         else:
