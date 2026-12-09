@@ -1,5 +1,5 @@
 {
- "_comment": "S-2d dar boy (D) ve q0 gövde kanıtı (Q') (karadul/ghidra/imza_isleme.py) mutasyon koruması. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_s2d.json",
+ "_comment": "S-2d dar boy (D) ve q0 gövde kanıtı (Q') (karadul/ghidra/imza_isleme.py) ve hüküm 5'in GK-C3 E'si (bildirim.py) mutasyon koruması. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_s2d.json",
  "mutants": [
   {
    "id": "s2d_d_kati",
@@ -125,6 +125,60 @@
    "test": "tests/test_s2d_dar_boy_q_govde.py::test_q_govde_okuyan_yokken_double",
    "find": "                elif k.adres in q_govde_islev:\n                    kk = _q_govde_kaydi(",
    "replace": "                elif False:\n                    kk = _q_govde_kaydi(",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_e1_derinlik",
+   "desc": "E1: derinlik koşulu gevşer (çok düzeyli işaretçi de)",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_s2d_gk_c3_e.py::test_konum_e",
+   "find": "        if gt == E_GHIDRA_TIPI and gd == 0 and td == 1:",
+   "replace": "        if gt == E_GHIDRA_TIPI:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_e1_aile",
+   "desc": "E1: undefined ailesinin hepsi (undefined4 de)",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_s2d_gk_c3_e.py::test_konum_e",
+   "find": "        if gt == E_GHIDRA_TIPI and gd == 0 and td == 1:",
+   "replace": "        if gt.startswith(\"undefined\") and gd == 0 and td == 1:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_e2_aile",
+   "desc": "E2: Ghidra tipi denetlenmez",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_s2d_gk_c3_e.py::test_konum_e",
+   "find": "        if gt == E_GHIDRA_TIPI and td == 0 and tt in E2_TEMEL_TIPLER:",
+   "replace": "        if td == 0 and tt in E2_TEMEL_TIPLER:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_e2_derinlik",
+   "desc": "E2: derinlik koşulu yok (long * de)",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_s2d_gk_c3_e.py::test_konum_e",
+   "find": "        if gt == E_GHIDRA_TIPI and td == 0 and tt in E2_TEMEL_TIPLER:",
+   "replace": "        if gt == E_GHIDRA_TIPI and tt in E2_TEMEL_TIPLER:",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_e2_tablo",
+   "desc": "E2 tablosundan long çıkar",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_s2d_gk_c3_e.py::test_konum_e",
+   "find": "E2_TEMEL_TIPLER = frozenset({\"long\", \"long int\",",
+   "replace": "E2_TEMEL_TIPLER = frozenset({\"long int\",",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_e_bilgisiz_kume",
+   "desc": "E'nin sınıfları bilgisiz kümesinden çıkar",
+   "module": "karadul/reconstruction/gerikurma/bildirim.py",
+   "test": "tests/test_s2d_gk_c3_e.py::test_p_a_daraltilan_bildirimi_tanimdan_isaretci_korunur",
+   "find": "BILGISIZ_KONUMLAR = frozenset({KONUM_BILGISIZ_BOY, KONUM_BILGISIZ_BOYSUZ, KONUM_BILGISIZ_ISARETCI,\n                               KONUM_BILGISIZ_LP64})",
+   "replace": "BILGISIZ_KONUMLAR = frozenset({KONUM_BILGISIZ_BOY, KONUM_BILGISIZ_BOYSUZ})",
    "expect": "killed"
   }
  ]
