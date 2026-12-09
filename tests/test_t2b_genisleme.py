@@ -54,7 +54,7 @@ def _govde(satirlar: str, bildirim: str = "  long v;\n") -> str:
 @pytest.mark.parametrize("tip,norm", [
     ("char*", "char *"), ("void * *", "void **"), ("const char *", "const char *"),
     ("unsigned long", "unsigned long"), ("struct stat *", "struct stat *"),
-    ("void (*)(int)", None), ("char * const *", None), ("", None),
+    ("void (*)(int)", None), ("int (*)", None), ("char * const *", None), ("", None),
 ])
 def test_tip_normu(tip, norm):
     assert XT.tip_normu(tip) == norm
@@ -107,7 +107,7 @@ def _konum(metin: str, ad: str = "v"):
 @pytest.mark.parametrize("metin,beklenen", [
     ("  g(a,&v);", ("g", 1)), ("  g(&v);", ("g", 0)), ("  g(a, b, &v );", ("g", 2)),
     ("  g(f(a,b),&v);", ("g", 1)), ("  g(a[1],&v);", ("g", 1)),
-    ("  x = a && &v;", None), ("  g(a,&v + 1);", None), ("  if (&v) {", None),
+    ("  x = a && &v;", None), ("  g(a,&v + 1);", None), ("  if (&v) {", None), ("  g(a + &v);", None),
     ("  p->g(&v);", None), ("  x = &v;", None), ("  g(a,&v[0]);", None),
 ])
 def test_arguman_konumu_adres(metin, beklenen):

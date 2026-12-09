@@ -6,8 +6,8 @@
    "desc": "dosya adımı: tutarli kip dalı hiç çalışmaz (eski kip gibi her değişiklik yazılır)",
    "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
    "test": "tests/test_t2_kullanim_tutarliligi.py",
-   "find": "        elif kip == TIP_KAPISI_TUTARLI:\n            # T-2: iki ayrı ölçüt",
-   "replace": "        elif False and kip == TIP_KAPISI_TUTARLI:\n            # T-2: iki ayrı ölçüt"
+   "find": "        elif kip in (TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2):\n            # T-2: iki ayrı ölçüt",
+   "replace": "        elif False and kip in (TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2):\n            # T-2: iki ayrı ölçüt"
   },
   {
    "id": "t2_isabet_tablosu_atlanir",
@@ -38,8 +38,8 @@
    "desc": "adım: tutarli kipte öneri dosyası ve sayaçlar yazılmaz",
    "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
    "test": "tests/test_t2_kullanim_tutarliligi.py",
-   "find": "        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI):\n            # T-1: eşik altı",
-   "replace": "        if kip in (TIP_KAPISI_OLCULMUS,):\n            # T-1: eşik altı"
+   "find": "        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2):\n            # T-1: eşik altı",
+   "replace": "        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI2):\n            # T-1: eşik altı"
   },
   {
    "id": "t2_kullanim_sayaci_ters",
@@ -102,8 +102,8 @@
    "desc": "kip listesi: tutarli geçerli kip değil (bilinmeyen kip hatası)",
    "module": "karadul/reconstruction/xtride_typer.py",
    "test": "tests/test_t2_kullanim_tutarliligi.py",
-   "find": "(TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI)",
-   "replace": "(TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS)"
+   "find": "(TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI,\n",
+   "replace": "(TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS,\n"
   },
   {
    "id": "t2_saf_toplam_bit_isleci",

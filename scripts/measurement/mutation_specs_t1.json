@@ -110,7 +110,7 @@
    "desc": "adım: eski kipte de öneri dosyası ve sayaç yazılır (bayt eşitliği bozulur)",
    "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
    "test": "tests/test_t1_tip_kapisi.py",
-   "find": "        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI):\n            # T-1: eşik altı",
+   "find": "        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2):\n            # T-1: eşik altı",
    "replace": "        if kip != \"yok\":\n            # T-1: eşik altı"
   }
  ]

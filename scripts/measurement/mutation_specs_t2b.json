@@ -1,0 +1,158 @@
+{
+ "_comment": "T-2b: kuralın t2/2 genişlemesi (binary_reconstruction.tip_kapisi = tutarli2): imza haritası, örtük atanabilirlik, dört kabul biçimi, öneri kaydı. replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_t2b.json",
+ "mutants": [
+  {
+   "id": "t2b_imzalar_verilmez",
+   "desc": "dosya işlevi: tutarli2 dalında çağrı imzaları kurala verilmez (t2/1'e düşer)",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "                                                  cagri_imzalari or {})",
+   "replace": "                                                  {})"
+  },
+  {
+   "id": "t2b_adim_harita_kurmaz",
+   "desc": "adım: tutarli2'de imza haritası kurulmaz",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "        if kip == TIP_KAPISI_TUTARLI2:\n            # T-2b: çağrılanların",
+   "replace": "        if kip == \"yok\":\n            # T-2b: çağrılanların"
+  },
+  {
+   "id": "t2b_const_denetimi_yok",
+   "desc": "isaretci_atanabilir: const / volatile gösterilen tip denetimi kalkar",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    if \"const\" in k.split() or \"volatile\" in k.split():",
+   "replace": "    if False and \"const\" in k.split():"
+  },
+  {
+   "id": "t2b_her_isaretci_uyumlu",
+   "desc": "isaretci_atanabilir: her işaretçi çifti uyumlu",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    return h_ == \"void *\" or h_ == k",
+   "replace": "    return True"
+  },
+  {
+   "id": "t2b_cagri_kapanisi_sonda_degil",
+   "desc": "cagri_donusu_kaniti: kapanış ayracı sonda değilse de kabul (f(a) + 8)",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    if _kapanis(s, ac) != len(s) - 1:",
+   "replace": "    if _kapanis(s, ac) < 0:"
+  },
+  {
+   "id": "t2b_cift_ve_denetimi_yok",
+   "desc": "_arguman_konumu: && denetimi kalkar (eşdeğer olabilir: ardındaki '(,' denetimi aynı durumu eler)",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "        if not once.endswith(\"&\") or once.endswith(\"&&\"):",
+   "replace": "        if not once.endswith(\"&\"):",
+   "expect": "survived"
+  },
+  {
+   "id": "t2b_arguman_siniri_yok",
+   "desc": "_arguman_konumu: argümanın önünde '(' / ',' denetimi kalkar (g(a + &v))",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    if not once or once[-1] not in \"(,\":",
+   "replace": "    if not once:"
+  },
+  {
+   "id": "t2b_konum_disi_kabul",
+   "desc": "adres_argumani_kaniti: parametre listesinin dışındaki konum kabul",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    if imza is None or sira >= len(imza.parametreler):\n        return None                                      # bilinmeyen ya da değişken argümanlı konum",
+   "replace": "    if imza is None:\n        return None\n    if sira >= len(imza.parametreler):\n        return {\"bicim\": \"adres_argumani\", \"cagrilan\": ad, \"sira\": sira, \"tip\": \"?\", \"kaynak\": imza.kaynak}"
+  },
+  {
+   "id": "t2b_adres_tip_yonu",
+   "desc": "adres_argumani_kaniti: argümanın tipi yeni_tip * yerine yeni_tip",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    if not isaretci_atanabilir(f\"{yeni_tip} *\", p):",
+   "replace": "    if not isaretci_atanabilir(yeni_tip, p):"
+  },
+  {
+   "id": "t2b_bos_karsilastirma_aritmetik",
+   "desc": "bos_karsilastirma: önündeki ikili aritmetik denetimi kalkar (x + v == 0)",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    return bool(once) and (once[-1] in \"(,;{?:\" or once.endswith((\"&&\", \"||\")) or",
+   "replace": "    return bool(once) or (once[-1] in \"(,;{?:\" or once.endswith((\"&&\", \"||\")) or"
+  },
+  {
+   "id": "t2b_bos_karsilastirma_kapali",
+   "desc": "kural: boş karşılaştırma kabulü kalkar",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "            if bos_karsilastirma(m_kod, m.start(), m.end()):",
+   "replace": "            if False and bos_karsilastirma(m_kod, m.start(), m.end()):"
+  },
+  {
+   "id": "t2b_cagri_donusu_kapali",
+   "desc": "kural: çağrı sonucu ataması kabulü kalkar",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "                k = cagri_donusu_kaniti(a.group(\"sag\"), yeni_tip, cagri_imzalari)",
+   "replace": "                k = None and cagri_donusu_kaniti(a.group(\"sag\"), yeni_tip, cagri_imzalari)"
+  },
+  {
+   "id": "t2b_tanim_tabloyu_ezer",
+   "desc": "cagri_imzalari_kur: tanım tabloyu ezer (öncelik ters)",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    sonuc = {a: i for a, i in tanimlar.items() if a not in celiski}\n    sonuc.update(tablo or {})",
+   "replace": "    sonuc = dict(tablo or {})\n    sonuc.update({a: i for a, i in tanimlar.items() if a not in celiski})"
+  },
+  {
+   "id": "t2b_celiski_dusmez",
+   "desc": "cagri_imzalari_kur: farklı imzalı iki tanım düşürülmez",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "            celiski.add(ad)",
+   "replace": "            pass"
+  },
+  {
+   "id": "t2b_islev_isaretcisi_normu",
+   "desc": "tip_normu: işlev işaretçisi denetimi kalkar",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    if not parcalar or \"(\" in parcalar:",
+   "replace": "    if not parcalar:"
+  },
+  {
+   "id": "t2b_macho_oneki_yok",
+   "desc": "xtride_tablo_imzalari: Mach-O'da '_' öneki yazılmaz",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    on = \"_\" if bicim == T.BICIM_MACHO else \"\"",
+   "replace": "    on = \"\""
+  },
+  {
+   "id": "t2b_kural_surumu_yanlis",
+   "desc": "öneri kaydı: tutarli2'de kural sürümü t2/1 yazılır",
+   "module": "karadul/pipeline/steps/_feedback_typing_extras.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "                                                    else KULLANIM_TUTARLI2_KURAL_SURUMU)",
+   "replace": "                                                    else KULLANIM_TUTARLI_KURAL_SURUMU)"
+  },
+  {
+   "id": "t2b_deger_argumani_yon_ters",
+   "desc": "deger_argumani_kaniti: atanabilirlik yönü ters",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    if not isaretci_atanabilir(yeni_tip, p):",
+   "replace": "    if not (isaretci_atanabilir(p, yeni_tip)):"
+  },
+  {
+   "id": "t2b_t21_bayt_esitligi",
+   "desc": "kural: imza verilmese de t2/2 çıktısı (kanıt alanı, sürüm) yazılır",
+   "module": "karadul/reconstruction/xtride_typer.py",
+   "test": "tests/test_t2b_genisleme.py",
+   "find": "    genis = cagri_imzalari is not None",
+   "replace": "    genis = True"
+  }
+ ]
+}
