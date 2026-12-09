@@ -10,8 +10,8 @@
 | 4 | Ön kayıt | bitti, **`0b177867`** (10:20; ölçümden önce) |
 | 5 | Kalem 3: `undefined4` → `uint32_t` | sürüyor: kod + sınama + yama `28919ad9`; oynatma bitti; derleme (K4P / K5P) sürüyor; S8 ürün koşusu (`urun-28919ad9`, `genislik_isaret`) kuyrukta, cat bitti ve denetlendi |
 | 6 | Kalem 4: `undefined8` bağlama göre | uygulanmadı; yalnız önce say (keşif, 10:31): kural S8'de **0** bildirimde ateşlerdi (aşağıda) |
-| 7 | Mutasyon | bekliyor |
-| 8 | Tam takım | bekliyor |
+| 7 | Mutasyon | bitti (10:42): `mutation_specs_t3b.json` **10 / 10** öldü; `mutation_specs_t3.json` (iki `find` güncellendi) **10 / 10**; `git diff` temiz |
+| 8 | Tam takım | bitti (10:40): **14 181 geçti / 76 atlandı / 1 kaldı** (823,5 sn; `4426e83e`, yamasız; yük altında: başta 24,9 / 18,1 / 14,2, sonda 12,4 / 11,3 / 12,4); kalan 1 bu paketle ilgisiz (aşağıda) |
 | 9 | Kapanış ve temizlik | bekliyor |
 
 ## Kalem 2 — önce say (keşif; Ghidra'sız; kod değişmeden)
@@ -64,3 +64,8 @@ Betik `T3b/ozet/u8_taban_say.py` (S8 `src`, `ANA/s8_taban_b1a76c34`; T-1'in DWAR
 - Neden (örnekler): Ghidra taban olarak kullandığı değişkeni zaten `long` / `T *` yazıyor (`*(long *)(lVar4 + …)`, `*(…)(param_1 + …)`); `undefined8` kalan değişkenler çağrı dönüşünü bir sonraki çağrıya taşıyor (`uVar4 = FUN_0010cdc0(); __fprintf_chk(…, uVar4);`).
 - DWARF (Debian 7; `undefined8` yargısı 576, sınıf doğru 70): bugünkü S8 `src`'yle (ikili, işlev, ad) eşleşen 474'ün **474'ü "taban değil"** (DWARF işaretçi 305, yapı 87, tamsayı 58, dizi 23, kayan 1); eşleşmeyen 102 (T0 ile bugünkü ad farkı).
 - **Hüküm (çıkarsanan):** tanımlanan kural S8'de hiçbir bildirime dokunmaz → isabet 70 / 574 değişmez; ön kayıttaki D1 aralığı (150 – 320) bu kuralla ulaşılamaz. DWARF işaretçilerin çoğu çağrı argümanı / dönüşü olarak taşınıyor: bunları işaretçiye çevirmek çağrılan işlevin imzasından gelen kanıt ister (bildirim ↔ imza; S-2 / GK-V2 alanı), bağlam kuralından değil. Kural uygulanmadı (saat ve bu sayım); D1 – D3 ölçülmedi.
+
+## Tam takım ve mutasyon
+
+- **Tam takım** (`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, `4426e83e` = son ürün kodu, config yaması uygulanmadan; günlük `T3b/ozet/tam_takim.log`): **14 181 geçti, 76 atlandı, 152 seçilmedi, 1 kaldı** (823,5 sn, yük altında). Kalan: `tests/test_struct_parallel_solve.py::test_solve_parallel_deterministic` (`cand_direct_a8_s8` ≠ `cand_direct_a2_s8`: paralel çözümde aday adı). Bu paketle ilgisiz: sınama `karadul.computation.struct_recovery`'yi kullanıyor, `c_type_recoverer`'a ve `tip_esleme`'ye dokunmuyor; tek başına dosya 15 / 15, sınama 4 / 4 koşuda geçti → yük altında paralel belirlenimsizlik. (Taban sayısı `b1a76c34`'te 14 097 / 77 / 0; main o günden beri K-E, R1-K2 sınamalarıyla büyüdü.)
+- **Mutasyon:** `scripts/measurement/mutation_specs_t3b.json` M1 – M10 hepsi öldü (`T3b/ozet/mutasyon_t3b.log`); T-3'ün takımı bayatlayan iki `find` düzeltildikten sonra 10 / 10 (`mutasyon_t3.log`). T-3'ün `t3_isci_ustune_yazmaz` mutantında `find` ile `replace` aynı uzunlukta (T-3'ten kalma; dokunulmadı, `PYTHONDONTWRITEBYTECODE=1` ile koşuldu).
