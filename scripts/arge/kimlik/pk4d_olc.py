@@ -14,6 +14,9 @@ Alt komutlar (worktree kökünden; ölçüm araçları bu ağacın ``scripts/mea
     Ürünün ``_config_source``'unu gerçek girdiyle (hedefin ``ghidra_functions.json`` / ``ghidra_strings.json``,
     başvurunun "düz" dizini) alt süreçte ``PYTHONHASHSEED`` 0 ve 1 ile koşar; ad haritası + kanıt satırları +
     sayaçların sha256'sını karşılaştırır. Ghidra'sız. ``--agac``: ürün kodunun ağacı (``PYTHONPATH``).
+
+``param --once <kol kökü> --sonra <kol kökü> --json <çıktı>``
+    Yerel / parametre ad haritasının (``param_naming_map.json``) iki kol arasındaki kaba farkı (yalnız sayı).
 """
 from __future__ import annotations
 
@@ -134,6 +137,40 @@ def tohum(hedef_static: Path, basvuru: Path, bicim: str, agac: Path, tmp: Path,
     return sonuc
 
 
+def _param_haritasi(ws: Path) -> dict[str, dict[str, str]]:
+    yol = ws / "reconstructed" / "param_naming_map.json"
+    if not yol.is_file():
+        return {}
+    fonk = json.loads(yol.read_text(encoding="utf-8")).get("functions") or {}
+    return {f: dict((r or {}).get("renames") or {}) for f, r in fonk.items() if isinstance(r, dict)}
+
+
+def param(once_kok: Path, sonra_kok: Path) -> dict[str, Any]:
+    """Yerel / parametre ad haritası (``param_naming_map.json``) kaba farkı: işlev anahtarı ve yeniden adlandırma
+    sayısı (yalnız sayı; doğruluk ölçülmez). İşlev anahtarı işlevin adıdır: işlevin adı değişince anahtar da
+    değişir (``yalniz_once`` / ``yalniz_sonra``)."""
+    uo = onek_olc.urun_olc_yukle()
+    sonra = {f"{uo.ks1.birim_anahtari(e)}/{e.ad}": e for e in onek_olc._elfler(uo, sonra_kok)}
+    sonuc: dict[str, Any] = {}
+    for e in onek_olc._elfler(uo, once_kok):
+        ad = f"{uo.ks1.birim_anahtari(e)}/{e.ad}"
+        if ad not in sonra:
+            continue
+        o, s = _param_haritasi(Path(e.kosu)), _param_haritasi(Path(sonra[ad].kosu))
+        ortak = set(o) & set(s)
+        say = Counter()
+        for f in ortak:
+            for p in set(o[f]) | set(s[f]):
+                a_, b_ = o[f].get(p), s[f].get(p)
+                say["ayni" if a_ == b_ else ("yalniz_once" if b_ is None else
+                                              "yalniz_sonra" if a_ is None else "degisti")] += 1
+        sonuc[ad] = {"islev": {"once": len(o), "sonra": len(s), "ortak": len(ortak),
+                               "yalniz_once": len(set(o) - set(s)), "yalniz_sonra": len(set(s) - set(o))},
+                     "ad_once": sum(len(v) for v in o.values()), "ad_sonra": sum(len(v) for v in s.values()),
+                     "ortak_islevde": dict(sorted(say.items()))}
+    return {"sema": "karadul-arge-pk4d-param/1", "once": str(once_kok), "sonra": str(sonra_kok), "ikililer": sonuc}
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -147,11 +184,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     t.add_argument("--hedef-bicim", choices=("elf", "macho"), required=True)
     t.add_argument("--agac", type=Path, default=REPO)
     t.add_argument("--gecici", type=Path, required=True, help="alt süreçlerin çalışma dizini (silinebilir)")
-    for p in (k, t):
+    pp = alt.add_parser("param")
+    pp.add_argument("--once", type=Path, required=True)
+    pp.add_argument("--sonra", type=Path, required=True)
+    for p in (k, t, pp):
         p.add_argument("--json", type=Path, required=True)
     a = ap.parse_args(argv)
     if a.komut == "kanit":
         sonuc = kanit(a.kok, a.mac_veri, a.debian_indir)
+    elif a.komut == "param":
+        sonuc = param(a.once, a.sonra)
     else:
         sonuc = tohum(a.hedef_static, a.basvuru, a.hedef_bicim, a.agac, a.gecici)
     a.json.parent.mkdir(parents=True, exist_ok=True)
