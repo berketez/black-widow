@@ -8,9 +8,9 @@
 |---|---|---|
 | 1 | Okuma | bitti 08:34–08:37 |
 | 2 | Hüküm 1 (keşif, Ghidra'sız) | bitti 08:38 (aşağıda) |
-| 3 | Ön kayıt | sürüyor |
-| 4 | Kural D, kural Q' + testler | bekliyor |
-| 5 | Küçük sınama (cat, sort) → A6 S8 | bekliyor |
+| 3 | Ön kayıt | bitti, `81969d8a` (08:40) |
+| 4 | Kural D, kural Q' + testler | bitti, `d8abeeb7` (08:44; tek commit: aynı karar döngüsü); mutasyon tanımı `33196766` |
+| 5 | Küçük sınama (cat, sort) → A6 S8 | sürüyor: ürün ağacı `~/karadul_olcum/urun-d8abeeb7` (git worktree, altı bağ), kök `S2d/s8_A6`; cat + sort 08:45'te kuyrukta (kuyruk kalabalık: ANA, R1K2, PK4d, KE2). Bekliyorum: küçük sınama ≈ 09:05, A6'nın kalan altı ikilisi ≈ 09:10–10:00 |
 | 6 | Ölçüm + K2 listeleri | bekliyor |
 | 7 | Hüküm 5 (P-a2) | bekliyor |
 | 8 | Mutasyon | bekliyor |
@@ -29,3 +29,16 @@ Main'in `acik_donus`'u S-2c'nin A5'iyle aynı kural kümesi ve aynı ürün kodu
   - Daraltılan 181'in x0 sınıfı × boy × DWARF: hep `x0` boy 8 → kaynak 8: 127; hep `w0` boy 4 → 4: 39; hep `w0` boy 8 → kaynak 1: 3, kaynak 4: 3 (çağıranlar 8 okuyor; W dışı); x0 + yazmayan (çağrı / kuyruk) boy 8 → 8: 6; **hep `x0` boy 4 → kaynak 8: 1 (htop)**; **x0 + çağrı boy 4 → kaynak 8: 1 (tmux)**; w0 + kuyruk boy 4 → 4: 1. Hep `x0` olup kaynakta 8'den dar işlev: **0** (D'nin bozacağı aday yok).
 - **q0'lı işlevler:** 5 (sort `0010eba0` 3 çağıran / 3 okuyan, **`0010ec80` 1 çağıran / 0 okuyan** — sort'un `[16]` dosyası `FUN_0010ed8c.c` bunda; htop `001323e0` 2 / 2, `0013c140` 1 / 1, `0013cb80` 1 / 1). Hepsi A5'te `depo_x0x1_degil` (Q A5'te yok). S-2c'ye göre DWARF beşi de `double`. v0'a son yazan komutun sınıfı kayıtlarda yok (Ghidra gerekir): küçük sınamada (sort) ölçülecek.
 - **P-a2'nin tip bedeli** (S-2c `h1e_param_tip_K_A5.json`; Debian 7, çağıranlı daraltılanların `param_N`'leri): yargılanan 439; sınıf doğru K 264 → A5 **79** (%60,1 → %18,0); işaretçi → tamsayı 189 (kaynakta 187'si işaretçi, 2'si tamsayı).
+
+## Kural kodu (`d8abeeb7`)
+
+- **D (`d`):** `d_boyu(boy, x0)` — x0 sınıf kümesi tam `{x0}` ve boy < 8 ise 8. x0 yürüyüşü artık W ya da D açıkken (`_w_uygula(…, kurallar)`: önce W, sonra D; D'nin büyüttüğü işlevde rapora `d_once`). Q / Q''ya uygulanmaz.
+- **Q' (`q_govde`):** `depo_q0_mi` + `q_govde_karari(gelen, v0)`: çağıran yoksa `cagiran_yok`; v0 sınıf kümesi tam `{d0}` → 8 / `{s0}` → 4, değilse `q0_kanit_yok`; bir okuma kanıtın boyunu aşıyorsa `q0_ust_okunuyor`; yoksa `daralt_q_govde`. Yürüyüş `v0_son_yazanlar` (S-2c'nin genel `son_yazanlar`'ı, yeni `yaziyor` yüklemiyle: sonuç nesnesinin adı ya da taban yazmacının adı `b0/h0/s0/d0/q0/v0/z0`), sınıf ilk işlenenden (`v0_sinifi`). İşleme: `_q_govde_kaydi` (dönüş `double` / `float`, depo çağrı düzeninin verdiği; V1'in `undefined<n>` yolu yok, `donus_boy=None`). Q ile ikisi açıksa önce Q', tutmazsa Q (yalnız ölçüm).
+- **Bayrak:** `acik_donus` = A6 = A5 + `d` + `q_govde`; A5 `acik_donus_s2c` adlı değeriyle (ve `acik_donus_olcum:pa2+pb2+g+g_arti+w+z_tutarsiz`) yeniden üretilir.
+- **Sınamalar:** yeni `tests/test_s2d_dar_boy_q_govde.py` (35). Bayatlayan: `test_s2_donus_daraltma.py::test_bayrak_degerleri` (kapı değerleri listesine `acik_donus_s2c`), `::test_bayrak_degeri` (iki değer eklendi), `test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak` ve `::test_acik_donus_a5_hepsi_birlikte` (A5 artık `acik_donus_s2c`). İmza işlemeyle ilgili 12 sınama dosyası 391 geçti.
+- **Mutasyon tanımı (`33196766`):** yeni `mutation_specs_s2d.json` 14 mutant; s2c'nin bayatlayan üç `find`'ı (`s2c_q_donus_boy`, `s2c_q_kural_kapisi` — sınaması S-2d'nin `test_q_govde_kanit_yok_ve_q_yedegi`'ne taşındı, `s2c_w_kural_kapisi`), niyet aynı. `donus_genisligi_olc.py gkanit` listesine `v0`, `d_once`, q0 adayında DWARF tipi.
+- s2d mutasyonu: **14 / 14 öldü** (08:47–08:48; `ozet/mutasyon_s2d.log`); eski takımlar sürüyor.
+
+## Küçük sınama — A5'in yeniden üretimi (cat, sort; `ozet/kucuk.sh`)
+
+A5 (`urun-b1a76c34`, `acik_donus`): cat `onsoz` / `donusum` 50 / 61, sort 109 / 133 — S-2c'nin A5'iyle aynı; K'ya göre düşen cat 0, sort 1 (`FUN_0010ed8c.c`, iki kipte; S-2c'deki gibi).
