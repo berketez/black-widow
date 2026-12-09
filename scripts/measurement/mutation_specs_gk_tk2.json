@@ -38,7 +38,7 @@
       "desc": "Makefile / compile_commands standardı C23'e kayar (() = (void) olur)",
       "module": "karadul/reconstruction/c_project_builder.py",
       "test": "tests/test_gk_b_types_h.py::test_derleme_standardi_dort_noktada_c11",
-      "find": "return [*flags, \"-ffreestanding\", \"-std=c11\", \"-w\", \"-Iinclude\"]",
+      "find": "return [*flags, \"-ffreestanding\", C_STANDARD_FLAG, \"-w\", \"-Iinclude\"]",
       "replace": "return [*flags, \"-ffreestanding\", \"-std=gnu23\", \"-w\", \"-Iinclude\"]"
     },
     {
@@ -46,7 +46,7 @@
       "desc": "CMake standardı 23'e kayar",
       "module": "karadul/reconstruction/c_project_builder.py",
       "test": "tests/test_gk_b_types_h.py::test_derleme_standardi_dort_noktada_c11",
-      "find": "\"set(CMAKE_C_STANDARD 11)\",",
+      "find": "f\"set(CMAKE_C_STANDARD {C_STANDARD_YEAR})\",",
       "replace": "\"set(CMAKE_C_STANDARD 23)\",  "
     },
     {

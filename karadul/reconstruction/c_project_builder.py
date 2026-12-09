@@ -196,6 +196,14 @@ _MERGED_BANNER = (
 # anonymous function pointers"); `(void)` bizim eklememizdi ve `(*(code *)X)(a, b)` "too many
 # arguments" veriyordu (S8'de argümanlı 622 çağrı). Prototipsiz bildirim `()` C23 öncesi
 # standartta geçerlidir: derleme dosyaları `-std=c11` yazar (C23'te `()` = `(void)`).
+#
+# ALT (2026-12-09, CLAUDE.md §11): ürünün C standardı TEK tanım. Kullananlar: `_compile_flags`
+# (Makefile, `compile_commands.json`), CMake, `.vscode` (iki dosya), `.clangd` ve
+# `gerikurma.birim.DIL_BAYRAGI` (`geri_kurma/compile_commands.json`). Dört üretim noktasını
+# `tests/test_gk_b_types_h.py::test_derleme_standardi_dort_noktada_c11` sınar.
+C_STANDARD_YEAR = "11"
+C_STANDARD = f"c{C_STANDARD_YEAR}"
+C_STANDARD_FLAG = f"-std={C_STANDARD}"
 GHIDRA_TYPEDEF_LINES: tuple[str, ...] = (
     "// ---- Ghidra undefined type definitions ----",
     "// undefinedN = N bytes of unknown kind (Ghidra). These typedefs only let the",
@@ -363,7 +371,7 @@ def _declared_names(lines: tuple[str, ...]) -> frozenset[str]:
 def _compile_flags(triple: str | None) -> list[str]:
     """Projenin derleme bayrakları: hedef üçlüsü (biliniyorsa) + `-ffreestanding` (GK-B)."""
     flags = [f"--target={triple}"] if triple else []
-    return [*flags, "-ffreestanding", "-std=c11", "-w", "-Iinclude"]
+    return [*flags, "-ffreestanding", C_STANDARD_FLAG, "-w", "-Iinclude"]
 
 
 # ---------------------------------------------------------------------------
@@ -2798,7 +2806,7 @@ class CProjectBuilder:
             *([f"set(CMAKE_C_COMPILER_TARGET {triple})"] if triple else []),
             f'project({safe_name} C)',
             "",
-            "set(CMAKE_C_STANDARD 11)",
+            f"set(CMAKE_C_STANDARD {C_STANDARD_YEAR})",
             "set(CMAKE_EXPORT_COMPILE_COMMANDS ON)",
             "",
             f"# Include directories",
@@ -2857,7 +2865,7 @@ class CProjectBuilder:
     def _build_vscode_settings(self) -> str:
         settings = {
             "files.associations": {"*.c": "c", "*.h": "c"},
-            "C_Cpp.default.cStandard": "c11",
+            "C_Cpp.default.cStandard": C_STANDARD,
             "editor.formatOnSave": False,
             "clangd.path": "clangd",
             "clangd.arguments": ["--compile-commands-dir=${workspaceFolder}"],
@@ -2871,7 +2879,7 @@ class CProjectBuilder:
                 "includePath": ["${workspaceFolder}/include"],
                 "defines": [],
                 "compilerPath": "/usr/bin/cc",
-                "cStandard": "c11",
+                "cStandard": C_STANDARD,
                 "intelliSenseMode": "macos-clang-arm64",
             }],
             "version": 4,
@@ -2882,7 +2890,7 @@ class CProjectBuilder:
         return (
             "CompileFlags:\n"
             "  Add:\n"
-            "    - -std=c11\n"
+            f"    - {C_STANDARD_FLAG}\n"
             "    - -w\n"
             "    - -Iinclude\n"
             "  Compiler: clang\n"
