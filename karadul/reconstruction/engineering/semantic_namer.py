@@ -250,6 +250,9 @@ PARAM_PROVENANCE_SCHEMA_VERSION = 2  # 2 (P05c): ``candidates`` (kanıtsız gene
 # R1 öneri kaydına eklenen köken alanı (çağıran, argümanın Ghidra adı, kaynak önerinin adı,
 # kanalı, uzlaşma sınıfı ve varsa rakip adı).
 R1K_KOKEN_ALANI = "kaynak_oneri"
+# R1-K2 K2a (yalnız ``a14``): köken kaydının ``semantic_params`` bölümünde R2 önerisi olan
+# parametrede düşen R1 adaylarının kanal başına sayısı.
+R1K2_R2_ONCELIGI_ALANI = "r2_onceligi"
 
 
 def _r1k_gerekce_eki(kaynak: dict[str, Any] | None) -> str:
@@ -2593,6 +2596,9 @@ class SemanticParameterNamer:
         self._r1k_oneriler: dict[str, dict[str, dict[str, Any]]] = {}
         self._r1k_stem: dict[str, str] = {}
         self._r1k_koken: dict[tuple[str, str], dict[str, Any]] = {}
+        # R1-K2 K2a (yalnız a14): R2 önerisi olan parametrede düşen R1 adayları, kanal → sayı.
+        # Bayrak kapalıyken ``None`` (köken kaydına alan yazılmaz).
+        self._r1k2_r2_onceligi: dict[str, int] | None = None
 
     @staticmethod
     def _local_threshold(config: Any) -> float:
@@ -2724,6 +2730,29 @@ class SemanticParameterNamer:
             return None
         return clean, kayit
 
+    def _r2_oncelikli(self, func_name: str, adaylar: list[SemanticName]) -> list[SemanticName]:
+        """R1-K2 K2a (a14): R2'nin öneri verdiği parametreye R1 hiçbir kanaldan aday üretmez.
+
+        Parametre işlevin dosya adı (``_r1k_stem``) ve Ghidra adıyla R2 öneri haritasında aranır
+        (kaydın sınıfı ve adı fark etmez). Düşen aday çakışma çözümüne, öneri kaydına, köken
+        kaydına ve iki adımlı yayılımın ``known_names``'ine girmez (bayrak kapalıyken R2 adı
+        koddaydı ve R1 o parametreye bakmıyordu: aynı durum). Düşen aday kanal başına sayılır.
+        Bayrak kapalıyken (harita boş) liste aynen döner.
+        """
+        if not self._r1k_oneriler or not adaylar:
+            return adaylar
+        r2_kayitlari = self._r1k_oneriler.get(self._r1k_stem.get(func_name, func_name))
+        if not r2_kayitlari:
+            return adaylar
+        kalan: list[SemanticName] = []
+        for sn in adaylar:
+            if sn.original_name in r2_kayitlari:
+                if self._r1k2_r2_onceligi is not None:
+                    self._r1k2_r2_onceligi[sn.source] = self._r1k2_r2_onceligi.get(sn.source, 0) + 1
+                continue
+            kalan.append(sn)
+        return kalan
+
     def provenance_section(self) -> dict[str, Any]:
         """Son ``rename`` koşusunun köken kaydı bölümü (``naming_provenance.json``'a girer).
 
@@ -2732,9 +2761,10 @@ class SemanticParameterNamer:
         aynı parametrenin sonraki adayı denenir). ``unnamed``: hiçbir adayı geçemediği için
         adsız kalan parametre sayısı (kazananın kanalına göre). ``candidates`` (P05c): kanıtsız
         genel ad olduğu için koda yazılmayan adaylar (fonksiyon, parametre, aday ad, kanal, güven,
-        gerekçe); Ghidra'nın adı kalır.
+        gerekçe); Ghidra'nın adı kalır. ``r2_onceligi`` (R1-K2 K2a; yalnız ``a14``'te): R2 önerisi
+        olan parametrede düşen R1 adayları, kanal → sayı.
         """
-        return {
+        bolum: dict[str, Any] = {
             "schema_version": PARAM_PROVENANCE_SCHEMA_VERSION,
             "producer": "semantic_namer",
             "min_confidence": self._min_confidence,
@@ -2745,6 +2775,9 @@ class SemanticParameterNamer:
             "unnamed": dict(sorted(self._gate_unnamed.items())),
             "candidates": list(self._gate_candidates),
         }
+        if self._r1k2_r2_onceligi is not None:
+            bolum[R1K2_R2_ONCELIGI_ALANI] = dict(sorted(self._r1k2_r2_onceligi.items()))
+        return bolum
 
     # ------------------------------------------------------------------
     # Public API
@@ -2859,9 +2892,12 @@ class SemanticParameterNamer:
         if yerel_a14:
             self._r1k_oneriler = _yerel_ad.r2_oneri_haritasi(output_dir.parent)
             self._r1k_stem = func_stem
+            # R1-K2 K2a: R2 önerisi olan parametrede R1 adayı düşer (``_r2_oncelikli``).
+            self._r1k2_r2_onceligi = {}
         else:
             self._r1k_oneriler = {}
             self._r1k_stem = {}
+            self._r1k2_r2_onceligi = None
 
         # 5. Her fonksiyon icin stratejileri uygula (2 fazli paralel yaklasim)
         #
@@ -2941,7 +2977,7 @@ class SemanticParameterNamer:
             params = self._get_function_params(func_name)
             if not params:
                 # Faz 1'den gelen candidate'lari da cozumle (params olmadan da olabilir)
-                faz1 = phase1_by_func.get(func_name, [])
+                faz1 = self._r2_oncelikli(func_name, phase1_by_func.get(func_name, []))
                 if faz1:
                     resolved = self._resolve_conflicts(faz1)
                     if resolved:
@@ -2955,14 +2991,15 @@ class SemanticParameterNamer:
                             naming_map[func_name] = func_map_
                 continue
 
-            candidates = list(phase1_by_func.get(func_name, []))
+            # R1-K2 K2a (a14): R2 önerisi olan parametrenin R1 adayı düşer (bayrak kapalıyken aynen)
+            candidates = list(self._r2_oncelikli(func_name, phase1_by_func.get(func_name, [])))
 
             # Strateji 2: Call graph propagasyonu (sequential -- ordering-dependent)
             if self._reverse_graph:
                 known_so_far = self._build_known_names(all_names, candidates)
-                candidates.extend(
-                    self._propagate_from_callers(func_name, params, known_so_far)
-                )
+                candidates.extend(self._r2_oncelikli(
+                    func_name, self._propagate_from_callers(func_name, params, known_so_far),
+                ))
 
             # Cakisma cozumle
             resolved = self._resolve_conflicts(candidates)

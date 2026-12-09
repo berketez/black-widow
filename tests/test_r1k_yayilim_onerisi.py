@@ -250,7 +250,12 @@ def test_rename_a14_oneriden_yayilim_oneri_kaydina_kod_ayni(tmp_path):
     once = _rename(tmp_path / "a0", _cfg("a14"), None)
     # KOD metni ve ad kaydı öneri kaynağından bağımsız: yayılan ad koda girmez
     assert d["kod"] == once["kod"]
-    assert d["kod"]["FUN_00103000.c"] == _CAGRILAN.encode() and d["pm"] == once["pm"]
+    assert d["kod"]["FUN_00103000.c"] == _CAGRILAN.encode()
+    # R1-K2 K2a: çağıranın param_1'ine R2 önerisi var → R1'in o parametredeki adayı (tip sezgisi)
+    # kapıya hiç girmez; ad kaydının yalnız ``gate`` sayaçları farklı, ``functions`` aynı.
+    pm, pm0 = json.loads(d["pm"]), json.loads(once["pm"])
+    assert pm["functions"] == pm0["functions"] == {}
+    assert pm["total_renamed"] == pm0["total_renamed"] == 0
     assert d["res"].total_renamed == 0
     kayitlar = {k["ghidra_adi"]: k for k in d["r1"]["islevler"]["FUN_00103000"]}
     assert kayitlar["param_1"]["ad"] == "count"
