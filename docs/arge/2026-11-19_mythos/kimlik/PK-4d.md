@@ -132,3 +132,27 @@ Debian tmux 176 / 79 → 0 / 255, Mac tmux 463 / 140 → 0 / 603.
 - Yerel / parametre ad haritası (`pk4d_olc param`, kaba; doğruluk ölçülmedi): sort 33 → 37 yeniden adlandırma
   (ortak işlevde değişen 0), htop 117 → 120 (değişen 2), tmux 298 → 346 (ortak işlevde değişen 20, işlev anahtarı
   yalnız sonra 31: adı FUN_'a dönen işlevler). İşlev adları yerel ad kanallarının girdisi olduğu için beklenen yan etki.
+
+## Hüküm 5 — Mach-O ← Mach-O iki program daha (diskte olan Mac derlemeleri)
+
+- Diskte, hedefi ve sembollü başvurusu AYRI derleme olan Mach-O çiftleri (indirme yok):
+  1. tmux: S8 mac/tmux (Homebrew) ← sembollü Mac tmux 3.8 (`kimlik_girdi_v2/ek/macsym`) — PK-4c'nin çifti;
+  2. **htop: S8 mac/htop (Homebrew htop 3.5.3, clang; `urun-onarim-a62f15e/mac/htop`) ← GCC htop 3.5.3 (Mach-O,
+     sembollü; `kimlik_girdi_v2/gcc/corpus/htop/orig`)** — yeni (`ozet/betik/kol_kos_h5.sh`, hedef `mhtop`);
+  3. üçüncü bağımsız program yok: `kimlik_girdi_v2/gcc`'deki öbür Mac derlemeleri tmux (aynı program: `tmux`,
+     `tmuxO0`, `tmuxO3`); gsort / gmktemp (`onarim18/P-S3b`) tek derleme (soyulmuş = sembollünün kopyası);
+     `kimlik_v1` yalnız kaynak; PK-6b'nin çiftleri Debian (ELF). Yeni derleme bu paketin işi değil.
+- Mac htop ← GCC htop, önce kolu (`urun-b1a76c34`): eski yolun koda yazdığı ad **56 / 59** (Wilson alt 0,861);
+  toplam 59 / 56 / 56 (bu hedefte ürünün bütün adı bu yoldan). Ürün sayaçları: `string_refs` 59 ad, önek 59, klon 2.
+- İki programın havuzu (tmux 281 / 285 + htop 56 / 59): **337 / 344, Wilson alt 0,9586 ≥ 0,909 ama 2 program** (A-14:
+  en az 3). Yön kapıdan ÇIKMAZ. Öneri: üçüncü program için yerel bir Mac derleme çifti (ör. `kimlik_v1`
+  kaynaklarından tree / zstd / sqlite3'ün clang ↔ GCC Mach-O derlemesi) ölçülmeden karar verilmez; `YON_OLCUMU`'nun
+  Mach-O ← Mach-O satırı ana oturumca (337, 344, 2) yapılabilir (davranış değişmez: program < 3). Ben tabloyu
+  PK-4c'nin değeriyle bıraktım (ölçümden sonra ürün kodunu değiştirmemek için).
+
+## Tam takım (yamasız; worktree; geçici veri bağlarıyla; yanında Ghidra koşuları)
+
+- `0f849e60` (ürün kodu `e9808510`), 09:00:30 – 09:12:55, 742 sn, yük 12,3 → 9,8 / 14 çekirdek (yük altında):
+  **14 138 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi: `pyproject` işaretleri). Taban `b1a76c34` 14 097 / 77 / 0:
+  +40 bu paketin yeni sınamaları (`test_pk4d_tohum` 11, `test_pk4d_kapi` 29), +1 / −1 atlanan → geçen (bu paketle
+  ilgisiz; worktree'nin `scripts/node_modules` bağı ile açılan bir sınama olabilir, ayrılmadı). Kalan yok.
