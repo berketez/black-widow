@@ -2437,10 +2437,11 @@ class CVariableNamer:
         best = candidates[0]
         karar: dict[str, Any] = {"yazim": _yerel_ad.YAZIM_ONERI, "olcum_satiri": f"b2i:{kural}",
                                  "b2i_kural": kural}
+        kazanan_ad = str(best.new_name)
         rakip = None
         if sinif == _yerel_ad.SINIF_CELISKI:
-            rakip = next(((s, a) for s, a in kanallar[1:] if a != str(best.new_name)), None)
-        oneri = _yerel_ad.oneri_kaydi(old_name, str(best.new_name), str(best.strategy), karar,
+            rakip = next(((s, a) for s, a in kanallar[1:] if kazanan_ad != a), None)
+        oneri = _yerel_ad.oneri_kaydi(old_name, kazanan_ad, str(best.strategy), karar,
                                       rakip, sinif)
         oneri["b2i_kural"] = kural
         if kural == "b2b":

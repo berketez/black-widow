@@ -1,0 +1,141 @@
+{
+ "_comment": "B2I: B-2c köken kaydı (api_param çağrı yerleri), b2a / b2b / i1 / i3 kuralları ve ayar okuyucu (c_namer). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_b2i.json",
+ "mutants": [
+  {
+   "id": "b2i_b2a_kosul_ters",
+   "desc": "b2a: aynı ad veren çift çelişki sayılır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "a in kanallar and b in kanallar and kanallar[a] != kanallar[b]:",
+   "replace": "a in kanallar and b in kanallar and kanallar[a] == kanallar[b] :"
+  },
+  {
+   "id": "b2i_b2a_oneri_yerine_kod",
+   "desc": "b2a / b2b: kural ateşlenince ad koda yazılmaya devam eder",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "                        prov.b2i_say(kural)\n                    continue\n",
+   "replace": "                        prov.b2i_say(kural)\n"
+  },
+  {
+   "id": "b2i_b2b_tutarsizlik_esigi",
+   "desc": "b2b: iki farklı ad tutarsız sayılmaz (> 2)",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "return len(yerler) >= 2 and len({n for _a, _i, n in yerler}) > 1",
+   "replace": "return len(yerler) >= 2 and len({n for _a, _i, n in yerler}) >= 3"
+  },
+  {
+   "id": "b2i_b2b_tek_cagri_yeri",
+   "desc": "b2b: tek çağrı yeri de tutarsız sayılır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "return len(yerler) >= 2 and len(",
+   "replace": "return len(yerler) >= 1 or len("
+  },
+  {
+   "id": "b2i_b2b_kazanan_sinamasi_yok",
+   "desc": "b2b: kazanan api_param değilken de ateşlenir",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "if (\"b2b\" in self._b2i and best.strategy == \"api_param\"",
+   "replace": "if (\"b2b\" in self._b2i and best.strategy != \"\""
+  },
+  {
+   "id": "b2i_b2c_kayit_yazilmaz",
+   "desc": "b2c: çağrı yerleri köken kaydına yazılmaz",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "            entry[CAGRI_YERLERI_ALANI] = [[str(a), int(i), str(n)] for a, i, n in yerler]",
+   "replace": "            entry[\"x\"] = 0"
+  },
+  {
+   "id": "b2i_b2c_arguman_sirasi_kayar",
+   "desc": "b2c: argüman sırası 1'den sayılır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "                sonuc.setdefault(arg, []).append((api, i, pname))",
+   "replace": "                sonuc.setdefault(arg, []).append((api, i + 1, pname))"
+  },
+  {
+   "id": "b2i_b2c_yalniz_ilk_cagri",
+   "desc": "b2c: yalnız ilk çağrı yeri kaydedilir",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "    return {k: tuple(v) for k, v in sonuc.items()}",
+   "replace": "    return {k: tuple(v[:1]) for k, v in sonuc.items()}"
+  },
+  {
+   "id": "b2i_i1_kendini_sayar",
+   "desc": "i1: işlevin kendisi de 'başka işlev' sayılır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "if s is not None and yerler.get(s, set()) - {islev}:",
+   "replace": "if s is not None and yerler.get(s, set()):"
+  },
+  {
+   "id": "b2i_i1_alt_kanal_sinamasi_yok",
+   "desc": "i1: oz_ad olmayan alt kanalın adayı da atılır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "if c.evidence and self._string_sub_channel(c) == _alt_kanal.SUB_OWN_NAME:",
+   "replace": "if c.evidence:"
+  },
+  {
+   "id": "b2i_i1_dizgi_dokumu_okunmaz",
+   "desc": "i1: dizgi dökümündeki başvuranlar sayılmaz (yalnız gövde literali)",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "        for ref, degerler in self._string_refs_by_func.items():",
+   "replace": "        for ref, degerler in {}.items():"
+  },
+  {
+   "id": "b2i_i3_tanim_sinamasi_yok",
+   "desc": "i3: tanım dosyası işlense de ad düşer",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "            if not i3_acik or ad in islenen_dosyalar or ad not in self._func_by_name:",
+   "replace": "            if not i3_acik or ad not in self._func_by_name:"
+  },
+  {
+   "id": "b2i_i3_basvuru_sinamasi_yok",
+   "desc": "i3: başvurusu olmayan tanımsız işlevin adı da düşer",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "                i3_bellek[ad] = any(desen.search(m) for m, _e in read_results if m)",
+   "replace": "                i3_bellek[ad] = True"
+  },
+  {
+   "id": "b2i_i3_on_ad_engellenmez",
+   "desc": "i3: ön adlarda uygulanmaz",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "                if _i3_engel(old_name):\n",
+   "replace": "                if _i3_engel(old_name) and 0:\n"
+  },
+  {
+   "id": "b2i_okuyucu_bilinmeyeni_yutar",
+   "desc": "ayar: bilinmeyen kural sessizce yutulur",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "    if bilinmeyen:\n        raise ValueError(",
+   "replace": "    if bilinmeyen and 0:\n        raise ValueError("
+  },
+  {
+   "id": "b2i_okuyucu_dizgiyi_kabul_eder",
+   "desc": "ayar: dizgi değer harf kümesi olarak okunur",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "    if isinstance(deger, str):\n        raise ValueError(",
+   "replace": "    if isinstance(deger, bytes):\n        raise ValueError("
+  },
+  {
+   "id": "b2i_oneri_dosyasi_yazilmaz",
+   "desc": "b2a / b2b açıkken öneri dosyası yazılmaz",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i_kurallar.py",
+   "find": "        if yerel_a14 or b2i_yerel:",
+   "replace": "        if yerel_a14:"
+  }
+ ]
+}
