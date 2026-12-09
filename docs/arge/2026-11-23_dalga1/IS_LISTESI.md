@@ -14,7 +14,6 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | Koşudan koşuya belirlenimsizlik (PK-4'ün açık sorusu; 7 Aralık'ta yeniden üretildi) | zstd'de aynı kodla iki koşu arasında (i) `@algorithm zlib deflate` açıklaması başka işleve geçiyor (kanal `api`), (ii) ≈ 5 900 satırlık işlevde Ghidra'nın geçici değişken numarası değişiyor. Her koşuda çıkmıyor. Nedeni ölçülmedi (yük?); bayt eşitlik kabullerinde gürültü. Örnek `ANA/dogrulama/vi/s3_{K,A}` |
 | Tam takımda sayı farkı 2 | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı |
 | `tip_esleme = genislik` öntanımı | 9 Aralık: birleşik ağaçta (`b1a76c34`) S8 çalışıyor (`ANA/dogrulama/t3_genislik/`); 119 ölçümü ajanların Ghidra işi bitince |
-| Arşivdeki planlarla liste karşılaştırması | `arsiv/PLAN_KOTU_HABERLER.md`'nin kalemlerinden (A-2, B-1, B-3, D-1, D-3, E-2, E-3, VA2 …) bu listeye taşınmamış açık iş var mı: koddan ve `git log`'dan denetlenip §2–§3'e ya da §9'a yazılacak |
 
 ## 2. Geri kurma (ana amaç; iki yuva)
 
@@ -27,7 +26,9 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | D-2 = GK-E6 | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i `hükümsüz`) | — | Mythos |
 | D-4 = GK-E4b | K2 tam ölçümü: program başına ≥ 299 hükümlü tanık | üçüncü program sorusu açık (redis tek başına yetmiyor) | ana oturum |
 | E-4 | `bool` dönüş, çağıran-kaydeden yazmaç, ifade sırası | tasarım | Mythos |
-| F hattı | Derlenmeyen dosyaların ilk hata sınıfları; kalan `NAN` / `ABS` (kayan nokta aileleri); saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F | Opus |
+| F hattı | Derlenmeyen dosyaların ilk hata sınıfları: F-1 bildirim ↔ çağrı yeri arite uzlaşması (Mythos tasarım), F-2 kalan "çelişki" (308 ad) ve `imza_bilinmiyor`, F-3 değer tipi uyuşmazlığı (önce sayım), F-4 `thunk_FUN_…` taslak bildirimi, F-6 yapı kurtarma ↔ `types.h`; kalan `NAN` / `ABS` (kayan nokta aileleri); saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F; sıra F-4 → F-2 → F-1 → F-3 / F-6 (F-5 = GK-G1 kapandı) | Opus |
+| E-1'in devamı: GK-VA2 | Değişken argümanlı işlevler: tanıma, imza, çağrı yerinde argüman (GK-DÖ1'in 13 farkının 8'i); Ghidra'nın "Variadic Function Signature Override" çözümleyicisi üründe çalışmıyor; önsöz `...`'ı taşımıyor (debian/tmux'ta 10 dosya) | GK-VA1 (envanter) main'de; 9 Aralık'ta listeye eklendi | Opus |
+| E-2 = GK-EÖ1 | Linux'ta `_` + içe aktarılan veri adının C adıyla yazılması (GK-MÖ1'in Linux dalı; 8 604 geçiş, en çok zstd) | D-1(b) ile birlikte; 9 Aralık'ta listeye eklendi | Opus |
 | G hattı | ELF'te bağlama denemesi; 64 MiB veri eşiği; `-dead_strip` son bağlamada | `ld.lld` kurulumu Berke'de | Opus |
 | **R1-K2** (**çalışıyor: R1K2, oturum 13**) | `a14`'te R2'nin öneri verdiği değişkende R1 hiçbir kanaldan öneri üretmesin (R1-K yayılımı 283 → 2 751; 947 aynı çift; `type_heuristic` / `call_context` patlaması); çelişkili kaynakta yayılma kararı (886 öneri); `a14` + `tutarli` + R1-K'nin S8'i | R1-K main'de (7 Aralık; Y4 596 / 596) | Opus |
 
@@ -61,11 +62,13 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|
 | Testlerin veri bağları | testler imza verisini ortam değişkeniyle bulsun; ajanlar worktree'ye bağ açmak zorunda kalmasın |
 | `urun_onsoz_olc.py --hedef` öntanımı `urun` | karar verildi, kodda değil |
+| 2 Aralık planının küçük bulguları (9 Aralık'ta listeye eklendi) | GK-MÖ1'in Mac ad dönüşümü işlev ile veriyi ayırmıyor (bugün etkisiz); GK-VT3'ün düşürdüğü 3 dosya (Ghidra'nın dönüş tipi tamsayı; F-3 ile); `c_comment_generator`'ın `if (...)` sonrası satır sonu penceresi (OP-1); `-std` sabitinin tek yere toplanması; KR-1'in `kripto_tanima_olc.py`'sinde Mach-O önek varsayımı; `tests/test_source_matcher_core.py::…highlight_js` ağa çıkıyor (işaretlenmeli); zstd'de `analysis/algorithms.md` satır sırası koşudan koşuya değişiyor (§1'deki belirlenimsizlikle birlikte). Kaynak `arsiv/PLAN_KOTU_HABERLER.md` "Ayrıca" |
 
 ## 6. Öntanım kararları (hiçbiri hazır değil)
 
 | Bayrak | Öntanım | Açılması neye bağlı |
 |---|---|---|
+| K2'nin "sınandı" damgası (D-5; A-47'nin kaldırılması) | kapalı | D-4 (GK-E4b) tutarsa; Berke |
 | `analysis.geri_kurma` | `kapali` (`onsoz` 1 945, `donusum` 2 869 dosya) | A-3, süre ölçümü, 119'luk sette geriye gitme yok; Berke |
 | `analysis.geri_kurma_veri` | `kapali` | 64 MiB eşiği, ELF bağlama |
 | `analysis.geri_kurma_isaret` | `kapali` | `geri_kurma` öntanımıyla birlikte (A-4); izin doğrusal olması ve ikili boy sınırı (V-İ riskleri) |
