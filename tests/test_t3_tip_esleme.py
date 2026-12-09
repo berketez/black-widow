@@ -48,7 +48,7 @@ def _br(**alanlar):
 
 # --------------------------------------------------------------------------- tip_eslemesi
 def test_kipler_ve_ontanim():
-    assert TIP_ESLEME_KIPLERI == ("eski", "genislik")
+    assert TIP_ESLEME_KIPLERI[:2] == ("eski", "genislik")   # T-3b: üçüncü kip genislik_isaret
     assert TIP_ESLEME_ESKI == "eski"
     assert TIP_ESLEME_GENISLIK == "genislik"
 

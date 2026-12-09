@@ -1166,10 +1166,16 @@ _UNDEFINED_DEFAULTS: dict[str, str] = {
 # ``typedef uint8_t undefined;`` der); eski satır onu ``uint64_t`` yapıyor, ``*(undefined *)``
 # erişimini ve ``undefined *`` üstündeki işaretçi adımını 1 → 8 bayta çıkarıyordu. Bu kipte
 # genişliği koruyan ``uint8_t`` yazılır; öbür dört satır değişmez.
+# T-3b (2026-12-09): "genislik_isaret" = "genislik" + ``undefined4`` → ``uint32_t``. Projenin
+# ``types.h``'si ``typedef uint32_t undefined4;`` der; DWARF tamsayılarının çoğu (110 / 150)
+# işaretsiz. İşaret ayrı kip: "genislik"in ölçülmüş içeriği değişmez, iki karar ayrı verilir
+# (ölçüm docs/arge/2026-11-19_mythos/gerikurma/T-3b.md).
 TIP_ESLEME_ESKI = "eski"
 TIP_ESLEME_GENISLIK = "genislik"
-TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK)
+TIP_ESLEME_GENISLIK_ISARET = "genislik_isaret"
+TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK, TIP_ESLEME_GENISLIK_ISARET)
 _GENISLIK_DUZELTMESI: dict[str, str] = {"undefined": "uint8_t"}
+_ISARET_DUZELTMESI: dict[str, str] = {"undefined4": "uint32_t"}
 
 
 def tip_eslemesi(kip: str = TIP_ESLEME_ESKI) -> dict[str, str]:
@@ -1178,6 +1184,8 @@ def tip_eslemesi(kip: str = TIP_ESLEME_ESKI) -> dict[str, str]:
         return dict(_UNDEFINED_DEFAULTS)
     if kip == TIP_ESLEME_GENISLIK:
         return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI}
+    if kip == TIP_ESLEME_GENISLIK_ISARET:
+        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI, **_ISARET_DUZELTMESI}
     raise ValueError(f"bilinmeyen tip_esleme kipi: {kip!r} (geçerli: {TIP_ESLEME_KIPLERI})")
 
 
