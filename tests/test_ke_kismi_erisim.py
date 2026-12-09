@@ -312,3 +312,102 @@ def test_urun_bayrak_acik_kopya_derlenir_src_degismez(tmp_path):
     r = subprocess.run(BR.tani_argumanlari(_CLANG, "src/k.c", "aarch64-unknown-linux-gnu", BR.kopya_yolu("src/k.c")),
                        cwd=proje, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
     assert r.returncode == 0, r.stderr
+
+
+# ---------------------------------------------------------------------------
+# KE2: bağlama yamaları koda uygulandı (birim.py, pipeline/steps/geri_kurma.py). Config alanı
+# (``KE__config.py.patch``) yine yama: adım alanı ``getattr(…, "kapali")`` ile okur; alan yokken ve
+# varken (``kapali`` / ``acik``) ve bilinmeyen değerde sınanır.
+# ---------------------------------------------------------------------------
+_BIRIM_S3 = ('#include "types.h"\n\n// Function: u\n// Address:  00002000\n\nunsigned int u(undefined8 a)\n{\n'
+             '  undefined8 v;\n  v = a;\n  return v._1_3_;\n}\n')
+
+
+def _adim_ctx(proje: Path, statik: Path, **analysis):
+    from unittest.mock import MagicMock
+
+    from karadul.pipeline.context import StepContext
+    pc = MagicMock()
+    pc.config = SimpleNamespace(analysis=SimpleNamespace(**analysis), tools=SimpleNamespace(clang=_CLANG))
+    pc.workspace.get_stage_dir = MagicMock(return_value=statik)
+    ctx = StepContext(pipeline_context=pc)
+    ctx._write_artifacts({"project_dir": proje})
+    return ctx
+
+
+def _adim_kos(tmp_path: Path, ad: str, **analysis):
+    from karadul.pipeline.steps import geri_kurma as ADIM
+    kok = tmp_path / ad
+    kok.mkdir()
+    proje, statik = _proje(kok)
+    ctx = _adim_ctx(proje, statik, **analysis)
+    sonuc = ADIM.GeriKurmaStep().run(ctx)
+    return ctx, sonuc, proje
+
+
+def _agac_baytlari(kok: Path) -> dict[str, bytes]:
+    """Ağacın dosyaları; ``compile_commands.json``'daki mutlak proje yolu (``directory``) normalleşir."""
+    proje = str(kok.parent).encode()
+    return {str(p.relative_to(kok)): p.read_bytes().replace(proje, b"<proje>")
+            for p in sorted(kok.rglob("*")) if p.is_file()}
+
+
+def test_ayar_kismi_ontanimi_kapali():
+    assert BR.DonusumAyari(None).kismi == DN.KISMI_KAPALI
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+def test_adim_alan_yokken_ve_kapaliyken_bayt_esit(tmp_path):
+    ctx0, _, p0 = _adim_kos(tmp_path, "yok", geri_kurma="donusum")
+    ctx1, _, p1 = _adim_kos(tmp_path, "kapali", geri_kurma="donusum", geri_kurma_kismi="kapali")
+    assert ctx0.stats["geri_kurma_status"] == ctx1.stats["geri_kurma_status"] == "calisti"
+    assert "geri_kurma_kismi_cevrilen" not in ctx0.stats and "geri_kurma_kismi_cevrilen" not in ctx1.stats
+    a0, a1 = _agac_baytlari(p0 / "geri_kurma"), _agac_baytlari(p1 / "geri_kurma")
+    assert a0 == a1 and a0                           # kapalı: alan yokken ve varken aynı ağaç
+    kayit = json.loads(a0["geri_kurma.json"])
+    assert "kismi" not in kayit["donusum"] and "kismi_erisim.py" not in kayit["modul_surumleri"]
+    assert not (p0 / "geri_kurma" / "birim").exists()       # kısmi geçiş tek başına birimi denetmez
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+def test_adim_acik_cevirir_ve_sayar(tmp_path):
+    ctx, sonuc, proje = _adim_kos(tmp_path, "acik", geri_kurma="donusum", geri_kurma_kismi="acik")
+    assert sonuc == {"geri_kurma_dir": proje / "geri_kurma"} and ctx.errors == []
+    assert ctx.stats["geri_kurma_kismi_cevrilen"] == 3 and ctx.stats["geri_kurma_donusum_birim"] == 1
+    assert (proje / "src" / "k.c").read_text(encoding="utf-8") == _BIRIM_K       # src/ değişmez
+    kayit = json.loads((proje / "geri_kurma" / "geri_kurma.json").read_text(encoding="utf-8"))
+    k = kayit["donusum"]["kismi"]
+    assert (k["gecisli_dosya"], k["gecis"], k["cevrilen"], k["yazilan"]) == (1, 3, 3, 3)
+    assert k["surum"] == KE.KISMI_SURUMU and k["geri_alinan_dosya"] == {}
+    assert "kismi_erisim.py" in kayit["modul_surumleri"]
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+def test_adim_onsoz_kipinde_kismi_etkisiz(tmp_path):
+    _, _, p0 = _adim_kos(tmp_path, "onsoz", geri_kurma="onsoz")
+    _, _, p1 = _adim_kos(tmp_path, "onsoz_acik", geri_kurma="onsoz", geri_kurma_kismi="acik")
+    assert _agac_baytlari(p0 / "geri_kurma") == _agac_baytlari(p1 / "geri_kurma")
+    assert not (p1 / "geri_kurma" / "birim").exists()
+
+
+def test_adim_bilinmeyen_deger_hata_yarim_agac_yok(tmp_path):
+    ctx, sonuc, proje = _adim_kos(tmp_path, "evet", geri_kurma="donusum", geri_kurma_kismi="evet")
+    assert sonuc == {"geri_kurma_dir": None} and ctx.stats["geri_kurma_status"] == "hata"
+    assert "geri_kurma_kismi" in ctx.stats["geri_kurma_status_reason"]
+    assert not (proje / "geri_kurma").exists()
+
+
+@pytest.mark.skipif(_CLANG is None, reason="clang yok")
+def test_birim_acikken_cevrilemeyen_gecis_birimi_denetmez(tmp_path):
+    proje, statik = _proje(tmp_path)
+    (proje / "src" / "k.c").write_text(_BIRIM_S3, encoding="utf-8")         # S = 3: C tipi yok
+    kayit = BR.yaz(proje, BR.girdi_oku(proje, statik), BR.DonusumAyari(_CLANG, kismi=DN.KISMI_ACIK))
+    assert kayit["donusum"]["birimler"] == {} and not (proje / "geri_kurma" / "birim").exists()
+    assert kayit["donusum"]["kismi"]["gecis"] == 0 and kayit["donusum"]["kismi"]["yazilan"] == 0
+
+
+def test_gercek_config_ile_bayrak_kapali():
+    from karadul.config import Config
+    c = Config()
+    assert DN.kismi_bayragi(c) == DN.KISMI_KAPALI       # alan yokken (yamasız) ve yamalı öntanımda
+    assert getattr(c.analysis, DN.KISMI_ALANI, None) in (None, DN.KISMI_KAPALI)
