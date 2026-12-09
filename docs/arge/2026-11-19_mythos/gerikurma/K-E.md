@@ -21,6 +21,56 @@ Eski ajanın aşağıdaki iddiaları hipotezdir; bu bölümde kendi dalımda yen
 | 10 | Tam takım (yamasız) | **14 126 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 770,9 sn; 08:47–09:00, yük 8,1 → 11,7, Ghidra kuyruğu dolu: yük altında). Kod `d078bebe` (ürün kodu `ac5f793a` ile aynı; sonrası yalnız belge). Main `b1a76c34`: 14 097 / 77 / 0. Fark +29 geçen / −1 atlanan: bu paketin 28 sınaması (hepsi geçiyor; eski ajanın yamasız atlanan ürün sınaması artık koşuyor) + main'in bir atlanan sınaması burada koştu: `tests/test_p0_paket_koku.py` (ana depoda "kurulu karadul bu ağaç" diye atlanıyor, worktree'de koşuyor; ortam farkı, bu paketle ilgisiz; dosya başına `s` sayımı `KE2/ozet/betikler/atlanan_kiyas.py`). Kalan yok. Günlük `KE2/ozet/tam_takim.log` |
 | 11 | Kapanış ve temizlik | — |
 
+## Devam sonuçları (gerçek ürün koşusu, S8; 9 Aralık)
+
+Koşu: ürün ağacı `~/karadul_olcum/urun-ac5f793a` (bu dalın `ac5f793a`'sı + `KE__config.py.patch`, commit'siz; künye `kirli: M karadul/config.py`, `isci_koku` = ürün ağacı). İki kol, ikili başına `karadul.yaml`: KAPALI `geri_kurma: donusum`; AÇIK `+ geri_kurma_kismi: acik`. Sıra: cat, zstd (küçük sınama), sort, tree, sqlite3, htop, debian/tmux, mac/tmux. Süre 08:40–09:55, yük 7–15 / 14 çekirdek; Ghidra kuyruğunda ANA, R1K2, PK4d, S2d da vardı (yük altında; süre kabulü yok). Betikler `KE2/ozet/betikler/`.
+
+**İlk satır:** S8'de derlenen dosya, **ürünün kendi çıktısıyla** (`geri_kurma/compile_commands.json` komutları, `-fsyntax-only`; K5P karşılığı) bayrak kapalı **2 869** → açık **2 873** (+4, hepsi mac/tmux; düşen 0). **Ölçüm kolu** (`kismi_erisim_olc.py kol`: kapalı çıktının metnine yalnız `cevir`) 2 869 → 2 873, aynı 4 dosya. zstd `uye_erisimi_tip` **8 937 → 192**.
+
+- **K4P:** bayrak önsöz kipinde etkisiz. Kod yolu: `ayar = None`, dönüşüm katmanı yok. Sınama: `test_adim_onsoz_kipinde_kismi_etkisiz`, ağaç bayt eşit. Önsöz kipinde ayrı ürün koşusu yapılmadı.
+- **K5P (`urun_onsoz_olc.py --hedef urun`):** koşulmadı. Bu ölçüm kolu kısmi çeviriyi bilmiyor; `out/src` iki kolda bayt eşit olduğu için kapalı ve açık kolda aynı sayıyı verir. Kısmi erişimin ölçüm kolu yukarıdaki `kol`.
+
+| İkili | derlenen KAPALI → AÇIK | `uye_erisimi_tip` | hata | geçiş / çevrilen / yazılan | geri alınan dosya |
+|---|---|---|---|---|---|
+| cat | 59 → 59 | 6 → 2 | 306 → 302 | 4 / 4 / 4 | 0 |
+| sort | 125 → 125 | 122 → 18 | 1 439 → 1 347 | 107 / 106 / 106 | 0 |
+| tree | 68 → 68 | 64 → 31 | 400 → 367 | 33 / 33 / 33 | 0 |
+| sqlite3 | 118 → 118 | 222 → 105 | 3 420 → 3 307 | 129 / 123 / 87 | 1 |
+| htop | 221 → 221 | 178 → 90 | 2 184 → 2 098 | 92 / 88 / 88 | 0 |
+| debian/tmux | 636 → 636 | 315 → 154 | 6 126 → 5 975 | 168 / 155 / 155 | 0 |
+| zstd | 538 → 538 | **8 937 → 192** | 12 012 → 3 322 | 3 047 / 2 978 / 2 891 | 3 |
+| mac/tmux | 1 104 → **1 108** | 440 → 157 | 4 558 → 4 305 | 236 / 224 / 224 | 0 |
+| **Toplam** | **2 869 → 2 873** | **10 284 → 749** | **30 445 → 21 023** | **3 816 / 3 711 / 3 588** | **4** (`yakinsamadi`) |
+
+- **Yeniden oynatmanın +4'ü gerçek koşuda tuttu.** Bütün sayılar eski ajanın Ghidra'sız yeniden oynatmasıyla birebir aynı. Kazanılan 4 dosya da aynı: `FUN_1000a6368`, `FUN_10002a218`, `FUN_10005fce4`, `FUN_10006ad8c`. Çevrilemeyen 105 geçişin hepsi `boy_c_tipi_yok`. mac/tmux'ta gerçek AÇIK çıktısının `geri_kurma/` ağacı, bu dalın koduyla yapılan Ghidra'sız yeniden oynatmayla 4 074 / 4 074 dosya bayt eşit (`ozet/agac_kiyas_ACIK_yeniden_mac.json`). Yani GK-M2'nin M10'u K-E için de geçerli.
+- **Düşen 0.** İncelenecek düşen dosya yok.
+- **Ölçüm kolu:** `uye_erisimi_tip` 10 284 → 544. Ürün 749 veriyor. Aradaki fark, ürünün yakınsamayan 4 birimi çevirisiz yazması: kol geri alma yapmıyor (`ozet/kol.json`).
+
+### Bayrak kapalı eşitlik (E17) ve ad hattı (E18)
+
+- **`s8_esitlik.py` KAPALI ↔ AÇIK: 8 / 8 tam eşit.** Kapsam: Ghidra JSON, `.c`, ad haritası, durum.
+- **`s8_esitlik.py` KAPALI ↔ `ANA/s8_taban_6e0d919d`:** `.c` 0 fark / 8 ikili, ad haritası 0 / 8, durum alanları 0 / 8. JSON farkı 7 ikilide var ve hepsi BSim alanlarında: `ghidra_bsim.json`, `bsim_matches` / `bsim_shadow`, `summary.bsim_matches`; 38 alan yolunun 38'i BSim. Koşu sırasının ilk ikilisi olan `cat` tam eşit.
+  - Neden (çıkarsanan): koşu sırası. Ben zstd'yi küçük sınama için ikinci sıraya koydum, tabanda zstd yedinci sıradaydı; BSim önbelleği koşu sırasına bağlı (ORTAK §5).
+  - Bu yüzden "8 / 8 bayt eşit" hükmünü ancak BSim dışında verebilirim. Tam bayt eşitliği tabanın sırasıyla yeni bir koşu ister: ölçülmedi.
+  - AÇIK ↔ taban sonucu aynı (`ozet/esitlik_*.{json,md}`).
+- **KAPALI'nın `geri_kurma/` ağacı ↔ main koduyla yeniden oynatma:** aynı `out/src` ve `static`, kod `urun-b1a76c34`, GK-M2'nin `yeniden_m2.py`'si. Sonuç **8 / 8 ikili dosya dosya eşit** (138 … 4 056 dosya). Tek fark `geri_kurma.json` `modul_surumleri`'nde `birim.py` ve `donusum.py` sha256'ları (`ozet/agac_kiyas_KAPALI_main.json`).
+- **Ad hattı (`ad_bagi_olc.py`; taban ↔ AÇIK, KAPALI ↔ AÇIK, taban ↔ KAPALI):**
+  - değişen işlev adı **0**;
+  - yapısal bağ: korundu 23 132, belirsiz 15 500; kaydı / adı değişti / düştü / eklendi **0 / 0 / 0 / 0**, kayan 0;
+  - doğruluk (Debian 7 ikili, DIE başına): gevşek 596 doğru / 7 414 yanlış, tam 230 / 7 780, üç kolda aynı. **Doğru → yanlış 0, yanlış → doğru 0.** Yeni kanal ateşlemesi 0 (kanal başına geçiş tablosunda yalnız `dogru_kaldi` / `yanlis_kaldi` var).
+  - Dosyalar: `ozet/{islev_adi,yapisal,dogruluk}_*.json`.
+
+### Kalem 6(b): önsözde dizi dönen işlev bildirimi (yalnız sayım; onarım bu paketin işi değil)
+
+AÇIK kolda `uint8_t [16] FUN_…(` biçimli bildirim içeren önsöz dosyası **33**. Bunlar **8** farklı işlevin bildirimi; dağılım: debian/tmux 3 / 3, zstd 19 / 4, mac/tmux 11 / 1. Hepsi `[16]`.
+
+Bu 33 birimin 33'ü derlenmiyor:
+- 21'inde kısmi erişim geçişi var;
+- 8'inin ilk hatası `gecersiz_bildirim` (büyük olasılıkla işlevin kendi tanımı);
+- 1'inde birimin kendi dosyasında hata yok, yalnız önsöz engelliyor (zstd).
+
+Sayım betiği `ozet/betikler/dizi_donen_say.py`, sonuç `ozet/dizi_donen_ACIK.json`.
+
 ### E20: nesne kodu (çevrilmiş geçişin yükleme / saklama komutu ↔ özgün komut)
 
 Yöntem: AÇIK kolda derlenen ve çeviri içeren 4 işlevin (hepsi mac/tmux) birimi, ürünün derleme komutuyla (hedef, `-include types.h`, `-include` önsöz) K2 profili (`-O1 -fno-inline -fno-builtin -fno-stack-protector -mno-outline`) + `-g` ile nesneye derlendi; satır tablosuyla her geçişin satırındaki komutlar `/usr/bin/objdump -d -l` ile çıkarıldı; özgün işlev `objdump --start-address/--stop-address` ile (Ghidra'nın işlev boyu). Birim metni Ghidra'sız yeniden oynatmadan (`KE2/yeniden_acik`, bu dalın kodu, `ANA/s8_taban_6e0d919d`'nin `out/src`'u); gerçek ürün kopyasıyla bayt eşitliği S8 bitince denetlenir. Dökümler `KE2/ozet/nesne/` (üçüncü taraf ikili: commit'lenmez).
