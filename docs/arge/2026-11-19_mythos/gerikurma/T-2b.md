@@ -23,7 +23,7 @@
 | 7 | Ölçüm ve K2 | yukarıdaki ilk satır; ad hattı 0 / 0; K2 vekili 7 / 7 kod eşit (24 birim derlenmiyor: K2 ölçülemez) | §7, §9, §10 |
 | 8 | Mutasyon | t2b 18 / 18 + 1 eşdeğer; t2 18 / 18; t1 14 / 14; eski tanımlardan bu iki dosyaya bakanlar 12 / 12 | §6 |
 | 9 | Tam takım | 14 439 / 76 / 1 (kalan yük altında belirlenimsizlik; tek başına 3 / 3) | §8 |
-| 10 | Kapanış ve temizlik | §13 | §13 |
+| 10 | Kapanış ve temizlik | bitti 12:52 (ara ürün silindi; `ozet/` ≈ 15 MB) | §13 |
 
 **Sıra sapması (gerekçeli):** `a14` + `tutarli` taban kolu kod yazılmadan kuyruğa verildi (ORTAK §6 "kuyruğa kod bittikten sonra"). Neden: kol bu paketin kodunu kullanmıyor (sabit ürün ağacı `urun-e5205d18`), `a14`'ün gövdeleri diskte yok (T-2 ağaçlarını sildi) ve hüküm 1'in `a14` sayımı bu koşunun `typed` ağacı olmadan yapılamaz; sert son 14:00.
 
@@ -164,3 +164,12 @@ Kollar (ikili başına ayrı kuyruk çağrısı; `ozet/kos_zincir.sh`, `kos_kol.
 - Bayrak kapalı S8 ürün koşusu eşitliği (`s8_esitlik.py --once ANA/s8_taban_e5205d18 --sonra <kol>`).
 - K2'nin öykünmeyle ölçümü (7 derlenen birim; 24 birim önce derlenebilir olmalı).
 - Hakemin tutarlı bulup `t2/2`'nin de indirdiği 95 değişiklik (`a14`): imza kanıtı yok; çağrılanın dönüş tipini Ghidra tamsayı yazmış. Dönüş tipini çağrılanın gövdesinden çıkaran bir kural ayrı paket olur.
+
+## 13. Temizlik ve ayak izi
+
+- Koşu kökünde `ozet/` dışındaki her şey 12:52'de tek denemede silindi (hata yok): üç S8 kolu (`s8_a14_tutarli`, `s8_a14_tutarli2`, `s8_tutarli2`; ≈ 1,2 GB her biri `du`), dört derleme ölçümü (`derle_*`; ≈ 130 MB her biri), `kesif_is/` (hakem gölge projeleri; ≈ 185 MB), `esitlik/` (≈ 76 MB), `kapi/` (≈ 29 MB), `k2_*` (< 1 MB). Silmeden önce özet JSON'lar, günlükler, künyeler ve `karadul.yaml`'lar `ozet/ara/` ve `ozet/kunye/`'ye kopyalandı (`ozet/ozete_al.py`). `diskutil` dolu alan 705,5 → 700,4 GB (öbür paketlerin yazdıklarıyla birlikte; yaklaşık). `ozet/` ≈ 15 MB (ad / tip dökümü taşıyan kayıtlar yalnız burada; depoya yalnız sayı girdi).
+- Paketin sabit ürün ağacı `~/karadul_olcum/urun-t2b-cee258a1` (`git worktree add --detach`, `cee258a1`, altı veri bağı; ≈ ürün kodu kadar) SİLİNMEDİ (ORTAK §6).
+- Worktree veri bağları (yedi bağ: `vendor`, `scripts/node_modules`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`) izlenmeyen dosya olarak bırakıldı.
+- Arka planda süreç yok (`pgrep`, 12:52).
+
+## PAKET BİTTİ
