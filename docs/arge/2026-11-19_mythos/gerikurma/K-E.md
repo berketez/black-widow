@@ -18,7 +18,7 @@ Eski ajanın aşağıdaki iddiaları hipotezdir; bu bölümde kendi dalımda yen
 | 8 | Ad hattı + bayt eşitlik | — |
 | 9a | E20 nesne kodu (S8 bekleme süresinde; mac/tmux'un 4 işlevi, 14 geçiş) | bitti 09:00, aşağıda "E20" |
 | 9 | K2 (≥ 30 işlev) + nesne kodu (≥ 10 işlev) | — |
-| 10 | Tam takım (yamasız) | — |
+| 10 | Tam takım (yamasız) | **14 126 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 770,9 sn; 08:47–09:00, yük 8,1 → 11,7, Ghidra kuyruğu dolu: yük altında). Kod `d078bebe` (ürün kodu `ac5f793a` ile aynı; sonrası yalnız belge). Main `b1a76c34`: 14 097 / 77 / 0. Fark +29 geçen / −1 atlanan: bu paketin 28 sınaması (hepsi geçiyor; eski ajanın yamasız atlanan ürün sınaması artık koşuyor) + main'in bir atlanan sınaması geçti (hangisi olduğu ayrıştırılmadı). Kalan yok. Günlük `KE2/ozet/tam_takim.log` |
 | 11 | Kapanış ve temizlik | — |
 
 ### E20: nesne kodu (çevrilmiş geçişin yükleme / saklama komutu ↔ özgün komut)
