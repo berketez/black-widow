@@ -59,8 +59,15 @@ def test_q_govde_karari():
 
 
 def test_bayrak_a6():
-    assert I.donus_kurallari("acik_donus") == I.STACK_CHK_DONUS_A5_KURALLARI | {I.KURAL_D, I.KURAL_Q_GOVDE}
+    # Ana oturumun kararı (S-2d devam): acik_donus = A5 + Q' (A6q); D ayrı değerde (acik_donus_d = A6).
+    assert I.donus_kurallari("acik_donus") == I.STACK_CHK_DONUS_A5_KURALLARI | {I.KURAL_Q_GOVDE}
+    assert I.KURAL_D not in I.STACK_CHK_DONUS_KURALLARI
+    assert I.donus_kurallari("acik_donus_d") == I.STACK_CHK_DONUS_A5_KURALLARI | {I.KURAL_D, I.KURAL_Q_GOVDE}
+    assert I.stack_chk_bayragi(_ayar("acik_donus_d")) == "acik_donus_d"
+    assert I.stack_chk_kapi_acik("acik_donus_d")
     assert I.donus_kurallari("acik_donus_s2c") == I.STACK_CHK_DONUS_A5_KURALLARI
+    with pytest.raises(ValueError, match="bilinmeyen değer"):
+        I.stack_chk_bayragi(_ayar("acik_donus_q"))
     assert I.KURAL_Q not in I.STACK_CHK_DONUS_KURALLARI
     assert I.donus_kurallari("acik_donus_olcum:d+q_govde") == {I.KURAL_D, I.KURAL_Q_GOVDE}
     assert I.stack_chk_bayragi(_ayar("acik_donus_s2c")) == "acik_donus_s2c"
@@ -276,19 +283,24 @@ def test_d_w_ile_catismaz(sahteler_d):
 
 
 def test_acik_donus_a6(sahteler_d, monkeypatch):
-    """A6 (acik_donus): A5'in nedenleri + Q' (q0) + D (dar boy)."""
+    """A6 (acik_donus_d): A5'in nedenleri + Q' (q0) + D (dar boy); acik_donus (A6q) D'siz."""
     _okuma_4(monkeypatch, q0_okuma=())
     for a in ("0c", "0b", "11", "0f"):
         sahteler_d["x1"][a] = (I.X1_SIFIR,)
     sahteler_d["x0"]["0c"] = (I.X0_W,)
     sahteler_d["x0"]["0a"] = (I.X0_X,)
     sahteler_d["v0"]["0e"] = (I.V0_D,)
+    beklenen = {"0a": I.NEDEN_DARALT, "0b": I.NEDEN_UST_YARI_OKUNUYOR, "0c": I.NEDEN_DARALT_GOVDE,
+                "0e": I.NEDEN_DARALT_Q_GOVDE, "0f": I.NEDEN_DARALT_TUTARSIZ_KANIT, "11": I.NEDEN_DARALT_OKUYANSIZ}
+    r, liste = _gec("acik_donus_d")
+    assert {a: liste[a]["neden"] for a in beklenen} == beklenen
+    assert liste["0a"]["boy"] == 8 and liste["0a"]["d_once"] == 4
+    assert liste["0c"]["boy"] == 4 and liste["0e"]["boy"] == 8
+    assert r["kurallar"] == sorted(I.STACK_CHK_DONUS_D_KURALLARI)
+    # A6q (acik_donus): aynı nedenler, D yok — 0a 4 bayt kalır.
     r, liste = _gec("acik_donus")
-    nedenler = {a: liste[a]["neden"] for a in ("0a", "0b", "0c", "0e", "0f", "11")}
-    assert nedenler == {"0a": I.NEDEN_DARALT, "0b": I.NEDEN_UST_YARI_OKUNUYOR, "0c": I.NEDEN_DARALT_GOVDE,
-                        "0e": I.NEDEN_DARALT_Q_GOVDE, "0f": I.NEDEN_DARALT_TUTARSIZ_KANIT,
-                        "11": I.NEDEN_DARALT_OKUYANSIZ}
-    assert liste["0a"]["boy"] == 8 and liste["0c"]["boy"] == 4 and liste["0e"]["boy"] == 8
+    assert {a: liste[a]["neden"] for a in beklenen} == beklenen
+    assert liste["0a"]["boy"] == 4 and "d_once" not in liste["0a"] and liste["0e"]["boy"] == 8
     assert r["kurallar"] == sorted(I.STACK_CHK_DONUS_KURALLARI)
     # A5 (acik_donus_s2c): D ve Q' yok — 0a 4 bayt, 0e dokunulmaz.
     r, liste = _gec("acik_donus_s2c")

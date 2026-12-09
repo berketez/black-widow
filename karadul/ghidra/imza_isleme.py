@@ -930,10 +930,14 @@ STACK_CHK_OLCUM_ONEKI = "acik_donus_olcum:"
 #: yazılan işlevin çağıranı dönüşü okumuyor) ve Z1 (zstd'nin hedef işlevi P-b2'ye takıldı) küçük sınamada
 #: tutmadı: yalnız ölçüm değeriyle (``acik_donus_olcum:``) açılır (``gerikurma/S-2c.md``).
 STACK_CHK_DONUS_A5_KURALLARI = frozenset({KURAL_PA2, KURAL_PB2, KURAL_G, KURAL_G_ARTI, KURAL_W, KURAL_Z_TUTARSIZ})
-#: ``acik_donus`` (S-2d'nin kolu A6) = A5 + D + Q' (``gerikurma/S-2d_on_kayit.md``).
-STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_D, KURAL_Q_GOVDE}
+#: ``acik_donus`` (S-2d, ana oturumun kararı: A6q) = A5 + Q'. D, S8'de htop'ta daraltılan işlevin çağıranlarının
+#: dönüşünü 16 bayta çıkardı (ikinci dereceden etki; 7 dosya düştü): yalnız ``acik_donus_d`` ile açılır.
+STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_Q_GOVDE}
+#: ``acik_donus_d`` (S-2d'nin ön kayıtlı A6'sı) = A5 + Q' + D; ölçüm ve geçiş 3 tasarımı için.
+STACK_CHK_DONUS_D_KURALLARI = STACK_CHK_DONUS_KURALLARI | {KURAL_D}
 #: ``analysis.stack_chk_imzasi``'nın adlı değerleri → daraltma kuralları (None: daraltma yok).
-#: ``acik_donus`` = A6; ``acik_donus_s2c`` = S-2c'nin A5'i; ``acik_donus_s2`` = S-2; ``acik_donus_s2b`` =
+#: ``acik_donus`` = A5 + Q'; ``acik_donus_d`` = A5 + Q' + D; ``acik_donus_s2c`` = S-2c'nin A5'i;
+#: ``acik_donus_s2`` = S-2; ``acik_donus_s2b`` =
 #: S-2b'nin A3'ü (P-b + eski G); ``acik_donus_p2`` = S-2b'nin A4'ü (P-a2 + P-b2 + eski G). Ölçüm kümeleri
 #: ``acik_donus_olcum:`` ile (S-2b'nin ``_pa``, ``_pb``, ``_p``, ``_g``, ``_hepsi`` değerleri onunla yeniden
 #: üretilir). Bilinmeyen değer ``ValueError`` (sessizce kapalı sayılmaz).
@@ -941,6 +945,7 @@ STACK_CHK_DEGERLERI: dict[str, frozenset[str] | None] = {
     BAYRAK_KAPALI: None,
     BAYRAK_ACIK: None,
     STACK_CHK_DONUS_DEGERI: STACK_CHK_DONUS_KURALLARI,
+    "acik_donus_d": STACK_CHK_DONUS_D_KURALLARI,
     "acik_donus_s2c": STACK_CHK_DONUS_A5_KURALLARI,
     STACK_CHK_DONUS_S2_DEGERI: frozenset(),
     "acik_donus_s2b": frozenset({KURAL_PB, KURAL_G_S2B}),

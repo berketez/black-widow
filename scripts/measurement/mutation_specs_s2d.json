@@ -105,8 +105,8 @@
    "desc": "acik_donus'tan q_govde çıkar",
    "module": "karadul/ghidra/imza_isleme.py",
    "test": "tests/test_s2d_dar_boy_q_govde.py::test_bayrak_a6",
-   "find": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_D, KURAL_Q_GOVDE}",
-   "replace": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_D}",
+   "find": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_Q_GOVDE}",
+   "replace": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI",
    "expect": "killed"
   },
   {
@@ -179,6 +179,33 @@
    "test": "tests/test_s2d_gk_c3_e.py::test_p_a_daraltilan_bildirimi_tanimdan_isaretci_korunur",
    "find": "BILGISIZ_KONUMLAR = frozenset({KONUM_BILGISIZ_BOY, KONUM_BILGISIZ_BOYSUZ, KONUM_BILGISIZ_ISARETCI,\n                               KONUM_BILGISIZ_LP64})",
    "replace": "BILGISIZ_KONUMLAR = frozenset({KONUM_BILGISIZ_BOY, KONUM_BILGISIZ_BOYSUZ})",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_acik_donus_d_icinde",
+   "desc": "acik_donus D'yi de içerir (karar: D yalnız acik_donus_d)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_bayrak_a6",
+   "find": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_Q_GOVDE}",
+   "replace": "STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_Q_GOVDE, KURAL_D}",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_acik_donus_d_kume",
+   "desc": "acik_donus_d'den D çıkar",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_acik_donus_a6",
+   "find": "STACK_CHK_DONUS_D_KURALLARI = STACK_CHK_DONUS_KURALLARI | {KURAL_D}",
+   "replace": "STACK_CHK_DONUS_D_KURALLARI = STACK_CHK_DONUS_KURALLARI",
+   "expect": "killed"
+  },
+  {
+   "id": "s2d_acik_donus_d_deger",
+   "desc": "acik_donus_d değeri tanımsız (bilinmeyen değer)",
+   "module": "karadul/ghidra/imza_isleme.py",
+   "test": "tests/test_s2d_dar_boy_q_govde.py::test_bayrak_a6",
+   "find": "    \"acik_donus_d\": STACK_CHK_DONUS_D_KURALLARI,\n",
+   "replace": "",
    "expect": "killed"
   }
  ]
