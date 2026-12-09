@@ -7,7 +7,6 @@ alan ``config.py``'de yokken de (yama uygulanmamış ağaç) okuma ``eski``'ye d
 from __future__ import annotations
 
 import json
-import logging
 from types import SimpleNamespace
 
 import pytest
@@ -24,8 +23,6 @@ from karadul.reconstruction.c_type_recoverer import (
     tip_eslemesi,
     tip_esleme_kipi,
 )
-
-LOGGER = "karadul.reconstruction.c_type_recoverer"
 
 # Ghidra biçiminde küçük bir işlev: bellek erişimi, yerel işaretçi + adım, dönüşüm, öbür satırlar.
 T3_ORNEK_ISLEV = (
@@ -109,10 +106,10 @@ def test_kip_okuyucu_alani_okur():
     assert tip_esleme_kipi(_br(tip_esleme="eski")) == "eski"
 
 
-def test_kip_okuyucu_gecersiz_degerde_eski_ve_uyari(caplog):
-    with caplog.at_level(logging.WARNING, logger=LOGGER):
-        assert tip_esleme_kipi(_br(tip_esleme="GENISLIK")) == "eski"
-    assert any("tip_esleme" in r.getMessage() for r in caplog.records)
+def test_kip_okuyucu_gecersiz_degerde_hata():
+    """T-3b: bilinmeyen dizgi sessizce ``eski``ye düşmez, hata verir (``tip_kapisi_kipi`` gibi)."""
+    with pytest.raises(ValueError, match="binary_reconstruction.tip_esleme"):
+        tip_esleme_kipi(_br(tip_esleme="GENISLIK"))
 
 
 # --------------------------------------------------------------------------- metin

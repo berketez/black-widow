@@ -1179,13 +1179,22 @@ def tip_eslemesi(kip: str = TIP_ESLEME_ESKI) -> dict[str, str]:
 
 
 def tip_esleme_kipi(config: Any) -> str:
-    """Ayardan kip (``binary_reconstruction.tip_esleme``; alan yoksa ya da geçersizse ``eski``)."""
+    """Ayardan kip (``binary_reconstruction.tip_esleme``); alan yoksa ``eski``.
+
+    T-3b: bilinmeyen dizgi açık hata verir (sessizce ``eski``ye düşmez; öbür bayraklar gibi,
+    ör. ``xtride_typer.tip_kapisi_kipi``). Dizgi olmayan değer (sınama taklidi ``Mock`` ayarı)
+    alan yokmuş gibi ``eski`` sayılır.
+    """
     br = getattr(config, "binary_reconstruction", None)
     kip = getattr(br, "tip_esleme", TIP_ESLEME_ESKI) if br is not None else TIP_ESLEME_ESKI
-    if kip not in TIP_ESLEME_KIPLERI:
-        logger.warning("Bilinmeyen tip_esleme kipi %r; %r kullanılıyor", kip, TIP_ESLEME_ESKI)
+    if not isinstance(kip, str):
         return TIP_ESLEME_ESKI
+    if kip not in TIP_ESLEME_KIPLERI:
+        raise ValueError(
+            f"binary_reconstruction.tip_esleme: bilinmeyen değer {kip!r} "
+            f"(geçerli: {TIP_ESLEME_KIPLERI})")
     return kip
+
 
 # K-1 bekletmesi (Berke, 2026-11-18): koda bağlanmayan yapı adayları
 # ``types.h``'ye değil bu dosyaya yazılır.  Uzantı bilerek ``.h``/``.c`` değil:
