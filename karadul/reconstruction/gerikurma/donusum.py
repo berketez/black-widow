@@ -37,9 +37,14 @@ DONUSUM_KURAL_SURUMU = "gkdo1-1"
 KISMI_ALANI = "geri_kurma_kismi"
 KISMI_KAPALI = "kapali"
 KISMI_ACIK = "acik"
-KISMI_DEGERLERI = (KISMI_KAPALI, KISMI_ACIK)
+#: K-E3: ``acik`` + S ∉ {1,2,4,8,16} bayt görünümü + dizi dönen işlev + dizi ataması (``acik`` bayt eşit kalır).
+KISMI_ACIK2 = "acik2"
+KISMI_DEGERLERI = (KISMI_KAPALI, KISMI_ACIK, KISMI_ACIK2)
+KISMI_ACIKLAR = (KISMI_ACIK, KISMI_ACIK2)
 #: Kayıtta kısmi erişim çevirisinin yönü (``DonusumKaydi.yon``).
 YON_KISMI = "kismi_erisim"
+#: K-E3: dizi görünümü değişiminin yönü.
+YON_DIZI = "dizi_gorunumu"
 #: Yeniden derlemede yeni tanı çıkarsa en çok bu kadar tur (gönderim hüküm 4).
 EN_COK_TUR = 2
 #: Dönüşüm tanısının derleyici seçeneği (hataya yükseltilmiş uyarı).
@@ -812,11 +817,13 @@ def kismi_int128(baglam: Baglam) -> bool:
     return baglam.model is not None and baglam.model.isaretci * BAYT_BIT == PB.INT128_ADRES_GENISLIGI
 
 
-def kismi_gecisi_var(metin: str, baglam: Baglam) -> bool:
-    """Metinde çevrilebilen bir ``x._O_S_`` geçişi var mı (birimin denenme kapısı)."""
-    if "._" not in metin:
-        return False
-    return any(s.cevrilir for s in KE.bul(metin, kod_maskesi(metin), kismi_int128(baglam)))
+def kismi_gecisi_var(metin: str, baglam: Baglam, kip: str = KISMI_ACIK) -> bool:
+    """Metinde çevrilebilen bir ``x._O_S_`` geçişi var mı (birimin denenme kapısı). K-E3 (``kip = acik2``):
+    S ∉ {1,2,4,8,16} geçişi ya da bir dizi görünümü değişimi (``kismi_erisim.dizi_cevir``) de sayılır."""
+    ke3 = kip == KISMI_ACIK2
+    if "._" in metin and any(s.cevrilir for s in KE.bul(metin, kod_maskesi(metin), kismi_int128(baglam), ke3)):
+        return True
+    return ke3 and "[" in metin and bool(KE.dizi_cevir(metin, kod_maskesi(metin), kismi_int128(baglam)).degisimler)
 
 
 def _kismi_kayitlari(metin: str, ceviri: KE.Ceviri, birim: str) -> list[DonusumKaydi]:
@@ -825,6 +832,15 @@ def _kismi_kayitlari(metin: str, ceviri: KE.Ceviri, birim: str) -> list[DonusumK
         sutun = s.bas - (metin.rfind("\n", 0, s.bas) + 1) + 1
         kayitlar.append(DonusumKaydi(birim, s.satir, sutun, s.yer, YON_KISMI, f"_{s.ofset}_{s.boy}_",
                                      s.taban, KE.c_tipi(s.boy, True) or "", KE.KISMI_KURAL, 0))
+    return kayitlar
+
+
+def _dizi_kayitlari(metin: str, ceviri: KE.DiziCeviri, birim: str) -> list[DonusumKaydi]:
+    kayitlar = []
+    for d in ceviri.degisimler:
+        sutun = d.bas - (metin.rfind("\n", 0, d.bas) + 1) + 1
+        kayitlar.append(DonusumKaydi(birim, d.satir, sutun, d.tur, YON_DIZI, f"[{d.boy}]", d.ad, d.tip,
+                                     KE.DIZI_KURAL, 0))
     return kayitlar
 
 
@@ -839,7 +855,7 @@ def _diger_hata(tanilar: list[Tani]) -> int:
 def turlu_donustur(metin: str, derle: Callable[[str], str], dosya_adi: str, baglam: Baglam,
                    en_cok_tur: int = EN_COK_TUR,
                    zorla: Callable[[Gecis], bool] | None = None, birim: str | None = None,
-                   kismi: bool = False) -> Sonuc:
+                   kismi: bool = False, ke3: bool = False) -> Sonuc:
     """En çok ``en_cok_tur`` tur: derle → dönüştür → yeniden derle.
 
     ``derle(metin)`` çağıranın işlevidir (ham tanı metni döndürür; bu modül süreç başlatmaz).
@@ -851,18 +867,30 @@ def turlu_donustur(metin: str, derle: Callable[[str], str], dosya_adi: str, bagl
     K-E: ``kismi=True`` ise ilk derlemeden (özgün metin; "yeni hata" eşiği onun sayısı) sonra kısmi
     erişim geçişleri ``kismi_erisim.cevir`` ile çevrilir (tur 0 kayıtları) ve turlar çevrilmiş metinle
     sürer. ``kismi=False`` iken davranış K-E öncesiyle aynı.
+
+    K-E3: ``ke3=True`` (yalnız ``kismi=True`` ile) iken çeviri S ∉ {1,2,4,8,16} geçişlerini de kapsar ve ardından
+    dizi görünümü değişimleri (``kismi_erisim.dizi_cevir``) yazılır. Yakınsamazsa önce yalnız K-E çevirisiyle
+    (``ke3=False``), o da olmazsa çevirisiz yeniden denenir: ``acik2`` birimi ``acik``'takinden kötü olamaz.
     """
     ozgun = metin
     tanilar = tanilari_coz(derle(metin), dosya_adi)
     ilk_diger = _diger_hata(tanilar)
     kayitlar: list[DonusumKaydi] = []
     kismi_ozet: dict | None = None
+    ke3 = ke3 and kismi
     if kismi:
-        ceviri = KE.cevir(metin, kod_maskesi(metin), kismi_int128(baglam))
+        ceviri = KE.cevir(metin, kod_maskesi(metin), kismi_int128(baglam), ke3)
         kismi_ozet = ceviri.sayaclar()
         if ceviri.cevrilen:
             kayitlar += _kismi_kayitlari(metin, ceviri, birim or dosya_adi)
             metin = ceviri.metin
+        if ke3:
+            dizi = KE.dizi_cevir(metin, kod_maskesi(metin), kismi_int128(baglam))
+            kismi_ozet["dizi"] = dizi.sayaclar()
+            if dizi.degisimler:
+                kayitlar += _dizi_kayitlari(metin, dizi, birim or dosya_adi)
+                metin = dizi.metin
+        if kayitlar:
             tanilar = tanilari_coz(derle(metin), dosya_adi)
     ilk = tuple(gecisleri_cikar(metin, tanilar, baglam))
     tur = 0
@@ -883,6 +911,11 @@ def turlu_donustur(metin: str, derle: Callable[[str], str], dosya_adi: str, bagl
         elif _diger_hata(tanilar) > ilk_diger:
             neden = GERI_ALMA_YENI_HATA
     if neden is not None:
+        if ke3 and (kismi_ozet["cevrilen"] or kismi_ozet["dizi"]["degisim"]):
+            # K-E3: yalnız K-E çevirisiyle yeniden denenir (``acik2`` ``acik``'tan kötü olamaz)
+            s = turlu_donustur(ozgun, derle, dosya_adi, baglam, en_cok_tur, zorla, birim, kismi=True)
+            return dataclasses.replace(s, kismi={**(s.kismi or {}), "ke3_geri_alindi": neden,
+                                                 "ke3": {k: kismi_ozet[k] for k in ("cevrilen", "dizi")}})
         if kismi_ozet is not None and kismi_ozet["cevrilen"]:
             # K-E: çeviri yüzünden geri alınan birim çevirisiz yeniden denenir (bayrak açıkken
             # sonuç bayrak kapalıdakinden kötü olamaz: düşen dosya yok)

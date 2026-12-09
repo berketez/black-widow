@@ -1,0 +1,15 @@
+--- a/karadul/config.py
++++ b/karadul/config.py
+@@ -473,8 +473,10 @@
+     # (öntanım): çıktı bugünküyle bayt eşit. "acik": yalnız ``geri_kurma == "donusum"`` iken etkili; dönüşüm
+     # katmanı geçişi bellek görünümüyle çevirir (``reconstruction/gerikurma/kismi_erisim.py``; ``may_alias``,
+     # ``aligned(1)``, ``_Static_assert`` ile boy denetimi), metin ``geri_kurma/birim/``'e yazılır, ``src/``
+-    # değişmez. Okuyan: reconstruction/gerikurma/donusum.py ``kismi_bayragi`` (adım üzerinden); bilinmeyen
+-    # değer hata.
++    # değişmez. "acik2" (K-E3): "acik" + S ∉ {1,2,4,8,16} geçişi (paketli yapıda 8·S bitlik bit alanı), dizi
++    # dönen işlevin bildirimi / tanımı (``T [N] ad(`` → N baytlık işaretsiz tamsayı; AArch64'te x0:x1) ve dizi
++    # ataması / ``return dizi;`` (bütün dizinin bellek görünümü); "acik" çıktısı değişmez. Okuyan:
++    # reconstruction/gerikurma/donusum.py ``kismi_bayragi`` (adım üzerinden); bilinmeyen değer hata.
+     geri_kurma_kismi: str = "kapali"
+     # GK-AD4 (A-14, A-50 madde 3): yerel değişken / parametre adı kapısı. "kapali" (öntanım): çıktı
+     # bugünküyle bayt eşit. "a14": ölçülmüş satırı (core/yerel_ad_olcumu.py; GK-AD2 tablosu) A-14'ü

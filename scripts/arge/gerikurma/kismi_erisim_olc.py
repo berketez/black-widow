@@ -7,7 +7,7 @@ Alt komutlar (girdi kökleri salt okunur; çıktı kökü girdiden ayrı ve dı�
 
 * ``say --taban <S8 kök> --cikti <json>``: ``out/src`` metninde geçiş sayımı (dosya / işlev, boy,
   sol / sağ değer, tabanın türü, O + S ≤ taban boyu). Kod değişmez; yalnız okur.
-* ``yeniden --taban <S8 kök> --hedef <kök> --kip donusum|kismi [--yalniz a]``: ürün adımının
+* ``yeniden --taban <S8 kök> --hedef <kök> --kip donusum|kismi|kismi2 [--yalniz a]``: ürün adımının
   Ghidra'sız yeniden oynatması (GK-M2 düzeni): ``out/src`` ve ``static`` APFS klonuyla hedefe,
   ``geri_kurma.agaci_yaz`` ile aynı ``birim.yaz`` çağrısı. ``kismi`` kipi ``DonusumAyari``'na
   ``kismi="acik"`` verir (yalnız yamalı ``birim.py``'de var; ``--kod`` ile yamalı ağacın kökü).
@@ -186,6 +186,8 @@ def yeniden(taban: Path, hedef: Path, kip: str, a: str) -> dict:
         ayar = BR.DonusumAyari(derleyici=BR.derleyici_bul())
     elif kip == "kismi":
         ayar = BR.DonusumAyari(derleyici=BR.derleyici_bul(), kismi=DN.KISMI_ACIK)
+    elif kip == "kismi2":      # K-E3
+        ayar = BR.DonusumAyari(derleyici=BR.derleyici_bul(), kismi=DN.KISMI_ACIK2)
     else:
         raise SystemExit(f"bilinmeyen kip {kip}")
     kayit = BR.yaz(proje, BR.girdi_oku(proje, hs), ayar)
@@ -409,7 +411,7 @@ def main(argv: list[str] | None = None) -> int:
     p = alt.add_parser("yeniden")
     p.add_argument("--taban", type=Path, required=True)
     p.add_argument("--hedef", type=Path, required=True)
-    p.add_argument("--kip", required=True, choices=("donusum", "kismi"))
+    p.add_argument("--kip", required=True, choices=("donusum", "kismi", "kismi2"))
     p.add_argument("--yalniz", action="append", default=[])
     p.add_argument("--ozet", type=Path, required=True)
     p = alt.add_parser("aday")

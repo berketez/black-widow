@@ -63,6 +63,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
 
 from karadul.reconstruction.c_project_builder import definition_signatures
+from karadul.reconstruction.gerikurma import kismi_erisim as KE
 
 # ---------------------------------------------------------------------------
 # Kaynak ve neden adları (rapor sütunları bunlardan dolar)
@@ -1239,6 +1240,23 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
         cagrilan_adlar=tuple(sorted(cagrilan)),
         veri_bicimleri=tuple(veri_bicimleri),
     )
+
+
+def dizi_donen_onsoz(onsoz: BirimOnsozu, int128: bool) -> BirimOnsozu:
+    """K-E3 (``geri_kurma_kismi = acik2``; yalnız bu kipte çağrılır): dizi dönen işlevin bildirimi
+    (``T [N] ad(…)``; Ghidra'nın yazımı, geçerli C değil) N baytlık işaretsiz tamsayı dönüşüyle yazılır
+    (``kismi_erisim.dizi_donus_basligi``; ABI gerekçesi ``K-E3_on_kayit.md`` §2). Başka satır değişmez."""
+    metin = onsoz.metin
+    yeni: list[Bildirim] = []
+    for b in onsoz.bildirimler:
+        s = KE.dizi_donus_basligi(b.satir, int128) if b.tur == "islev" else None
+        if s is not None:
+            eski = f"{b.satir} /* {b.kaynak} */\n"
+            if eski in metin:
+                metin = metin.replace(eski, f"{s} /* {b.kaynak} */\n", 1)
+                b = dataclasses.replace(b, satir=s)
+        yeni.append(b)
+    return dataclasses.replace(onsoz, metin=metin, bildirimler=tuple(yeni))
 
 
 def _veri_kullanimi(ad: str, konumlar: list[tuple[int, int]], kod: str) -> VeriKullanimi:

@@ -513,9 +513,9 @@ def birim_donustur(proje: Path, birim: str, metin: str, baglam: DN.Baglam, uclu:
         ham = kos(birim) if ozgun_esit else kopyada_derle(metin)
         # Tanının yolu birim yoluyla biter: ``src/x.c`` ve kopya ``geri_kurma/birim/src/x.c``
         # (önsöz ``….c.h`` ile biter, eşleşmez).
-        kismi = ayar.kismi == DN.KISMI_ACIK
+        kismi = ayar.kismi in DN.KISMI_ACIKLAR
         if not any(t.secenek == DN.SECENEK_DONUSUM for t in DN.tanilari_coz(ham, birim)) and not (
-                kismi and DN.kismi_gecisi_var(metin, baglam)):
+                kismi and DN.kismi_gecisi_var(metin, baglam, ayar.kismi)):
             kopyayi_sil()
             return BirimDonusumu(birim, DURUM_CALISTI)
         ilk = [ham]
@@ -525,7 +525,8 @@ def birim_donustur(proje: Path, birim: str, metin: str, baglam: DN.Baglam, uclu:
                 return ilk.pop()
             return kopyada_derle(m)
 
-        s = DN.turlu_donustur(metin, derle, birim, baglam, birim=birim, kismi=kismi)
+        s = DN.turlu_donustur(metin, derle, birim, baglam, birim=birim, kismi=kismi,
+                              ke3=ayar.kismi == DN.KISMI_ACIK2)
     except SureAsimi:
         kopyayi_sil()
         return BirimDonusumu(birim, ATLANDI_SURE)
@@ -574,7 +575,7 @@ def donusum_kaydi(ayar: DonusumAyari, sonuclar: Mapping[str, BirimDonusumu] | No
         red.update(d.get("reddedilen") or {})
         dal.update(x["kural"] for x in d.get("kayitlar") or [])
     kismi = {}
-    if ayar.kismi == DN.KISMI_ACIK:
+    if ayar.kismi in DN.KISMI_ACIKLAR:
         km = [d["kismi"] for d in ds if d.get("kismi")]
         durum: collections.Counter = collections.Counter()
         for k in km:
@@ -586,6 +587,15 @@ def donusum_kaydi(ayar: DonusumAyari, sonuclar: Mapping[str, BirimDonusumu] | No
             "geri_alinan_dosya": dict(sorted(collections.Counter(
                 k["geri_alindi"] for k in km if k.get("geri_alindi")).items())),
             "yazilan": sum(1 for d in ds for x in d.get("kayitlar") or [] if x["yon"] == DN.YON_KISMI)}}
+        if ayar.kismi == DN.KISMI_ACIK2:     # K-E3: dizi görünümü ve geri alma sayaçları
+            dizi: collections.Counter = collections.Counter()
+            for d in ds:
+                dizi.update(x["yer"] for x in d.get("kayitlar") or []
+                            if x["yon"] == DN.YON_DIZI)
+            kismi["kismi"]["surum"] = DN.KE.KE3_SURUMU
+            kismi["kismi"]["dizi_yazilan"] = dict(sorted(dizi.items()))
+            kismi["kismi"]["ke3_geri_alinan_dosya"] = dict(sorted(collections.Counter(
+                k["ke3_geri_alindi"] for k in km if k.get("ke3_geri_alindi")).items()))
     return {
         "surum": DONUSUM_SURUMU, "kural_surumu": DN.DONUSUM_KURAL_SURUMU, "durum": DURUM_CALISTI,
         "derleyici": ayar.derleyici,
@@ -625,6 +635,10 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None,
     t0 = time.monotonic()
     proje_koku = Path(proje_koku)
     evren, onsozler_ = onsozler(girdi)
+    if donusum is not None and donusum.kismi == DN.KISMI_ACIK2:
+        # K-E3: dizi dönen işlev bildirimi yalnız ``acik2``'de N baytlık tamsayı dönüşüyle (bayrak geçişi)
+        i128 = int128_var(girdi)
+        onsozler_ = {k: B.dizi_donen_onsoz(v, i128) for k, v in onsozler_.items()}
     uclu = hedef_uclusu(girdi)
     kok = proje_koku / DIZIN
     if kok.is_symlink() or (kok.exists() and not kok.is_dir()):
@@ -654,7 +668,7 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None,
             bilgi.get("address_size"), bilgi.get("executable_format")))
         kayit["modul_surumleri"][Path(DN.__file__).name] = hashlib.sha256(
             Path(DN.__file__).read_bytes()).hexdigest()
-        if donusum.kismi == DN.KISMI_ACIK:
+        if donusum.kismi in DN.KISMI_ACIKLAR:
             kayit["modul_surumleri"][Path(DN.KE.__file__).name] = hashlib.sha256(
                 Path(DN.KE.__file__).read_bytes()).hexdigest()
     if ek_bolum is not None:

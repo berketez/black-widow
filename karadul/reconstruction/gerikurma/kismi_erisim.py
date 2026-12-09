@@ -35,10 +35,18 @@ import re
 from typing import Iterable
 
 KISMI_SURUMU = "ke-2"     # ke-2: parça tipi işaretli (ke-1: işaretsiz)
+#: K-E3 (``geri_kurma_kismi = acik2``): S ∉ {1,2,4,8,16} bayt görünümü, dizi dönen işlev, dizi ataması.
+KE3_SURUMU = "ke-3"
 
 #: S (bayt) → C tipi (işaretli; Ghidra'nın tipsiz parça öntanımı TYPE_INT). 16 bayt yalnız hedefte ``__int128`` varsa.
 _TIPLER = {1: "signed char", 2: "short", 4: "int", 8: "long long"}
 TIP_16 = "__int128"
+#: K-E3: dizinin bütün baytlarının görünümü (işaretsiz; Ghidra'nın `undefinedN` / `uint8_t [N]`'i işaretsiz bayt).
+_ISARETSIZ = {1: "unsigned char", 2: "unsigned short", 4: "unsigned int", 8: "unsigned long long",
+              16: "unsigned __int128"}
+#: K-E3: S ∉ {1,2,4,8,16} için bit alanının taban tipi (işaretli: K-E'nin tipsiz parça öntanımı).
+BIT_ALANI_8 = "long long"
+BIT_ALANI_16 = "__int128"
 TIP_ADI = "karadul_kismi_t"
 ASSERT_ILETISI = '"karadul-kismi: taban ofset + boydan kisa"'
 
@@ -85,6 +93,18 @@ def c_tipi(boy: int, int128: bool) -> str | None:
     if boy == 16:
         return TIP_16 if int128 else None
     return _TIPLER.get(boy)
+
+
+def bayt_gorunumu_var(boy: int, int128: bool) -> bool:
+    """K-E3: S ∉ {1,2,4,8,16} için bit alanı görünümü yazılabilir mi (0 < S < 16; S > 8 ise ``__int128``)."""
+    return 0 < boy < 16 and c_tipi(boy, int128) is None and (boy < 8 or int128)
+
+
+def isaretsiz_tip(boy: int, int128: bool) -> str | None:
+    """K-E3: N baytlık dizinin bütün görünümünün tipi (N ∈ {1,2,4,8}; 16 yalnız ``__int128``'li hedefte)."""
+    if boy == 16 and not int128:
+        return None
+    return _ISARETSIZ.get(boy)
 
 
 def _koseli_ac(maske: str, kapa: int) -> int:
@@ -171,8 +191,11 @@ def yer_turu(maske: str, bas: int, son: int) -> str:
     return YER_SAG
 
 
-def bul(metin: str, maske: str, int128: bool) -> list[Site]:
-    """Metindeki bütün ``._O_S_`` geçişleri (maskede yorum / dizgi dışında), metin sırasıyla."""
+def bul(metin: str, maske: str, int128: bool, bayt: bool = False) -> list[Site]:
+    """Metindeki bütün ``._O_S_`` geçişleri (maskede yorum / dizgi dışında), metin sırasıyla.
+
+    K-E3: ``bayt=True`` iken S ∉ {1,2,4,8,16} geçişi de çevrilir (``bayt_gorunumu_var``; bit alanı
+    görünümü), adres alan (``&x._O_S_``) geçiş hariç (bit alanının adresi alınamaz)."""
     assert len(maske) == len(metin)
     ham: list[tuple[int, int, int, int, int]] = []
     for m in _SITE_RE.finditer(maske):
@@ -191,7 +214,7 @@ def bul(metin: str, maske: str, int128: bool) -> list[Site]:
         yer = yer_turu(maske, bas, son)
         if s <= 0:
             durum = RET_SIFIR_BOY
-        elif c_tipi(s, int128) is None:
+        elif c_tipi(s, int128) is None and not (bayt and yer != YER_ADRES and bayt_gorunumu_var(s, int128)):
             durum = RET_BOY
         elif any(bas <= n < nokta for n in noktalar):
             durum = RET_IC_ICE
@@ -208,6 +231,17 @@ def ifade(taban: str, ofset: int, boy: int, tip: str) -> str:
             f"({TIP_ADI} *)((unsigned char *)&({taban}) + {ofset}); }}))")
 
 
+def ifade_bayt(taban: str, ofset: int, boy: int) -> str:
+    """K-E3: S ∉ {1,2,4,8,16} geçişinin görünümü (tek satır; sol değer): S baytlık paketli yapıda 8·S bitlik
+    işaretli bit alanı. Küçük sonlu hedefte alan baytların [O, O+S) aralığını değer sırasıyla kaplar; okuma
+    işaretle genişletir, yazma yalnız bu S baytı değiştirir (yapı ``packed`` + ``aligned(1)``: boyu tam S)."""
+    tip = BIT_ALANI_8 if boy < 8 else BIT_ALANI_16
+    return (f"(*({{ _Static_assert(sizeof({taban}) >= {ofset + boy}, {ASSERT_ILETISI}); "
+            f"typedef struct __attribute__((__packed__, __may_alias__, __aligned__(1))) "
+            f"{{ {tip} v : {8 * boy}; }} {TIP_ADI}; "
+            f"({TIP_ADI} *)((unsigned char *)&({taban}) + {ofset}); }})).v")
+
+
 @dataclasses.dataclass(frozen=True)
 class Ceviri:
     metin: str
@@ -221,9 +255,10 @@ class Ceviri:
         return ozet(self.siteler)
 
 
-def cevir(metin: str, maske: str, int128: bool) -> Ceviri:
-    """Çevrilebilen her geçişi ``ifade`` ile değiştirir (satır sayısı aynı kalır)."""
-    siteler = bul(metin, maske, int128)
+def cevir(metin: str, maske: str, int128: bool, bayt: bool = False) -> Ceviri:
+    """Çevrilebilen her geçişi ``ifade`` ile değiştirir (satır sayısı aynı kalır). K-E3: ``bayt=True`` iken
+    S ∉ {1,2,4,8,16} geçişleri ``ifade_bayt`` ile."""
+    siteler = bul(metin, maske, int128, bayt)
     secilen = [s for s in siteler if s.cevrilir]
     if not secilen:
         return Ceviri(metin, tuple(siteler))
@@ -231,9 +266,10 @@ def cevir(metin: str, maske: str, int128: bool) -> Ceviri:
     onceki = 0
     for s in secilen:          # metin sırasıyla; iç içe olanlar elendiği için aralıklar çakışmaz
         tip = c_tipi(s.boy, int128)
-        assert tip is not None and s.bas >= onceki
+        assert (tip is not None or bayt) and s.bas >= onceki
         parcalar.append(metin[onceki:s.bas])
-        parcalar.append(ifade(s.taban, s.ofset, s.boy, tip))
+        parcalar.append(ifade(s.taban, s.ofset, s.boy, tip) if tip is not None
+                        else ifade_bayt(s.taban, s.ofset, s.boy))
         parcalar.append("\n" * metin.count("\n", s.bas, s.son))   # geçişin içindeki satır sonları sonra
         onceki = s.son
     parcalar.append(metin[onceki:])
@@ -251,3 +287,186 @@ def ozet(siteler: Iterable[Site]) -> dict:
         "yer": dict(sorted(collections.Counter(s.yer for s in siteler).items())),
         "boy": {str(k): v for k, v in sorted(collections.Counter(s.boy for s in siteler).items())},
     }
+
+
+# ---------------------------------------------------------------------------
+# K-E3: dizi dönen işlev, dizi ataması (``geri_kurma_kismi = acik2``)
+# ---------------------------------------------------------------------------
+#: Kayıtta kural adı ve değişim türleri.
+DIZI_KURAL = "KE3_dizi_gorunumu"
+DIZI_DONUS = "donus_tipi"          # `T [N] ad(` → `<N baytlık işaretsiz tamsayı> ad(`
+DIZI_ATAMA_SOL = "atama_sol"       # `dizi = …` → görünüm = …
+DIZI_ATAMA_SAG = "atama_sag"       # `… = dizi` / `… = *(T (*) [N])(…)` → görünüm
+DIZI_RETURN = "return"             # `return dizi;` / `return *p;` (dizi dönen işlevde)
+
+#: Dizi öğe tipinin bayt boyu (yalnız boyu hedeften bağımsız adlar).
+_OGE_BOYU = {
+    **{t: 1 for t in ("uint8_t", "int8_t", "undefined1", "undefined", "byte", "uchar", "char", "unsigned char",
+                      "signed char", "bool")},
+    **{t: 2 for t in ("uint16_t", "int16_t", "undefined2", "ushort", "short", "unsigned short", "word")},
+    **{t: 4 for t in ("uint32_t", "int32_t", "undefined4", "uint", "int", "unsigned int", "dword")},
+    **{t: 8 for t in ("uint64_t", "int64_t", "undefined8", "ulonglong", "longlong", "long long",
+                      "unsigned long long", "qword")},
+}
+_DIZI_DONUS_RE = re.compile(r"^(?P<tip>[A-Za-z_][\w ]*?)[ \t]*\[[ \t]*(?P<n>\d+)[ \t]*\][ \t]+(?P<ad>[A-Za-z_]\w*)[ \t]*\(",
+                            re.M)
+_DIZI_YEREL_RE = re.compile(r"^[ \t]*(?P<tip>[A-Za-z_][\w ]*?)[ \t]+(?P<ad>[A-Za-z_]\w*)[ \t]*\[[ \t]*(?P<n>\d+)[ \t]*\]"
+                            r"[ \t]*;", re.M)
+_DIZI_ISARETCI_RE = re.compile(r"(?P<tip>[A-Za-z_][\w ]*?)\s*\(\s*\*\s*(?P<ad>[A-Za-z_]\w*)\s*\)\s*\[\s*(?P<n>\d+)\s*\]")
+_DEREF_RE = re.compile(r"\*\s*\(\s*(?P<tip>[A-Za-z_][\w ]*?)\s*\(\s*\*\s*\)\s*\[\s*(?P<n>\d+)\s*\]\s*\)\s*\(")
+_ANAHTAR_ONCE = ("else", "do")
+
+
+def dizi_boyu(tip: str, n: int) -> int | None:
+    """``tip [n]`` dizisinin bayt boyu (öğe tipi biliniyorsa)."""
+    o = _OGE_BOYU.get(" ".join(tip.split()))
+    return None if o is None else o * n
+
+
+def dizi_donus_basligi(satir: str, int128: bool) -> str | None:
+    """Satır ``T [N] ad(`` ile başlıyorsa (Ghidra'nın dizi dönüşlü başlığı; ``printc.cc``
+    ``emitPrototypeOutput`` + ``pushTypeEnd``) dönüş tipi N baytlık işaretsiz tamsayıyla değişmiş satır;
+    değilse None. ABI: AArch64'te ≤ 16 bayt dönüş x0:x1 (``AARCH64.cspec`` ``<output>`` ``<join/>``);
+    ``unsigned __int128`` aynı yazmaçlarda döner (``K-E3_on_kayit.md`` §2)."""
+    m = _DIZI_DONUS_RE.match(satir)
+    if not m:
+        return None
+    boy = dizi_boyu(m["tip"], int(m["n"]))
+    tip = isaretsiz_tip(boy, int128) if boy else None
+    if tip is None:
+        return None
+    return f"{tip} {m['ad']}" + satir[m.end("ad"):]
+
+
+@dataclasses.dataclass(frozen=True)
+class DiziDegisim:
+    bas: int
+    son: int
+    satir: int          # 1 tabanlı
+    tur: str            # DIZI_*
+    ad: str             # dizi / işlev adı (ya da sağ yan ifadesi)
+    boy: int
+    tip: str
+    yeni: str
+
+
+@dataclasses.dataclass(frozen=True)
+class DiziCeviri:
+    metin: str
+    degisimler: tuple[DiziDegisim, ...]
+
+    def sayaclar(self) -> dict:
+        return {"degisim": len(self.degisimler),
+                "tur": dict(sorted(collections.Counter(d.tur for d in self.degisimler).items()))}
+
+
+def _onceki_belirtec(maske: str, i: int) -> str:
+    """``i``'den önceki boşluk dışı karakter; ad karakteriyse bütün ad ("" yoksa)."""
+    j = _onceki(maske, i)
+    if j < 0:
+        return ""
+    if _AD_KAR.match(maske[j]):
+        k = j
+        while k > 0 and _AD_KAR.match(maske[k - 1]):
+            k -= 1
+        return maske[k:j + 1]
+    return maske[j]
+
+
+def _parantez_sonu(maske: str, ac: int) -> int:
+    """``maske[ac] == '('`` için eşleşen ``)``'den sonraki yer; yoksa -1."""
+    d = 0
+    for t in range(ac, len(maske)):
+        if maske[t] == "(":
+            d += 1
+        elif maske[t] == ")":
+            d -= 1
+            if d == 0:
+                return t + 1
+    return -1
+
+
+def _gorunum(taban: str, boy: int, tip: str) -> str:
+    return ifade(" ".join(taban.split()), 0, boy, tip)
+
+
+def _ardindan(maske: str, i: int) -> str:
+    j = _sonraki(maske, i)
+    return maske[j:j + 1]
+
+
+def dizi_cevir(metin: str, maske: str, int128: bool) -> DiziCeviri:
+    """K-E3: (1) dizi dönen tanım başlığı → N baytlık işaretsiz tamsayı; (2) dizi adına atama → bütün dizinin
+    bellek görünümüne atama (sağ yan dizi değerliyse o da görünümle okunur: bayt kopyası); (3) dizi dönen
+    işlevde ``return dizi;`` / ``return *p;`` → görünüm. Satır sayısı değişmez. Anlam: ``K-E3_on_kayit.md`` §2."""
+    assert len(maske) == len(metin)
+    degisim: list[DiziDegisim] = []
+
+    def ekle(bas: int, son: int, tur: str, ad: str, boy: int, tip: str, yeni: str) -> None:
+        degisim.append(DiziDegisim(bas, son, metin.count("\n", 0, bas) + 1, tur, ad, boy, tip, yeni))
+
+    donus_boylari: set[int] = set()
+    for m in _DIZI_DONUS_RE.finditer(maske):
+        boy = dizi_boyu(m["tip"], int(m["n"]))
+        tip = isaretsiz_tip(boy, int128) if boy else None
+        if tip is None:
+            continue
+        donus_boylari.add(boy)
+        ekle(m.start(), m.end("ad"), DIZI_DONUS, m["ad"], boy, tip, f"{tip} {m['ad']}")
+    diziler: dict[str, int | None] = {}
+    for m in _DIZI_YEREL_RE.finditer(maske):
+        boy = dizi_boyu(m["tip"], int(m["n"]))
+        diziler[m["ad"]] = boy if diziler.get(m["ad"], boy) == boy else None     # çelişen boy: çevrilmez
+    isaretciler: dict[str, int | None] = {}
+    for m in _DIZI_ISARETCI_RE.finditer(maske):
+        boy = dizi_boyu(m["tip"], int(m["n"]))
+        isaretciler[m["ad"]] = boy if isaretciler.get(m["ad"], boy) == boy else None
+    for ad, boy in diziler.items():
+        tip = isaretsiz_tip(boy, int128) if boy else None
+        if tip is None:
+            continue
+        for m in re.finditer(r"(?<![A-Za-z0-9_])" + re.escape(ad) + r"(?![A-Za-z0-9_])", maske):
+            j = _sonraki(maske, m.end())
+            if not (maske.startswith("=", j) and not maske.startswith("==", j)):
+                continue
+            once = _onceki_belirtec(maske, m.start())
+            if once and ((_AD_KAR.match(once[0]) and once not in _ANAHTAR_ONCE) or once in ".>*&]-+"):
+                continue
+            ekle(m.start(), m.end(), DIZI_ATAMA_SOL, ad, boy, tip, _gorunum(ad, boy, tip))
+            r = _sonraki(maske, j + 1)
+            a = re.match(r"[A-Za-z_]\w*", maske[r:])
+            if a and diziler.get(a.group()) == boy and _ardindan(maske, r + a.end()) in (";", ",", ")"):
+                ekle(r, r + a.end(), DIZI_ATAMA_SAG, a.group(), boy, tip, _gorunum(a.group(), boy, tip))
+                continue
+            d = _DEREF_RE.match(maske, r)
+            if d and dizi_boyu(d["tip"], int(d["n"])) == boy:
+                son = _parantez_sonu(maske, d.end() - 1)
+                if son > 0 and _ardindan(maske, son) in (";", ",", ")"):
+                    ifd = metin[r:son]
+                    ekle(r, son, DIZI_ATAMA_SAG, " ".join(ifd.split()), boy, tip,
+                         _gorunum(ifd, boy, tip) + "\n" * ifd.count("\n"))
+    if donus_boylari:
+        for m in re.finditer(r"(?<![A-Za-z0-9_])return\s+(?P<y>\*\s*)?(?P<ad>[A-Za-z_]\w*)\s*;", maske):
+            boy = isaretciler.get(m["ad"]) if m["y"] else diziler.get(m["ad"])
+            if boy not in donus_boylari:
+                continue
+            tip = isaretsiz_tip(boy, int128)
+            bas = m.start("y") if m["y"] else m.start("ad")
+            taban = metin[bas:m.end("ad")]
+            ekle(bas, m.end("ad"), DIZI_RETURN, " ".join(taban.split()), boy, tip,
+                 _gorunum(taban, boy, tip) + "\n" * taban.count("\n"))
+    degisim.sort(key=lambda x: x.bas)
+    parcalar: list[str] = []
+    onceki = 0
+    secilen: list[DiziDegisim] = []
+    for d in degisim:
+        if d.bas < onceki:          # çakışan değişim yazılmaz
+            continue
+        parcalar.append(metin[onceki:d.bas])
+        parcalar.append(d.yeni)
+        onceki = d.son
+        secilen.append(d)
+    parcalar.append(metin[onceki:])
+    yeni = "".join(parcalar)
+    assert yeni.count("\n") == metin.count("\n")
+    return DiziCeviri(yeni, tuple(secilen))
