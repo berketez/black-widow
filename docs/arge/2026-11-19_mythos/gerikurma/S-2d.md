@@ -104,3 +104,13 @@ Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve ti
 
 - htop raporu: D `00128e40`'ı (Z2, x0 sınıfları `[x0]`) **4 → 8** yaptı (`d_once` 4). Q' q0'lı üç işlevden ikisini `double` yaptı (`001323e0`, `0013c140`; v0 `[d0]`); üçüncüsü `0013cb80` P-b2'ye takıldı (`param_sayisi_farkli`: tek çağıran 0 argüman geçiriyor, `param_n` 2). İşleme hatası 0.
 - Koşu sırası (kuyruk kalabalık; ikili başına yük altında 45 – 111 sn): A6 cat, sort, tree, sqlite3, htop bitti; tmux, zstd, mac/tmux kuyrukta. A5: mac/tmux kuyrukta.
+
+## A5'in yeniden üretimi — S8 (tek ağaç `urun-b1a76c34`, tek kök `S2d/s8_A5`, `acik_donus`; koşu 08:37–09:38, ölçüm `ozet/analiz.sh A5` 09:38–09:47, yük altında 9 – 14)
+
+- Ürünün kendi çıktısı: **`onsoz` 2 037, `donusum` 3 107**; ölçüm kolu K4P 2 037 / K5P 3 107, dosya dosya fark **0** (`ozet/urun_kol_esit_A5.json`). S-2c'nin dört kökten birleşik sayısıyla aynı.
+- K → A5 düşen: `onsoz` 1, `donusum` 4 — hepsi `[16]` (sort `FUN_0010ed8c.c` iki kipte; zstd `FUN_00126ba0.c`, `FUN_00126c50.c`, `FUN_001ab22c.c` `donusum`'da). Tip, argüman, eksik bildirim 0.
+- Daraltılan 181 (`daralt` 124, `daralt_govde` 48, G+ 5, Z2 4); DWARF doğru boy 130 / 149; `void` → değer 321; meşru 16 bayt K'nın 10'u 10 / 10; kanıtlı daraltma ↔ kaynakta 16+ bayt 0; boyu yanlış: 8 ↔ 1: 3, 8 ↔ 4: 3, **4 ↔ 8: 2** (dar boy: htop `00128e40`, tmux `00121ba0`). Kalan `[16]` bildirimli işlev 44 (`onsoz` bildirim 171, dosya 156).
+- Ad hattı K ↔ A5: değişen işlev adı 0; gevşek doğru → yanlış 17, tam 3 (S-2c ile aynı).
+- P-a2 tip isabeti (çağıranlı daraltılanların `param_N`'leri, Debian 7): K 264 / 439 → A5 79 / 439; işaretçi → tamsayı 189.
+- Hüküm 1'in sayımı bu kökten yeniden: aynı (`ozet/kesif/h1_A5_S2d.json`).
+- Künyeler 8 / 8 `ozet/kunye/A5/<ikili>/kosu_kunyesi.json` (`agac.commit` `b1a76c34`, `isci_koku` `urun-b1a76c34`).
