@@ -14,7 +14,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | Koşudan koşuya belirlenimsizlik (PK-4'ün açık sorusu; 7 Aralık'ta yeniden üretildi) | zstd'de aynı kodla iki koşu arasında (i) `@algorithm zlib deflate` açıklaması başka işleve geçiyor (kanal `api`), (ii) ≈ 5 900 satırlık işlevde Ghidra'nın geçici değişken numarası değişiyor. Her koşuda çıkmıyor. Nedeni ölçülmedi (yük?); bayt eşitlik kabullerinde gürültü. Örnek `ANA/dogrulama/vi/s3_{K,A}` |
 | Tam takımda sayı farkı 2 | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı |
 | Kararsız sınama: `test_struct_parallel_solve::test_solve_parallel_deterministic` | T3b'nin tam takımında yük altında kaldı (9 Aralık); tek başına 4 / 4 geçiyor, birleşik main'in koşusunda geçti. Paralel çözümde belirlenimsizlik şüphesi (`karadul.computation.struct_recovery`) |
-| `tip_esleme = genislik` öntanımı | 9 Aralık: birleşik ağaçta (`b1a76c34`) S8 çalışıyor (`ANA/dogrulama/t3_genislik/`); 119 ölçümü ajanların Ghidra işi bitince |
+| `tip_esleme = genislik` / `genislik_isaret` öntanımı | 9 Aralık: birleşik ağaçta S8 ölçüldü (K4P / K5P aynı, ad hattı farkı 0); kalan 119'luk sette geriye gitme yok ölçümü (iki kol ≈ 3,5 saat Ghidra; Berke'ye soruldu) |
 
 ## 2. Geri kurma (ana amaç; iki yuva)
 
@@ -52,7 +52,6 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | PK-6c: platform farklı merdiven | Debian ↔ Mac en az 3 programda çapalı kanalın kesinliği (PK-4'ün asıl kullanımı); yapılandırması eşlenmiş LTO deneyi; `naming_labels`'a aynı platform satırları (PK-6b önerisi: dizgi 0,972, yayılım 0,964); ürünün "aynı sürüm" tanıması | PK-6b main'de (7 Aralık): aynı platformda havuz 0,957, program 5 / 8; uzaklık sıralamıyor | Opus |
 | PK-9b'nin kalanları (PK9b main'de, 9 Aralık: bayt girdisinde 48 → 444 / 0 yanlış; ürün girdisinde 12 → 116) | Kurallar ölçülen dört programın dizgilerine bakarak yazıldı: örneklem dışı ölçüm (hedef seti) gerekli; Y-G (`GNU <ad>`) yalnız coreutils'te sınandı; K0 `c_dizgileri` öntanımını değiştirdi: PK-6b'nin `merdiven_olc.py` ve ÖZ KOD'un `ek_kurali.py` sayıları yeniden koşulursa değişir; Homebrew tmux / redis-cli `belirsiz` sınıfı | PK-4 bayrağının önkoşullarından | Opus, küçük |
 | Eski `BinaryDiffer` yolu: Mach-O ← Mach-O üçüncü program (PK4d main'de, 9 Aralık) | `bindiff_yon_kapisi` (öntanım `kapali`) için Mach-O ← Mach-O yönünün üçüncü bağımsız programı (`kimlik_v1` kaynaklarından indirmesiz clang ↔ GCC Mac derlemesi); fat Mach-O başvuru `bilinmiyor` okunuyor (kapıya girmiyor); ELF ← ELF yönü ölçülmedi; c_comment_generator'da öneri satırı gösterimi | açık kip kararı Berke'de (§6) | Opus, küçük |
-
 | PK-4b kök yaması | `cikti_agaci.karar_kaydi` (yama `yamalar/PK4b__cikti_agaci.py.patch`); iki ÇA sınamasını kırıyor | ÇA hattıyla birlikte | Opus |
 | PK-5, PK-7, PK-8, PK-10 | build-id ile ayrık hata ayıklama dosyası; tanıklı alt kanal; koddan alınan adresler; başvuru çalışma alanı | `kimlik/PLAN.md` | Opus |
 
