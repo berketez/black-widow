@@ -64,3 +64,14 @@ A5 (`urun-b1a76c34`, `acik_donus`): cat `onsoz` / `donusum` 50 / 61, sort 109 / 
 - **D:** cat ve sort'ta dokunduğu işlev yok (`d_once` 0; hep 64 bitlik yazıp 8'in altına inen yok).
 - Ön kayıt §2'nin üç koşulu tuttu (düşen 0; Q' `0010ec80`'i `double` yaptı; işleme hatası 0). **A6 = A5 + D + Q' S8'e girer** (kod değişmedi).
 - Künye (cat): `agac.commit` `d8abeeb7`, `isci_koku` `urun-d8abeeb7/karadul/__init__.py`, `kirli` boş.
+
+## Hüküm 5 — küçük kol A6p (P-a + E), ilk sonuç: cat (09:08)
+
+| ölçüt | A6 (P-a2) | **A6p (P-a + E)** |
+|---|---|---|
+| cat `onsoz` | 50 | **49 — düşen 1** (`FUN_00105eb0.c`: tip uyuşmazlığı; çağıran `uint64_t` argümanı işaretçi parametreye geçiriyor, `-Wint-conversion`) |
+| cat `donusum` | 61 | **61** (düşen 0: dönüşüm açık tamsayı ↔ işaretçi dönüşümü ekliyor) |
+| çağıranlı daraltılanların `param_N` sınıf isabeti (DWARF) | 1 / 6 | **4 / 6** (K: 4 / 6; işaretçi → tamsayı 3 → 0) |
+| E'nin ateşlediği konum (GK-C3, `c3_say`) | 0 (A6'da E etkisiz: cat, sort) | 2 imzada `bilgisiz_isaretci` 4, `bilgisiz_lp64` 3 |
+
+Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve tip isabeti K'ya dönüyor; ama P-a işaretçi tipini çağıranlara yaymadığı için çağıranın argümanı tamsayı kalıyor ve `onsoz` kipinde tamsayı → işaretçi örtük dönüşümü hata veriyor. sort ve tree kuyrukta.
