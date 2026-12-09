@@ -45,3 +45,25 @@ Yol: `linux_onek_olc.py oynat` (girdi `ANA/s8_taban_e5205d18/<program>/ws` + `re
 - Ölçüm ağacı `~/karadul_olcum/urun-c97ccd76` (`git worktree add --detach`, bu dalın `c97ccd76`'sı; altı bağ; config yaması `patch -p1` ile YALNIZ bu ölçüm ağacına uygulandı, worktree'ye değil). `kapali` kolu = yamalı ağaç, ayar yok (öntanım); `c_adi` kolu = aynı ağaç + her ikilinin koşu dizininde `karadul.yaml` (`binary_reconstruction: elf_ice_veri_adi: c_adi`). Yamalı ağacın `karadul.yaml`'ı katı yüklediği ve alanı okuduğu önceden denendi.
 - Betikler `ozet/kos_K.sh`, `ozet/kos_A.sh`; kökler `EOE1/s8_K`, `EOE1/s8_A`; kuyruk `ghidra_kuyruk.sh EOE1 S8K:… / S8A:…` (11:39'da girdi; ilk ikili 11:41'de başladı).
 - Yeniden oynatma kollarının 7 ELF'i (S8 beklenirken): `c_adi`'de `_` + içe aktarılan veri **8 604 → 0** (7 / 7 programda 0; `ozet/say_oynat_cadi/`), içe aktarılan işlev 7 → 7 (kapsam dışı); değişen `.c` 1 414 (= sayımın dosya sayısı); değişen tanım adı 0; dizinde `sayim` dışında değişen kayıt 0.
+
+## Kalem 7a — bağlama sınıfı (GK-H0 sayımı; yeniden oynatma kolları, 7 ELF; 11:41–11:45, yük 10,6 → 14,1, yük altında)
+
+Araç `baglama_yokla.py olc` (değiştirilmedi; K4 + `-c` + `nm`; eşzamanlı derleme 3, aracın üst sınırı). Betik `ozet/baglama.sh`; tablolar `ozet/baglama_{kapali,c_adi}/`.
+
+| 7 ELF (S8) | kapali | c_adi |
+|---|---|---|
+| `.c` / K4 geçen / nesne / `-c`'de düşen | 4 537 / 1 298 / 1 297 / 1 | 4 537 / 1 298 / 1 297 / 1 |
+| çözülmeyen ad / başvuru | 457 / 1 318 | 457 / 1 318 |
+| i içe aktarım (kitaplıkta çözülür) | 192 (741) | **205 (818)** |
+| **vi diğer (`_` + içe aktarılan veri)** | **13 (77)** | **0 (0)** |
+| ii eksik birim / iii veri (adresli) | 122 (222) / 130 (278) | 122 (222) / 130 (278) |
+| imza tutarsız ad | 11 | 11 |
+| **bağlanabilir çekirdek birim** | **923** | **932** (+9) |
+
+- "vi diğer"in 13 adının 13'ü sınıf i'ye geçti (+13 ad, +77 başvuru): artık kitaplıktaki `X` simgesine başvuruyor. Çözülmeyen toplamı değişmiyor (içe aktarım da "çözülmeyen" sayılır; sınıf i bağlayıcının kitaplıkla çözdüğü sınıftır). Program başına: cat 1, sort 1, tree 2 (6), sqlite3 3, htop 3, tmux 0, zstd 3 (63) → hepsi 0.
+- K4 geçen / nesne / `-c`'de düşen iki kolda aynı (1 298 / 1 297 / 1): derlenebilirlik değişmedi.
+
+## Kalem 8 — mutasyon (11:47–11:50)
+
+- `scripts/measurement/mutation_specs_gk_eo1.json`: **16 / 16 öldü** (ön kayıt E7'nin m1–m12'si + onekli tablo, kip denetimi, bilinmeyen değer, veri dökümü şartı). `git diff` temiz. Günlük `ozet/mutasyon_gk_eo1.log`.
+- Tekillik taraması: `c_project_builder.py`'ye bakan bütün mutasyon tanımlarında `find` tekil. İlk taramada `gkmo1_types_h_ayrilmis_degil`'in `find`'ı ELF planındaki aynı iki satır yüzünden iki kez geçiyordu; eski tanıma dokunulmadı, ELF dalındaki aynı değer farklı yazıldı (`a201e905`; davranış aynı, ölçüm ağacı `c97ccd76` bu yüzden geçerli).

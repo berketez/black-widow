@@ -271,6 +271,74 @@ def k2(kok: Path, k1_kok: Path, aday_kok: Path, ornek: Path, cikti: Path, n: int
     return ozet
 
 
+def k2p(kok: Path, k1_kok: Path, k4p_kok: Path, aday_kok: Path, ornek: Path, cikti: Path, n: int, etiket: str,
+        degisen: Path, k4p_gecen: list[Path]) -> dict:
+    """K2, ürünün K4P önsözüyle (K1'in GK-C önsözü dönüşen dosyaların hiçbirini derlemiyor: havuz boş).
+
+    Örneklem: dönüşümün değiştirdiği ve K4P'de İKİ kolda da geçen dosyaların işlevlerinden tohumlu ``n``;
+    ``ornek`` varsa AYNI çiftler. Aday: birim K2 profiliyle, o kolun K4P önsözüyle (``-include types.h
+    -include <önsöz>``; ``urun_onsoz_olc.koku_olc``'un aynı dosyaları) ``-c`` derlenir. Kayıt (adres, boyut)
+    ve ad haritası ``k2_aday_olc.Cikti``'dan (A kümesi kökü = K1 çıktısı; yalnız işlev kayıtları okunur).
+    Hiçbir nesne çalıştırılmaz (A-46); K2 damga yazmaz (A-47).
+    """
+    import hashlib
+    import os
+    import random
+
+    K2 = M._betik("k2_aday_olc")
+    K2.S8, K2.A_KUMESI, K2.ADAY_KOKU = kok, k1_kok, aday_kok
+    K2.kurallari_ayarla("acik")
+    CK = K2._betik("cift_kumesi")
+    O, kk = K2.O, K2.kk
+    c = K2.Cikti(etiket)
+    et = etiket.replace("/", "__")
+    if ornek.is_file():
+        secim = json.loads(ornek.read_text(encoding="utf-8"))
+    else:
+        dosyalar = set(json.loads(degisen.read_text(encoding="utf-8"))["degisen"])
+        for g in k4p_gecen:
+            kayit = [json.loads(x) for x in (g / "K4P" / et / "dosyalar.jsonl").read_text(encoding="utf-8").splitlines() if x]
+            dosyalar &= {k["dosya"] for k in kayit if k.get("durum") == "tamam" and k.get("hata_K") == 0}
+        havuz = sorted((k for k in c.kayitlar if k["dosya"] in dosyalar), key=lambda k: (k["dosya"], k["islev"], k["adres"]))
+        secim = [{"dosya": k["dosya"], "islev": k["islev"], "adres": k["adres"]}
+                 for k in random.Random(K2.ORNEK_TOHUM).sample(havuz, min(n, len(havuz)))]
+        ornek.write_text(json.dumps(secim, ensure_ascii=False, indent=1), encoding="utf-8")
+    adrese = {k["adres"]: k for k in c.kayitlar}
+    secilen = [adrese[s["adres"]] for s in secim]
+    uclu = "arm64-apple-macos" if c.ozgun.bicim == "macho" else "aarch64-unknown-linux-gnu"
+    (aday_kok / "tmp").mkdir(parents=True, exist_ok=True)
+    derleme: dict[str, bool] = {}
+    for k in secilen:
+        if k["dosya"] in derleme:
+            continue
+        onsoz = k4p_kok / "K4P" / et / "onsoz" / (hashlib.sha1(k["dosya"].encode("utf-8")).hexdigest()[:20] + ".h")
+        ek = [f"--target={uclu}", *K2.K2_PROFILI[1:], *kk.TANIMSIZ_DAVRANIS_BAYRAKLARI,
+              f"-I{c.proje / 'include'}", "-include", str(c.proje / "include" / "types.h"),
+              "-include", str(onsoz), "-std=c11"]
+        tamam, _hata, _sure = CK.derle(aday_kok, c.proje, CK.CLANG, K2.K2_PROFILI[0], [], k["dosya"],
+                                       c.k2_nesnesi(k), tuple(ek))
+        derleme[k["dosya"]] = tamam
+    oyk = O.Oykunucu()
+    kayitlar = []
+    for k in secilen:
+        yol = c.k2_nesnesi(k)
+        nes = kk.Nesne.oku(yol) if yol.is_file() else None
+        if nes is None:
+            h, coz = O.CiftHukmu(O.HUKUMSUZ, "aday nesnesi yok"), None
+        else:
+            h, coz = O.urun_cifti(oyk, nes, c.onek + k["islev"], c.goruntu, c.ad_adresi, c.onek,
+                                  int(k["adres"], 16), k["boyut"])
+        kayitlar.append({"cikti": etiket, "dosya": k["dosya"], "islev": k["islev"], "adres": k["adres"],
+                         **h.sozluk(), "cozum": dict(coz.cozum) if coz else {}})
+    ozet = {"etiket": etiket, "cift": len(kayitlar), "derlenen_birim": sum(derleme.values()), "birim": len(derleme),
+            "hukum": dict(collections.Counter(k["hukum"] for k in kayitlar)),
+            "cozum_toplam": dict(sum((collections.Counter(k["cozum"]) for k in kayitlar), collections.Counter())),
+            "uptime": os.getloadavg()}
+    cikti.parent.mkdir(parents=True, exist_ok=True)
+    cikti.write_text(json.dumps({**ozet, "kayitlar": kayitlar}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return ozet
+
+
 def derle_kiyas(once: Path, sonra: Path, kol: str, cikti: Path) -> dict:
     """``urun_onsoz_olc olc`` çıktıları (``<kök>/<kol>/<etiket>/dosyalar.jsonl``) dosya dosya: geçen
     (``durum == tamam`` ve ``hata_K == 0``; ``derlenebilirlik`` ile aynı tanım), düşen, kazanılan, ilk hata sınıfı."""
@@ -344,6 +412,17 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--etiket", required=True)
     m.add_argument("--degisen", type=Path, default=None)
     m.add_argument("--n", type=int, default=20)
+    q = alt.add_parser("k2p")
+    q.add_argument("--kok", type=Path, required=True)
+    q.add_argument("--k1-kok", type=Path, required=True)
+    q.add_argument("--k4p-kok", type=Path, required=True, help="bu kolun urun_onsoz_olc çıktısı (K4P/<etiket>/onsoz)")
+    q.add_argument("--k4p-gecen", type=Path, action="append", required=True, help="iki kolun K4P kökleri")
+    q.add_argument("--aday-kok", type=Path, required=True)
+    q.add_argument("--ornek", type=Path, required=True)
+    q.add_argument("--cikti", type=Path, required=True)
+    q.add_argument("--etiket", required=True)
+    q.add_argument("--degisen", type=Path, required=True)
+    q.add_argument("--n", type=int, default=20)
     dk = alt.add_parser("derle-kiyas")
     dk.add_argument("--once", type=Path, required=True)
     dk.add_argument("--sonra", type=Path, required=True)
@@ -355,6 +434,12 @@ def main(argv: list[str] | None = None) -> int:
                         a.cikti.expanduser().resolve())
         print(json.dumps({"toplam": r["toplam"], **{e: {k: v for k, v in x.items() if k in (
             "gecen_once", "gecen_sonra", "dusen", "kazanilan")} for e, x in r["etiket"].items()}}, ensure_ascii=False))
+        return 0
+    if a.komut == "k2p":
+        r = k2p(a.kok.expanduser().resolve(), a.k1_kok.expanduser().resolve(), a.k4p_kok.expanduser().resolve(),
+                a.aday_kok.expanduser().resolve(), a.ornek.expanduser().resolve(), a.cikti.expanduser().resolve(),
+                a.n, a.etiket, a.degisen.expanduser().resolve(), [g.expanduser().resolve() for g in a.k4p_gecen])
+        print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     if a.komut == "k1":
         r = M.k1(a.girdi.expanduser().resolve(), a.cikti.expanduser().resolve(), a.etiket, a.is_sayisi)
