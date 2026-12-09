@@ -259,3 +259,10 @@ Berke (11:1x): "şu koşu bitince bi duralım".
 - **Bayrak öntanımları değişmedi.** Yeni değerler / alanlar: `geri_kurma_kismi`, `bindiff_yon_kapisi`, `acik_donus_d`, `acik_donus_s2c`, `genislik_isaret`.
 - **Berke'den bekleyenler (Berke: "soruları sonra vereyim"):** (1) 119'luk koşu: `genislik` / `genislik_isaret` öntanımı için (iki kol ≈ 3,5 saat Ghidra; gece koşusu türü); (2) `bindiff_yon_kapisi` açık kipi (başvurulu koşuda 450 doğru / 13 yanlış ad koddan çıkar; önce çapalı kanal ve Mach-O ← Mach-O üçüncü program); (3) `a14`: teknik önkoşul kalmadı, hedef seti ölçümü ve karar; (4) push (main origin'in önünde); (5) çöp tablosu (≈ 2,6 GB Ç); (6) eski kararlar (korumalı kabuk, `ld.lld`, çöp defterinin eski kalemleri).
 - **Sonraki oturumun ilk işleri (küçük / orta):** ADK'nın birleşik ağaçta (A6q + R1-K2) yeniden ölçümü; S-2d'nin kalanları (hüküm 5'in S8'i, P-b2 sınıfı); K-E'nin kalanları (dizi dönen önsöz bildirimi; K2 ≥ 30); R1-K2'nin belge bloğu isabet satırı; PK-9b'nin hedef seti ölçümü; küçük altyapı (§5); 2 Aralık planından eklenen GK-VA2 / GK-EÖ1 / F-4 …; ardından §9'un büyük hatları (Berke'nin sırasıyla).
+
+## 9 Aralık öğleden sonra (oturum 13, ikinci bölüm; 11:3x – )
+
+Berke: "en zor tasarım işleri (4) bunları Mythos'a vermek lazım; o yüzden sadece biraz amele görülen, orta hâlli sorunları ve küçük sorunları çözmeye devam; bugün sadece bunlarla ilgilenelim, büyüklere sonra geçeriz; 4 ajan yine aynı anda."
+
+- **İlan:** aynı anda 4 ajan, hepsi Opus; bu bölüm için toplam en çok 8 (ilk dalga 4, boşalan yuvaya en çok 4). Mythos'a kalanlar: D-2 (GK-E6), E-4, B-4, F-1. Push ve çöp tablosu Berke'nin onayını bekliyor.
+- **İlk dalga (gönderimler `gonderim/{KE3,EOE1,T2B,PK5}.md`; sert son 14:00):** KE3 (K-E'nin kalanları: dizi dönen bildirim, SIMD ataması, 105 geçiş, K2 ≥ 30), EOE1 (GK-EÖ1: Linux'ta `_` önekli / içe aktarılan veri adı), T2B (T-2'nin `t2/2` genişlemesi, yeni değer), PK5 (build-id ile ayrık `.debug`'dan ad). Dosya kümeleri kesişmiyor.
