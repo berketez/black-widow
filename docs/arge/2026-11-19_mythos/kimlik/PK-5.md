@@ -84,3 +84,22 @@ ikili başına `karadul.yaml` (`ozet/betik/karadul_acik.yaml`; yamasız ağaçta
 uyarısı basar). S8 kapalı kolu `s8_KAPALI` (8 ikili) ve `s8_KAPALISON` (cat, son koddan sonra). Eski `s8_ACIK`,
 `s8_ACIK2`, `s8_ACIK3` kolları kod değişmeden önceki / yarıda kesilen koşular (kullanılmaz; kapanışta silinir).
 Betikler `ozet/betik/{kos.sh,olc.sh}`.
+
+## Bulgular (kanalın dışında; bu paketin dosyası değil)
+
+- **B1 — `DwarfExtractor` dwz ortak dosyasını okumuyor.** Debian'ın dwz'li dbgsym dosyalarında (coreutils, zstd,
+  redis-tools) `DW_FORM_GNU_strp_alt` / `DW_FORM_GNU_ref_alt` ile ortak dosyaya (`usr/lib/debug/.dwz/<üçlü>/<paket>.debug`)
+  giden adlar boş geliyor (`DW_AT_name ()`); cat'te adresli DWARF işlevi 0 / 110. Kanal bu yüzden `.symtab`'ı birincil
+  okur. DWARF'tan parametre / yerel adı okuyacak sonraki iş (ör. tip / yerel ad kanalı) ortak dosyayı da yüklemeli
+  (`dwarfdump`'ın `--dwz`'si yok; `.gnu_debugaltlink`'in build-id'siyle ortak dosya bulunup birlikte okunmalı).
+- **B2 — `DwarfExtractor`'ın süre sınırı akış kipinde uygulanmıyor** (`timeout` alanı yalnız günlükte; `Popen`
+  bekleme sınırı yok). Kanal DWARF'ı ayrı iş parçacığında 60 sn sınırla bekler; sınır aşılırsa `.symtab` adlarıyla
+  sürer (sayaç `dwarf_durum`), ama `dwarfdump` süreci arka planda kendi bitene dek yaşar. Onarım `dwarf_extractor.py`
+  sahibinin işi.
+- **B3 — c_namer'ın kararı ayrık .debug adını geçersiz kılıyor.** Birleştirici c_namer'ın ad verdiği anahtarı
+  yeniden puanlamaz (P13a); aynı derlemenin `.debug`'ı varken bile c_namer'ın `string_context` / ön ad kararı kalır
+  (htop'ta tabandaki 1 yanlış `oz_ad` adı açık kolda da kalır). Aynı derlemenin hata ayıklama adının c_namer'ın
+  tahmininden önce gelmesi birleştiricinin kural değişikliği ister (bu paketin yazabileceği satırların dışında);
+  öneri olarak kayıtlı.
+- **B4 — sayaçlar yineleme başına birikiyor.** `stats["naming_channels"]["dwarf_ayrik"]`'teki `tuttu` / `aday` iki
+  yinelemenin toplamı (cat: 204 = 2 × 102); künye (build-id, dosya) son yinelemenin.
