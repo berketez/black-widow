@@ -15,7 +15,7 @@ Worktree dalı `worktree-agent-a2b123bddd2630098`, taban main `0555341b`. Koşu 
 5. Kanal ve birleştirici — `4c00a735` (K-4 kanalı `dwarf_ayrik`; birleştiricide yalnız `k4_inputs`). Config yaması
    `f625bbe5` (`yamalar/PK5__config.py.patch`; `git apply --check` geçti; yamalı kopyada ETKİSİZ / bayrak takımları
    211 geçti).
-6. Mutasyon takımı — `17fe18d5` (ilk 15 mutant 15 öldü); son kodla (`d8b4e8ab`, 17 mutant: m1–m16 + m3b) **17 / 17 öldü** (ayrı kopyada koşuldu: ürün koşuları worktree kodunu yüklerken worktree dosyaları değiştirilmesin; `ozet/mutasyon.log`).
+6. Mutasyon takımı — `17fe18d5` (ilk 15 mutant 15 öldü); `d8b4e8ab` ile 17 / 17; son kodla (`e3b95cc6`, 18 mutant: m1–m17 + m3b) **18 / 18 öldü** (ayrı kopyada koşuldu: ürün koşuları worktree kodunu yüklerken worktree dosyaları değiştirilmesin; `ozet/mutasyon.log`).
 7. Yeniden oynatmada (ölçüm kolu) bulunan üç ürün kusuru ve onarımı:
    - `d199a3df`: `c_identifier` baştaki `_` / `__`'yi soyuyordu (`__argmatch_die`, `__eqtf2`,
      `_obstack_begin_worker.isra.0` → 7 yanlış). `_add_resolved`'a `exact_identifier` (öntanım kapalı; öbür K-4
@@ -34,7 +34,9 @@ Worktree dalı `worktree-agent-a2b123bddd2630098`, taban main `0555341b`. Koşu 
    - **Ürün kodu `e3b95cc6`'da donduruldu.** S8 kapalı kolunun bir bölümü `d8b4e8ab` / kirli ağaçla başladı; aradaki
      fark yalnız `ayrik_debug.py` (bayrak kapalıyken yüklenmez) → kapalı kol için kod aynıdır. Açık kol `s8_ACIK4`
      baştan `e3b95cc6` ile.
-8. Ölçüm betiği — `65c43168`, `d82fe197` (`scripts/arge/kimlik/ayrik_debug_olc.py`; `--hepsi`).
+8. Tam takım (yamasız): `d8b4e8ab` koduyla **14 377 geçti / 76 atlandı / 0 kaldı** (955 sn, yük 15–25 / 14 çekirdek;
+   `ozet/tam_takim_d8b4e8ab.log`); son kodla yeniden koşu sürüyor (`ozet/tam_takim.log`).
+9. Ölçüm betiği — `65c43168`, `d82fe197` (`scripts/arge/kimlik/ayrik_debug_olc.py`; `--hepsi`).
 
 ## Ölçüm kolu (yeniden oynatma, Ghidra'sız; S8 tabanı `ANA/s8_taban_e5205d18`, 7 Debian ikilisi) — DÖNGÜSEL
 
