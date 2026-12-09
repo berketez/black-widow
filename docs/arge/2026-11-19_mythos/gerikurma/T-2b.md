@@ -74,3 +74,10 @@ htop (`a14` + `tutarli2`; kuyrukta 2,5 dk bekleme, 90 sn koşu): bildirime yazı
 - `mutation_specs_t2b.json`: 19 mutant → **18 öldü, 1 eşdeğer** (`t2b_cift_ve_denetimi_yok`, `expect: survived`: `&&` denetimi kaldırılınca da ardındaki `(,` denetimi aynı durumu eliyor; ilk koşuda hayatta kaldı, gerekçe yazılıp eşdeğer işaretlendi). İlk koşuda hayatta kalan `t2b_islev_isaretcisi_normu` için sınamaya `tip_normu("int (*)")` girdisi eklendi → öldü.
 - Bayatlayan dört `find` güncellendi (kip listesi ve dal koşulu değişti): `mutation_specs_t1.json` `t1_eski_kip_oneri_dosyasi_yazar`; `mutation_specs_t2.json` `t2_tutarli_dali_calismaz`, `t2_oneri_dosyasi_tutarlida_yazilmaz`, `t2_kip_listesinde_tutarli_yok`.
 - Sonuç: t2 **18 / 18**, t1 **14 / 14**, p05c + p09 + p15b'den bu iki ürün dosyasına bakanlar **12 / 12** (5 + 6 + 1). Bitişte ürün dosyalarında fark yok (yalnız güncellenen tanımlar ve sınama). Günlükler `T2B/ozet/mutasyon/`.
+
+## 7. K2 vekili (ölçüldü; araç ve iki denetim)
+
+K2 (öykünmeyle davranış kıyası) derlenmiş nesne ister. Yeniden oynatmada `tutarli` → `tutarli2` ile yeni yazılan 34 bildirimin (31 birim) **31 biriminin 31'i K4P'de zaten derlenmiyor** (hakem kaydı: `taban_gecer` yanlış); K5P'de (ölçüm kolunun dönüşümlü kolu) 7'si derleniyor. Bu yüzden K2 yerine daha güçlü bir yeterli koşul ölçülür (`T2B/ozet/k2_vekili.py`): iki kolda da K5P'de hatasız derlenen birim, ölçüm kolunun kendi komutuyla (`-fsyntax-only` yerine `-S -O1`; aynı hedef, önsöz, `types.h`) iki kez derlenir; üretilen assembly (`.file` / `.ident` / yorum dışında) aynıysa tip değişikliği davranışı değiştiremez.
+
+- **Araç sağlaması (taban ↔ taban):** 7 / 7 birim kod eşit.
+- **Negatif kontrol** (`k2_kontrol.py`; aynı 7 birimde yeni yazılan değişkenin bildirimi adımı 4 bayt olan `int *` yapılır, iki yan da `-Wno-error=int-conversion` ile): **7 / 7 kod farklı**: vekil adım değişikliğini görüyor.
