@@ -265,8 +265,9 @@ class GeriKurmaStep(Step):
             veri = veri_bayragi(pc.config)      # bilinmeyen değer: yarım ağaç yazılmadan hata
             isaret = isaret_bayragi(pc.config)
             ayar = None
+            kismi = birim.DN.kismi_bayragi(pc.config)     # K-E; bilinmeyen değer hata
             if bayrak(pc.config) == BAYRAK_DONUSUM:
-                ayar = birim.DonusumAyari(derleyici=birim.derleyici_bul(derleyici_ayari(pc.config)))
+                ayar = birim.DonusumAyari(derleyici=birim.derleyici_bul(derleyici_ayari(pc.config)), kismi=kismi)
             statik = pc.workspace.get_stage_dir("static")
             ham = pc.workspace.get_stage_dir("raw")
             kayit = agaci_yaz(Path(project_dir), Path(statik), Path(ham), ayar, veri, isaret)
@@ -288,6 +289,8 @@ class GeriKurmaStep(Step):
                 ctx.stats["geri_kurma_donusum_birim"] = d["etiketli_dosya"]
                 ctx.stats["geri_kurma_donusum_toplam"] = d["donusum_toplam"]
                 ctx.stats["geri_kurma_donusum_atlanan"] = sum(d["atlanan"].values())
+                if "kismi" in d:
+                    ctx.stats["geri_kurma_kismi_cevrilen"] = d["kismi"]["cevrilen"]
             else:
                 logger.info("geri_kurma: dönüşüm %s", d["durum"])
         if "veri" in kayit:
