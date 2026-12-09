@@ -911,28 +911,37 @@ KURAL_W = "w"
 KURAL_Z_UST = "z_ust"
 #: (Z2) parametre kararı tutarsız ama gövde kanıtı tutuyor → işlevin kendi (geçiş 1) sayısı, P-b2 koşuluyla.
 KURAL_Z_TUTARSIZ = "z_tutarsiz"
+# S-2d (``gerikurma/S-2d_on_kayit.md``): dar boy ve q0'da gövde kanıtı.
+#: (D) daraltılan işlevin bütün dönüş yollarında x0'a son yazan 64 bitlik yazımsa boy 8'in altına inmez.
+KURAL_D = "d"
+#: (Q') q0 deposu + en az bir çağıran: her dönüş yolunda v0'a son yazan ``d0`` / ``s0`` skaler yazımı →
+#: ``double`` / ``float`` (okuyan çağıran olması koşul değil; okumalar kanıtın boyunu aşmamalı).
+KURAL_Q_GOVDE = "q_govde"
 #: ``acik_donus_olcum:`` ile istenebilecek kural belirteçleri.
 KURAL_BELIRTECLERI = frozenset({KURAL_PA, KURAL_PB, KURAL_G, KURAL_PA2, KURAL_PB2, KURAL_G_S2B, KURAL_Q,
-                                KURAL_G_ARTI, KURAL_W, KURAL_Z_UST, KURAL_Z_TUTARSIZ})
+                                KURAL_G_ARTI, KURAL_W, KURAL_Z_UST, KURAL_Z_TUTARSIZ, KURAL_D, KURAL_Q_GOVDE})
 #: Gövde kanıtını (x1 yürüyüşü) isteyen kurallar.
 X1_KURALLARI = frozenset({KURAL_G, KURAL_G_S2B, KURAL_G_ARTI, KURAL_Z_UST, KURAL_Z_TUTARSIZ})
 #: S-2'nin ölçülen davranışını yeniden üreten değer (kuralsız daraltma).
 STACK_CHK_DONUS_S2_DEGERI = "acik_donus_s2"
 #: Yalnız ölçüm: ``acik_donus_olcum:<belirteç>+<belirteç>…`` (istenen kural kümesi).
 STACK_CHK_OLCUM_ONEKI = "acik_donus_olcum:"
-#: ``acik_donus`` (S-2c'nin kabul kolu A5): ön kayıtlı karar tablosunun seçtiği kurallar. Q (sort'un q0 dosyasında
-#: bildirimi yazılan işlevin çağıranı dönüşü okumuyor) ve Z1 (zstd'nin hedef işlevi P-b2'ye takıldı) küçük
-#: sınamada tutmadı: yalnız ölçüm değeriyle (``acik_donus_olcum:``) açılır (``gerikurma/S-2c.md``).
-STACK_CHK_DONUS_KURALLARI = frozenset({KURAL_PA2, KURAL_PB2, KURAL_G, KURAL_G_ARTI, KURAL_W, KURAL_Z_TUTARSIZ})
+#: S-2c'nin kabul kolu A5: ön kayıtlı karar tablosunun seçtiği kurallar. Q (sort'un q0 dosyasında bildirimi
+#: yazılan işlevin çağıranı dönüşü okumuyor) ve Z1 (zstd'nin hedef işlevi P-b2'ye takıldı) küçük sınamada
+#: tutmadı: yalnız ölçüm değeriyle (``acik_donus_olcum:``) açılır (``gerikurma/S-2c.md``).
+STACK_CHK_DONUS_A5_KURALLARI = frozenset({KURAL_PA2, KURAL_PB2, KURAL_G, KURAL_G_ARTI, KURAL_W, KURAL_Z_TUTARSIZ})
+#: ``acik_donus`` (S-2d'nin kolu A6) = A5 + D + Q' (``gerikurma/S-2d_on_kayit.md``).
+STACK_CHK_DONUS_KURALLARI = STACK_CHK_DONUS_A5_KURALLARI | {KURAL_D, KURAL_Q_GOVDE}
 #: ``analysis.stack_chk_imzasi``'nın adlı değerleri → daraltma kuralları (None: daraltma yok).
-#: ``acik_donus`` = A5; ``acik_donus_s2`` = S-2; ``acik_donus_s2b`` = S-2b'nin A3'ü (P-b + eski G);
-#: ``acik_donus_p2`` = S-2b'nin A4'ü (P-a2 + P-b2 + eski G). Ölçüm kümeleri ``acik_donus_olcum:`` ile
-#: (S-2b'nin ``_pa``, ``_pb``, ``_p``, ``_g``, ``_hepsi`` değerleri onunla yeniden üretilir).
-#: Bilinmeyen değer ``ValueError`` (sessizce kapalı sayılmaz).
+#: ``acik_donus`` = A6; ``acik_donus_s2c`` = S-2c'nin A5'i; ``acik_donus_s2`` = S-2; ``acik_donus_s2b`` =
+#: S-2b'nin A3'ü (P-b + eski G); ``acik_donus_p2`` = S-2b'nin A4'ü (P-a2 + P-b2 + eski G). Ölçüm kümeleri
+#: ``acik_donus_olcum:`` ile (S-2b'nin ``_pa``, ``_pb``, ``_p``, ``_g``, ``_hepsi`` değerleri onunla yeniden
+#: üretilir). Bilinmeyen değer ``ValueError`` (sessizce kapalı sayılmaz).
 STACK_CHK_DEGERLERI: dict[str, frozenset[str] | None] = {
     BAYRAK_KAPALI: None,
     BAYRAK_ACIK: None,
     STACK_CHK_DONUS_DEGERI: STACK_CHK_DONUS_KURALLARI,
+    "acik_donus_s2c": STACK_CHK_DONUS_A5_KURALLARI,
     STACK_CHK_DONUS_S2_DEGERI: frozenset(),
     "acik_donus_s2b": frozenset({KURAL_PB, KURAL_G_S2B}),
     "acik_donus_p2": frozenset({KURAL_PA2, KURAL_PB2, KURAL_G_S2B}),
@@ -1023,6 +1032,20 @@ NEDEN_DARALT_TUTARSIZ_KANIT = "daralt_tutarsiz_kanit"   # (Z2) parametre kararı
 Q0_YAZMACI = "q0"
 #: (W) 4 bayta inen dönüş boyu.
 W_BOY = 4
+#: S-2d (Q'): yeni neden ve q0'da daraltmayan nedenler.
+NEDEN_DARALT_Q_GOVDE = "daralt_q_govde"          # (Q') q0 + gövde kanıtı → double / float
+NEDEN_Q0_KANIT_YOK = "q0_kanit_yok"              # (Q') v0'a son yazanlar tek skaler sınıf değil
+NEDEN_Q0_UST_OKUNUYOR = "q0_ust_okunuyor"        # (Q') bir çağıranın okuması kanıtın boyunu aşıyor
+#: Dönüşü kayan nokta tipiyle işlenen (V1'in ``undefined<n>``'i ve W / D uygulanmayan) nedenler.
+Q_NEDENLERI = frozenset({NEDEN_DARALT_Q, NEDEN_DARALT_Q_GOVDE})
+#: (Q') v0'a son yazan komutun sınıfları (ilk işlenen; öbür sınıflar x1'inkilerle aynı).
+V0_D = "d0"                   # ``d0``: 64 bitlik skaler yazım (üst bitler sıfırlanır)
+V0_S = "s0"                   # ``s0``: 32 bitlik skaler yazım
+V0_DIGER = "v0_diger"         # ``q0``, ``v0.2D``, ``h0``, ``b0`` … (skaler double / float değil)
+#: v0 yazımı: sonuç yazmacının ya da taban yazmacının adı bunlardan biri (Ghidra'da d0 / s0'ın tabanı q0 / z0).
+V0_ADLARI = frozenset({"b0", "h0", "s0", "d0", "q0", "v0", "z0"})
+#: (Q') kanıt sınıfı → dönüş boyu.
+Q_GOVDE_BOY = {V0_D: 8, V0_S: 4}
 
 
 def x0_genislik_sinifi(ilk_islenen: str) -> str:
@@ -1052,6 +1075,45 @@ def q_karari(gelen: list[tuple[int, tuple[str, ...]]]) -> tuple[str, int | None]
     if not any(s > 0 for s in q_sinirlar):
         return NEDEN_OKUYAN_YOK, None
     return NEDEN_DARALT_Q, ALT_YARI_BOY
+
+
+def d_boyu(boy: int | None, sonuclar: tuple[str, ...] | list[str]) -> int | None:
+    """(D; saf) Bütün dönüş yollarında x0'a son yazan 64 bitlik (``x0``) ise boy 8'in altına inmez."""
+    if boy is None or int(boy) >= ALT_YARI_BOY or set(sonuclar) != {X0_X}:
+        return boy
+    return ALT_YARI_BOY
+
+
+def v0_sinifi(ilk_islenen: str) -> str:
+    """(Q'; saf) v0'a yazan komutun ilk işleneninin yazımından sınıf: ``d0``, ``s0`` ya da ``v0_diger``."""
+    s = "".join(str(ilk_islenen).lower().split())
+    if s == V0_D:
+        return V0_D
+    if s == V0_S:
+        return V0_S
+    return V0_DIGER
+
+
+def q_govde_boyu(sonuclar: tuple[str, ...] | list[str]) -> int | None:
+    """(Q'; saf) Bütün dönüş yollarında v0'a son yazan tek skaler sınıf (``d0`` → 8, ``s0`` → 4); yoksa None."""
+    s = set(sonuclar)
+    if len(s) != 1:
+        return None
+    return Q_GOVDE_BOY.get(next(iter(s)))
+
+
+def q_govde_karari(gelen: list[tuple[int, tuple[str, ...]]],
+                   sonuclar: tuple[str, ...] | list[str]) -> tuple[str, int | None]:
+    """(Q'; saf) q0 deposunda: çağıran var, gövde kanıtı tutuyor ve hiçbir okuma kanıtın boyunu aşmıyorsa
+    ``(daralt_q_govde, 8 | 4)``. Okuyan çağıran olması gerekmez (Q'nun "okuyan yok" uzantısı)."""
+    if len(gelen) == 0:
+        return NEDEN_CAGIRAN_YOK, None
+    boy = q_govde_boyu(sonuclar)
+    if boy is None:
+        return NEDEN_Q0_KANIT_YOK, None
+    if max(okunan_ust_sinir(b, o) for b, o in gelen) > boy:
+        return NEDEN_Q0_UST_OKUNUYOR, None
+    return NEDEN_DARALT_Q_GOVDE, boy
 
 
 def parametre_sayisi_ortak(gelen_arg_n: list[int], param_n: int | None) -> bool:
@@ -1124,7 +1186,7 @@ def _x0_sinifi(ins: Any) -> str:
 
 
 def son_yazanlar(program: Any, func: Any, yazmac: str, sinifla: Any, en_cok_blok: int = X1_EN_COK_BLOK,
-                 tutucu: bool = True) -> tuple[str, ...]:
+                 tutucu: bool = True, yaziyor: Any = None) -> tuple[str, ...]:
     """İşlevin her dönüş yolunda ``yazmac``'a (taban yazmacı) son yazan komutun sınıfı (sıralı, tekrarsız).
 
     Dönüş komutları: gövdedeki ``ret``. Kuyruk çağrısı (``isTerminal`` çağrı, dönmez değil) ya da
@@ -1136,7 +1198,8 @@ def son_yazanlar(program: Any, func: Any, yazmac: str, sinifla: Any, en_cok_blok
     gelen akış ve (2) giriş olmayan, gövde içinde kaynağı olmayan blok → ``dis_akis``; (3) hedefi
     çözülmemiş ya da gövde dışına giden hesaplanan atlama → ``kuyruk``. ``tutucu=False`` S-2b'nin eski
     yürüyüşüdür (bu yollar sessizce düşer; yalnız S-2b'nin kollarını yeniden üretmek için).
-    Salt okur; hiçbir şey yürütülmez.
+    ``yaziyor`` (S-2d Q'): komutun yazmaca yazıp yazmadığını söyleyen yüklem (verilmezse taban yazmacı
+    ``yazmac`` mı). Salt okur; hiçbir şey yürütülmez.
     """
     from ghidra.program.model.block import BasicBlockModel
     from ghidra.util.task import TaskMonitor
@@ -1181,7 +1244,7 @@ def son_yazanlar(program: Any, func: Any, yazmac: str, sinifla: Any, en_cok_blok
                 sonuclar.add(X1_CAGRI)
                 bulundu = True
                 break
-            if _yazmac_yaziyor_mu(ins, yazmac):
+            if yaziyor(ins) if yaziyor is not None else _yazmac_yaziyor_mu(ins, yazmac):
                 sonuclar.add(sinifla(ins))
                 bulundu = True
                 break
@@ -1226,6 +1289,25 @@ def x1_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK,
 def x0_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK) -> tuple[str, ...]:
     """(W) Her dönüş yolunda x0'a son yazan komutun genişlik sınıfı (``w0`` / ``x0``; G'nin tutucu yürüyüşü)."""
     return son_yazanlar(program, func, "x0", _x0_sinifi, en_cok_blok, True)
+
+
+def _v0_yaziyor_mu(ins: Any) -> bool:
+    """(Q') Komutun sonuç yazmaçlarından biri v0'ın bir görünümü mü (kendi adı ya da taban yazmacının adı)?"""
+    for o in ins.getResultObjects():
+        for ad in (lambda: o.getName(), lambda: o.getBaseRegister().getName()):
+            try:
+                if str(ad()).lower() in V0_ADLARI:
+                    return True
+            except Exception:  # noqa: BLE001 — yazmaç değil
+                continue
+    return False
+
+
+def v0_son_yazanlar(program: Any, func: Any, en_cok_blok: int = X1_EN_COK_BLOK) -> tuple[str, ...]:
+    """(Q') Her dönüş yolunda v0'a son yazan komutun sınıfı (``d0`` / ``s0`` / ``v0_diger``; G'nin tutucu
+    yürüyüşü: çağrı, giriş, kuyruk, dış akış, sınır x1'deki gibi)."""
+    return son_yazanlar(program, func, "v0", lambda ins: v0_sinifi(_ilk_islenen(ins)), en_cok_blok, True,
+                        yaziyor=_v0_yaziyor_mu)
 
 
 def x8_girdisi_var_mi(program: Any, func: Any) -> bool:
@@ -1375,6 +1457,29 @@ def _q_kaydi(program: Any, kayit: IslevKaydi) -> IslevKaydi:
     return dataclasses.replace(kayit, donus_tipi=dt, donus_depolama=yerler[0], donus_void=False)
 
 
+def _q_govde_kaydi(program: Any, kayit: IslevKaydi, boy: int) -> IslevKaydi:
+    """(Q') Kaydın kopyası: dönüş ``double`` (8) ya da ``float`` (4), depo çağrı düzeninin o tip için verdiği.
+
+    Depo bulunamazsa ``ValueError("v1_donus: …")`` (``_q_kaydi`` gibi sayılır, işlev işlenmez).
+    """
+    import dataclasses
+
+    import jpype
+    from ghidra.program.model.data import DataType, DoubleDataType, FloatDataType
+
+    cspec = program.getCompilerSpec()
+    model = cspec.getCallingConvention(kayit.model) if kayit.model else None
+    if model is None:
+        model = cspec.getDefaultCallingConvention()
+    if model is None:
+        raise ValueError("v1_donus: çağrı düzeni yok")
+    dt = DoubleDataType.dataType if int(boy) == Q_GOVDE_BOY[V0_D] else FloatDataType.dataType
+    yerler = model.getStorageLocations(program, jpype.JArray(DataType)([dt]), False)
+    if not len(yerler) or yerler[0] is None or yerler[0].isUnassignedStorage():
+        raise ValueError("v1_donus: kayan nokta dönüş deposu yok")
+    return dataclasses.replace(kayit, donus_tipi=dt, donus_depolama=yerler[0], donus_void=False)
+
+
 def _daraltma_gecis_1(program: Any, kayitlar: list[IslevKaydi], funcs: dict[str, Any], sure: int,
                       is_parcacigi: int) -> tuple[dict[str, list], dict[str, bool], dict[str, Any]]:
     """Geçiş 1 (salt okur): ``kayitlar`` doldurulur (``_kayda_yaz``, çağrılarla) + her işlevin çağrı
@@ -1483,8 +1588,9 @@ def _p_kaydi(kayit: IslevKaydi, sayac: dict[str, int], kurallar: frozenset[str])
 
 
 def _w_uygula(program: Any, func: Any, boy: int, gelen: list[tuple[int, tuple[str, ...]]],
-              aday: dict[str, Any]) -> int:
-    """(W) x0 yürüyüşü (``aday['x0']``'a yazılır) ve ``w_boyu``; okunamayan gövde: kanıt yok (``sinir``)."""
+              aday: dict[str, Any], kurallar: frozenset[str] = frozenset({KURAL_W})) -> int:
+    """(W, D) x0 yürüyüşü bir kez (``aday['x0']``'a yazılır); W açıksa ``w_boyu``, sonra D açıksa ``d_boyu``
+    (D'nin büyüttüğü boy ``aday['d_once']``'ye). Okunamayan gövde: kanıt yok (``sinir``)."""
     okunan = max([okunan_ust_sinir(b, o) for b, o in gelen] or [0])
     try:
         x0 = x0_son_yazanlar(program, func)
@@ -1492,7 +1598,25 @@ def _w_uygula(program: Any, func: Any, boy: int, gelen: list[tuple[int, tuple[st
         x0 = (X1_SINIR,)
         aday["x0_hata"] = type(exc).__name__
     aday["x0"] = list(x0)
-    return w_boyu(boy, okunan, x0)
+    if KURAL_W in kurallar:
+        boy = w_boyu(boy, okunan, x0)
+    if KURAL_D in kurallar:
+        yeni = d_boyu(boy, x0)
+        if yeni != boy:
+            aday["d_once"] = boy
+        boy = yeni
+    return boy
+
+
+def _v0_yuru(program: Any, func: Any, aday: dict[str, Any]) -> tuple[str, ...]:
+    """(Q') v0 yürüyüşü (``aday['v0']``'a yazılır); okunamayan gövde: kanıt yok (``sinir``)."""
+    try:
+        v0 = v0_son_yazanlar(program, func)
+    except Exception as exc:  # noqa: BLE001
+        v0 = (X1_SINIR,)
+        aday["v0_hata"] = type(exc).__name__
+    aday["v0"] = list(v0)
+    return v0
 
 
 def _donus_boyu(kayit: IslevKaydi) -> int | None:
@@ -1527,6 +1651,11 @@ def donus_daraltma_gecisi(program: Any, config: Any,
     parametre kararı tutarsız + kanıt → işlevin kendi sayısı (çağıran büyümez); (W) bütün dönüş yollarında
     x0'a son yazan ``w0`` ve okunan ≤ 4 → 4 bayt. Q / G+ / Z'nin parametreleri daraltılanlarınki gibi
     (P-a2 / P-b2).
+
+    S-2d kuralları (``gerikurma/S-2d_on_kayit.md``): (D) daraltılanın bütün dönüş yollarında x0'a son yazan
+    64 bitlik yazımsa boy 8'in altına inmez (W'den sonra); (Q') q0 deposu + çağıran var: her dönüş yolunda
+    v0'a son yazan ``d0`` / ``s0`` ise ``double`` / ``float`` (okuyan şart değil; okuma kanıtın boyunu
+    aşmamalı; Q ile ikisi açıksa önce Q'). Q / Q''ya W ve D uygulanmaz.
     """
     from karadul.config import CPU_PERF_CORES
 
@@ -1571,6 +1700,7 @@ def donus_daraltma_gecisi(program: Any, config: Any,
     kararlar: dict[str, K.Karar] = {}
     yansiz: set[str] = set()   # (P-a) parametreleri yansız işlenecek daraltılanlar
     q_islev: set[str] = set()  # (Q) dönüşü double işlenecekler
+    q_govde_islev: dict[str, int] = {}   # (Q') dönüşü double (8) / float (4) işlenecekler
     adaylar: list[dict[str, Any]] = []
     for k in kayitlar:
         if k.atlama is not None:
@@ -1596,12 +1726,19 @@ def donus_daraltma_gecisi(program: Any, config: Any,
             aday["x1"] = list(x1)
         kanit = govde_kaniti(x1)
         daralt_nedeni = NEDEN_DARALT
-        if neden == NEDEN_DEPO_X0X1_DEGIL and KURAL_Q in kurallar and depo_q0_mi(program, k.donus_depolama):
-            # (Q) q0 deposu: okuyanlar yalnız alt 8 baytı (d0) okuyorsa double.
+        if (neden == NEDEN_DEPO_X0X1_DEGIL and kurallar & {KURAL_Q, KURAL_Q_GOVDE}
+                and depo_q0_mi(program, k.donus_depolama)):
             aday["q0"] = True
-            neden, boy = q_karari(gelen)
-            if boy is not None:
-                daralt_nedeni = NEDEN_DARALT_Q
+            if KURAL_Q_GOVDE in kurallar:
+                # (Q') gövde kanıtı: her dönüş yolunda v0'a son yazan d0 / s0 → double / float.
+                neden, boy = q_govde_karari(gelen, _v0_yuru(program, funcs[k.adres], aday))
+                if boy is not None:
+                    daralt_nedeni = NEDEN_DARALT_Q_GOVDE
+            if boy is None and KURAL_Q in kurallar:
+                # (Q) q0 deposu: okuyanlar yalnız alt 8 baytı (d0) okuyorsa double.
+                neden, boy = q_karari(gelen)
+                if boy is not None:
+                    daralt_nedeni = NEDEN_DARALT_Q
         elif neden == NEDEN_OKUYAN_YOK and KURAL_G_ARTI in kurallar and kanit:
             # (G+) okuyan yok + kanıt; x8 girdisi (dolaylı yapı dönüşü) kesin dışlanır.
             try:
@@ -1635,13 +1772,15 @@ def donus_daraltma_gecisi(program: Any, config: Any,
             elif KURAL_PB2 in kurallar and not cagiran_buyumez(cagiran_sayisi.get(k.adres, []), pk.param_n):
                 neden, boy = NEDEN_PARAM_SAYISI, None
             else:
-                if KURAL_W in kurallar and daralt_nedeni != NEDEN_DARALT_Q:
-                    boy = _w_uygula(program, funcs[k.adres], boy, gelen, aday)
+                if kurallar & {KURAL_W, KURAL_D} and daralt_nedeni not in Q_NEDENLERI:
+                    boy = _w_uygula(program, funcs[k.adres], boy, gelen, aday, kurallar)
                 neden = daralt_nedeni
                 kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, neden,
-                                            donus_boy=None if neden == NEDEN_DARALT_Q else boy)
+                                            donus_boy=None if neden in Q_NEDENLERI else boy)
                 if neden == NEDEN_DARALT_Q:
                     q_islev.add(k.adres)
+                elif neden == NEDEN_DARALT_Q_GOVDE:
+                    q_govde_islev[k.adres] = int(boy)
                 if KURAL_PA in kurallar or KURAL_PA2 in kurallar:
                     yansiz.add(k.adres)
         elif neden == NEDEN_CAGIRAN_YOK and kurallar & {KURAL_G, KURAL_G_S2B} and kanit:
@@ -1652,8 +1791,8 @@ def donus_daraltma_gecisi(program: Any, config: Any,
                 neden = "param_" + pk.neden
             else:
                 neden, boy = NEDEN_DARALT_GOVDE, ALT_YARI_BOY
-                if KURAL_W in kurallar:
-                    boy = _w_uygula(program, funcs[k.adres], boy, gelen, aday)
+                if kurallar & {KURAL_W, KURAL_D}:
+                    boy = _w_uygula(program, funcs[k.adres], boy, gelen, aday, kurallar)
                 kararlar[k.adres] = K.Karar(pk.eylem, pk.param_n, True, NEDEN_DARALT_GOVDE,
                                             donus_boy=boy)
         neden_say[neden] = neden_say.get(neden, 0) + 1
@@ -1680,6 +1819,8 @@ def donus_daraltma_gecisi(program: Any, config: Any,
                 kk = _p_kaydi(k, yansiz_sayac, kurallar) if k.adres in yansiz else k
                 if k.adres in q_islev:
                     kk = _q_kaydi(program, kk)
+                elif k.adres in q_govde_islev:
+                    kk = _q_govde_kaydi(program, kk, q_govde_islev[k.adres])
                 _isle_v1_yedekli(program, funcs[k.adres], kk, kr, hatalar)
                 islenen.append(k)
             except Exception as exc:  # noqa: BLE001 — işlev işlenmez, sayılır
@@ -1689,7 +1830,8 @@ def donus_daraltma_gecisi(program: Any, config: Any,
         program.endTransaction(tx, True)
     boylar: dict[str, int] = {}
     for k in islenen:
-        b = "q" if k.adres in q_islev else str(kararlar[k.adres].donus_boy)
+        b = "q" if k.adres in q_islev else (
+            "q_govde_%d" % q_govde_islev[k.adres] if k.adres in q_govde_islev else str(kararlar[k.adres].donus_boy))
         boylar[b] = boylar.get(b, 0) + 1
     rapor["isleme_1"] = {"sure_sn": round(time.monotonic() - t0, 3), "islenen": len(islenen),
                          "boy": dict(sorted(boylar.items())), "hata": dict(sorted(hatalar.items()))}
@@ -1715,6 +1857,8 @@ def donus_daraltma_gecisi(program: Any, config: Any,
                 kk2 = _p_kaydi(k2, yansiz_sayac, kurallar) if k2.adres in yansiz else k2
                 if k2.adres in q_islev:
                     kk2 = _q_kaydi(program, kk2)
+                elif k2.adres in q_govde_islev:
+                    kk2 = _q_govde_kaydi(program, kk2, q_govde_islev[k2.adres])
                 _isle_v1_yedekli(program, funcs[k2.adres], kk2, kr, hatalar2, ikinci=True,
                                  sayac=v1_sayac)
                 isl2 += 1

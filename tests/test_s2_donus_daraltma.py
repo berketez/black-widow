@@ -64,8 +64,9 @@ def test_kanitin_oburyarilari():
 def test_bayrak_degerleri():
     assert I.STACK_CHK_DONUS_DEGERI == "acik_donus"
     # S-2b: kapıyı ``kapali`` dışındaki her geçerli değer açar (``acik_donus_s2`` = S-2'nin davranışı).
-    assert I.STACK_CHK_KAPI_DEGERLERI == ("acik", "acik_donus", "acik_donus_s2", "acik_donus_s2b",
-                                          "acik_donus_p2")
+    # S-2d: ``acik_donus_s2c`` (S-2c'nin A5'inin yeniden üretimi) eklendi.
+    assert I.STACK_CHK_KAPI_DEGERLERI == ("acik", "acik_donus", "acik_donus_s2c", "acik_donus_s2",
+                                          "acik_donus_s2b", "acik_donus_p2")
     # S-2c: ölçüm değerleri de kapıyı açar; kapali açmaz.
     assert I.stack_chk_kapi_acik("acik_donus_olcum:q") and not I.stack_chk_kapi_acik("kapali")
     assert I.DONUS_DARALTMA_RAPORU == "stack_chk_donus.json"
@@ -340,7 +341,8 @@ def kapi(kopru, monkeypatch):  # noqa: F811 — pytest fikstürü
 @pytest.mark.parametrize("deger,kapi_acik,daraltma", [
     ("acik_donus", True, True), ("acik", True, False), ("kapali", False, False),
     ("acik_donus_s2", True, True), ("acik_donus_olcum:pa", True, True), ("acik_donus_olcum:g", True, True),
-    ("acik_donus_s2b", True, True), ("acik_donus_p2", True, True),
+    ("acik_donus_s2b", True, True), ("acik_donus_p2", True, True), ("acik_donus_s2c", True, True),
+    ("acik_donus_olcum:d+q_govde", True, True),
 ])
 def test_bayrak_degeri(kapi, tmp_path, deger, kapi_acik, daraltma):
     gh, kayit = kapi
