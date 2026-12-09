@@ -77,3 +77,21 @@ Kök `~/Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC/Ghidra/Features/Decompiler/
 | E11 | anlam sınaması (UBSan, -O0 / -O2; 5 taban × bütün (O, S); sağ / sol / bileşik / adres) | kalan 0 |
 
 N1 mutant tanımı: yeni derlenen işlevlerde çevrilmiş geçişlerden tohumlu seçilen geçişin ofseti O → O' (O' = O + S sığıyorsa, yoksa O − S, o da olmazsa O ± 1), başka hiçbir şey değişmez. Listesi (işlev, geçiş, O → O') ölçümden önce `KE/ozet/n1_liste.json`'a yazılır.
+
+## 5. Ek: gerçek ürün koşusu (oturum 13, KE2; 2026-12-09 08:4x, ölçümden ÖNCE)
+
+Gönderim `docs/arge/2026-11-23_dalga1/gonderim/KE_devam.md`. E1–E11 ve eşikleri değişmez. Aşağıdakiler yamalı ürünün (birim + adım yamaları koda uygulandı; config yaması yalnız ürün ağacında) **Ghidra'lı gerçek S8 koşusu** içindir. İki kol, ikili başına `karadul.yaml`: **KAPALI** `analysis.geri_kurma: donusum` (`geri_kurma_kismi` öntanımda, `kapali`), **AÇIK** `geri_kurma: donusum` + `geri_kurma_kismi: acik`. Ürün ağacı `~/karadul_olcum/urun-<kısa hash>` (bu dalın hash'i + config yaması, commit'lenmez).
+
+Keşif (ön kayıttan önce, eski ajanın verisinden: `KE/ozet/derle_{kapali,acik}`): geçişli 258 dosyanın kapalıda hiçbiri, açıkta yalnız 4'ü derleniyor. Tam birim nesnesiyle K2'ye girebilecek, çeviri içeren işlev sayısı bu yüzden ~4; gönderimin "en az 30" hedefi tam birim derlemesiyle ulaşılamaz (aşağıda E18).
+
+| Kod | Ölçüt | Beklenti (TAHMİN) |
+|---|---|---|
+| E12 | ürünün kendi çıktısı (`geri_kurma/compile_commands.json` komutları, `-fsyntax-only`; `kismi_erisim_olc.py derle`), S8 derlenen: KAPALI → AÇIK | KAPALI **2 869** (± 0; b1a76c34'ün yeni bayrakları öntanımda kapalı); AÇIK **2 871–2 877** |
+| E13 | düşen dosya (KAPALI'da geçip AÇIK'ta kalan) | **0** |
+| E14 | yeniden oynatmanın +4'ü gerçek koşuda | aynı 4 dosya (mac/tmux `FUN_1000a6368`, `FUN_10002a218`, `FUN_10005fce4`, `FUN_10006ad8c`) yeni geçer; başka ikilide yeni geçen 0–3 |
+| E15 | zstd `uye_erisimi_tip` KAPALI → AÇIK | 8 937 (± 0) → **150–260** |
+| E16 | kısmi sayaçları (ürün kaydı `donusum.kismi`): çevrilen / yazılan / geri alınan dosya | çevrilen ≥ 3 600; yazılan ≥ 3 450; geri alınan dosya ≤ 10; çevrilemeyen yalnız `boy_c_tipi_yok` |
+| E17 | bayrak kapalı eşitlik: `s8_esitlik.py` KAPALI ↔ `ANA/s8_taban_6e0d919d` (Ghidra JSON, `.c`, ad haritası) | **8 / 8 eşit**; AÇIK ↔ taban da 8 / 8 (çeviri `out/src`'ye yazmaz). KAPALI'nın `geri_kurma/` ağacı ↔ aynı `out/src`'den bugünkü main koduyla (`urun-b1a76c34`) Ghidra'sız yeniden oynatma: dosya dosya eşit, tek fark `geri_kurma.json` `modul_surumleri`'nde `donusum.py` ve `birim.py` sha256'ları (ikisi de bu dalda değişti) |
+| E18 | ad hattı (`ad_bagi_olc.py`, taban ↔ AÇIK ve KAPALI ↔ AÇIK): değişen işlev adı / yeni kanal ateşlemesi / doğru → yanlış | **0 / 0 / 0** |
+| E19 | K2 (ke-2, gerçek ürün çıktısı): örneklem = AÇIK'ta derlenen ve çeviri içeren **bütün** işlevler (TAHMİN 4–7; ≥ 30'a ulaşılamaz, gerekçe yukarıda); çeviriye bağlanan yeni `fark_var` | **0** (her `fark_var` / `fark_var_arayuz` tek tek incelenir; N1 yeniden koşulmaz) |
+| E20 | nesne kodu: örneklemdeki işlevlerin çevrilmiş geçişlerinde adayın yükleme / saklama komutunun boyu ve tabana göre ofseti ↔ özgün ikilinin karşılık gelen komutu | eşleşmeyen **0**. Tam birim nesnesi ~4 işlevde var; 10 işlev hedefine ancak "gevşek nesne" (ürün komutu + yalnız bu kanıt için uyarıya indirilen hata sınıfları; K5P'ye girmez) ile ulaşılır: zaman kalırsa, ayrı etiketle |
