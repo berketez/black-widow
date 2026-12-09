@@ -14,7 +14,7 @@ Taban: main `0555341b` (ürün kodu `e5205d18` + ADK + T3b; KE2'nin kodu dahil).
 | 7 | K2 ve nesne kodu | bitti 12:18: örneklem **8** işlev (hepsi); çeviriye bağlı yeni `fark_var` **0**; nesne kodu eşleşmeyen 0 (aşağıda) |
 | 8 | Ad hattı | — |
 | 9 | Mutasyon | bitti 12:12, ayrı kod klonunda (`KE3/kod_mut`: worktree'nin `karadul/`, `tests/`, `scripts/` APFS klonu; gerçek koşu worktree kodunu yüklediği için): `ke3` **19 / 19** (ilk koşuda `ke3_onsoz_izin_yok` yaşadı → ürün sınamasına q0 dönüşlü işlev eklendi `23f4629d`, yeniden 19 / 19), `ke` **34 / 34**; klon kodu worktree ile `diff` eşit |
-| 10 | Tam takım | 12:07'de başladı (`19c66558`, yamasız; yük altında) |
+| 10 | Tam takım | **14 360 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 837 sn; 12:06–12:20, yük 14–17 / 14 çekirdek: yük altında; kod `19c66558`, yamasız). Main'in son ölçümü 14 344 / 76 / 0 (`f90f941d`); fark + 16 = bu paketin `test_ke3_dizi_bayt.py` sınamaları. `23f4629d`'deki sınama değişikliği (aynı 16 sınama, biri genişledi) ayrıca koşuldu: 16 / 16. Günlük `ozet/tam_takim.log` |
 | 11 | Kapanış ve temizlik | — |
 
 ## Bulgu: q0 dönüşü (nesne kodu, 11:53)
@@ -71,7 +71,7 @@ Onarım (`a377152b`): dönüş yeri birimin özgün makine kodu dökümünden (K
 | mac/tmux `FUN_10006ad8c` | `fark_var_arayuz` | kanal b | KE2 ile aynı |
 
 - **Çeviriye bağlı yeni `fark_var`: 0.** mac/tmux'un 4 işlevi `acik2`'de `acik`'takiyle aynı metin: K2 imzası KE2'ninkiyle birebir (`7bc13474f516038f`).
-- **Dizi dönüşünün davranış kanıtı:** iki dizi dönen işlev (`FUN_001b05a0`, `FUN_001dc940`) 226 girdide `fark_yok`. K2 dönüşte x0, x0_32, x1, x1_32, v0 … değerlerini karşılaştırıyor (`oykun.py` 491, 508–509 `donus_kayitlari`; kanal d); iki işlevde arayüz farkı da 0: `unsigned __int128` dönüşü x0:x1.i özgünle aynı dolduruyor.
+- **Dizi dönüşünün davranış kanıtı:** iki dizi dönen işlev (`FUN_001b05a0`, `FUN_001dc940`) 226 girdide `fark_yok`. K2 dönüşte x0, x0_32, x1, x1_32, v0 … değerlerini karşılaştırıyor (`oykun.py` 491, 508–509 `donus_kayitlari`; kanal d); iki işlevde arayüz farkı da 0: `unsigned __int128` dönüşü x0:x1'i özgünle aynı dolduruyor.
 
 ### Nesne kodu (zstd'nin 4 yeni işlevi; `ozet/nesne/`, üçüncü taraf: commit'lenmez)
 
