@@ -12,9 +12,9 @@
 | 4 | Kural D, kural Q' + testler | bitti, `d8abeeb7` (08:44; tek commit: aynı karar döngüsü); mutasyon tanımı `33196766` |
 | 5 | Küçük sınama (cat, sort) → A6 S8 | sürüyor: ürün ağacı `~/karadul_olcum/urun-d8abeeb7` (git worktree, altı bağ), kök `S2d/s8_A6`; cat + sort 08:45'te kuyrukta (kuyruk kalabalık: ANA, R1K2, PK4d, KE2). Bekliyorum: küçük sınama ≈ 09:05, A6'nın kalan altı ikilisi ≈ 09:10–10:00 |
 | 6 | Ölçüm + K2 listeleri | bekliyor |
-| 7 | Hüküm 5 (P-a2) | bekliyor |
-| 8 | Mutasyon | bekliyor |
-| 9 | Tam takım | bekliyor |
+| 7 | Hüküm 5 (P-a2) | 08:53'te başladı: ön kayıt eki `dae023dd`; E (GK-C3) `e5bdf61f`; küçük kol A6p (P-a + E; cat, sort, tree) 08:59'da kuyrukta |
+| 8 | Mutasyon | bitti 08:47–08:58: **163 / 163 öldü** — s2d 20 / 20 (D + Q' 14, E 6), s2c 25 / 25 (bayat sınama düzeltildikten sonra; ilk koşu 24 / 25), s2 20 / 20, s2b 26 / 26, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26, gk_c3 17 / 17; sonra `git status` temiz |
+| 9 | Tam takım | 08:59'da başladı (kod `f7640f71`; yük altında) |
 | 10 | Kapanış | bekliyor |
 
 **A5 kolu (yeniden üretim):** ürün kodu main'deki `acik_donus` (= S-2c'nin A5'i) olduğu için kuyruk kalabalığından önce 08:37'de sabit ürün ağacı `~/karadul_olcum/urun-b1a76c34`'ten (bu dalın tabanıyla `imza_isleme.py` bayt eşit) tek köke (`S2d/s8_A5`) kuyruğa girdi; bu paketin kodu bu kolu etkilemez. Künyeler ikili başına `ozet/kunye/A5/<ikili>/` (Python ile, glob yok).
@@ -37,7 +37,15 @@ Main'in `acik_donus`'u S-2c'nin A5'iyle aynı kural kümesi ve aynı ürün kodu
 - **Bayrak:** `acik_donus` = A6 = A5 + `d` + `q_govde`; A5 `acik_donus_s2c` adlı değeriyle (ve `acik_donus_olcum:pa2+pb2+g+g_arti+w+z_tutarsiz`) yeniden üretilir.
 - **Sınamalar:** yeni `tests/test_s2d_dar_boy_q_govde.py` (35). Bayatlayan: `test_s2_donus_daraltma.py::test_bayrak_degerleri` (kapı değerleri listesine `acik_donus_s2c`), `::test_bayrak_degeri` (iki değer eklendi), `test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak` ve `::test_acik_donus_a5_hepsi_birlikte` (A5 artık `acik_donus_s2c`). İmza işlemeyle ilgili 12 sınama dosyası 391 geçti.
 - **Mutasyon tanımı (`33196766`):** yeni `mutation_specs_s2d.json` 14 mutant; s2c'nin bayatlayan üç `find`'ı (`s2c_q_donus_boy`, `s2c_q_kural_kapisi` — sınaması S-2d'nin `test_q_govde_kanit_yok_ve_q_yedegi`'ne taşındı, `s2c_w_kural_kapisi`), niyet aynı. `donus_genisligi_olc.py gkanit` listesine `v0`, `d_once`, q0 adayında DWARF tipi.
-- s2d mutasyonu: **14 / 14 öldü** (08:47–08:48; `ozet/mutasyon_s2d.log`); eski takımlar sürüyor.
+- s2d mutasyonu: **14 / 14 öldü** (08:47–08:48; `ozet/mutasyon_s2d.log`).
+- s2c'nin `s2c_acik_donus_a5` mutantı ilk koşuda hayatta kaldı: sınaması (`test_olcum_degeri_ve_bayrak`) S-2d'den beri A5'i `acik_donus_s2c`'de denetliyor. Sınama alanı S-2d'nin `test_bayrak_a6`'sına taşındı (`b68b589b`; `find` aynı); yeniden koşu 25 / 25.
+
+## Hüküm 5 — P-a2'nin tip bedeli (başladı 08:53)
+
+- **Keşif (Ghidra'sız; `ozet/betikler/c3_say.py`, `ozet/kesif/c3_K.json`):** önsöz evreni kurulurken GK-C3'ün imza karşılaştırması K'nın sekiz ikilisinde **hiç çağrılmıyor** (her tanım başlığı Ghidra kaydıyla birebir aynı); A5'in cat / sort / tree'sinde 10 çağrı, 10'u uyumlu. Yani GK-C3'e eklenen bir sınıf bayrak kapalıyken S8'de önsözü değiştiremez.
+- **Kural (ön kayıt eki §6, `dae023dd`; kod `e5bdf61f`):** H5 = P-a (çağıranlı daraltılanın parametreleri yansız `undefined<n>`; imza işlemede yeni kod yok, `pa` belirteci) + **E** (`bildirim.py` GK-C3): Ghidra konumu tam olarak `undefined8` iken tanımda tek düzeyli işaretçi (E1, `bilgisiz_isaretci`) ya da `long` / `size_t` … (E2, `bilgisiz_lp64`) bilgisiz; bildirim tanımın başlığı, işaretçi korunur. Ghidra'da işaretçi ↔ tanımda tamsayı ve öbür sınıflar çelişki kalır.
+- **Sınamalar:** yeni `tests/test_s2d_gk_c3_e.py` (23). Bayatlayan (`tests/test_gk_c3_celiski.py`): `TestCeliskiKalir::test_celiski`'nin `long` / `ulong` / `size_t` ↔ `undefined8` ve `char *` ↔ `undefined8` satırları (E'nin sınırına çekildi: `long` ↔ `undefined4`, `char **` ↔ `undefined8`, `char *` ↔ `undefined4`), `test_konum_karsilastir`'in `long` / `char *` ↔ `undefined8` satırları (yeni sınıflar + `undefined4` karşılıkları). GK-C ile ilgili 7 dosya 225 geçti.
+- **Küçük kol A6p** = `acik_donus_olcum:pa+pb2+g+g_arti+w+z_tutarsiz+d+q_govde` (ürün ağacı `urun-d8abeeb7`; önsöz yeniden oynatması bu dalın `bildirim.py`'siyle, yani E ile), cat / sort / tree; ölçüt D5a (A6 → A6p düşen 0) ve D5b (tip isabeti A6'dan yüksek) ayrı.
 
 ## Küçük sınama — A5'in yeniden üretimi (cat, sort; `ozet/kucuk.sh`)
 
