@@ -465,6 +465,13 @@ class AnalysisConfig:
     # yazılır (``reconstruction/gerikurma/bildirim.py`` ``isaret_uygula``; karar tablosu
     # ``gerikurma/V-I_on_kayit.md`` §1). Okuyan: pipeline/steps/geri_kurma.py; bilinmeyen değer hata.
     geri_kurma_isaret: str = "kapali"
+    # K-E (A-41): Ghidra'nın kısmi erişim yazımı (``x._O_S_``: x'in [O, O+S) baytları) → geçerli C. "kapali"
+    # (öntanım): çıktı bugünküyle bayt eşit. "acik": yalnız ``geri_kurma == "donusum"`` iken etkili; dönüşüm
+    # katmanı geçişi bellek görünümüyle çevirir (``reconstruction/gerikurma/kismi_erisim.py``; ``may_alias``,
+    # ``aligned(1)``, ``_Static_assert`` ile boy denetimi), metin ``geri_kurma/birim/``'e yazılır, ``src/``
+    # değişmez. Okuyan: reconstruction/gerikurma/donusum.py ``kismi_bayragi`` (adım üzerinden); bilinmeyen
+    # değer hata.
+    geri_kurma_kismi: str = "kapali"
     # GK-AD4 (A-14, A-50 madde 3): yerel değişken / parametre adı kapısı. "kapali" (öntanım): çıktı
     # bugünküyle bayt eşit. "a14": ölçülmüş satırı (core/yerel_ad_olcumu.py; GK-AD2 tablosu) A-14'ü
     # sağlamayan yerel / parametre adı koda yazılmaz, işlevin belge bloğuna öneri satırı olarak iner.
