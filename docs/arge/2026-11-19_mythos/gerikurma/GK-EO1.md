@@ -117,3 +117,35 @@ Araç `baglama_yokla.py olc` (değiştirilmedi; K4 + `-c` + `nm`; eşzamanlı de
 - mac/tmux (bayrak Mach-O'ya dokunmaz) A kolu kuyrukta; 8 / 8 toplam ve bayt eşitliği `s8_olc_tam.sh` ile.
 
 **Bayrak kapalı ↔ S8 tabanı (`s8_esitlik`, `olc/esit_T_K.md`): 7 / 8 bayt eşit** (JSON, `.c`, ad haritası). zstd'de 1 `.c` (`FUN_001063c0.c`) + `ghidra_decompiled.json`'da o işlevin `pcode_ops`'u + ad haritası farklı: Ghidra'nın decompile çıktısı bu koşuda farklı çıktı (kurucudan önceki aşama; bu paketin kodu oraya ulaşmıyor). Aynı dosya beş S8 tabanında (`21583a47`, `46847c4f`, `6e0d919d`, `b1a76c34`, `e5205d18`) ve KE3'ün altı koşusunda aynı md5; aynı ağaçtan koşulan A kolunda da tabanınki (A'nın dosyası = tabanın yeniden oynatılmış `c_adi` çıktısı, md5 eşit). Hüküm için kapali kolunun zstd'si ayrı kökte yinelendi (`s8_K2`, aşağıda).
+
+## Kalem 7d — S8 tam (8 program; `ozet/s8_olc_tam.sh`, `ozet/kiyas_T_K.py`; 12:22–12:27, yük altında)
+
+- **Derlenebilirlik, ürünün kendi çıktısı (8 program): K4P 1 945 → 1 945, K5P 2 869 → 2 869; düşen 0, kazanılan 0** (7 ELF 1 323 / 1 765 + mac/tmux 622 / 1 104; mac/tmux K ↔ A hata sayısı da aynı). DURUM'daki taban sayısıyla (K4P 1 945, K5P 2 869) aynı.
+- **Bağlama (S8 gerçek kollar, 7 ELF; `olc/baglama_{K,A}/`):** yeniden oynatmayla birebir: "vi diğer" **13 ad (77) → 0 (0)**; sınıf i 192 (741) → 205 (818); bağlanabilir çekirdek **923 → 932**; K4 geçen / nesne / `-c`'de düşen 1 298 / 1 297 / 1 iki kolda aynı.
+- **Ad hattı (`ad_bagi_olc`, K ↔ A, 8 program):** işlev adı değişen **0**; yapısal korundu 23 132, düşen / kayan / adı değişen **0**; doğruluk iki kolda aynı (gevşek 597, tam 230), doğru → yanlış **0**. (`ad_bagi_olc` ad haritasını okur; ad haritası kurucudan önce yazılıyor: kural ona dokunmuyor.)
+- **`s8_esitlik` K ↔ A:** 7 / 8 eşit; zstd'deki fark K kolunun yukarıdaki Ghidra decompile farkı (aynı işlev). Bu araç kurucudan önceki çıktıyı (Ghidra JSON'ları, `reconstructed` `.c`'leri, ad haritası) karşılaştırır: kuralın değiştirdiği `out/src` onun kapsamı dışında; `out/src` farkı `kiyas` ile yukarıda.
+- **Proje ağacı, S8 tabanı ↔ K (`out/src`, 8 program; `olc/kiyas_T_K/`):** 7 / 8 programda yalnız `compile_commands.json` farklı (içinde koşu kökünün mutlak yolu: `ANA/s8_taban_e5205d18` ↔ `EOE1/s8_K`); zstd'de ek olarak `FUN_001063c0.c` ve `analysis/algorithms.md` (Ghidra decompile / algoritma tanıma gürültüsü, yukarıda). mac/tmux K ↔ A: yalnız `compile_commands.json` (kök yolu).
+
+## Bayrak açıkken (`binary_reconstruction.elf_ice_veri_adi: c_adi`) değişen ürün davranışı (tam liste)
+
+1. **ELF çıktısı:** `out/src`'nin `.c` birimlerinde `_X` kod belirteci `X` diye yazılır; koşullar: `X` içe aktarım tablosunda (`static/symbols.json`, `U`) ve Ghidra'nın işlev adı değil (veri), `_X` programın kendi adı değil (`symbols.json`'daki her ad, Ghidra işlev adları, `ghidra_data.json`'daki `ad` / `ghidra_adi`), `X` ayrılmış ad değil (C anahtar sözcüğü, `types.h` belirteci), `X` kodda yalnız `&X` biçiminde geçiyor. Tek alt çizgi soyulur (`___stack_chk_guard` → `__stack_chk_guard`). Yorum, dizgi, önişlemci satırı, `// Function:` başlığı, üye adı ve etiket değişmez; satır sayısı değişmez; işlev tanım adı değişmez.
+2. `function_index.json`: yalnız plan boş değilken `sayim.elf_ice_veri_adi` = {`c_adiyla_yazilan`, `cakisan`, `cakisma_nedeni`}; kayıtlar değişmez.
+3. Kurucu günlüğüne bir INFO satırı (dönüşen / çakışan sayısı).
+4. Mach-O, PE, bilinmeyen biçim; `symbols.json`, işlev listesi ya da veri dökümü yoksa: değişiklik yok. Bilinmeyen ayar değeri: `ValueError` (kurulum durur).
+5. Değişmeyen: `naming_map.json` ve ad hattı, köken kayıtları, README, derleme dosyaları, dosya adları ve yerleşim, `reconstructed/` (Ghidra'nın ve ad hattının çıktıları).
+
+**Bayrak kapalıyken (öntanım):** plan kurulmaz, metin ve dizin değişmez (S8'de ölçüm yukarıda; testlerde dört ayar biçiminde bayt eşit).
+
+## Öntanım için öneri
+
+Açılmaya aday: ölçülen her ölçütte kayıp yok (K4P / K5P düşen 0, ad hattı 0, K2 hüküm değişimi 0), kazanç bağlamada (S8 7 ELF'te "vi diğer" 13 → 0, çekirdek +9) ve K2'de (D-1(b) yamasına gerek kalmıyor: çözüm satırı 66 → 0). Açılmadan önce (A-50): 119'luk sette geriye gitme yok ölçümü (uzun Ghidra koşusu; ölçülmedi) ve Berke. Açılınca GK-E5'in geçici D-1(b) dalı (`yerlestir.veri_adi_esle`, `VERI_ADI_ESLEME`, `Goruntu.ice_veri_adlari` …) GK-E5 §"Geçicilik"teki sırayla kaldırılabilir (bu pakette yapılmadı).
+
+## Riskler ve sınırlar
+
+- Veri / işlev ayrımı Ghidra'nın işlev listesinden: Ghidra'nın listelemediği (saplaması da dış kaydı da olmayan) içe aktarılan bir işlev veri sayılır. S8'de planın veri kümesi 7 / 7 programda ikilinin simge tablosuyla (tanımsız `STT_OBJECT`) eşit; başka ikililerde **ölçülmedi**.
+- Veri dökümü (`ghidra_data.json`) yoksa plan boş (ihtiyatlı); eski çalışma alanlarında kural etkisiz.
+- `&X` denetimi ham metinde `&`'nin hemen önünü arar: `&` ile `X` arasında yorum varsa kullanım "adres dışı" sayılır ve ad dönüşmez (ihtiyatlı yön).
+- Önsöz aynı nesnenin değer (`_X`) ve adres (`&X`) kullanımlarını artık tek adla bildiriyor: S8'de derlenebilirlik değişmedi; hedef setinde **ölçülmedi**.
+- K2'nin olağan (K1 A kümesi) havuzu dönüşen dosyalarda boş; K2 yalnız K4P önsözüyle derlenen 20 zstd çiftinde ölçüldü (küçük örneklem; `fark_yok` 0 olduğu için kabul yönlü değişim gözlenemezdi; hüküm ve çözüm yolu birebir).
+- `_` + içe aktarılan İŞLEV (7 geçiş: `_fileno`, `_kill`) kapsam dışı bırakıldı.
+- Ölçüm ağacı (`urun-c97ccd76`) bu dalın `c97ccd76`'sı + config yaması; sonraki `a201e905` yalnız aynı değerin yazımını değiştirdi (davranış aynı; testler ve mutasyonlar sonraki uçta koşuldu).
