@@ -92,3 +92,28 @@ Araç `baglama_yokla.py olc` (değiştirilmedi; K4 + `-c` + `nm`; eşzamanlı de
 ## Kalem 9 — tam takım (12:00:45–12:15:16; yük altında: `uptime` 17,65 / 16,75 / 14,47 → 11,94 / 13,45 / 14,24)
 
 `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -rs` (worktree kökünden, HEAD `6799f9bf`; çalışma verisi bağları kurulu, commit'lenmedi; koşu sırasında yalnız belge commit'lendi): **14 378 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi), 867,8 sn. Beklenen: son main tam takımı 14 344 / 76 / 0 (`f90f941d`, DURUM) + bu paketin 34 testi = 14 378: **aynı.** Günlük `ozet/tam_takim.log`, künye `ozet/tam_takim.kunye`.
+
+## Kalem 6 (sürer) — S8 gerçek ürün koşusu: sayım ve metin farkı (7 ELF; `olc/say_{K,A}/`, `olc/kiyas_K_A_*.json`)
+
+- 7 ELF iki kolda çıkış 0 (K 11:41–12:05, A 11:42–12:09; kuyrukta bekleme dahil, yük 9–17, yük altında). Künye: ağaç `urun-c97ccd76`, `kirli: M karadul/config.py` (yalnız yama), `isci_koku` ölçüm ağacını gösteriyor.
+- **`_` + içe aktarılan veri: K 8 604 → A 0** (7 / 7 programda 0). Plan (K çıktısında) 45 ad, çakışma 0; planın veri kümesi 7 / 7 programda ikilinin simge tablosuyla eşit.
+- K ↔ A değişen dosya: `.c` 1 414 (= sayımın dosya sayısı; program başına 34 / 66 / 28 / 109 / 164 / 508 / 505) + `function_index.json` (yalnız `sayim.elf_ice_veri_adi`) + `compile_commands.json` (yalnız kök yolu: `s8_K` ↔ `s8_A`; kolların kök adı); değişen tanım adı 0; dizinde `sayim` dışında değişen kayıt 0.
+- **Dönüşüm dışı fark (`ozet/artik_fark.py`):** K'ya `_X` → `X` uygulanınca A'ya eşit olmayan `.c` 1 / 1 414: zstd `FUN_001063c0.c`'de iki yerel değişken bildiriminin sırası (`iVar11` ↔ `iVar12`); aynı dosya K ↔ S8 tabanında da TERS yönde farklı (bayrak kapalı iki koşu arasında). Ayrıca zstd `analysis/algorithms.md`'de bir bölümün yeri (xxHash32, K'da var, A'da başka sırada). İkisi de kurucudan önceki aşamalarda (decompile / algoritma tanıma) koşudan koşuya gürültü; bayrak kapalıyken kod yolu boş plan döndürür (dönüşüm yapılmaz). Bayt eşitliği hükmü `s8_esitlik`'te (aşağıda).
+
+## Kalem 7c — derlenebilirlik, S8 gerçek ürün koşusu (ürünün kendi çıktısı; `urun_onsoz_olc olc --hedef urun`, `--is 4`; 12:15–12:20, yük 11–15, yük altında; dosya düzeyi kıyas `linux_onek_olc.py derle-kiyas` → `olc/derle_kiyas_K{4,5}P.json`)
+
+| 7 ELF | K4P K → A | K5P K → A |
+|---|---|---|
+| cat | 47 → 47 | 59 → 59 |
+| sort | 102 → 102 | 125 → 125 |
+| tree | 31 → 31 | 68 → 68 |
+| sqlite3 | 105 → 105 | 118 → 118 |
+| htop | 157 → 157 | 221 → 221 |
+| tmux | 447 → 447 | 636 → 636 |
+| zstd | 434 → 434 | 538 → 538 |
+| **toplam** | **1 323 → 1 323** (düşen 0, kazanılan 0) | **1 765 → 1 765** (düşen 0, kazanılan 0) |
+
+- K hata sayısı iki kolda aynı (K4P 36 044, K5P 25 969); hata sayısı değişen dosya 0. Dönüşüm derlenebilirliği ne bozdu ne iyileştirdi: bu sınıf derlemeyi değil bağlamayı kırıyordu (önsöz `_X`'i de veri olarak bildiriyordu).
+- mac/tmux (bayrak Mach-O'ya dokunmaz) A kolu kuyrukta; 8 / 8 toplam ve bayt eşitliği `s8_olc_tam.sh` ile.
+
+**Bayrak kapalı ↔ S8 tabanı (`s8_esitlik`, `olc/esit_T_K.md`): 7 / 8 bayt eşit** (JSON, `.c`, ad haritası). zstd'de 1 `.c` (`FUN_001063c0.c`) + `ghidra_decompiled.json`'da o işlevin `pcode_ops`'u + ad haritası farklı: Ghidra'nın decompile çıktısı bu koşuda farklı çıktı (kurucudan önceki aşama; bu paketin kodu oraya ulaşmıyor). Aynı dosya beş S8 tabanında (`21583a47`, `46847c4f`, `6e0d919d`, `b1a76c34`, `e5205d18`) ve KE3'ün altı koşusunda aynı md5; aynı ağaçtan koşulan A kolunda da tabanınki (A'nın dosyası = tabanın yeniden oynatılmış `c_adi` çıktısı, md5 eşit). Hüküm için kapali kolunun zstd'si ayrı kökte yinelendi (`s8_K2`, aşağıda).
