@@ -1,6 +1,8 @@
-# İş listesi (güncel; 2026-12-07, oturum 12 kapanışı)
+# İş listesi (güncel; 2026-12-09, oturum 13)
 
 Açık işlerin TEK listesi. Kapanan iş satırı silinir, sonucu `DURUM.md`'ye ve paketin raporuna yazılır. Gerekçelerin uzun metni (2 Aralık planı ve 3 / 5 Aralık durum blokları) `arsiv/PLAN_KOTU_HABERLER.md`'dedir; orası okunmadan bu liste yeter.
+
+**9 Aralık düzeltmesi:** 7 Aralık'ta bu liste yazılırken 3 Aralık sayımındaki büyük hatlar (MCP, KaradulLM'in `onar` görevi, C dışı diller, ölçek, hız, ölçü, öz kod, çıktı ağacının kalanı, küçük onarımlar) buraya taşınmamıştı; §9'a eklendi. Berke (9 Aralık): önce küçük ve orta işler; büyük kalemler ve Berke'den beklenen kararlar sonra; gece koşusu bir süre daha bekler.
 
 Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimlik `…/kimlik/`. Karar A-51: yuvalar ad / analiz doğruluğu, kimlik ve geri kurma arasında paylaşılır.
 
@@ -11,21 +13,23 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | K2 örneklemleri | T-1'in `undefined *` listesi (`T1/ozet/olcum/isaretci_T0_s8_liste.json`; aritmetikli 35); S-1'in dönüşü değişen işlevleri (`void` → değer; 16 bayt) |
 | Koşudan koşuya belirlenimsizlik (PK-4'ün açık sorusu; 7 Aralık'ta yeniden üretildi) | zstd'de aynı kodla iki koşu arasında (i) `@algorithm zlib deflate` açıklaması başka işleve geçiyor (kanal `api`), (ii) ≈ 5 900 satırlık işlevde Ghidra'nın geçici değişken numarası değişiyor. Her koşuda çıkmıyor. Nedeni ölçülmedi (yük?); bayt eşitlik kabullerinde gürültü. Örnek `ANA/dogrulama/vi/s3_{K,A}` |
 | Tam takımda sayı farkı 2 | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı |
+| `tip_esleme = genislik` öntanımı | 9 Aralık: birleşik ağaçta (`b1a76c34`) S8 çalışıyor (`ANA/dogrulama/t3_genislik/`); 119 ölçümü ajanların Ghidra işi bitince |
+| Arşivdeki planlarla liste karşılaştırması | `arsiv/PLAN_KOTU_HABERLER.md`'nin kalemlerinden (A-2, B-1, B-3, D-1, D-3, E-2, E-3, VA2 …) bu listeye taşınmamış açık iş var mı: koddan ve `git log`'dan denetlenip §2–§3'e ya da §9'a yazılacak |
 
 ## 2. Geri kurma (ana amaç; iki yuva)
 
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
-| **S-2d** (S-2c'nin devamı) | (1) `[16]` 5 dosya: sort q0 (Q'nun "okuyan yok" uzantısı: her dönüş yolunda `d0` / `s0` skaler yazımı), zstd'nin P-b2'nin bıraktığı sınıfı (19 işlev; kural adayı yok); (2) dar boy: dönüş yollarında 64 bitlik x0 yazımı varsa 8'in altına inme (Z2 / W'nin tersi; htop `00128e40`, tmux `00121ba0`); (3) **ad hattı: c_namer'da işlev başına GK-AD1 kapısı** (`stack_chk_donus.json`'daki `daralt*` adresleri; c_namer paketi); (4) **P-a2'nin parametre tipi bedeli** (%60 → %18): işaretçiyi `ulonglong` yapmadan çelişkiyi çözen yol; (5) A5'in tek ağaçtan temiz yeniden koşusu; K2 örneklemi (ana oturum) | S-2c main'de (7 Aralık), A5 `donusum` 3 107, bayrak kapalı | Opus |
+| **S-2d** (S-2c'nin devamı; **çalışıyor: S2d, oturum 13** — (1)'in sort q0'ı, (2), (4), (5); (3) ad hattı ayrı küçük paket) | (1) `[16]` 5 dosya: sort q0 (Q'nun "okuyan yok" uzantısı: her dönüş yolunda `d0` / `s0` skaler yazımı), zstd'nin P-b2'nin bıraktığı sınıfı (19 işlev; kural adayı yok); (2) dar boy: dönüş yollarında 64 bitlik x0 yazımı varsa 8'in altına inme (Z2 / W'nin tersi; htop `00128e40`, tmux `00121ba0`); (3) **ad hattı: c_namer'da işlev başına GK-AD1 kapısı** (`stack_chk_donus.json`'daki `daralt*` adresleri; c_namer paketi); (4) **P-a2'nin parametre tipi bedeli** (%60 → %18): işaretçiyi `ulonglong` yapmadan çelişkiyi çözen yol; (5) A5'in tek ağaçtan temiz yeniden koşusu; K2 örneklemi (ana oturum) | S-2c main'de (7 Aralık), A5 `donusum` 3 107, bayrak kapalı | Opus |
 | GK-E5b'nin kalanları | (c-i) ve b-1 anahtarlarının öntanım kararı (N1 0, elle 13 / 13 temiz); b-2'nin V2 / V3 varsayımlarının ölçümü; K2 kör noktaları: `window_pane_add_ref` (GK-E3'ün iki taraf tuzak kuralı gerçek farkı örtüyor), `void` dönüşte tesadüfen eşit x0, kanal d, b-3, sqlite3 / redis N1 | GK-E5b main'de (7 Aralık), anahtarlar kapalı | Opus |
-| **K-E** (YARIM, oturum 12: dal `worktree-agent-a8b38f9bf4e9ccb84`, 14 commit, main'de değil) | Ghidra'nın kısmi erişim yazımı (`x._O_S_`) → bellek görünümü (aday A); yeniden oynatmada `donusum` +4, zstd `uye_erisimi_tip` 8 937 → 192. Kalan: üç yamanın (config, `birim.py`, `geri_kurma.py`) incelenip uygulanması, yamalı tam takım, bayrak açık gerçek ürün koşusu + `ad_bagi_olc.py`, ke-2 ile S8'in tamamı, büyük K2 örneklemi (K2 bu sınıfta zayıf: N1 1 / 8); yeni adaylar: S ∉ {1, 2, 4, 8, 16} geçişleri ve önsözdeki dizi dönüşü (`uint8_t [16] FUN_…()`) | K-E'nin kendi kayıtları | Opus |
+| **K-E** (YARIM, oturum 12: dal `worktree-agent-a8b38f9bf4e9ccb84`, 14 commit, main'de değil; **çalışıyor: KE2, oturum 13**) | Ghidra'nın kısmi erişim yazımı (`x._O_S_`) → bellek görünümü (aday A); yeniden oynatmada `donusum` +4, zstd `uye_erisimi_tip` 8 937 → 192. Kalan: üç yamanın (config, `birim.py`, `geri_kurma.py`) incelenip uygulanması, yamalı tam takım, bayrak açık gerçek ürün koşusu + `ad_bagi_olc.py`, ke-2 ile S8'in tamamı, büyük K2 örneklemi (K2 bu sınıfta zayıf: N1 1 / 8); yeni adaylar: S ∉ {1, 2, 4, 8, 16} geçişleri ve önsözdeki dizi dönüşü (`uint8_t [16] FUN_…()`) | K-E'nin kendi kayıtları | Opus |
 | A-3 | GK-VT3 / GK-C3 kurallarının adımda görünmesi + imza işleme açık kolda ürün = ölçüm kolu | merdivenin 3 918 basamağı bugün yalnız ölçüm kolunda | Opus |
 | D-2 = GK-E6 | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i `hükümsüz`) | — | Mythos |
 | D-4 = GK-E4b | K2 tam ölçümü: program başına ≥ 299 hükümlü tanık | üçüncü program sorusu açık (redis tek başına yetmiyor) | ana oturum |
 | E-4 | `bool` dönüş, çağıran-kaydeden yazmaç, ifade sırası | tasarım | Mythos |
 | F hattı | Derlenmeyen dosyaların ilk hata sınıfları; kalan `NAN` / `ABS` (kayan nokta aileleri); saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F | Opus |
 | G hattı | ELF'te bağlama denemesi; 64 MiB veri eşiği; `-dead_strip` son bağlamada | `ld.lld` kurulumu Berke'de | Opus |
-| **R1-K2** | `a14`'te R2'nin öneri verdiği değişkende R1 hiçbir kanaldan öneri üretmesin (R1-K yayılımı 283 → 2 751; 947 aynı çift; `type_heuristic` / `call_context` patlaması); çelişkili kaynakta yayılma kararı (886 öneri); `a14` + `tutarli` + R1-K'nin S8'i | R1-K main'de (7 Aralık; Y4 596 / 596) | Opus |
+| **R1-K2** (**çalışıyor: R1K2, oturum 13**) | `a14`'te R2'nin öneri verdiği değişkende R1 hiçbir kanaldan öneri üretmesin (R1-K yayılımı 283 → 2 751; 947 aynı çift; `type_heuristic` / `call_context` patlaması); çelişkili kaynakta yayılma kararı (886 öneri); `a14` + `tutarli` + R1-K'nin S8'i | R1-K main'de (7 Aralık; Y4 596 / 596) | Opus |
 
 ## 3. Ad / analiz doğruluğu (bir yuva)
 
@@ -45,11 +49,11 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|---|---|
 | PK-6c: platform farklı merdiven | Debian ↔ Mac en az 3 programda çapalı kanalın kesinliği (PK-4'ün asıl kullanımı); yapılandırması eşlenmiş LTO deneyi; `naming_labels`'a aynı platform satırları (PK-6b önerisi: dizgi 0,972, yayılım 0,964); ürünün "aynı sürüm" tanıması | PK-6b main'de (7 Aralık): aynı platformda havuz 0,957, program 5 / 8; uzaklık sıralamıyor | Opus |
 | PK-9b: tmux ve coreutils sürüm kuralları | ESC ile başlayan biçim dizgisi (`tmux %s`), `GNU <paket>` bağlamı; sqlite3, redis-tools | PK-9 kapsamı 48 / 493; etiket dört çiftin birinde okuyor | Opus, küçük |
-| Eski `BinaryDiffer` yolunun ölçülmüş satırı (PK-4c'nin devamı) | onarımdan sonra ELF hedef ← Mach-O başvuru 113 / 119 (Wilson alt 0,894 < 0,909): bu yönde `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın; Mach-O ← Mach-O iki program daha ölçülsün; eski yol Ghidra adlı işlevleri yeniden adlandırabiliyor mu | bugünkü öntanımda başvuru verilince yazılan ad | Opus, küçük |
-| `urun_olc.olc()` öntanımı `son` | `test_urun_olc.py` (9 sınama) ve `test_olcum_araci_d0` (1) birlikte güncellenmeli | ölçüm araçlarının kör noktası | Opus, küçük |
+| Eski `BinaryDiffer` yolunun ölçülmüş satırı (PK-4c'nin devamı; **çalışıyor: PK4d, oturum 13**, aşağıdaki iki küçük işle birlikte) | onarımdan sonra ELF hedef ← Mach-O başvuru 113 / 119 (Wilson alt 0,894 < 0,909): bu yönde `string_refs` adları kanıt satırına insin ya da başvurulu koşuda yalnız çapalı kanal ad yazsın; Mach-O ← Mach-O iki program daha ölçülsün; eski yol Ghidra adlı işlevleri yeniden adlandırabiliyor mu | bugünkü öntanımda başvuru verilince yazılan ad | Opus, küçük |
+| `urun_olc.olc()` öntanımı `son` (**çalışıyor: PK4d**) | `test_urun_olc.py` (9 sınama) ve `test_olcum_araci_d0` (1) birlikte güncellenmeli | ölçüm araçlarının kör noktası | Opus, küçük |
 | PK-4b kök yaması | `cikti_agaci.karar_kaydi` (yama `yamalar/PK4b__cikti_agaci.py.patch`); iki ÇA sınamasını kırıyor | ÇA hattıyla birlikte | Opus |
 | PK-5, PK-7, PK-8, PK-10 | build-id ile ayrık hata ayıklama dosyası; tanıklı alt kanal; koddan alınan adresler; başvuru çalışma alanı | `kimlik/PLAN.md` | Opus |
-| `BinaryDiffer` / `ReferenceDiffer` tohum bağımlılığı | küme / sözlük sırasına bağlı yöntemler | belirlenimcilik kusuru | Opus, küçük |
+| `BinaryDiffer` / `ReferenceDiffer` tohum bağımlılığı (**çalışıyor: PK4d**) | küme / sözlük sırasına bağlı yöntemler | belirlenimcilik kusuru | Opus, küçük |
 
 ## 5. Küçük altyapı
 
@@ -57,7 +61,6 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|
 | Testlerin veri bağları | testler imza verisini ortam değişkeniyle bulsun; ajanlar worktree'ye bağ açmak zorunda kalmasın |
 | `urun_onsoz_olc.py --hedef` öntanımı `urun` | karar verildi, kodda değil |
-| `stack_chk_olc.py` ret çıkış kodu (S-2c'ye verildi, oturum 12) | çıktı kökü girdi kökünün içindeyken ileti basıp çıkış 0 veriyor; sıfır dışı vermeli (öbür ölçüm betiklerinde aynı kalıp var mı: bak) |
 
 ## 6. Öntanım kararları (hiçbiri hazır değil)
 
@@ -71,6 +74,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `binary_reconstruction.tip_kapisi` | `eski` | `tutarli` hazır (T-2: öntanım + `tutarli` K4P 1 962, düşen 0); `a14` ile birlikte açılır |
 | `binary_reconstruction.tip_esleme` | `eski` | `genislik` kabul edildi (T-3: K2 `fark_var` 4 → 0, derlenebilirlik ve ad hattı değişmedi); açılmadan önce birleşik ağaçta S8 + 119 ölçümü |
 | `yerel_ad_esigi` | `a14` AÇILAMAZ | derlenebilirlik (T-2) ve yayılımın kaynağı (R1-K: Y4 596 / 596) karşılandı; kalan: R1-K2 (öneri patlaması), `a14` + `tutarli` + R1-K'nin S8'i, hedef seti ölçümü, Berke (A-50) |
+| Üst veri okuyucuları: `binary_reconstruction.enable_{go,objc,swift}_metadata_recovery`, `enable_rtti_recovery`, `enable_objc_metadata_naming`, `enable_macho_entry_main`, `enable_go_metadata_integrity` (7 bayrak; 9 Aralık'ta listeye eklendi) | hepsi `False` | açılış ölçümü (A-14; P-ÜV9 kalem 3; §9 Üst veri). BA-1'in Ollama kabul koşusundaki 10 626 üst veri adının hangi yoldan geldiği ayrıca doğrulanacak |
 | `binary_reconstruction.enable_anchored_reference_matching` | kapalı | PK-6c (platform farklı merdiven, LTO, güven satırları), bayrak açık ürün ölçümü (üç program). Sürüm uzaklığı kapısı PK-6b'yle zayıfladı (ρ +0,39) |
 
 ## 7. Berke'den bekleyen kararlar
@@ -83,9 +87,27 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 Ara kurulum yok: uygulama tam çalışır hâlde bir kez kurulur, ardından Karadul kapanır. Sıra:
 
-1. **Kalan planlar** (§2–§5): her bayrak (§6) ölçümle açılır ya da açıkça kapalı kalma kararı alır; karar bayrak başına tek satır.
+1. **Kalan planlar** (§2–§5 ve §9): her bayrak (§6) ölçümle açılır ya da açıkça kapalı kalma kararı alır; karar bayrak başına tek satır. §9'un kalemleri de ya yapılır ya da Berke'nin açık kararıyla kapsam dışı yazılır (kapsam küçültülmez kuralı: sessizce düşmez).
 2. **Geri kurmanın uçtan ucu:** en az bir küçük programın (ör. `cat`, `tree`) bütün dosyaları derlenir, bağlanır, davranışı denetlenir (K2; §7.1'in kararına göre korumalı kabuk).
 3. **Hata avı (ayrı aşama):** uygulamanın bütünü gerçek programlarda: arayüz, komut satırı, boru hattı, KaradulLM, birkaç GB'lık ikili. Bulunan her hata kayda girer ve kapanır.
 4. **Paketleme sınaması** (kurulum değil; ayrı dizinde; son derleme 22 Temmuz, sürüm 1.20-pre, 3,6 GB) → **kurulum** Berke'nin Mac'ine → büyük gerçek uygulamada uçtan uca deneme.
 5. **Kapanış:** README ve son belgeler, arşiv, çöp defteri.
 
+
+## 9. Sonraya kalan büyük kalemler (Berke, 9 Aralık: "büyük kısımlar sonra")
+
+7 Aralık'ta listeye taşınmamış hatlar. Kaynak: 3 Aralık kalan iş sayımı (`arsiv/DURUM_2026-11-23_2026-12-05.md`, "Kalan iş sayımı"; paket adları aynı dosyanın 23 Kasım tablosunda), bitiş çizgisi (A-7; `docs/arge/2026-11-19_mythos/SONRAKI_OTURUM.md` §7) ve geri kurma tasarımının paket tablosu (`docs/arge/2026-11-19_mythos/gerikurma/GERI_KURMA_TASARIM.md`). `git log` (9 Aralık): bu hatlarda 3 Aralık'tan beri commit yok. Bir kısmı §2–§5'teki kalemlerle örtüşebilir; ayrıştırma hatta geçilirken yapılır. Paket sayıları TAHMİN.
+
+| Hat | Kalan (3 Aralık sayımı) | Not |
+|---|---|---|
+| **MCP sunucusu** (P24) | 1 | Kod yok; yalnız paket metni (`docs/arge/2026-11-18_onarim/gonderim/P24.md`, 19 Kasım). Berke'nin bitiş çizgisi şartı (A-6, A-7) |
+| **KaradulLM** | GK-J (`onar` görevi; `karadul/lm/onar.py` yok), GK-K (modelli ölçüm), Y7 (duman listelerinin tamamı) | Çekirdek ve panel main'de; gerçek modelle kısa koşu geçti (Qwen 27B). GK-J, K2'nin damga basacak güvene gelmesini bekliyor (A-51). Bitiş çizgisi şartı |
+| **Geri kurmanın kalan temaları** | GK-F (SMT), GK-H (bağlama; §2'deki G hattıyla örtüşür), GK-I (şema), **GK-L (C dışı diller: C++ / ObjC / Go / Swift)**, GK-M'in CLI / arayüz / MCP görünümü, GK-N (kapanış) | Tasarımın paket tablosu |
+| **Çıktı ağacı** | ÇA-E … ÇA-H (4) | ÇA-0 … ÇA-D main'de; PK-4b kök yaması (§4) bu hatla |
+| **Ölçek** | ≈ 20: ÖLÇ-1, ÖLÇ-2, ÖL-3, ÖL-3b, ÖL-5a, ÖL-5b, ÖL-6 … ÖL-9, ÖL-11; ÖL-10'un B … J'si | "Birkaç GB'lık yazılımda çalışsın" şartı (A-7: 100 MB üstü tek ikili ve çok GB'lık paket, ön kayıtlı süre / bellek / disk sınırıyla). Gece koşusu (ÖLÇ-1 + HZ-0) 20 Kasım'da ertelendi (A-26); Berke 9 Aralık: bir süre daha bekler |
+| **Hız** | ≈ 11: HZ-0, HZ-3, HZ-4b (koşullu), HZ-4c, HZ-5, HZ-6, HZ-7b / c / d, HZ-8 (koşullu), HZ-9 | HZ-2, HZ-4a, HZ-7a main'de |
+| **Ölçü** | 6: P-Ö2, P-Ö3′, P-Ö5, P-Ö6, P-Ö7, P-Ö8 | — |
+| **Öz kod** | 4: ÖK-2, ÖK-4a, ÖK-7, ÖK-1b (A-37) | OK1 (P12d + ÖK-1) main'de |
+| **Üst veri** | 2: açılış ölçümü (A-14; P-ÜV9 kalem 3), P-ÜV8 kalem 4 | Okuyucular main'de, bayrakları öntanımda kapalı |
+| **Küçükler ve onarım** | ≈ 14: P16f, MUTBAKIM-2, OKUMA envanteri, D1, D2, D4, D5, D7, G7, P18, P10b, P08b, P03b, P23 | Bekletilen katmanlar (P10b, P08b, P03b) bitiş çizgisi maddesi. Durumları 3 Aralık'tan; tek tek doğrulanmadı |
+| **Kapanış** | 119 birleşik + hedef seti ölçümü, bayrak kararları, Y8 (derle + kur), Y7, Y6, sürüm + kılavuz | §8 ile örtüşür; masum ikili kapısının bugünkü durumu (A-7 maddesi) ayrıca denetlenecek |
