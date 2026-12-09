@@ -142,6 +142,32 @@ _DONEN = """uint8_t  [16] FUN_a(uint len)
   result_2._0_8_ = len;
   return result_2;
 }
+
+
+// --- DISASSEMBLY (4 instructions) ---
+// 00001000  lsl x0,x0,#0x3
+// 00001004  mov x1,#0x7
+// 00001008  stp x0,x1,[sp]
+// 0000100c  ret
+"""
+
+#: htop ``sumPositiveValues`` biçimi: Ghidra dizi dönüşünü q0'da görüyor (``RETURN`` girdisi ``(register, 0x5000, 16)``).
+_DONEN_Q0 = """uint8_t  [16] FUN_q(double *buf,long n)
+
+{
+  double accumulator;
+  uint8_t result [16];
+  accumulator = *buf;
+  result._8_8_ = 0;
+  result._0_8_ = accumulator;
+  return result;
+}
+
+
+// --- DISASSEMBLY (3 instructions) ---
+// 00002000  movi d0,#0x0
+// 00002004  fadd d0,d0,d31
+// 00002008  ret
 """
 
 _CAGIRAN = """ulong FUN_b(uint8_t (*buf) [16], uint8_t *p)
@@ -160,6 +186,24 @@ _CAGIRAN = """ulong FUN_b(uint8_t (*buf) [16], uint8_t *p)
   return auVar4._0_8_ + auVar5._8_8_ + (*buf)[0];
 }
 """
+
+
+def test_donus_yazmaci_kaniti():
+    d = "// --- DISASSEMBLY (2 instructions) ---\n"
+    assert KE.donus_yazmaci_x01(d + "// 00001000  mov x1,#0x7\n// 00001004  ret\n", 16)
+    assert KE.donus_yazmaci_x01(d + "// 00001000  ldp x0,x1,[x0]\n// 00001004  ret\n", 16)
+    assert KE.donus_yazmaci_x01(d + "// 00001000  str q0,[sp]\n// 00001004  mov w1,w2\n", 16)   # saklama hedef değil
+    assert not KE.donus_yazmaci_x01(d + "// 00001000  movi d0,#0x0\n// 00001004  mov x1,#0x7\n", 16)
+    assert not KE.donus_yazmaci_x01(d + "// 00001000  mov x0,#0x7\n// 00001004  ret\n", 16)       # x1 yazılmıyor
+    assert KE.donus_yazmaci_x01(d + "// 00001000  mov x0,#0x7\n// 00001004  ret\n", 8)
+    assert not KE.donus_yazmaci_x01("uint8_t [16] f(void) { }\n", 16)                                  # döküm yok
+    assert KE.x01_donuslu_islevler({"a.c": _DONEN, "q.c": _DONEN_Q0, "b.c": _CAGIRAN}, True) == {"FUN_a"}
+    assert KE.x01_donuslu_islevler({"a.c": _DONEN}, False) == frozenset()
+
+
+def test_dizi_cevir_q0_donusu_cevrilmez():
+    c = _dizi(_DONEN_Q0)
+    assert c.degisimler == () and c.metin == _DONEN_Q0
 
 
 def test_dizi_cevir_donen_islev():
@@ -254,7 +298,9 @@ def test_onsoz_dizi_donen_bildirim():
                                    B.Bildirim("g", "islev", "tanimdan", "int g(void);"),
                                    B.Bildirim("v", "veri", "x", "extern int v;")),
                       yazilmayan=(), veri_kullanimi=())
-    y = B.dizi_donen_onsoz(o, True)
+    assert B.dizi_donen_onsoz(o, True, frozenset({"g"})) == o          # izinli değil: değişmez
+    y = B.dizi_donen_onsoz(o, True, frozenset({"FUN_a"}))
+    assert y == B.dizi_donen_onsoz(o, True)
     assert y.metin == ("/* GK-C */\nunsigned __int128 FUN_a(uint len); /* tanimdan */\nint g(void); /* tanimdan */\n"
                        "extern int v; /* x */\n")
     assert y.bildirimler[0].satir == "unsigned __int128 FUN_a(uint len);" and y.bildirimler[1:] == o.bildirimler[1:]

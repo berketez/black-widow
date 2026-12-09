@@ -638,7 +638,8 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None,
     if donusum is not None and donusum.kismi == DN.KISMI_ACIK2:
         # K-E3: dizi dönen işlev bildirimi yalnız ``acik2``'de N baytlık tamsayı dönüşüyle (bayrak geçişi)
         i128 = int128_var(girdi)
-        onsozler_ = {k: B.dizi_donen_onsoz(v, i128) for k, v in onsozler_.items()}
+        x01 = DN.KE.x01_donuslu_islevler(girdi.birimler, i128)
+        onsozler_ = {k: B.dizi_donen_onsoz(v, i128, x01) for k, v in onsozler_.items()}
     uclu = hedef_uclusu(girdi)
     kok = proje_koku / DIZIN
     if kok.is_symlink() or (kok.exists() and not kok.is_dir()):

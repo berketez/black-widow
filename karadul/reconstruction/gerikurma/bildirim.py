@@ -1242,14 +1242,16 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
     )
 
 
-def dizi_donen_onsoz(onsoz: BirimOnsozu, int128: bool) -> BirimOnsozu:
+def dizi_donen_onsoz(onsoz: BirimOnsozu, int128: bool, izinli: frozenset[str] | None = None) -> BirimOnsozu:
     """K-E3 (``geri_kurma_kismi = acik2``; yalnız bu kipte çağrılır): dizi dönen işlevin bildirimi
     (``T [N] ad(…)``; Ghidra'nın yazımı, geçerli C değil) N baytlık işaretsiz tamsayı dönüşüyle yazılır
-    (``kismi_erisim.dizi_donus_basligi``; ABI gerekçesi ``K-E3_on_kayit.md`` §2). Başka satır değişmez."""
+    (``kismi_erisim.dizi_donus_basligi``; ABI gerekçesi ``K-E3_on_kayit.md`` §2). ``izinli`` verilirse yalnız
+    bu adlar (dönüşü x0:x1'de olanlar: ``kismi_erisim.x01_donuslu_islevler``). Başka satır değişmez."""
     metin = onsoz.metin
     yeni: list[Bildirim] = []
     for b in onsoz.bildirimler:
-        s = KE.dizi_donus_basligi(b.satir, int128) if b.tur == "islev" else None
+        s = (KE.dizi_donus_basligi(b.satir, int128)
+             if b.tur == "islev" and (izinli is None or b.ad in izinli) else None)
         if s is not None:
             eski = f"{b.satir} /* {b.kaynak} */\n"
             if eski in metin:

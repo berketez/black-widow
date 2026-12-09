@@ -32,7 +32,7 @@ from __future__ import annotations
 import collections
 import dataclasses
 import re
-from typing import Iterable
+from typing import Iterable, Mapping
 
 KISMI_SURUMU = "ke-2"     # ke-2: parça tipi işaretli (ke-1: işaretsiz)
 #: K-E3 (``geri_kurma_kismi = acik2``): S ∉ {1,2,4,8,16} bayt görünümü, dizi dönen işlev, dizi ataması.
@@ -317,6 +317,48 @@ _DEREF_RE = re.compile(r"\*\s*\(\s*(?P<tip>[A-Za-z_][\w ]*?)\s*\(\s*\*\s*\)\s*\[
 _ANAHTAR_ONCE = ("else", "do")
 
 
+#: Karadul'un birim sonuna eklediği özgün makine kodu dökümü (``// --- DISASSEMBLY (N instructions) ---``
+#: ardından ``// <adres>  <komut> <işlenenler>``): dönüş yazmacının kanıtı.
+_DOKUM_RE = re.compile(r"^// [0-9a-fA-F]{6,16}[ \t]+(?P<op>[a-z][\w.]*)[ \t]*(?P<islenen>[^\n]*)$", re.M)
+#: Hedef yazmaç yazmayan komutlar (ilk işlenen kaynak ya da yok): saklama, karşılaştırma, dallanma.
+_HEDEFSIZ_RE = re.compile(r"^(st|cmp|cmn|tst|ccm|fcmp|fccmp|b|bl|blr|br|ret|cb|tb|prfm|dmb|dsb|isb|nop|hint|bti|pac|aut"
+                          r"|xpac|brk|hlt|svc|udf|msr|sys)")
+_SIMD0_RE = re.compile(r"^[qdshbvz]0(?![0-9])")
+
+
+def donus_yazmaci_x01(metin: str, boy: int) -> bool:
+    """K-E3: dizi dönüşünün yeri x0 (:x1) mi; kanıt birimin özgün makine kodu dökümü (hesaplama, varsayım değil).
+
+    Ghidra dizi dönüşünü iki yerde görebilir (``AARCH64.cspec`` ``<output>``): kayan noktalı / SIMD ``q0``
+    (ör. htop ``sumPositiveValues``: ``RETURN`` girdisi ``(register, 0x5000, 16)``) ya da x0:x1 birleşimi
+    (``join``; ör. zstd ``FUN_0011962c``). Tamsayı dönüşü yalnız ikincisinde doğru. Kural: dökümde v0 ailesine
+    (``q0``/``d0``/``s0``/``h0``/``b0``/``v0``) yazan komut YOK ve (16 baytta) ``x1``/``w1``'e yazan komut VAR.
+    Döküm yoksa False (çevrilmez)."""
+    hedefler: list[str] = []
+    for m in _DOKUM_RE.finditer(metin):
+        if _HEDEFSIZ_RE.match(m["op"]):
+            continue
+        islenen = [x.strip() for x in m["islenen"].split(",")]
+        hedefler += islenen[:2] if m["op"].startswith(("ldp", "ldnp", "ldxp", "ldaxp")) else islenen[:1]
+    if not hedefler or any(_SIMD0_RE.match(h) for h in hedefler):
+        return False
+    return boy <= 8 or any(h in ("x1", "w1") for h in hedefler)
+
+
+def x01_donuslu_islevler(birimler: Mapping[str, str], int128: bool) -> frozenset[str]:
+    """K-E3: projede tanımı dizi dönüşlü (``T [N] ad(``) ve dönüşü x0 (:x1)'de olan işlevlerin adları
+    (``donus_yazmaci_x01``; önsöz bildirimi yalnız bunlar için değişir)."""
+    adlar = set()
+    for metin in birimler.values():
+        if "[" not in metin:
+            continue
+        for m in _DIZI_DONUS_RE.finditer(metin):
+            boy = dizi_boyu(m["tip"], int(m["n"]))
+            if boy and isaretsiz_tip(boy, int128) and donus_yazmaci_x01(metin, boy):
+                adlar.add(m["ad"])
+    return frozenset(adlar)
+
+
 def dizi_boyu(tip: str, n: int) -> int | None:
     """``tip [n]`` dizisinin bayt boyu (öğe tipi biliniyorsa)."""
     o = _OGE_BOYU.get(" ".join(tip.split()))
@@ -409,7 +451,7 @@ def dizi_cevir(metin: str, maske: str, int128: bool) -> DiziCeviri:
     for m in _DIZI_DONUS_RE.finditer(maske):
         boy = dizi_boyu(m["tip"], int(m["n"]))
         tip = isaretsiz_tip(boy, int128) if boy else None
-        if tip is None:
+        if tip is None or not donus_yazmaci_x01(metin, boy):      # dönüş q0'da ya da kanıt yok: çevrilmez
             continue
         donus_boylari.add(boy)
         ekle(m.start(), m.end("ad"), DIZI_DONUS, m["ad"], boy, tip, f"{tip} {m['ad']}")

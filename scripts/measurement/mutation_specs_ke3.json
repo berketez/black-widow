@@ -22,8 +22,8 @@
    "desc": "önsözdeki dizi dönen bildirim değişmez (yalnız tanım)",
    "module": "karadul/reconstruction/gerikurma/bildirim.py",
    "test": "tests/test_ke3_dizi_bayt.py",
-   "find": "s = KE.dizi_donus_basligi(b.satir, int128) if b.tur == \"islev\" else None",
-   "replace": "s = KE.dizi_donus_basligi(b.satir, int128) if b.tur == \"yok\" else None"
+   "find": "if b.tur == \"islev\" and (izinli is None or b.ad in izinli) else None)",
+   "replace": "if b.tur == \"yok\" and (izinli is None or b.ad in izinli) else None)"
   },
   {
    "id": "ke3_tanim_yazilmaz",
@@ -120,6 +120,30 @@
    "test": "tests/test_ke3_dizi_bayt.py",
    "find": "ke3=ayar.kismi == DN.KISMI_ACIK2)",
    "replace": "ke3=False)"
+  },
+  {
+   "id": "ke3_simd_kaniti_yok",
+   "desc": "dönüş yeri: v0 ailesine yazma denetimi yok (q0'da dönen işlev tamsayı dönüşüne çevrilir)",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "if not hedefler or any(_SIMD0_RE.match(h) for h in hedefler):",
+   "replace": "if not hedefler:"
+  },
+  {
+   "id": "ke3_x1_kaniti_yok",
+   "desc": "dönüş yeri: 16 baytta x1'e yazma aranmaz",
+   "module": "karadul/reconstruction/gerikurma/kismi_erisim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "return boy <= 8 or any(h in (\"x1\", \"w1\") for h in hedefler)",
+   "replace": "return True"
+  },
+  {
+   "id": "ke3_onsoz_izin_yok",
+   "desc": "önsöz: x0:x1 kanıtı olmayan işlevin bildirimi de değişir",
+   "module": "karadul/reconstruction/gerikurma/birim.py",
+   "test": "tests/test_ke3_dizi_bayt.py",
+   "find": "onsozler_ = {k: B.dizi_donen_onsoz(v, i128, x01) for k, v in onsozler_.items()}",
+   "replace": "onsozler_ = {k: B.dizi_donen_onsoz(v, i128) for k, v in onsozler_.items()}"
   },
   {
    "id": "ke3_once_yildiz",
