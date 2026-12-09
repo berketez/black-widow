@@ -13,6 +13,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | K2 örneklemleri | T-1'in `undefined *` listesi (`T1/ozet/olcum/isaretci_T0_s8_liste.json`; aritmetikli 35); S-1'in dönüşü değişen işlevleri (`void` → değer; 16 bayt) |
 | Koşudan koşuya belirlenimsizlik (PK-4'ün açık sorusu; 7 Aralık'ta yeniden üretildi) | zstd'de aynı kodla iki koşu arasında (i) `@algorithm zlib deflate` açıklaması başka işleve geçiyor (kanal `api`), (ii) ≈ 5 900 satırlık işlevde Ghidra'nın geçici değişken numarası değişiyor. Her koşuda çıkmıyor. Nedeni ölçülmedi (yük?); bayt eşitlik kabullerinde gürültü. Örnek `ANA/dogrulama/vi/s3_{K,A}` |
 | Tam takımda sayı farkı 2 | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı |
+| Kararsız sınama: `test_struct_parallel_solve::test_solve_parallel_deterministic` | T3b'nin tam takımında yük altında kaldı (9 Aralık); tek başına 4 / 4 geçiyor, birleşik main'in koşusunda geçti. Paralel çözümde belirlenimsizlik şüphesi (`karadul.computation.struct_recovery`) |
 | `tip_esleme = genislik` öntanımı | 9 Aralık: birleşik ağaçta (`b1a76c34`) S8 çalışıyor (`ANA/dogrulama/t3_genislik/`); 119 ölçümü ajanların Ghidra işi bitince |
 
 ## 2. Geri kurma (ana amaç; iki yuva)
@@ -37,7 +38,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | Paket | İş | Durum / önkoşul | Model |
 |---|---|---|---|
 | T-2'nin adayları | (B) tipi koruyup tutarsız kullanıma dönüşüm; kuralın `t2/2` genişlemesi (çağrı dönüş tipi, `&v` ile dışarı verilen yerel); `eski` kipte 1 bayt adımlı olmayan işaretçide `v + k` (K2 sorusu) | T-2 main'de (7 Aralık); `tutarli` hazır, öntanım `eski` | Opus |
-| T-3'ün kalanları | (1) **`tip_esleme = genislik` öntanımı** (hata onarımı; birleşik ağaçta S8 + 119'da geriye gitme yok ölçümüyle); (2) `undefined8` → bağlama göre (`*(T *)(v + k)` tabanında `uint8_t *`; isabet 70 / 574); (3) `undefined4` → `uint32_t` (K2'de 10 işlev düzeliyor); (4) `_TYPE_SIZES["undefined"] = 8`; (5) bilinmeyen `tip_esleme` değerinde hata (öbür bayraklar gibi) | T-3 main'de (7 Aralık), öntanım `eski` | Opus |
+| T-3'ün kalanları (T3b main'de, 9 Aralık: bilinmeyen kip hatası, `undefined` boyu 1, yeni değer `genislik_isaret`) | (1) **`genislik` / `genislik_isaret` öntanımı**: 119'luk sette geriye gitme yok ölçümü (tek koşuda `genislik_isaret` ile; Berke'ye soruldu); (2) `undefined8` bağlama göre kuralı S8'de hiç ateşlemiyor (7 308 bildirimin 0'ı taban): işaretçi kanıtı çağrılanın imzasında, ayrı tasarım | S8'de ölçüldü (K4P / K5P aynı, K2 kötüleşen 0) | ana oturum |
 | B-2 kalanı | çelişkili / çağrı yerleri tutarsız değişkene ad yazmama; köken kaydına `api_param`'ın çağrılanı | küçük | Opus |
 | B-4 | Ad kayıtlarının depolama kimliğiyle anahtarlanması (yargılanamayan bağ payı %67–68) | tasarım | Mythos |
 | C-2, C-3 | İmza işleme: K ↔ EV ad ölçümünün yenilenmesi; büyük ikilide süre ve bellek | C-4'ün (öntanım) önkoşulları | ana oturum / Opus |
@@ -76,7 +77,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `analysis.stack_chk_imzasi` | `kapali`; `acik_donus` (A5 + Q': `donusum` 3 109) AÇILAMAZ | S-2d'nin kalanları (§2): P-b2 sınıfı, ad hattı (ADK), hüküm 5, K2 örneklemi |
 | `analysis.imza_isleme` | `kapali` | C-2, C-3; yanlış ad 7 415 → 9 860 sorunu |
 | `binary_reconstruction.tip_kapisi` | `eski` | `tutarli` hazır (T-2: öntanım + `tutarli` K4P 1 962, düşen 0); `a14` ile birlikte açılır |
-| `binary_reconstruction.tip_esleme` | `eski` | `genislik` kabul edildi (T-3). **9 Aralık: birleşik ağaçta S8 ölçüldü** (K4P 1 945 → 1 945, K5P 2 869 → 2 869, ad hattı farkı 0, tip geçişleri T-3 ile aynı). Kalan: 119'luk sette geriye gitme yok ölçümü (uzun Ghidra koşusu; Berke'ye soruldu); T3b'nin kalemleri (çalışıyor) |
+| `binary_reconstruction.tip_esleme` | `eski`; `genislik`, `genislik_isaret` (9 Aralık) | Birleşik ağaçta S8: `genislik` K4P / K5P aynı, ad hattı farkı 0; `genislik_isaret` K2'de 10 işlev iyileşir, kötüleşen 0. Kalan: 119'luk sette geriye gitme yok ölçümü (uzun Ghidra koşusu; Berke'ye soruldu) |
 | `yerel_ad_esigi` | `kapali`; `a14` | **9 Aralık: R1-K2 main'de**: `a14` + `tutarli` kolunda yayılım 2 751 → 583, isabet %7,7 → %13,0, Y4 590 / 596, K4P 1 962; teknik önkoşul kalmadı. Kalan: hedef seti ölçümü ve Berke'nin kararı (A-50 madde 3) |
 | Üst veri okuyucuları: `binary_reconstruction.enable_{go,objc,swift}_metadata_recovery`, `enable_rtti_recovery`, `enable_objc_metadata_naming`, `enable_macho_entry_main`, `enable_go_metadata_integrity` (7 bayrak; 9 Aralık'ta listeye eklendi) | hepsi `False` | açılış ölçümü (A-14; P-ÜV9 kalem 3; §9 Üst veri). BA-1'in Ollama kabul koşusundaki 10 626 üst veri adının hangi yoldan geldiği ayrıca doğrulanacak |
 | `analysis.geri_kurma_kismi` (K-E; 9 Aralık) | `kapali` | `donusum` 2 869 → 2 873 (düşen 0), zstd `uye_erisimi_tip` 8 937 → 192; açılması K2 örnekleminin ≥ 30'a çıkmasına bağlı (§2 K-E'nin kalanları) |
