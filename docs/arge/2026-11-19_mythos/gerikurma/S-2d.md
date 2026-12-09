@@ -15,6 +15,7 @@
 - **Bayatlayan sınamalar:** `test_s2_donus_daraltma.py::test_bayrak_degerleri` (kapı değerlerine `acik_donus_d`), `::test_bayrak_degeri` (`acik_donus_d` satırı); `test_s2d_dar_boy_q_govde.py::test_bayrak_a6` (yeni düzen + `acik_donus_d` + bilinmeyen değer), `::test_acik_donus_a6` (A6 artık `acik_donus_d`, `acik_donus` D'siz). İlgili 14 dosya 472 geçti.
 - **Bayat `find`:** s2d'de 1 (`s2d_acik_donus_kume`); yeni mutant 3 (`s2d_acik_donus_d_icinde`, `s2d_acik_donus_d_kume`, `s2d_acik_donus_d_deger`); s2c, s2, s2b, s1, gk_as1, gk_as2, gk_c3'te bayat `find` yok.
 - **Config yaması** `S2d__config.py.patch` yeni düzene göre yeniden üretildi; `git apply --check` geçiyor.
+- **Küçük sınama (cat + htop, 10:17) — TUTTU:** A5 → A6q cat 50 / 61 → 50 / 61 (düşen 0), htop 169 / 244 → **170 / 245** (kazanılan `sumPositiveValues.c`, düşen 0). htop raporu: kurallar `g, g_arti, pa2, pb2, q_govde, w, z_tutarsiz` (D yok); `00128e40` 4 bayt kaldı; Q' `001323e0`, `0013c140` `double`; `0013cb80` P-b2'ye takılı. İşleme hatası 0. Kalan altı ikili sürüyor.
 - Önceki teşhis kolunun (htop) künyesi ve raporu `ozet/kunye/A6q_teshis/`, `ozet/rapor_tam/A6q_teshis/` adına taşındı (yeni A6q onları ezmesin).
 
 ## İlk satır
