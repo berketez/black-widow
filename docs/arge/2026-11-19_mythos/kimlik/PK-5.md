@@ -135,3 +135,45 @@ kaydında güven `null` (`UNMEASURED_SOURCES`), etiket yok (`etiketsiz`).
   öneri olarak kayıtlı.
 - **B4 — sayaçlar yineleme başına birikiyor.** `stats["naming_channels"]["dwarf_ayrik"]`'teki `tuttu` / `aday` iki
   yinelemenin toplamı (cat: 204 = 2 × 102); künye (build-id, dosya) son yinelemenin.
+
+## Ön kayıt hükümleri
+
+| # | Beklenen | Ölçülen | Hüküm |
+|---|---|---|---|
+| H1 | ürün kolu `dwarf_ayrik` yanlış 0 | 1 / 434 (tree; ad çakışma eki `_2`; adres bağlama hatası 0) | **tutmadı** (öngörülen sınıf) |
+| H2 | kapalı: S8 8 / 8 bayt eşit | (aşağıda, S8 bölümü) | |
+| H3 | yanlış build-id: ad 0, `hata` / `build_id_uyusmuyor` | S8 7 / 7 ve 117 / 117 ikilide 0 aday, hepsi `hata` / `build_id_uyusmuyor` | **tuttu** |
+| H4 | açık kolda tam ad kapsamı %90–%99 | %100 / %99,1 / %99,5 | **tuttu** (alt sınır; cat aralığın üstünde) |
+| H5 | kapalı → açık artış ≥ 30 puan (aralık 30–80) | +90,5 / +98,2 / +99,5 puan | **tuttu** (aralığın üstünde) |
+| H6 | ölçüm kolu aday yanlış 0 | ilk koşu 30 (22 ölçüm betiği, 7 alt çizgi soyma, 1 belirsiz anahtar); onarımlardan sonra **0 / 4 124** | **ilk ölçümde tutmadı**; iki ürün kusuru onarıldı (`d199a3df`, `d8b4e8ab`) |
+| H7 | ölçüm kolu kapsam ≥ %99 | 4 100 / 4 102 (%99,95) | **tuttu** |
+| H8 | build-id eşleşmesi ürün 3 / 3, ölçüm 7 / 7 | 3 / 3, 7 / 7 (117 / 117) | **tuttu** |
+| H9 | okuma < 2 sn / ikili | en çok 0,99 sn (117 ikili; yük altında) | **tuttu** |
+| mutant | ≥ 8, hepsi ölür | 18 / 18 (`e3b95cc6`) | **tuttu** |
+
+Ek ölçüm (ön kayıtta yoktu; planın 116 ELF'lik oynatması): 20 921 / 20 921 (alt 0,9998), kapsam %99,91; ilk koşuda
+10 kaplama simgesi yanlışı (`e3b95cc6` ile onarıldı).
+
+## Öntanım için öneri
+
+- **Bu pakette `enable_separate_debug_naming` öntanımı `False` kalır** (gönderim hükmü 3; yama yalnız ETKİSİZ kaydını
+  kaldırır).
+- A-14 açısından: aynı derlemenin `.debug`'ı verildiğinde kanalın kesinliği 6 bağımsız programda (coreutils, tree,
+  sqlite3, htop, tmux, zstd; 117 ikilide redis-tools ve openssl de) Wilson alt ≥ 0,98; ürün kolunda üç programda
+  433 / 434 (alt 0,987). Ölçüm döngüseldir (GT aynı dosya), yani doğrulanan şey adres bağlaması ve boru hattıdır;
+  aynı derlemenin simgesinin doğru ad olduğu tanım gereğidir.
+- Öneri (karar Berke'nin): **dizin verildiyse aç.** Kanal `debug_file_dirs` boşken hiçbir şey yapmaz (`veri_yok`);
+  analist dizin verdiyse niyet açıktır (PDB kanalının "sembol varsa kullan" kuralıyla aynı gerekçe). Ölçüm kollarında
+  `debug_file_dirs` verilmediği sürece GT sızıntısı yok; ölçüm koşucuları (`urun_kos`) dizin vermiyor.
+- Açılmadan önce düşünülecek: B3 (c_namer'ın tahmini aynı derlemenin adının önünde kalıyor), aynı adlı statik
+  işlevlerde `_2` eki (tam eşitlikte yanlış sayılır).
+
+## Riskler
+
+- `.debug` güvenilmez girdi: ayrıştırıcı saf Python ve sınır denetimli (kesik / bozuk dosya sınaması var); DWARF için
+  `dwarfdump` alt süreci kullanılır (B2: süre sınırı yalnız beklemede).
+- Analist çok büyük bir dizin verirse alt dizin ve düz tarama en çok 4 096'şar girdi dener; daha büyük ağaçta dosya
+  bulunmayabilir (`veri_yok`).
+- Mach-O / PE için eşdeğeri yok (Homebrew şişesinde `.dSYM` yok; PDB var olan yol).
+- Depo herkese açık: belgede ve commit iletilerinde birkaç açık kaynak işlev adı örnek olarak geçiyor (gnulib /
+  libgcc); ad listesi, GT dökümü ya da üçüncü taraf ikili commit'lenmedi.
