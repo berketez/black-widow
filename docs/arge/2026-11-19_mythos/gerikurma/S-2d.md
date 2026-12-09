@@ -14,7 +14,7 @@
 | 6 | Ölçüm + K2 listeleri | bekliyor |
 | 7 | Hüküm 5 (P-a2) | 08:53'te başladı: ön kayıt eki `dae023dd`; E (GK-C3) `e5bdf61f`; küçük kol A6p (P-a + E; cat, sort, tree) 08:59'da kuyrukta |
 | 8 | Mutasyon | bitti 08:47–08:58: **163 / 163 öldü** — s2d 20 / 20 (D + Q' 14, E 6), s2c 25 / 25 (bayat sınama düzeltildikten sonra; ilk koşu 24 / 25), s2 20 / 20, s2b 26 / 26, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26, gk_c3 17 / 17; sonra `git status` temiz |
-| 9 | Tam takım | 08:59'da başladı (kod `f7640f71`; yük altında) |
+| 9 | Tam takım | bitti 08:59–09:12 (kod `bf7d64dc` + yalnız belge `f7640f71`; yük altında, `uptime` 11,7 → 12,8): **14 149 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 759,9 sn; `ozet/tam_takim.log`). main `b1a76c34`: 14 097 / 77 / 0 |
 | 10 | Kapanış | bekliyor |
 
 **A5 kolu (yeniden üretim):** ürün kodu main'deki `acik_donus` (= S-2c'nin A5'i) olduğu için kuyruk kalabalığından önce 08:37'de sabit ürün ağacı `~/karadul_olcum/urun-b1a76c34`'ten (bu dalın tabanıyla `imza_isleme.py` bayt eşit) tek köke (`S2d/s8_A5`) kuyruğa girdi; bu paketin kodu bu kolu etkilemez. Künyeler ikili başına `ozet/kunye/A5/<ikili>/` (Python ile, glob yok).
@@ -75,3 +75,11 @@ A5 (`urun-b1a76c34`, `acik_donus`): cat `onsoz` / `donusum` 50 / 61, sort 109 / 
 | E'nin ateşlediği konum (GK-C3, `c3_say`) | 0 (A6'da E etkisiz: cat, sort) | 2 imzada `bilgisiz_isaretci` 4, `bilgisiz_lp64` 3 |
 
 Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve tip isabeti K'ya dönüyor; ama P-a işaretçi tipini çağıranlara yaymadığı için çağıranın argümanı tamsayı kalıyor ve `onsoz` kipinde tamsayı → işaretçi örtük dönüşümü hata veriyor. sort ve tree kuyrukta.
+
+### sort (09:19)
+
+| ölçüt | A6 | **A6p** |
+|---|---|---|
+| sort `onsoz` | 110 | **109 — düşen 1** (`FUN_00110ff0.c`: aynı sınıf, `uint64_t` → `uint8_t *` `-Wint-conversion`) |
+| sort `donusum` | 134 | **134** (düşen 0) |
+| çağıranlı daraltılanların `param_N` sınıf isabeti | 4 / 12 | **10 / 12** (K: 10 / 12; işaretçi → tamsayı 6 → 0) |
