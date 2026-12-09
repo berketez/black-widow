@@ -29,7 +29,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | E-4 | `bool` dönüş, çağıran-kaydeden yazmaç, ifade sırası | tasarım | Mythos |
 | F hattı | Derlenmeyen dosyaların ilk hata sınıfları: F-1 bildirim ↔ çağrı yeri arite uzlaşması (Mythos tasarım), F-2 kalan "çelişki" (308 ad) ve `imza_bilinmiyor`, F-3 değer tipi uyuşmazlığı (önce sayım), F-4 `thunk_FUN_…` taslak bildirimi, F-6 yapı kurtarma ↔ `types.h`; kalan `NAN` / `ABS` (kayan nokta aileleri); saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F; sıra F-4 → F-2 → F-1 → F-3 / F-6 (F-5 = GK-G1 kapandı) | Opus |
 | E-1'in devamı: GK-VA2 | Değişken argümanlı işlevler: tanıma, imza, çağrı yerinde argüman (GK-DÖ1'in 13 farkının 8'i); Ghidra'nın "Variadic Function Signature Override" çözümleyicisi üründe çalışmıyor; önsöz `...`'ı taşımıyor (debian/tmux'ta 10 dosya) | GK-VA1 (envanter) main'de; 9 Aralık'ta listeye eklendi | Opus |
-| E-2 = GK-EÖ1 | Linux'ta `_` + içe aktarılan veri adının C adıyla yazılması (GK-MÖ1'in Linux dalı; 8 604 geçiş, en çok zstd) | D-1(b) ile birlikte; 9 Aralık'ta listeye eklendi | Opus |
+| GK-EÖ1'in kalanı (EOE1 main'de, 9 Aralık: bayrak `elf_ice_veri_adi`, `c_adi`'de 8 604 → 0 geçiş, bağlama sınıfı 13 / 77 → 0) | Öntanım kararı (119 + Berke); açılırsa GK-E5'in geçici D-1(b) dalı kaldırılır; `_` + içe aktarılan işlev 7 geçiş (`_fileno`, `_kill`) kapsam dışı | — | Opus, küçük |
 | G hattı | ELF'te bağlama denemesi; 64 MiB veri eşiği; `-dead_strip` son bağlamada | `ld.lld` kurulumu Berke'de | Opus |
 | R1-K2'nin kalanları (R1K2 main'de, 9 Aralık) | Belge bloğundaki yayılım satırının isabet değeri (%6,5) `a14` + R1-K2 ölçümüyle (%13,0) yenilenmeli; öneri bloğu boyunun dosya bölme sınırını kaydırması (bayt eşitlik kıyasları); ölçüm betiklerinin `yazim: oneri` ayrımı (GK-AD4 §1) doğrulanmadı | `a14` için teknik önkoşul kalmadı; kalan hedef seti + Berke (§6) | Opus, küçük |
 
@@ -53,7 +53,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | PK-9b'nin kalanları (PK9b main'de, 9 Aralık: bayt girdisinde 48 → 444 / 0 yanlış; ürün girdisinde 12 → 116) | Kurallar ölçülen dört programın dizgilerine bakarak yazıldı: örneklem dışı ölçüm (hedef seti) gerekli; Y-G (`GNU <ad>`) yalnız coreutils'te sınandı; K0 `c_dizgileri` öntanımını değiştirdi: PK-6b'nin `merdiven_olc.py` ve ÖZ KOD'un `ek_kurali.py` sayıları yeniden koşulursa değişir; Homebrew tmux / redis-cli `belirsiz` sınıfı | PK-4 bayrağının önkoşullarından | Opus, küçük |
 | Eski `BinaryDiffer` yolu: Mach-O ← Mach-O üçüncü program (PK4d main'de, 9 Aralık) | `bindiff_yon_kapisi` (öntanım `kapali`) için Mach-O ← Mach-O yönünün üçüncü bağımsız programı (`kimlik_v1` kaynaklarından indirmesiz clang ↔ GCC Mac derlemesi); fat Mach-O başvuru `bilinmiyor` okunuyor (kapıya girmiyor); ELF ← ELF yönü ölçülmedi; c_comment_generator'da öneri satırı gösterimi | açık kip kararı Berke'de (§6) | Opus, küçük |
 | PK-4b kök yaması | `cikti_agaci.karar_kaydi` (yama `yamalar/PK4b__cikti_agaci.py.patch`); iki ÇA sınamasını kırıyor | ÇA hattıyla birlikte | Opus |
-| PK-5, PK-7, PK-8, PK-10 | build-id ile ayrık hata ayıklama dosyası; tanıklı alt kanal; koddan alınan adresler; başvuru çalışma alanı | `kimlik/PLAN.md` | Opus |
+| PK-7, PK-8, PK-10 | tanıklı alt kanal; koddan alınan adresler; başvuru çalışma alanı | `kimlik/PLAN.md` | Opus |
+| PK-5'in kalanları (PK5 main'de, 9 Aralık: `dwarf_ayrik` kanalı, bayrak açık kapsam %2,3 → %99,5, 1 yanlış) | Öntanım kararı ("dizin verildiyse aç" önerisi; Berke); B3 birleştiricide aynı derlemenin adı c_namer tahmininin önüne geçmeli; B1 `DwarfExtractor` dwz ortak dosyası; B2 süre sınırı akış kipinde; B4 kanal sayaçları yineleme başına birikiyor; ad çakışma eki `_2` (tree) | — | Opus, küçük |
 
 
 ## 5. Küçük altyapı
@@ -81,6 +82,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | Üst veri okuyucuları: `binary_reconstruction.enable_{go,objc,swift}_metadata_recovery`, `enable_rtti_recovery`, `enable_objc_metadata_naming`, `enable_macho_entry_main`, `enable_go_metadata_integrity` (7 bayrak; 9 Aralık'ta listeye eklendi) | hepsi `False` | açılış ölçümü (A-14; P-ÜV9 kalem 3; §9 Üst veri). BA-1'in Ollama kabul koşusundaki 10 626 üst veri adının hangi yoldan geldiği ayrıca doğrulanacak |
 | `analysis.geri_kurma_kismi` (K-E; 9 Aralık) | `kapali` | `donusum` 2 869 → 2 873 (düşen 0), zstd `uye_erisimi_tip` 8 937 → 192; açılması K2 örnekleminin ≥ 30'a çıkmasına bağlı (§2 K-E'nin kalanları) |
 | `binary_reconstruction.bindiff_yon_kapisi` (PK-4d; 9 Aralık) | `kapali` | `acik`: A-14'ü sağlamayan yönde eski `BinaryDiffer` yolunun adı kanıt satırına (ELF ← Mach-O 113 / 119, alt 0,894; Mach-O ← Mach-O 337 / 344, 2 program). Bedeli beş hedefte 450 doğru / 13 yanlış ad. Karar Berke'nin; önce çapalı kanalın (aşağıda) ve Mach-O ← Mach-O üçüncü programın ölçümü |
+| `binary_reconstruction.elf_ice_veri_adi` (GK-EÖ1; 9 Aralık) | `kapali` | `c_adi`: kayıpsız (K4P / K5P aynı, bağlama sınıfı 13 / 77 → 0, ad hattı 0); 119 ve Berke |
+| `binary_reconstruction.enable_separate_debug_naming` (PK-5; 9 Aralık) | `False` | açık kipte kapsam %2,3 → %99,5 (1 / 434 yanlış); "dizin verildiyse aç" önerisi; B1–B4 bulguları; Berke |
 | `binary_reconstruction.enable_anchored_reference_matching` | kapalı | PK-6c (platform farklı merdiven, LTO, güven satırları), bayrak açık ürün ölçümü (üç program). Sürüm uzaklığı kapısı PK-6b'yle zayıfladı (ρ +0,39) |
 
 ## 7. Berke'den bekleyen kararlar
