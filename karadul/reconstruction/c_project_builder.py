@@ -486,6 +486,87 @@ def rename_identifiers(content: str, renames: dict[str, str]) -> str:
     parts.append(content[last:])
     return "".join(parts)
 
+
+# ---------------------------------------------------------------------------
+# GK-EÖ1: ELF'te `_` önekli içe aktarılan veri adının C adıyla yazılması (bayrak arkasında)
+# ---------------------------------------------------------------------------
+# Ghidra ELF'te içe aktarılan veriyi (`stderr`; dinamik simge tablosunda tanımsız, işlev değil) türü
+# bilinmediği için değer erişiminde erişim genişliği önekiyle yazar (`_stderr`); adresini `&stderr`
+# diye yazar. `_stderr` C'de `_stderr` simgesine başvurur, kitaplıkta `stderr` var: bağlanmaz. Kural:
+# `_X` -> `X` yalnız biçim ELF iken, `X` içe aktarım tablosunda (`symbols.json`, `U`) ve Ghidra'nın
+# işlev adı değilken (veri), `_X` programın kendi adı değilken (simge tablosu, Ghidra veri / işlev adı:
+# yerel `_x` statik değişkenine dokunulmaz) ve `X` kodda `&X` dışında geçmiyorken (aynı nesnenin adresi
+# dışındaki her kullanım başka bir şey olabilir: çakışma). Tek alt çizgi soyulur (`___a` -> `__a`).
+# Öntanım kapalı: `binary_reconstruction.elf_ice_veri_adi` (yalnız "c_adi" açık; alan yoksa kapalı).
+# Kural: docs/arge/2026-11-19_mythos/gerikurma/GK-EO1_on_kayit.md §2.
+ELF_DATA_NAME_SETTING = "elf_ice_veri_adi"
+ELF_DATA_NAME_OFF = "kapali"
+ELF_DATA_NAME_C = "c_adi"
+ELF_DATA_NAME_MODES = (ELF_DATA_NAME_OFF, ELF_DATA_NAME_C)
+FORMAT_ELF = "elf"              # `imza_tablosu.BICIM_ELF` (tek tanım orada; testle eşitliği sınanır)
+_GHIDRA_DATA_JSON_CANDIDATES = ("ghidra_data.json",)
+# `function_index.json` sayım alanı ve çakışma nedenleri.
+INDEX_ELF_DATA_RENAME_COUNT = "elf_ice_veri_adi"
+IMPORT_CONFLICT_PROGRAM_NAME = "program_adi"       # `_X` programın kendi adı
+IMPORT_CONFLICT_PLAIN_USE = "adres_disi_kullanim"  # `X` kodda `&X` dışında geçiyor
+
+
+def elf_import_data_names(imports: frozenset[str], function_names: frozenset[str]) -> frozenset[str]:
+    """İçe aktarılan VERİ adları: içe aktarım tablosunda olup Ghidra'nın işlev adı olmayanlar."""
+    return frozenset(imports - function_names)
+
+
+def _address_only_names(file_contents: dict[str, str], names: frozenset[str]) -> frozenset[str]:
+    """`names`'ten kodda yalnız `&X` biçiminde geçenler (ya da hiç geçmeyenler)."""
+    other: set[str] = set()
+    for content in file_contents.values():
+        for name, start, _end in code_identifiers(content):
+            if name not in names or name in other:
+                continue
+            j = start - 1
+            while j >= 0 and content[j] in " \t\r\n":
+                j -= 1
+            if not (j >= 0 and content[j] == "&" and not (j >= 1 and content[j - 1] == "&")):
+                other.add(name)
+    return frozenset(names - other)
+
+
+def plan_elf_data_renames(
+    file_contents: dict[str, str], imports: frozenset[str], data_names: frozenset[str],
+    fmt: str | None, reserved: frozenset[str], program_names: frozenset[str] = frozenset(),
+) -> ImportRenamePlan:
+    """Hangi `_X` içe aktarılan veri adı `X` diye yazılır (saf; GK-EÖ1 kuralı).
+
+    - Biçim ELF değilse ya da veri kümesi boşsa plan boştur.
+    - Aday: kodda belirteç olarak geçen `_X`; `X` `data_names`'te ve içe aktarım tablosunda (`imports`).
+    - Düşer: `_X` programın kendi adı (`imports`, `program_names`: simge tablosu, Ghidra veri / işlev
+      adları) -> `program_adi`; `X` ayrılmış ad (`reserved`) -> `ayrilmis_ad`; `X` kodda `&X` dışında
+      geçiyor -> `adres_disi_kullanim`. Kaynak adlar program adı olmadığından zincir oluşmaz.
+    """
+    if fmt != FORMAT_ELF or not data_names:
+        return ImportRenamePlan()
+    code_names: set[str] = set()
+    for content in file_contents.values():
+        code_names.update(name for name, _start, _end in code_identifiers(content))
+    candidates: dict[str, str] = {}
+    conflicts: dict[str, str] = {}
+    for symbol in sorted(code_names):
+        target = symbol[1:]
+        if not symbol.startswith("_") or target not in data_names or target not in imports:
+            continue
+        if symbol in imports or symbol in program_names:
+            conflicts[symbol] = IMPORT_CONFLICT_PROGRAM_NAME
+        elif target in reserved:
+            conflicts[symbol] = IMPORT_CONFLICT_RESERVED
+        else:
+            candidates[symbol] = target
+    clean = _address_only_names(file_contents, frozenset(candidates.values()) & frozenset(code_names))
+    for symbol, target in sorted(candidates.items()):
+        if target in code_names and target not in clean:
+            conflicts[symbol] = IMPORT_CONFLICT_PLAIN_USE
+            del candidates[symbol]
+    return ImportRenamePlan(renames=candidates, conflicts=conflicts)
+
 # Ghidra'nın thunk olarak işaretlediği fonksiyonlar (içe aktarım taslakları, başka
 # fonksiyona atlama) programın kendi kodu değildir; raporun fonksiyon sayısı da
 # (`ghidra_function_count`, P16a) onları saymaz. Proje ağacında ayrı ve etiketli
@@ -1023,6 +1104,11 @@ class CProjectBuilder:
                     if name in import_plan.renames:
                         renamed_units[stem] = import_plan.renames[name]
                 file_contents[stem] = rename_identifiers(file_contents[stem], import_plan.renames)
+        # -- GK-EÖ1: ELF içe aktarılan veri adı (`_X` -> `X`); bayrak kapalıyken plan boş, metin aynı --
+        elf_data_plan = self._plan_elf_data_renames(file_contents, workspace, types_content)
+        if elf_data_plan.renames:
+            for stem in sorted(file_contents):
+                file_contents[stem] = rename_identifiers(file_contents[stem], elf_data_plan.renames)
 
         # -- Call graph yukle -----------------------------------------------
         call_graph = self._load_call_graph(workspace)
@@ -1331,6 +1417,8 @@ class CProjectBuilder:
                     index = self._with_fallback_reason(index, fallback_reason)
             if import_plan.renames or import_plan.conflicts:
                 index = self._with_import_renames(index, import_plan, renamed_units)
+            if elf_data_plan.renames or elf_data_plan.conflicts:
+                index = self._with_elf_data_renames(index, elf_data_plan)
             from karadul.reconstruction.cikti_agaci import dizin_metni
             ledger.write(
                 output_dir / FUNCTION_INDEX_NAME, dizin_metni(index), encoding="utf-8",
@@ -1476,6 +1564,65 @@ class CProjectBuilder:
             logger.info("Mach-O içe aktarım adı: %d ad C adıyla yazıldı, %d çakışma",
                         len(plan.renames), len(plan.conflicts))
         return plan
+
+    def _elf_data_name_mode(self) -> str:
+        """`binary_reconstruction.elf_ice_veri_adi` (GK-EÖ1); alan yoksa kapalı, bilinmeyen değer hata."""
+        settings = getattr(self._config, "binary_reconstruction", None)
+        value = getattr(settings, ELF_DATA_NAME_SETTING, ELF_DATA_NAME_OFF)
+        if value not in ELF_DATA_NAME_MODES:
+            raise ValueError(f"binary_reconstruction.{ELF_DATA_NAME_SETTING}: bilinmeyen değer {value!r} "
+                             f"(geçerli: {', '.join(ELF_DATA_NAME_MODES)})")
+        return value
+
+    def _plan_elf_data_renames(
+        self, file_contents: dict[str, str], workspace, types_content: str,
+    ) -> ImportRenamePlan:
+        """GK-EÖ1 planı (bayrak açıkken): biçim program bilgisinden, tablo `symbols.json`'dan, veri /
+        işlev ayrımı ve programın kendi adları Ghidra'nın işlev listesinden ve veri dökümünden."""
+        if self._elf_data_name_mode() != ELF_DATA_NAME_C:
+            return ImportRenamePlan()
+        from karadul.reconstruction.gerikurma.bildirim import C_ANAHTAR_SOZCUKLER
+        from karadul.reconstruction.gerikurma.imza_tablosu import bicim_oku
+
+        program = self._load_static_json(workspace, _PROGRAM_INFO_JSON_CANDIDATES)
+        info = program.get("program_info") if isinstance(program, dict) else None
+        fmt = bicim_oku(info.get("executable_format") if isinstance(info, dict) else None)
+        imports = import_symbols(self._load_static_json(workspace, _SYMBOLS_JSON_CANDIDATES))
+        data_dump = self._load_static_json(workspace, _GHIDRA_DATA_JSON_CANDIDATES)
+        data_records = data_dump.get("kayitlar") if isinstance(data_dump, dict) else None
+        functions = self._load_static_json(workspace, _FUNCTIONS_JSON_CANDIDATES)
+        records = functions.get("functions") if isinstance(functions, dict) else functions
+        if fmt != FORMAT_ELF or not imports or not isinstance(records, list) \
+                or not isinstance(data_records, list):
+            return ImportRenamePlan()   # işlev listesi ya da veri dökümü yoksa veri / program adı bilinmez
+        function_names = frozenset(
+            str(record["name"]) for record in records
+            if isinstance(record, dict) and isinstance(record.get("name"), str))
+        symbols = self._load_static_json(workspace, _SYMBOLS_JSON_CANDIDATES)
+        symbol_records = symbols.get("symbols") if isinstance(symbols, dict) else symbols
+        program_names = function_names | frozenset(
+            str(record[key]) for record in (data_records + (symbol_records or []))
+            if isinstance(record, dict)
+            for key in ("ad", "ghidra_adi", "name") if isinstance(record.get(key), str))
+        reserved = C_ANAHTAR_SOZCUKLER | frozenset(
+            name for name, _start, _end in code_identifiers(types_content))
+        plan = plan_elf_data_renames(
+            file_contents, imports, elf_import_data_names(imports, function_names), fmt, reserved,
+            program_names)
+        if plan.renames or plan.conflicts:
+            logger.info("ELF içe aktarılan veri adı: %d ad C adıyla yazıldı, %d çakışma",
+                        len(plan.renames), len(plan.conflicts))
+        return plan
+
+    @staticmethod
+    def _with_elf_data_renames(index: dict[str, Any], plan: ImportRenamePlan) -> dict[str, Any]:
+        """Dizine GK-EÖ1 sayımı (kayıtlar değişmez: veri adı işlev birimi değildir)."""
+        out = dict(index)
+        out["sayim"] = {**index.get("sayim", {}), INDEX_ELF_DATA_RENAME_COUNT: {
+            "c_adiyla_yazilan": len(plan.renames), "cakisan": len(plan.conflicts),
+            "cakisma_nedeni": dict(sorted(Counter(plan.conflicts.values()).items())),
+        }}
+        return out
 
     @staticmethod
     def _with_import_renames(

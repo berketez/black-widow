@@ -1,0 +1,15 @@
+--- a/karadul/config.py
++++ b/karadul/config.py
+@@ -695,6 +695,12 @@
+     # önkoşulu (S8 K4P: a14 1 603, a14 + tutarli 1 962; ölçüm gerikurma/T-2.md). Değer denetimi
+     # xtride_typer.tip_kapisi_kipi'nde (bilinmeyen değer hata).
+     tip_kapisi: str = "eski"
++    # GK-EÖ1 (2026-12-09): ELF çıktısında `_` önekli içe aktarılan veri adının yazımı. "kapali" (öntanım):
++    # bugünkü davranış, çıktı bayt eşit (Ghidra'nın erişim genişliği öneki: `_stderr`, `___stack_chk_guard`).
++    # "c_adi": c_project_builder `_X`'i C adıyla yazar (`stderr`) — yalnız ELF, `X` içe aktarım tablosunda ve
++    # işlev değil, `_X` programın kendi adı değil, `X` kodda yalnız `&X` biçiminde geçiyor. Kural ve ölçüm:
++    # docs/arge/2026-11-19_mythos/gerikurma/GK-EO1.md. Değer denetimi c_project_builder'da (bilinmeyen değer hata).
++    elf_ice_veri_adi: str = "kapali"
+     enable_ngram_naming: bool = True          # v1.8.7: N-gram degisken isim tahmini (STRIDE/XTRIDE)
+     ngram_confidence_threshold: float = 0.55  # v1.8.7: Minimum confidence (0.0-1.0)
+     # Varsayılan kapalı (2026-10-17): DynamicNamer süreç genelinde gözlenen API
