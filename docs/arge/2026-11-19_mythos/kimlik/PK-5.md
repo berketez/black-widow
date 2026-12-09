@@ -137,12 +137,25 @@ kaydında güven `null` (`UNMEASURED_SOURCES`), etiket yok (`etiketsiz`).
 - **B4 — sayaçlar yineleme başına birikiyor.** `stats["naming_channels"]["dwarf_ayrik"]`'teki `tuttu` / `aday` iki
   yinelemenin toplamı (cat: 204 = 2 × 102); künye (build-id, dosya) son yinelemenin.
 
+## Bayrak kapalı: S8 bayt eşitliği (`scripts/arge/hiz/s8_esitlik.py`; `ozet/s8_esitlik.{json,md}`)
+
+`ANA/s8_taban_e5205d18` ↔ `s8_KAPALI` (ayar dosyası yok): **8 / 8 ikili fark yok** (JSON 0 / 25, `.c` 0 / 296 … 0 / 2 821,
+ad haritası 0 / 3; H3 / H4 süre kaydı 8 / 8). Koşular 11:44–12:32, yük 8–25 / 14 çekirdek (yük altında; süre kabulü
+yok). Ürün kodu koşu sırasında değişti (kuyruk beklerken onarımlar commit'lendi); ikili başına HEAD: cat `17fe18d5`,
+sort `d199a3df`, tree ve sqlite3 `d8b4e8ab` kodu, htop / tmux / zstd / mac tmux `e3b95cc6` kodu. Aradaki farklar
+bayrak kapalıyken çalışmayan satırlarda (`_add_separate_debug`, `ayrik_debug.py` yalnız bayrak açıkken yüklenir,
+`_add_resolved`'ın yeni parametresi öntanımda kapalı); her koşu ayrıca tabanla bayt eşit. cat `d8b4e8ab` koduyla
+ikinci kez (`s8_KAPALISON`): fark yok.
+
+Ürün koşu süresi (yük altında, karşılaştırma için değil): açık ↔ kapalı aynı pencerede cat 55,6 ↔ 47,9 / 45,9 sn,
+tree 59,9 ↔ 56,4, htop 83,5 ↔ 89,5. Kanalın kendi okuma süresi 0,05–0,15 sn.
+
 ## Ön kayıt hükümleri
 
 | # | Beklenen | Ölçülen | Hüküm |
 |---|---|---|---|
 | H1 | ürün kolu `dwarf_ayrik` yanlış 0 | 1 / 434 (tree; ad çakışma eki `_2`; adres bağlama hatası 0) | **tutmadı** (öngörülen sınıf) |
-| H2 | kapalı: S8 8 / 8 bayt eşit | (aşağıda, S8 bölümü) | |
+| H2 | kapalı: S8 8 / 8 bayt eşit | **8 / 8** (JSON, `.c`, ad haritası; aşağıda) | **tuttu** |
 | H3 | yanlış build-id: ad 0, `hata` / `build_id_uyusmuyor` | S8 7 / 7 ve 117 / 117 ikilide 0 aday, hepsi `hata` / `build_id_uyusmuyor` | **tuttu** |
 | H4 | açık kolda tam ad kapsamı %90–%99 | %100 / %99,1 / %99,5 | **tuttu** (alt sınır; cat aralığın üstünde) |
 | H5 | kapalı → açık artış ≥ 30 puan (aralık 30–80) | +90,5 / +98,2 / +99,5 puan | **tuttu** (aralığın üstünde) |
