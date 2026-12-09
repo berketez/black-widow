@@ -9,11 +9,11 @@ Eski ajanın aşağıdaki iddiaları hipotezdir; bu bölümde kendi dalımda yen
 | Sıra | Kalem | Durum |
 |---|---|---|
 | 1 | Okuma + ff + cherry-pick | bitti 08:40 |
-| 2 | Eski testler + mutasyon (ke, gk_do1) yeniden | — |
-| 3 | Yamalar koda (birim, geri_kurma; ayrı commit) | — |
-| 4 | Ön kayıt eki (E12 …) | — |
-| 5 | Yeni yollar için sınama + mutasyon | — |
-| 6 | Küçük sınama (`cat`, zstd; gerçek ürün) | — |
+| 2 | Eski testler + mutasyon (ke, gk_do1) yeniden | bitti 08:38: ke + do1 + g1 + m1 + m2 + v2 + vi + as2 sınamaları **347 geçti / 1 atlandı** (atlanan: yamasız ürün sınaması); mutasyon `ke` **22 / 22**, `gk_do1` **23 / 23**; `git status` temiz |
+| 3 | Yamalar koda (birim, geri_kurma; ayrı commit) | `KE__birim.py.patch` uygulandı: `344b8bb1`; `KE__geri_kurma.py.patch` uygulandı: `ac5f793a` (yama dosyaları duruyor). `KE__config.py.patch` yama kalır (A-19); `git apply --check` geçiyor; yalnız ürün ağacı `urun-ac5f793a`'ya uygulandı (commit'siz) |
+| 4 | Ön kayıt eki (E12–E20) | `5259f80a` (08:4x; ölçümden önce) |
+| 5 | Yeni yollar için sınama + mutasyon | 7 yeni sınama (adım: alan yokken / kapalı bayt eşit, açık sayaç, önsöz kipinde etkisiz, bilinmeyen değer yarım ağaç yazmaz; birim: çevrilemeyen geçiş birimi denetmez; gerçek `Config` ile öntanım); `test_ke_kismi_erisim.py` **28 / 28**. Mutasyon `ke`'ye 12 bağlama mutantı (`bg_*` birim.py, `adim_*` geri_kurma.py). Bayatlayan `find` taraması (birim / geri_kurma / donusum'a bakan 106 mutant): 1 bayat → `gkm2_wint_kapisi_yok` (`mutation_specs_gk_m2.json`; kapı satırı yamayla uzadı) düzeltildi |
+| 6 | Küçük sınama (`cat`, zstd; gerçek ürün) | 08:44 başladı (kuyruk `KE2 S8{KAPALI,ACIK}`) |
 | 7 | S8 iki kol (gerçek ürün) | — |
 | 8 | Ad hattı + bayt eşitlik | — |
 | 9 | K2 (≥ 30 işlev) + nesne kodu (≥ 10 işlev) | — |
