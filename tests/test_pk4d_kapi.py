@@ -62,8 +62,11 @@ def _ref_binary(tmp_path: Path, bas: bytes, ad: str = "ref_bin") -> Path:
     return ref
 
 
-def _config_source(tmp_path: Path, bas: bytes, matches: list[DiffMatch], hedef: TargetType | None):
-    pc = _pc(tmp_path, hedef, reference_binary=str(_ref_binary(tmp_path, bas)))
+def _config_source(tmp_path: Path, bas: bytes, matches: list[DiffMatch], hedef: TargetType | None,
+                   kip: str | None = FB.YON_KAPISI_ACIK):
+    # ``kip``: ``binary_reconstruction.bindiff_yon_kapisi`` (``None`` = alan yok; alan ``config.py`` yamasıyla gelir)
+    br = {} if kip is None else {FB.YON_KAPISI_ALANI: kip}
+    pc = _pc(tmp_path, hedef, reference_binary=str(_ref_binary(tmp_path, bas)), **br)
     conf_map: dict = {}
     names: dict = {}
     stats: dict = {}
@@ -85,9 +88,10 @@ MATCHES = [
 # ---------------------------------------------------------------------------
 
 
-def test_tablo_pk4c_olcumu():
-    assert FB.YON_OLCUMU == {(olgu.ELF, olgu.MACHO): (113, 119, 3), (olgu.MACHO, olgu.MACHO): (281, 285, 1)}
-    assert wilson(113, 119)[0] < AD_ESIGI <= wilson(281, 285)[0]
+def test_tablo_pk4c_ve_pk4d_olcumu():
+    # ELF ← Mach-O PK-4c (3 program); Mach-O ← Mach-O PK-4c tmux 281 / 285 + PK-4d hüküm 5 htop 56 / 59 (2 program)
+    assert FB.YON_OLCUMU == {(olgu.ELF, olgu.MACHO): (113, 119, 3), (olgu.MACHO, olgu.MACHO): (337, 344, 2)}
+    assert wilson(113, 119)[0] < AD_ESIGI <= wilson(337, 344)[0]
 
 
 @pytest.mark.parametrize("hedef, basvuru, izin, satir", [
@@ -157,8 +161,8 @@ def test_elf_hedef_macho_basvuru_ad_kanit_satirina(tmp_path):
     assert [k["anahtar"] for k in kanitlar if k["nedenler"] != [FB.NEDEN_YON_KAPISI]] == ["FUN_00102000"]
     assert stats["bindiff_method_gate"]["string_refs"] == {"ad": 2, "kanit": 0}
     st = stats[FB.DIRECTION_GATE_STAT]
-    assert (st["hedef"], st["basvuru"], st["ad_verebilir"], st["ad"], st["kanit"]) == (
-        olgu.ELF, olgu.MACHO, False, 0, 2)
+    assert (st["kip"], st["hedef"], st["basvuru"], st["ad_verebilir"], st["ad"], st["kanit"],
+            st["kapida_kalacakti"]) == (FB.YON_KAPISI_ACIK, olgu.ELF, olgu.MACHO, False, 0, 2, 2)
     assert stats["bindiff_config_matches"] == 3
 
 
@@ -245,7 +249,7 @@ def _run(tmp_path, monkeypatch, pc, matches):
 
 def test_run_bindiff_on_ad_yok_koken_kaydinda_kanit(tmp_path, monkeypatch):
     ref = _ref_binary(tmp_path, MACHO_BAS)
-    pc = _pc(tmp_path, TargetType.ELF_BINARY, reference_binary=str(ref),
+    pc = _pc(tmp_path, TargetType.ELF_BINARY, reference_binary=str(ref), bindiff_yon_kapisi=FB.YON_KAPISI_ACIK,
              reference_db_path=str(tmp_path / "yok"))
     extracted, conf_map, stats = _run(tmp_path, monkeypatch, pc, MATCHES)
     assert extracted == {} and conf_map == {}
@@ -269,3 +273,66 @@ def test_basvurusuz_kosuda_kapilar_calismaz(tmp_path, monkeypatch):
     assert extracted == {} and conf_map == {}
     assert FB.DIRECTION_GATE_STAT not in stats and FB.KNOWN_TARGET_STAT not in stats
     assert not (tmp_path / "ws").exists()
+
+
+# ---------------------------------------------------------------------------
+# (e) Bayrak (ana oturumun düzeltmesi; A-50 madde 3): ``binary_reconstruction.bindiff_yon_kapisi``
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kip", [None, FB.YON_KAPISI_KAPALI])
+def test_kapali_kipte_ad_koda_sayac_dolu(tmp_path, kip):
+    # Alan yokken (yama uygulanmamış) ve "kapali"da: adlar PK-4c'deki gibi koda; kapının kararı yalnız sayaçta
+    conf_map, names, stats = _config_source(tmp_path, MACHO_BAS, MATCHES, TargetType.ELF_BINARY, kip=kip)
+    assert names == {"FUN_00101000": "parse_args", "FUN_00103000": "_priv"}
+    assert {k: v[0] for k, v in conf_map.items()} == names
+    assert [k["anahtar"] for k in stats["bindiff_evidence"]] == ["FUN_00102000"]   # yalnız yöntem kapısı
+    st = stats[FB.DIRECTION_GATE_STAT]
+    assert (st["kip"], st["ad_verebilir"], st["ad"], st["kanit"], st["kapida_kalacakti"]) == (
+        FB.YON_KAPISI_KAPALI, False, 2, 0, 2)
+    assert st["olcum"][0]["yon"] == "elf<-macho" and st["olcum"][0]["a14"] is False
+
+
+def test_kapali_kip_olculmemis_yonde_sayac(tmp_path):
+    m = [_match("FUN_00101000", "parse_args", 0.85, "string_refs", "101000")]
+    _, names, stats = _config_source(tmp_path, ELF_BAS, m, TargetType.ELF_BINARY, kip=None)
+    assert names == {"FUN_00101000": "parse_args"}
+    st = stats[FB.DIRECTION_GATE_STAT]
+    assert (st["ad_verebilir"], st["ad"], st["kapida_kalacakti"], st["olcum"]) == (True, 1, 0, [])
+
+
+def test_kip_okuyucu(tmp_path):
+    assert FB.direction_gate_mode(_pc(tmp_path)) == FB.YON_KAPISI_KAPALI          # alan yok
+    assert FB.direction_gate_mode(SimpleNamespace()) == FB.YON_KAPISI_KAPALI      # ayar yok
+    assert FB.direction_gate_mode(_pc(tmp_path, bindiff_yon_kapisi="acik")) == FB.YON_KAPISI_ACIK
+    assert FB.direction_gate_mode(_pc(tmp_path, bindiff_yon_kapisi="kapali")) == FB.YON_KAPISI_KAPALI
+    assert FB.direction_gate_mode(_pc(tmp_path, bindiff_yon_kapisi=object())) == FB.YON_KAPISI_KAPALI
+    with pytest.raises(ValueError, match="bindiff_yon_kapisi"):
+        FB.direction_gate_mode(_pc(tmp_path, bindiff_yon_kapisi="a14"))
+    assert FB.YON_KAPISI_KIPLERI == ("kapali", "acik")
+
+
+def test_bilinmeyen_kip_hata_ad_yazilmaz(tmp_path, monkeypatch):
+    ref = _ref_binary(tmp_path, MACHO_BAS)
+    pc = _pc(tmp_path, TargetType.ELF_BINARY, reference_binary=str(ref), bindiff_yon_kapisi="evet",
+             reference_db_path=str(tmp_path / "yok"))
+    ctx = SimpleNamespace(pipeline_context=pc, artifacts={})
+    monkeypatch.setattr(BinaryDiffer, "compare", lambda self, **kw: DiffResult(matches=list(MATCHES)))
+    extracted: dict = {}
+    conf_map: dict = {}
+    errors: list = []
+    FB.run_bindiff(ctx=ctx, func_data={"functions": [1]}, string_data={"strings": []},
+                   functions_json=tmp_path / "f.json", strings_json=tmp_path / "s.json",
+                   call_graph_json=tmp_path / "cg.json", bindiff_confidence_map=conf_map,
+                   bindiff_names={}, extracted_names=extracted, stats={}, errors=errors)
+    assert extracted == {} and conf_map == {}
+    assert len(errors) == 1 and "bindiff_yon_kapisi" in errors[0] and "'evet'" in errors[0]
+
+
+def test_kip_yalniz_basvurulu_kosuda_okunur(tmp_path):
+    # Başvuru yokken bilinmeyen değer bile okunmaz (başvurusuz koşu bayt eşit kalır)
+    pc = _pc(tmp_path, TargetType.ELF_BINARY, bindiff_yon_kapisi="evet", reference_db_path=str(tmp_path / "yok"))
+    stats: dict = {}
+    FB._config_source(pc=pc, differ=_sahte_differ(MATCHES), target_func_data={"functions": [1]},
+                      target_str_data=None, bindiff_confidence_map={}, bindiff_names={}, stats=stats)
+    assert stats == {}

@@ -25,8 +25,7 @@ ad sayılmaz). Kod her hedefte C adı taşıdığı için (Mach-O hedefte de ür
 biçimine bağlı değildir; ELF başvurunun adı (``_start``, ``__libc_…``) olduğu gibi kalır. Kanıt satırları
 (``reference_evidence``) başvurudaki özgün adı korur. Başvuru verilmeyen koşuda bu yol hiç çalışmaz.
 
-PK-4d (KARARLAR A-14, A-50 madde 3; bayrak yok, başvurulu koşunun öntanımı değişir): kaynak (a)'nın
-``BinaryDiffer`` yolunda iki kapı daha:
+PK-4d (KARARLAR A-14, A-50 madde 3): kaynak (a)'nın ``BinaryDiffer`` yolunda iki kapı daha:
   - **Ghidra'nın adlı bulduğu işlev yeniden adlandırılmaz** (``drop_known_targets``): anahtar (hedefin Ghidra
     adı) jenerik değilse (``olgu.jenerik_ad``; çapalı kanalın "sorgunun adı jenerik değilse ad yazılmaz"
     kuralı) ad yazılmaz; sayaç ``stats[KNOWN_TARGET_STAT]``.
@@ -34,8 +33,12 @@ PK-4d (KARARLAR A-14, A-50 madde 3; bayrak yok, başvurulu koşunun öntanımı 
     (``YON_OLCUMU``). Ölçülmüş yön A-14'ü sağlamıyorsa (Wilson %95 alt sınırı ≥ ``AD_ESIGI`` ve ≥
     ``A14_EN_AZ_PROGRAM`` bağımsız program) ad koda yazılmaz; ``reference_evidence``'a kanıt satırı olur
     (neden ``yon_kapisi``, özgün ad + C adı + yön + ölçüm). Ölçülmemiş yön bugünkü gibi ad yazar.
-    Sayaç ``stats[DIRECTION_GATE_STAT]``.
-Başvuru verilmeyen koşuda ikisi de çalışmaz (``_config_source`` ilk satırda döner).
+    **Bayrak arkasında** (A-50 madde 3: öntanım değişikliği bayrakla başlar, hedef seti ölçümünden sonra Berke'ye
+    gelir): ``binary_reconstruction.bindiff_yon_kapisi`` = ``kapali`` (öntanım; alan yoksa da) → adlar PK-4c'deki
+    gibi koda yazılır, kapının kararı yalnız sayaçta (``kapida_kalacakti``); ``acik`` → kanıt satırı. Okuyucu
+    ``direction_gate_mode``; bilinmeyen değer hata verir. Sayaç ``stats[DIRECTION_GATE_STAT]`` iki kipte de yazılır.
+Hüküm 4 bayraksızdır (kod düzeyinde etkisi ölçülen beş hedefte 0; PK-4c'nin no-op sınıfını kapsar). Başvuru
+verilmeyen koşuda ikisi de çalışmaz (``_config_source`` ilk satırda döner).
 """
 
 from __future__ import annotations
@@ -71,17 +74,24 @@ NAME_NORMALIZATION_STAT = "bindiff_name_normalization"
 KNOWN_TARGET_STAT = "bindiff_known_target"
 DIRECTION_GATE_STAT = "bindiff_direction_gate"
 NEDEN_YON_KAPISI = "yon_kapisi"
+# PK-4d: yön kapısının bayrağı (``binary_reconstruction.bindiff_yon_kapisi``; alan ``config.py`` yamasıyla gelir)
+YON_KAPISI_ALANI = "bindiff_yon_kapisi"
+YON_KAPISI_KAPALI = "kapali"
+YON_KAPISI_ACIK = "acik"
+YON_KAPISI_KIPLERI: tuple[str, ...] = (YON_KAPISI_KAPALI, YON_KAPISI_ACIK)
 # Eski ``BinaryDiffer`` yolunun (``string_refs`` adları, PK-4c onarımından sonra) ölçülmüş kesinliği, yön başına:
 # (hedef biçimi, başvuru biçimi) → (doğru, ad verilen, bağımsız program sayısı). Kaynak PK-4c
 # (``docs/arge/2026-11-19_mythos/kimlik/PK-4c.md`` B5; ürünün kendi çıktısı, ``urun_olc --harita son``):
 # ELF ← Mach-O üç program havuzu (Debian tmux ← Mac tmux 3.8 94 / 100, Debian htop ← GCC htop 14 / 14, Debian sort
-# ← gsort 5 / 5); Mach-O ← Mach-O tek program (S8 mac/tmux ← Mac tmux 3.8). Wilson alt sınırı tabloya YAZILMAZ,
-# ``baglama.wilson`` ile hesaplanır. Tabloda olmayan yön ölçülmemiştir: bugünkü davranış (ad yazar).
+# ← gsort 5 / 5); Mach-O ← Mach-O iki program (S8 mac/tmux ← Mac tmux 3.8 281 / 285, PK-4c; S8 mac/htop ← GCC htop
+# 3.5.3 56 / 59, PK-4d hüküm 5). Wilson alt sınırı tabloya YAZILMAZ, ``baglama.wilson`` ile hesaplanır. Tabloda
+# olmayan yön ölçülmemiştir: bugünkü davranış (ad yazar).
 YON_OLCUMU: dict[tuple[str, str], tuple[int, int, int]] = {
     (_olgu.ELF, _olgu.MACHO): (113, 119, 3),
-    (_olgu.MACHO, _olgu.MACHO): (281, 285, 1),
+    (_olgu.MACHO, _olgu.MACHO): (337, 344, 2),
 }
-YON_OLCUM_KAYNAGI = "docs/arge/2026-11-19_mythos/kimlik/PK-4c.md (B5)"
+YON_OLCUM_KAYNAGI = ("docs/arge/2026-11-19_mythos/kimlik/PK-4c.md (B5); "
+                     "docs/arge/2026-11-19_mythos/kimlik/PK-4d.md (hüküm 5)")
 
 
 def reference_platform(ref_binary: Path) -> str:
@@ -207,6 +217,22 @@ def direction_allows_names(hedef: str, basvuru: str) -> tuple[bool, list[dict[st
     return all(s["a14"] for s in satirlar), satirlar
 
 
+def direction_gate_mode(pc: Any) -> str:
+    """Yön kapısının kipi (``binary_reconstruction.bindiff_yon_kapisi``); alan yoksa ``kapali``.
+
+    Bilinmeyen dizgi açık hata verir (sessizce kapalıya düşmez). Dizgi olmayan değer (sınama taklidi ayar) alan
+    yokmuş gibi ``kapali`` sayılır (``yerel_ad_olcumu.yerel_ad_esigi_kipi`` ile aynı kural).
+    """
+    br = getattr(getattr(pc, "config", None), "binary_reconstruction", None)
+    kip = getattr(br, YON_KAPISI_ALANI, YON_KAPISI_KAPALI)
+    if not isinstance(kip, str):
+        return YON_KAPISI_KAPALI
+    if kip not in YON_KAPISI_KIPLERI:
+        raise ValueError(
+            f"binary_reconstruction.{YON_KAPISI_ALANI}: bilinmeyen değer {kip!r} (geçerli: {YON_KAPISI_KIPLERI})")
+    return kip
+
+
 def direction_gate(
     named: dict[str, tuple[str, float, str]],
     original: dict[str, tuple[str, float, str]],
@@ -216,8 +242,12 @@ def direction_gate(
     basvuru_bicimi: str,
     stats: dict[str, Any],
     basvuru: str | None = None,
+    kip: str = YON_KAPISI_ACIK,
 ) -> tuple[dict[str, tuple[str, float, str]], list[dict[str, Any]]]:
-    """PK-4d hüküm 3: A-14'ü sağlamayan yönde ad koda değil kanıt satırına.
+    """PK-4d hüküm 3: A-14'ü sağlamayan yönde ad koda değil kanıt satırına (``kip`` ``acik``).
+
+    ``kip`` ``kapali`` (ürünün öntanımı): adlar olduğu gibi döner (PK-4c davranışı), karar yalnız sayaçta:
+    ``kapida_kalacakti`` = açık kipte kanıt satırına inecek ad sayısı.
 
     ``named``: C adına inmiş adlar (``normalize_reference_names`` çıktısı); ``original``: aynı anahtarların
     başvurudaki özgün adı (kanıt satırına ``ozgun_ad`` olarak). Dönen: (koda gidecek adlar, kanıt satırları).
@@ -226,9 +256,11 @@ def direction_gate(
     """
     izin, satirlar = direction_allows_names(hedef, basvuru_bicimi)
     st = stats.setdefault(DIRECTION_GATE_STAT, {
-        "hedef": hedef, "basvuru": basvuru_bicimi, "ad_verebilir": izin, "olcum": satirlar,
-        "kaynak": YON_OLCUM_KAYNAGI, "ad": 0, "kanit": 0})
-    if izin:
+        "kip": kip, "hedef": hedef, "basvuru": basvuru_bicimi, "ad_verebilir": izin, "olcum": satirlar,
+        "kaynak": YON_OLCUM_KAYNAGI, "ad": 0, "kanit": 0, "kapida_kalacakti": 0})
+    if not izin:
+        st["kapida_kalacakti"] += len(named)
+    if izin or kip != YON_KAPISI_ACIK:
         st["ad"] += len(named)
         return named, []
     addr_of = _target_addresses(matches)
@@ -479,6 +511,9 @@ def _config_source(
             bindiff_names=bindiff_names, stats=stats,
         )
         return
+    # PK-4d: yön kapısının kipi; bilinmeyen değer burada hata verir (aşağıdaki geniş ``except``'e düşmeden,
+    # ``run_bindiff``'in hata listesine ``BinDiff hatasi`` olarak çıkar; bu kaynaktan ad yazılmaz)
+    yon_kipi = direction_gate_mode(pc)
     try:
         ref_functions_json = Path(ref_binary).parent / "ghidra_functions.json"
         ref_strings_json = Path(ref_binary).parent / "ghidra_strings.json"
@@ -518,7 +553,7 @@ def _config_source(
             # PK-4d hüküm 3: A-14'ü sağlamayan yönde ad kanıt satırına (köken kaydı ``reference_evidence``)
             named, yon_kaniti = direction_gate(
                 named, original, matches, hedef=target_platform(pc), basvuru_bicimi=ref_platform,
-                stats=stats, basvuru=Path(ref_binary).name)
+                stats=stats, basvuru=Path(ref_binary).name, kip=yon_kipi)
             evidence = evidence + yon_kaniti
             bindiff_confidence_map.update(named)
             bindiff_names.update({t: v[0] for t, v in named.items()})
