@@ -17,7 +17,7 @@
 | 3 | Hüküm 2 + ön kayıt | `77e8b841` |
 | 4 | Başlık + sınamalar + yama | `a9eb9ff3` (`pcode_baslik.py`, `test_nanabs_kayan.py` 18, `test_gk_g1_pcode_baslik.py` bayat 8 satır, `mutation_specs_nanabs.json`, `yamalar/NANABS__bildirim.py.patch`) |
 | 5 | Anlam sınaması | bitti: **237 / 237**, kalan 0 |
-| 6 | S8 ölçümü (yeniden oynatma + ölçüm kolu) | ölçüm kolu S / SY bitti 12:47–12:55; ürün `onsoz` yeniden oynatma bitti 12:53–12:58; `donusum` sürüyor; kıyas betiği `e4e25b64` |
+| 6 | S8 ölçümü (yeniden oynatma + ölçüm kolu) | bitti 13:10: ölçüm kolu S / SY 12:47–12:55; ürün `onsoz` 12:53–12:59, `donusum` 12:59–13:10 (üç kod × 8 ikili); bayrak kapalı gerçek ürün koşusu (htop) 13:05–13:07; kıyas betiği `e4e25b64` |
 | 7 | K2 | bitti 12:59 (havuz 1 işlev; `fark_var` 0) |
 | 8 | Mutasyon | nanabs **13 / 13**; gk_g1 **26 / 26** (bayat `find` yok) |
 | 9 | Tam takım | sürüyor (13:03'te başladı) |
@@ -87,7 +87,27 @@ Kollar: **önce** = `31a95d8a` kodu; **S** = dal (`pcode_baslik` yeni; main'e gi
   - Ölçüm kolu K4P ile dosya dosya geçti / kaldı farkı **0** (üç kodda da).
   - Ürünün önsöz kümesi özeti = K4P'ninki, **8 / 8** (üç kodda).
 - `src/` (geri_kurma dışı) taban ile bayt eşit: 24 / 24 yeniden oynatmada (`src_taban_esit`). Decompile metni değişmiyor, yani ad hattına girdi yok.
-- `donusum`: sürüyor.
+- `donusum`: önce 2 869 → S **2 870**, SY **2 870**; yeni 1, düşen 0.
+  - Ölçüm kolu K5P ile dosya dosya farkı **0** (üç kodda da).
+  - `src/` 48 / 48 yeniden oynatmada (iki kip × üç kod × 8 ikili) taban ile bayt eşit.
+- İşleç taşıyan 13 dosyanın ilk hatası, ürünün kendi çıktısında (`ozet/urun_ilk_hata_{onsoz,donusum}.json`):
+
+  | Kip | İlk hatası işleç sınıfında: önce → S → SY |
+  |---|---|
+  | `onsoz` | 2 → 1 → **0** |
+  | `donusum` | 3 → 2 → **0** |
+
+  Ölçüm kolu K4P / K5P ile aynı. Kalanlar S'de yalnız sabit `NAN` taşıyan `FUN_00116d00` (ve `donusum`'da `FUN_0013c468`). SY'de bunların ilk hatası `cagri_tip` / `deger_tip_uyusmazligi`.
+
+### Bayrak kapalı (N7)
+
+- **Yapısal:** `pcode_baslik` yalnız `gerikurma/birim.py` (ve `donusum.py`, yalnız `INT128_ADRES_GENISLIGI` sabiti için; değişmedi) içinden yükleniyor. `birim` yalnız `pipeline/steps/geri_kurma.py`'de, işlev içinde yükleniyor; adım `if not acik_mi(pc.config)` ile (satır 253) bayrak kapalıyken hiçbir şey yazmıyor.
+- **Gerçek ürün koşusu:** bu dalın kodu (`isci_koku` = worktree, `821c04c5`), htop, bayrak öntanımda; kuyruk `NANABS S8K:debian/htop/htop`, 13:05:16–13:06:50. `ANA/s8_taban_e5205d18` ile kıyas (`s8_esitlik.py`):
+  - `.c` 0 / 1 148 farklı; `naming_map` 0 / 3; `ghidra_status` eski alan farkı 0.
+  - JSON 5 / 25 dosyada fark, hepsi `ghidra_bsim.json`: taze önbellekte BSim sorgusu atlandı (bilinen; ORTAK §5).
+  - `out/` ağacında `geri_kurma/` yok. `src/` bayt eşit; `compile_commands.json` yalnız mutlak kök yolunda farklı, yol normalleşince eşit.
+  - `README.md` / `report.*` yalnız zaman, süre, çalışma alanı zaman damgası ve imza veritabanı yolunda farklı.
+- Öbür 7 ikili gerçek koşuyla sınanmadı. Yapısal gerekçe aynı; ayrıca bu kod `isci_koku` olarak yalnız htop'ta koşuldu.
 
 ### Anlam sınaması (N8; `tests/test_nanabs_kayan.py`)
 
@@ -114,6 +134,11 @@ Kollar: **önce** = `31a95d8a` kodu; **S** = dal (`pcode_baslik` yeni; main'e gi
   - Aday: `fcmp d0,d0; cset w10,vc` / `fcmp d1,d1; cset w11,vc; sub`.
   - `!NAN(x)` = `vc` (sıralı) ikisinde aynı komutla. Başlık değil.
 - **Sınır:** K2'nin rastgele girdileri NaN'a pek düşmez. NaN yolları anlam sınamasında sınandı.
+- **Başlığın K2 profilinde nesnesi** (kendi sınama birimimiz; `--target=aarch64-unknown-linux-gnu -O1 -fno-inline -fno-builtin -fno-stack-protector -mno-outline`; `ozet/k2_profili_nesne.txt`):
+  - `NAN(double)` → `fcmp d0,d0; cset w0,vs`; `NAN(float)` → `fcmp s0,s0; cset w0,vs`;
+  - `ABS` → `fabs d0,d0` / `fabs s0,s0`;
+  - `-NAN` → `0xfff8000000000000`, `-INFINITY` → `0xfff0000000000000` (sabit yükleme);
+  - yardımcı işlev çağrısı kalmıyor (`always_inline`).
 
 ### Mutasyon (N10)
 
@@ -136,3 +161,36 @@ Kollar: **önce** = `31a95d8a` kodu; **S** = dal (`pcode_baslik` yeni; main'e gi
 | kayan aile çözülmez | çözümleme |
 
 `mutation_specs_gk_g1.json` **26 / 26** öldü (bayat `find` yok; değişen satırlar GK-G1 mutantlarının metnine dokunmuyor). Her koşudan sonra `git status` temiz.
+
+### Ön kayıt ölçütleri (`77e8b841`)
+
+| Kod | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| N1 | İlk hatası işleç: S K4P 2 → 1, K5P 3 → 2; SY → 0 / 0 | S **1 / 2**; SY **0 / 0** (ölçüm kolu ve ürün `onsoz` / `donusum` aynı) | tuttu |
+| N2 | İşleç hatalı dosya: S 13 → 8 (7–9); SY → 0 | S **8**; SY **0** | tuttu |
+| N3 | K4P 1 945 → 1 946 (1 945–1 948); K5P 2 869 → 2 870 (2 869–2 872); S = SY | K4P **1 946**, K5P **2 870**; S = SY | tuttu |
+| N4 | Düşen 0 | **0** (S, SY; K4P, K5P; ürün iki kip) | tuttu |
+| N5 | Ürün = ölçüm kolu, dosya dosya | `onsoz` ↔ K4P fark 0, `donusum` ↔ K5P fark 0 (üç kod); önsöz kümesi 8 / 8 eşit | tuttu |
+| N6 | Önsöz değişimi yalnız işleç geçen birimlerde (S 5; SY 13); 6 ikili eşit; var olan makrolar bayt eşit | S **5** birim, 6 ikili eşit; SY **14** birim (sqlite3'te `INFINITY`'li 1 birim; sayım düzeltmesi yukarıda), 5 ikili eşit; altın özet eşit | **kısmen tuttu**: SY'de 13 değil 14 birim, 6 değil 5 ikili (ön kayıttaki `INFINITY` sayımı eksikti) |
+| N7 | Bayrak kapalı bayt eşit | yapısal + htop gerçek koşusu: `.c` / ad haritası / `src/` eşit | tuttu (yalnız htop gerçek koşuyla) |
+| N8 | Anlam sınaması kalan 0 | **237 / 237**; derleme hatası 7 / 7; uyarısız 3 hedef | tuttu |
+| N9 | K2 yeni `fark_var` 0 | **0** (1 / 1 işlev: `fark_var_arayuz` kanal d, ölü `x1`) | tuttu (örneklem 1) |
+| N10 | ≥ 6 mutant, hepsi ölür | **13 / 13**; gk_g1 26 / 26 | tuttu |
+| N11 | `src/` bayt eşit | 48 / 48 yeniden oynatmada `src_taban_esit` | tuttu |
+
+## Riskler ve sınırlar
+
+- **Yararın küçüklüğü:** derlenebilirlik kazancı 1 dosya (`compareRealNumbers`). Kalan 12 dosyanın her birinde işleç dışı hata var (`cagri_tip` en çok). Paket bir engel sınıfını sıfırlıyor (SY'de işleç hatası 25 → 0), dosya sayısını pek değiştirmiyor.
+- **Bildirim yaması şart:** yama uygulanmazsa yalnız sabit `NAN` taşıyan 8 dosya ve `INFINITY`'li birimler başlıksız kalır.
+  - Yama KE3'ün dosyasına (`bildirim.py`) dokunuyor; 6 satır.
+  - Yama uygulandığında bu dalın sınamaları da geçiyor: `test_nanabs_kayan` yama varsa öbür dalı sınıyor. Yamalı klonda geri kurma alt takımı 1 704 geçti / 48 atlandı / 0 kaldı.
+- **NaN yükü:** Ghidra her NaN'ı `NAN` basıyor (yük, sessiz / sinyalli ayrımı yok). Başlık varsayılan sessiz NaN yazıyor. Özgün sabit başka yüklü bir NaN ise bit düzeyinde fark olur; NaN sınıfı aynı kalır.
+- **`ABS` NaN girdide:** Ghidra'nın öykünmesi (`getHostFloat` → `fabs` → `getEncoding` → `getNaNEncoding`) yükü kanonikleştirir. Donanım `fabs` yükü korur. İkisinde de çıktı işareti 0 olan NaN; sınama yalnız bunu denetliyor.
+- **Sabit ifade değil:** `NAN` / `INFINITY` `static const float`; dosya kapsamında başka bir statik ilk değerde kullanılırsa derleme hatası verir. S8'de böyle bir kullanım yok: Ghidra birimleri işlev gövdesi.
+- **`<math.h>` çakışması:** bir birim `<math.h>`'ı içerirse `NAN` makrosu yeniden tanımlanır. Bugün ürün birimleri yalnız `types.h`'yi içeriyor.
+- **`long double`:** bu makinede `double`'la aynı; 128 bitlik dörtlü kesinlik çalıştırılarak sınanmadı.
+- **K2 örneklemi 1 işlev;** NaN girdisi K2'de neredeyse hiç üretilmiyor.
+
+## Öntanım önerisi
+
+Yeni bayrak yok: başlık `analysis.geri_kurma` açıkken (`onsoz` / `donusum`) yazılıyor, öntanım `kapali` değişmiyor. Öneri: dal main'e alınsın ve `yamalar/NANABS__bildirim.py.patch` uygulansın; ikisi birlikte S8'deki işleç sınıfı hatayı sıfırlıyor (SY). Yama uygulanmadan dalın kendisi zararsız: S'de düşen 0, işleç hatası 25 → 11.
