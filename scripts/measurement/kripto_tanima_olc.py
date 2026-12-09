@@ -504,26 +504,41 @@ def kacan_nedeni(ghidra_var: bool, ayiklandi: bool, kesik_disarida: bool,
     return "sabit_yok_sarmalayici_ya_da_yalniz_yapi"
 
 
-def nm_islev_simgeleri(nm_metni: str) -> dict[int, str]:
+#: Mach-O başlık sihirleri (32 / 64 bit, iki bayt sırası) ve evrensel (fat) kap.
+MACHO_SIHIRLERI = frozenset({b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xce",
+                             b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"})
+
+
+def macho_mi(ikili: Path) -> bool:
+    """İkili Mach-O mu (ilk dört bayt). C adının simgede ``_`` önekiyle yazılması Mach-O'ya özgüdür;
+    ELF'te ``_`` adın kendisidir (``_start``, ``__libc_csu_init``) ve soyulmaz (ALT kalem 6)."""
+    with open(ikili, "rb") as f:
+        return f.read(4) in MACHO_SIHIRLERI
+
+
+def nm_islev_simgeleri(nm_metni: str, onek_soy: bool = True) -> dict[int, str]:
     """``/usr/bin/nm --defined-only`` çıktısındaki metin simgeleri (T/t): adres → ad.
 
-    Mach-O'da C adlarının başındaki ``_`` atılır; aynı adreste birden çoksa ilki."""
+    ``onek_soy`` (Mach-O; ``olc`` ikiliden belirler) ise C adlarının başındaki ``_`` atılır;
+    aynı adreste birden çoksa ilki."""
     sonuc: dict[int, str] = {}
     for satir in nm_metni.splitlines():
         parca = satir.split()
         if len(parca) != 3 or parca[1] not in ("T", "t"):
             continue
-        ad = parca[2][1:] if parca[2].startswith("_") else parca[2]
+        ad = parca[2][1:] if onek_soy and parca[2].startswith("_") else parca[2]
         sonuc.setdefault(int(parca[0], 16), ad)
     return sonuc
 
 
-def ad_eslesmesinden_taban(simgeler: dict[int, str], adres_ad: dict[int, str]) -> int | None:
-    """Gerçek ad kaynağı ile Ghidra'nın aynı adı verdiği işlevlerin adres farkının en sığı (mod)."""
+def ad_eslesmesinden_taban(simgeler: dict[int, str], adres_ad: dict[int, str],
+                           onek_soy: bool = True) -> int | None:
+    """Gerçek ad kaynağı ile Ghidra'nın aynı adı verdiği işlevlerin adres farkının en sığı (mod).
+    ``onek_soy`` (Mach-O) ise Ghidra adının başındaki ``_`` atılarak eşlenir."""
     ad_adres_g: dict[str, int] = {}
     for a, ad in adres_ad.items():
         # Mach-O: Ghidra "_ad", nm kolu "ad"
-        ad_adres_g.setdefault(ad[1:] if ad.startswith("_") else ad, a)
+        ad_adres_g.setdefault(ad[1:] if onek_soy and ad.startswith("_") else ad, a)
     farklar = Counter(ad_adres_g[ad] - a for a, ad in simgeler.items() if ad in ad_adres_g)
     return farklar.most_common(1)[0][0] if farklar else None
 
@@ -545,10 +560,12 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
     sonuc: dict[str, Any] = {"anahtar": anahtar, "ws": str(ws), "ikili": str(ikili)}
     ghidra = ghidra_islevleri(ws)
     adres_ad = ghidra_adresleri(ws)
+    macho = macho_mi(ikili)   # ``_`` öneki yalnız Mach-O'da soyulur / eşlenir
+    sonuc["onek_soyuldu"] = macho
     if nm_dosyasi is not None:
         # Mach-O kitaplık: gerçek adlar dışa aktarım + yerel simgeler (nm); ürüne de görünür.
-        simgeler = nm_islev_simgeleri(Path(nm_dosyasi).read_text(encoding="utf-8"))
-        taban = ad_eslesmesinden_taban(simgeler, adres_ad)
+        simgeler = nm_islev_simgeleri(Path(nm_dosyasi).read_text(encoding="utf-8"), onek_soy=macho)
+        taban = ad_eslesmesinden_taban(simgeler, adres_ad, onek_soy=macho)
         if taban is None:  # simgesiz kopya: ad yok, adres örtüşmesinden
             taban = adres_ortusmesinden_taban(simgeler, adres_ad)
         if taban is None:
@@ -573,9 +590,10 @@ def olc(ws: Path, out: Path, ikili: Path, debug_kok: Path | None, anahtar: str,
     # .dynsym ile gelen adlar). K1 ve K2-adsız ad okumaz; K3, K5, K9 ve K2'nin ad kullanan
     # desenleri için bu sayı bağlamdır.
     def _ayni(a: int, ad: str) -> bool:
-        # Mach-O'da Ghidra C adlarını baştaki "_" ile tutar; nm kolunda o "_" atılmıştır.
+        # Mach-O'da Ghidra C adlarını baştaki "_" ile tutar; nm kolunda o "_" atılmıştır. ELF'te
+        # "_ad" ile "ad" ayrı simgedir: önek yalnız Mach-O'da eşlenir.
         g = adres_ad.get(a)
-        return g is not None and (g == ad or g == "_" + ad)
+        return g is not None and (g == ad or (macho and g == "_" + ad))
 
     sonuc["gercek_ad_gorunen"] = {
         "islev": sum(1 for a, ad in gt.items() if _ayni(a, ad)),
