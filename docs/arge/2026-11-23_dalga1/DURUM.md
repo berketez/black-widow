@@ -249,3 +249,13 @@ Berke: "maks 4 ajanla beraber küçük ve orta işleri halledin … büyük kıs
 - **Ana oturumun doğrulaması:** `dogrulama-d2` = `f90f941d`'de ilgili + ayar kaydı sınamaları 264 geçti / 18 atlandı; mutasyon `t3b` **10 / 10**, `t3` **10 / 10**, `git diff` temiz.
 
 - **Yeni S8 tabanı `ANA/s8_taban_e5205d18` (ürün ağacı `urun-e5205d18` = KE2 + R1K2 + PK4d + PK9b + S2d; bayraklar öntanımda; 10:50 – 11:1x, 8 / 8 çıkış 0, yük altında):** `s8_taban_b1a76c34`'e karşı **8 / 8 ikilide fark yok** (JSON 0 / 25, `.c` 0 / 10 316, ad haritası 0 / 3; `ANA_olc/dogrulama_1209/esit_b1a76c34_e5205d18.md`). ADK ve T3b'nin bayrak kapalı eşitliği kendi koşularında ölçüldü (ADK9: `s8_taban_b1a76c34` ile 8 / 8; T3b E1: `eski` kipte `src` / `typed` / son çıktı eşit). PK4d'nin öntanımdaki iki değişikliği (tohum onarımı, Ghidra adlı işlev kuralı) yalnız başvurulu koşuda görünür; S8 başvurusuz.
+- **Son main'in tam takımı (ana oturum; `f90f941d` = yedi paket; `dogrulama-d1`; 11:07 – 11:18):** **14 344 geçti / 76 atlandı / 0 kaldı** (661 sn; `ANA_olc/dogrulama_1209/tam_takim_f90f941d.log`). T3b'nin koşusunda kalan `test_struct_parallel_solve::test_solve_parallel_deterministic` bu koşuda geçti (iş listesi §1: kararsız sınama).
+
+## 9 Aralık oturum 13 kapanışı (11:2x)
+
+Berke (11:1x): "şu koşu bitince bi duralım".
+
+- **Ajanlar:** ilan edilen en çok 8, kullanılan **7** (hepsi Opus; aynı anda en çok 4). Main'e girenler (kod incelemesi + yalıtılmış mutasyon; hepsi temiz): **KE2, R1K2, PK4d, PK9b, S2d, ADK, T3b**. İkisi ana oturumun kararıyla ikinci tur yaptı (PK4d: yön kapısı bayrağa; S2d: `acik_donus` = A5 + Q').
+- **Bayrak öntanımları değişmedi.** Yeni değerler / alanlar: `geri_kurma_kismi`, `bindiff_yon_kapisi`, `acik_donus_d`, `acik_donus_s2c`, `genislik_isaret`.
+- **Berke'den bekleyenler (Berke: "soruları sonra vereyim"):** (1) 119'luk koşu: `genislik` / `genislik_isaret` öntanımı için (iki kol ≈ 3,5 saat Ghidra; gece koşusu türü); (2) `bindiff_yon_kapisi` açık kipi (başvurulu koşuda 450 doğru / 13 yanlış ad koddan çıkar; önce çapalı kanal ve Mach-O ← Mach-O üçüncü program); (3) `a14`: teknik önkoşul kalmadı, hedef seti ölçümü ve karar; (4) push (main origin'in önünde); (5) çöp tablosu (≈ 2,6 GB Ç); (6) eski kararlar (korumalı kabuk, `ld.lld`, çöp defterinin eski kalemleri).
+- **Sonraki oturumun ilk işleri (küçük / orta):** ADK'nın birleşik ağaçta (A6q + R1-K2) yeniden ölçümü; S-2d'nin kalanları (hüküm 5'in S8'i, P-b2 sınıfı); K-E'nin kalanları (dizi dönen önsöz bildirimi; K2 ≥ 30); R1-K2'nin belge bloğu isabet satırı; PK-9b'nin hedef seti ölçümü; küçük altyapı (§5); 2 Aralık planından eklenen GK-VA2 / GK-EÖ1 / F-4 …; ardından §9'un büyük hatları (Berke'nin sırasıyla).
