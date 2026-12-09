@@ -20,8 +20,8 @@
 | 6 | S8 ölçümü (yeniden oynatma + ölçüm kolu) | bitti 13:10: ölçüm kolu S / SY 12:47–12:55; ürün `onsoz` 12:53–12:59, `donusum` 12:59–13:10 (üç kod × 8 ikili); bayrak kapalı gerçek ürün koşusu (htop) 13:05–13:07; kıyas betiği `e4e25b64` |
 | 7 | K2 | bitti 12:59 (havuz 1 işlev; `fark_var` 0) |
 | 8 | Mutasyon | nanabs **13 / 13**; gk_g1 **26 / 26** (bayat `find` yok) |
-| 9 | Tam takım | sürüyor (13:03'te başladı) |
-| 10 | Kapanış ve temizlik | — |
+| 9 | Tam takım | **14 427 geçti / 78 atlandı / 0 kaldı** (13:02–13:16, 823 sn, yük 14,7 → 5,9; yamasız; `821c04c5` kodu) |
+| 10 | Kapanış ve temizlik | bitti 13:18 (aşağıda) |
 
 ## Anlam kaynakları (kurulu Ghidra 12.1.2; ağ kapalı, bellekten alınmadı)
 
@@ -194,3 +194,22 @@ Kollar: **önce** = `31a95d8a` kodu; **S** = dal (`pcode_baslik` yeni; main'e gi
 ## Öntanım önerisi
 
 Yeni bayrak yok: başlık `analysis.geri_kurma` açıkken (`onsoz` / `donusum`) yazılıyor, öntanım `kapali` değişmiyor. Öneri: dal main'e alınsın ve `yamalar/NANABS__bildirim.py.patch` uygulansın; ikisi birlikte S8'deki işleç sınıfı hatayı sıfırlıyor (SY). Yama uygulanmadan dalın kendisi zararsız: S'de düşen 0, işleç hatası 25 → 11.
+
+## Tam takım
+
+`PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider` (worktree, yamasız; veri bağları ana ağaca): **14 427 geçti / 78 atlandı / 0 kaldı**, 823 sn, yük altında (13:02 yük 14,7; 13:16 yük 5,9). Bu dalın yeni sınamaları 18 (`test_nanabs_kayan.py`). Ayrıca yamalı klonda geri kurma alt takımı (`test_gk_*`, `test_nanabs_kayan`, `test_ke_kismi_erisim`, `test_s2*`, `test_t3*`): 1 704 geçti / 48 atlandı / 0 kaldı.
+
+## Disk ve kapanış
+
+- Koşu kökünde `ozet/` dışı silindi (13:17, tek komut, çıkış 0):
+  - kod klonları `kod_{once,sonra,yama}/`;
+  - ölçüm kolu ağaçları `derle_{once,sonra,yama}/` (önsöz dizinleri, K5P gölgeleri);
+  - yeniden oynatma ağaçları `yeniden_{once,sonra,yama}_{onsoz,donusum}/` (APFS klonları);
+  - bayrak kapalı htop koşusu `s8_kapali/` (Ghidra çalışma alanı);
+  - K2 aday nesneleri `k2aday/`, `k2olcum/` (bağlar), `deneme/`, `yama/`.
+- Kalan `ozet/` **19 MB**: özet JSON / MD, günlükler, betikler, künyeler; htop'un K4P / K5P dosya kayıtları; yeniden oynatma derleme kayıtları.
+- Disk (`diskutil`, Volume Used): başta 704,4 GB, silmeden önce 704,5 GB, sonda 703,9 GB. Klonlar yüzünden paketin net etkisi küçük; öbür paketler de koşuyor.
+- Arka planda açık iş yok.
+- Worktree'deki veri bağları (`vendor`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules`) izlenmeyen dosya olarak bırakıldı.
+
+## PAKET BİTTİ
