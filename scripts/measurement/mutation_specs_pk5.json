@@ -1,5 +1,5 @@
 {
- "_comment": "PK-5 (2026-12-09): ayrık .debug kanalı dwarf_ayrik (analyzers/ayrik_debug.py, _feedback_naming_candidates._add_separate_debug, _feedback_naming_merger.k4_inputs). Ön kayıt kimlik/PK-5_on_kayit.md §5'in mutantları (m1–m12) + 3 ek (m3b, m13, m14). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk5.json",
+ "_comment": "PK-5 (2026-12-09): ayrık .debug kanalı dwarf_ayrik (analyzers/ayrik_debug.py, _feedback_naming_candidates._add_separate_debug, _feedback_naming_merger.k4_inputs). Ön kayıt kimlik/PK-5_on_kayit.md §5'in mutantları (m1–m12) + 4 ek (m3b, m13, m14, m15). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk5.json",
  "mutants": [
   {
    "id": "pk5_m1_build_id_karsilastirmasi_yok",
@@ -120,6 +120,14 @@
    "test": "tests/test_pk5_ayrik_debug.py",
    "find": "    \"build_id_uyusmuyor\": (CH_ERROR, \"build_id_uyusmuyor\"),",
    "replace": "    \"build_id_uyusmuyor\": (CH_NO_DATA, \"build_id_uyusmuyor\"),"
+  },
+  {
+   "id": "pk5_m15_tam_tanimlayici_korunmaz",
+   "desc": "kanal adı c_identifier'dan geçirir: baştaki _ / __ soyulur (__argmatch_die olur argmatch_die)",
+   "module": "karadul/pipeline/steps/_feedback_naming_candidates.py",
+   "test": "tests/test_pk5_ayrik_debug.py",
+   "find": "            reason=reason, exact_identifier=True,\n",
+   "replace": "            reason=reason, exact_identifier=False,\n"
   }
  ]
 }

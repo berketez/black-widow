@@ -393,11 +393,14 @@ def _add_resolved(
     candidates: dict[str, list[Any]],
     stats: dict[str, Any],
     exclude_keys: frozenset[str] | set[str] | None = None,
+    exact_identifier: bool = False,
 ) -> bool:
     """Adresi (ya da ayrıştırılmamış simge adını) Ghidra anahtarına çevirip aday ekle.
 
     ``exclude_keys``: başka bir kanalın zaten aday verdiği anahtarlar (P-ÜV6a: ``go_pclntab``
-    açıkken ``go_demangler`` aynı fonksiyona ikinci aday üretmez; sayaç ``ust_veri_onde``)."""
+    açıkken ``go_demangler`` aynı fonksiyona ikinci aday üretmez; sayaç ``ust_veri_onde``).
+    ``exact_identifier`` (PK-5): ad zaten bir C tanımlayıcısıysa olduğu gibi kalır (``c_identifier``
+    baştaki / sondaki ``_``'ı soyar: ``__argmatch_die`` → ``argmatch_die``); öntanım eski davranış."""
     ch = _channel(stats, source)
     key, outcome = (None, "ghidra_fonksiyonu_yok")
     if addr is not None:
@@ -412,7 +415,10 @@ def _add_resolved(
     ch[outcome] = ch.get(outcome, 0) + 1
     if key is None:
         return False
-    name = c_identifier(qualified)
+    if exact_identifier and isinstance(qualified, str) and _IDENTIFIER_RE.fullmatch(qualified):
+        name: str | None = qualified
+    else:
+        name = c_identifier(qualified)
     if name is None:
         ch["gecersiz_ad"] = ch.get("gecersiz_ad", 0) + 1
         return False
@@ -613,7 +619,7 @@ def _add_separate_debug(
         _add_resolved(
             source=src, addr=rec.adres, symbol=None, qualified=rec.ad,
             confidence=SEPARATE_DEBUG_CONFIDENCE, index=index, candidates=candidates, stats=stats,
-            reason=reason,
+            reason=reason, exact_identifier=True,
         )
     _set_status(stats, src, CH_RAN)
 

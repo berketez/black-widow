@@ -320,6 +320,24 @@ def test_channel_pie_delta_binding(pair, no_dwarf) -> None:
     assert ch["build_id"] == BID_HEX and ch["dosya"].endswith(".debug") and ch["duzen"] == "build_id"
 
 
+def test_channel_keeps_exact_identifier(pair, no_dwarf) -> None:
+    """Simge adı zaten C tanımlayıcısıysa olduğu gibi kalır: baştaki ``_`` / ``__`` soyulmaz (eski
+    ``c_identifier`` ``__argmatch_die``'ı ``argmatch_die`` yapıyordu; yeniden oynatmada 4 yanlış)."""
+    syms = [("__lead_twice", 0x1100, STT_FUNC, STB_GLOBAL), ("_one.isra.0", 0x1200, STT_FUNC, STB_LOCAL)]
+    write(_bid_path(pair.root), make_elf(syms=syms, debug=True))
+    cands, ch = _run(_index(0x1100, 0x1200), pair.ikili, [str(pair.root)], dwarf_ayrik=True)
+    assert {k: v[0].name for k, v in cands.items()} == {"FUN_00001100": "__lead_twice",
+                                                       "FUN_00001200": "_one"}
+
+
+def test_add_resolved_default_still_strips() -> None:
+    """Öbür K-4 kanallarının davranışı değişmez (``exact_identifier`` öntanımda kapalı)."""
+    cands: dict = {}
+    FC._add_resolved(source="dwarf", addr=0x1100, symbol=None, qualified="__x", confidence=0.95,
+                     reason="r", index=_index(0x1100), candidates=cands, stats={})
+    assert cands["FUN_00001100"][0].name == "x"
+
+
 def test_channel_flag_off_is_disabled(pair, no_dwarf) -> None:
     write(_bid_path(pair.root), pair.dbg)
     cands, ch = _run(_index(0x1100), pair.ikili, [str(pair.root)])
