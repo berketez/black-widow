@@ -172,7 +172,7 @@ def test_tamsayi_adlari_yerel_ve_parametre():
 
 # --- kip ve dosya işlevi ---------------------------------------------------------------------------
 def test_kip_listesi_ve_okuma():
-    assert XT.TIP_KAPISI_KIPLERI == ("eski", "olculmus", "tutarli")
+    assert XT.TIP_KAPISI_KIPLERI == ("eski", "olculmus", "tutarli", "tutarli2")  # T-2b: tutarli2 eklendi
     cfg = SimpleNamespace(binary_reconstruction=SimpleNamespace(tip_kapisi="tutarli"))
     assert XT.tip_kapisi_kipi(cfg) == "tutarli"
     # alan ayarda hiç yokken yedek öntanım (config yaması yokken de var iken de aynı yol)

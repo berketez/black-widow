@@ -28,7 +28,7 @@ import logging
 import math
 import re
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Iterable, Mapping, NamedTuple
 
 logger = logging.getLogger(__name__)
 
@@ -1255,7 +1255,10 @@ TIP_KAPISI_ESKI = "eski"
 TIP_KAPISI_OLCULMUS = "olculmus"
 #: T-2: ``olculmus`` + kullanım tutarlılığı (dosyanın sonunda ``kullanim_tutarliligi``).
 TIP_KAPISI_TUTARLI = "tutarli"
-TIP_KAPISI_KIPLERI: tuple[str, ...] = (TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI)
+#: T-2b: ``tutarli`` + kuralın ``t2/2`` genişlemesi (çağrı dönüş tipi, ``&v`` argümanı; ``cagri_imzalari_kur``).
+TIP_KAPISI_TUTARLI2 = "tutarli2"
+TIP_KAPISI_KIPLERI: tuple[str, ...] = (TIP_KAPISI_ESKI, TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI,
+                                       TIP_KAPISI_TUTARLI2)
 
 #: Tablonun kaynağı (ölçüm, sayım tanımı ve ham sayıların yeri).
 XTRIDE_TIP_OLCUM_KAYNAGI = (
@@ -1523,18 +1526,32 @@ def terim_tamsayi(terim: str, tamsayilar: frozenset[str], _derinlik: int = 0) ->
     return False
 
 
-def kullanim_tutarliligi(metin: str, ad: str, yeni_tip: str) -> dict[str, Any]:
+def kullanim_tutarliligi(metin: str, ad: str, yeni_tip: str,
+                         cagri_imzalari: Mapping[str, CagriImzasi] | None = None) -> dict[str, Any]:
     """``ad``'ın bildirimi ``yeni_tip`` (işaretçi) olursa gövdedeki bütün kullanımlar geçerli kalır mı.
 
     Dönen: ``{"tutarli", "kullanim", "neden", "surum"}``. ``neden`` ilk tutarsız kullanımın sınıfı:
     ``atama`` | ``toplam_terimi`` | ``adim_olcegi`` | ``baska_kullanim`` | ``kullanim_yok`` |
     ``isaretci_degil``. ``metin`` işlev dosyasının o anki metnidir (önce kabul edilen değişiklikler
     yazılmış); yorum ve dizgi içi sayılmaz; bildirim satırı kullanım değildir.
+
+    ``cagri_imzalari`` verilirse (T-2b, sürüm ``t2/2``; ``tutarli2`` kip) iki kullanım daha kabul
+    edilir: çağrı sonucu ataması ``v = f(…);`` (``f``'nin bilinen dönüş tipi ``yeni_tip``'e örtük
+    atanabilen işaretçiyse) ve tam argüman ``f(…, &v, …)`` (``f``'nin o konumdaki bilinen parametre
+    tipi ``yeni_tip *``'i örtük alıyorsa). Kabulün dayanağı ``kanit`` alanında (çağrılan, tip,
+    kaynak). Verilmezse sonuç ``t2/1`` ile bayt eşittir (``kanit`` alanı yok).
     """
     from karadul.reconstruction.c_type_recoverer import mask_noncode
 
+    genis = cagri_imzalari is not None
+    kanit: list[dict[str, Any]] = []
+
     def sonuc(tutarli: bool, n: int, neden: str | None) -> dict[str, Any]:
-        return {"tutarli": tutarli, "kullanim": n, "neden": neden, "surum": KULLANIM_TUTARLI_KURAL_SURUMU}
+        if not genis:
+            return {"tutarli": tutarli, "kullanim": n, "neden": neden,
+                    "surum": KULLANIM_TUTARLI_KURAL_SURUMU}
+        return {"tutarli": tutarli, "kullanim": n, "neden": neden,
+                "surum": KULLANIM_TUTARLI2_KURAL_SURUMU, "kanit": kanit}
 
     if not (yeni_tip or "").strip().endswith("*"):
         return sonuc(False, 0, "isaretci_degil")
@@ -1559,6 +1576,11 @@ def kullanim_tutarliligi(metin: str, ad: str, yeni_tip: str) -> dict[str, Any]:
         if a:
             if a.group("sag").strip() in ("0", "0x0", "NULL"):
                 continue
+            if genis:
+                k = cagri_donusu_kaniti(a.group("sag"), yeni_tip, cagri_imzalari)
+                if k is not None:
+                    kanit.append(k)
+                    continue
             return sonuc(False, n, "atama")
         # (2) doğrudan dönüşüm: ``(T *)v`` / ``(ulong)v``
         d = _DONUSUM_ONCE_RE.search(once)
@@ -1580,7 +1602,252 @@ def kullanim_tutarliligi(metin: str, ad: str, yeni_tip: str) -> dict[str, Any]:
                         if all(terim_tamsayi(t, tamsayilar) for t in terimler[1:]):
                             continue
                         return sonuc(False, n, "toplam_terimi")
+        if genis:
+            k = (adres_argumani_kaniti(m_kod, m.start(), m.end(), yeni_tip, cagri_imzalari)
+                 or deger_argumani_kaniti(m_kod, m.start(), m.end(), yeni_tip, cagri_imzalari))
+            if k is not None:
+                kanit.append(k)
+                continue
+            if bos_karsilastirma(m_kod, m.start(), m.end()):
+                kanit.append({"bicim": "bos_karsilastirma"})
+                continue
         return sonuc(False, n, "baska_kullanim")
     if n == 0:
         return sonuc(False, 0, "kullanim_yok")
     return sonuc(True, n, None)
+
+
+# =====================================================================
+# T-2b: kuralın ``t2/2`` genişlemesi (``tip_kapisi = "tutarli2"``)
+# =====================================================================
+# ``t2/1`` çağrının tipini göremez: ``v = f(…);`` her zaman tamsayı ataması, ``f(…, &v)`` her zaman
+# "başka kullanım" sayılır (T-2: hakemin tutarlı bulup kuralın öneriye indirdiği 129 değişikliğin
+# 88'i çağrı sonucu ataması, 23'ü adresi çağrıya verilen yerel; ``gerikurma/T-2.md`` §5). ``t2/2``
+# çağrılanın BİLİNEN imzasını okur ve yalnız örtük, tanısız C dönüşümünü kabul eder:
+#
+# * ``v = f(…);``: ``f``'nin dönüş tipi işaretçi ve ``yeni_tip``'e örtük atanabiliyor (aynı tip, ya
+#   da biri ``void *`` ve kaynakta ``const`` yok). ``(long)f(…)`` gibi dönüşümlü sağ yan kabul değil.
+# * ``f(…, &v, …)`` (``&v`` tam argüman): ``f``'nin o konumdaki parametre tipi ``yeni_tip *``'i
+#   örtük alıyor (``void *`` ya da tam ``yeni_tip *``). ``long *`` / ``undefined8 *`` parametresi
+#   kabul değil (derleyici uyarır; tutucu). Değişken argümanlı konum bilinmez sayılır.
+#
+# İmza yoksa (çağrılan bilinmiyor, işlev işaretçisiyle çağrı, çelişkili iki tanım) kullanım eskisi
+# gibi tutarsızdır. İmzaların kaynağı ``cagri_imzalari_kur``: belgeli kitaplık tablosu (``tablo``;
+# ürün ``gerikurma.imza_tablosu``'nu verir) önce, projedeki tanımın başlığı (``tanim``; Ghidra'nın
+# decompile imzası) sonra (geri kurma önsözünün sırası: içe aktarılan taslağın Ghidra imzası
+# ``void dlerror(void)`` gibi bilgisiz olabilir).
+KULLANIM_TUTARLI2_KURAL_SURUMU = "t2/2"
+CAGRI_KAYNAGI_TABLO = "tablo"
+CAGRI_KAYNAGI_TANIM = "tanim"
+
+
+class CagriImzasi(NamedTuple):
+    """Bir çağrılanın bilinen imzası: dönüş tipi, parametre tipleri, kaynak."""
+
+    donus: str
+    parametreler: tuple[str, ...]
+    degisken: bool
+    kaynak: str
+
+
+_TIP_SOZCUGU_RE = re.compile(r"[A-Za-z_]\w*|\*|\(")
+_CAGRI_RE = re.compile(r"\s*(?P<ad>[A-Za-z_]\w*)\s*\(")
+#: İşlev tanımının başlığı (örtülü metinde): dönüş tipi, ad, parametre listesi, ``{``.
+_TANIM_RE = re.compile(
+    r"^(?P<donus>[A-Za-z_][\w \t\*]*?[ \t\*])(?P<ad>[A-Za-z_]\w*)[ \t]*\((?P<par>[^(){};]*)\)\s*\{",
+    re.MULTILINE)
+#: Tanım başlığındaki bir parametre: tip (yıldız dahil) ve ad.
+_TANIM_PARAM_RE = re.compile(r"\s*(?P<tip>[A-Za-z_][\w \t\*]*?[ \t\*])(?P<ad>[A-Za-z_]\w*)\s*\Z")
+
+
+def tip_normu(tip: str) -> str | None:
+    """Tip metninin karşılaştırma biçimi (``char*`` → ``char *``, ``void * *`` → ``void **``).
+
+    İşlev işaretçisi ya da ayrıştırılamayan metin None (tutucu: uyumlu sayılmaz).
+    """
+    parcalar = _TIP_SOZCUGU_RE.findall(tip or "")
+    if not parcalar or "(" in parcalar:
+        return None
+    sozcukler = [p for p in parcalar if p != "*"]
+    yildiz = parcalar.count("*")
+    if not sozcukler or (yildiz and parcalar.index("*") < len(parcalar) - yildiz):
+        return None                                      # ``char * const *`` gibi: tutucu
+    taban = " ".join(sozcukler)
+    return f"{taban} {'*' * yildiz}" if yildiz else taban
+
+
+def isaretci_atanabilir(kaynak: str, hedef: str) -> bool:
+    """``kaynak`` tipli değer ``hedef`` tipli değişkene C'de tanısız, örtük atanabilir mi.
+
+    Yalnız işaretçiler: aynı tip; ya da biri ``void *`` (nesne işaretçisi ↔ ``void *``) ve kaynağın
+    gösterdiği tipte ``const`` yok (niteleyici düşürmek uyarı verir). Öbür her çift hayır.
+    """
+    k, h = tip_normu(kaynak), tip_normu(hedef)
+    if k is None or h is None or not k.endswith("*") or not h.endswith("*"):
+        return False
+    if k == h:
+        return True
+    if "const" in k.split() or "volatile" in k.split():
+        return False
+    if k == "void *":
+        return True                                      # void * → her nesne işaretçisi
+    h_ = h[6:] if h.startswith("const ") else h          # gösterilene const eklemek tanısız
+    return h_ == "void *" or h_ == k
+
+
+def cagri_donusu_kaniti(sag: str, yeni_tip: str,
+                        imzalar: Mapping[str, CagriImzasi] | None) -> dict[str, Any] | None:
+    """Atamanın sağ yanı tam olarak ``f(…)`` ve ``f``'nin dönüşü ``yeni_tip``'e atanabiliyorsa kanıt."""
+    if not imzalar:
+        return None
+    s = sag.strip()
+    c = _CAGRI_RE.match(s)
+    if not c:
+        return None
+    ac = s.index("(", c.start("ad"))
+    if _kapanis(s, ac) != len(s) - 1:
+        return None                                      # ``f(a) + 8``, ``f(a)[0]`` …
+    imza = imzalar.get(c.group("ad"))
+    if imza is None or not isaretci_atanabilir(imza.donus, yeni_tip):
+        return None
+    return {"bicim": "cagri_donusu", "cagrilan": c.group("ad"), "tip": imza.donus, "kaynak": imza.kaynak}
+
+
+def _arguman_konumu(m_kod: str, bas: int, son: int, adres: bool = True) -> tuple[str, int] | None:
+    """``m_kod[bas:son]`` (``adres``: önünde tekli ``&`` ile) bir çağrının TAM argümanıysa
+    (çağrılanın adı, argüman sırası)."""
+    once = m_kod[:bas].rstrip()
+    if adres:
+        if not once.endswith("&") or once.endswith("&&"):
+            return None
+        once = once[:-1].rstrip()
+    if not once or once[-1] not in "(,":
+        return None
+    sonra = m_kod[son:].lstrip()
+    if not sonra or sonra[0] not in ",)":
+        return None
+    derinlik, virgul, i = 0, 0, len(once) - 1
+    while i >= 0:
+        c = once[i]
+        if c in _KAPAYAN:
+            derinlik += 1
+        elif c in _ACAN:
+            if derinlik == 0:
+                break
+            derinlik -= 1
+        elif c == "," and derinlik == 0:
+            virgul += 1
+        elif c in ";{}" and derinlik == 0:
+            return None
+        i -= 1
+    if i < 0 or once[i] != "(":
+        return None
+    a = re.search(r"([A-Za-z_]\w*)\s*\Z", once[:i])
+    if not a:
+        return None
+    onceki = once[:a.start()].rstrip()
+    if onceki.endswith(("->", ".")) or a.group(1) in _C_ANAHTAR:
+        return None                                      # alan üstünden çağrı / ``if (&v)`` …
+    return a.group(1), virgul
+
+
+_C_ANAHTAR = frozenset({"if", "while", "for", "switch", "return", "sizeof", "do", "else"})
+
+
+def adres_argumani_kaniti(m_kod: str, bas: int, son: int, yeni_tip: str,
+                          imzalar: Mapping[str, CagriImzasi] | None) -> dict[str, Any] | None:
+    """``&v`` çağrının tam argümanı ve o konumdaki parametre ``yeni_tip *``'i alıyorsa kanıt."""
+    if not imzalar:
+        return None
+    konum = _arguman_konumu(m_kod, bas, son)
+    if konum is None:
+        return None
+    ad, sira = konum
+    imza = imzalar.get(ad)
+    if imza is None or sira >= len(imza.parametreler):
+        return None                                      # bilinmeyen ya da değişken argümanlı konum
+    p = imza.parametreler[sira]
+    if not isaretci_atanabilir(f"{yeni_tip} *", p):
+        return None
+    return {"bicim": "adres_argumani", "cagrilan": ad, "sira": sira, "tip": p, "kaynak": imza.kaynak}
+
+
+def deger_argumani_kaniti(m_kod: str, bas: int, son: int, yeni_tip: str,
+                          imzalar: Mapping[str, CagriImzasi] | None) -> dict[str, Any] | None:
+    """``v`` çağrının tam argümanı ve o konumdaki parametre ``yeni_tip``'i örtük alıyorsa kanıt."""
+    if not imzalar:
+        return None
+    konum = _arguman_konumu(m_kod, bas, son, adres=False)
+    if konum is None:
+        return None
+    ad, sira = konum
+    imza = imzalar.get(ad)
+    if imza is None or sira >= len(imza.parametreler):
+        return None
+    p = imza.parametreler[sira]
+    if not isaretci_atanabilir(yeni_tip, p):
+        return None
+    return {"bicim": "deger_argumani", "cagrilan": ad, "sira": sira, "tip": p, "kaynak": imza.kaynak}
+
+
+_BOS_KARSILASTIRMA_RE = re.compile(r"\s*[!=]=\s*(?:0|0x0|NULL)[uUlL]*(?![\w.])\s*(?P<son>.?)")
+
+
+def bos_karsilastirma(m_kod: str, bas: int, son: int) -> bool:
+    """``v == 0`` / ``v != 0``: işaretçinin boş işaretçi sabitiyle karşılaştırması (C'de geçerli).
+
+    ``v`` karşılaştırmanın sol işleneninin TAMAMI olmalı: önünde ikili aritmetik yok (``x + v == 0``
+    ``(x + v) == 0`` demektir), sonra mantık / ayraç / bitiş gelir (``v == 0 + k`` değil).
+    """
+    m = _BOS_KARSILASTIRMA_RE.match(m_kod, son)
+    if not m or (m.group("son") and m.group("son") not in ")&|;,?:"):
+        return False
+    once = m_kod[:bas].rstrip()
+    return bool(once) and (once[-1] in "(,;{?:" or once.endswith(("&&", "||")) or
+                           (once[-1] == "=" and once[-2:-1] not in "=!<>"))
+
+
+def islev_tanimi(metin: str) -> tuple[str, CagriImzasi] | None:
+    """İşlev dosyasının ilk tanım başlığı: (ad, imza; kaynak ``tanim``). Yoksa None."""
+    from karadul.reconstruction.c_type_recoverer import mask_noncode
+    m = _TANIM_RE.search(mask_noncode(metin))
+    if not m:
+        return None
+    donus = " ".join(m.group("donus").split())
+    if donus.split()[0] in _C_ANAHTAR:
+        return None
+    par = m.group("par").strip()
+    tipler: list[str] = []
+    degisken = False
+    if par and par != "void":
+        for p in par.split(","):
+            p = p.strip()
+            if p == "...":
+                degisken = True
+                continue
+            q = _TANIM_PARAM_RE.match(p)
+            if q is None:
+                return None
+            tipler.append(" ".join(q.group("tip").split()))
+    return m.group("ad"), CagriImzasi(donus, tuple(tipler), degisken, CAGRI_KAYNAGI_TANIM)
+
+
+def cagri_imzalari_kur(metinler: Iterable[str],
+                       tablo: Mapping[str, CagriImzasi] | None = None) -> dict[str, CagriImzasi]:
+    """Çağrılanların bilinen imzaları: önce ``tablo`` (belgeli kitaplık), sonra projedeki tanımlar.
+
+    Aynı ada farklı imzalı iki tanım (P18) bilinmez sayılır (ad düşer; tutucu).
+    """
+    tanimlar: dict[str, CagriImzasi] = {}
+    celiski: set[str] = set()
+    for metin in metinler:
+        t = islev_tanimi(metin)
+        if t is None:
+            continue
+        ad, imza = t
+        if ad in tanimlar and tanimlar[ad] != imza:
+            celiski.add(ad)
+        tanimlar.setdefault(ad, imza)
+    sonuc = {a: i for a, i in tanimlar.items() if a not in celiski}
+    sonuc.update(tablo or {})
+    return sonuc

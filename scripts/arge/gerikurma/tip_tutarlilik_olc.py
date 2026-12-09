@@ -178,11 +178,28 @@ def _cikti_denetle(cikti: Path, kokler: list[Path]) -> Path:
     return cikti
 
 
-def degisiklikleri_topla(ws: Path, typer) -> tuple[list[dict], collections.Counter]:
-    """Bir çalışma alanının XTRIDE değişiklikleri (dosya başına): R', X, adaylar, oynatma kaydı."""
+def oneri_adaylari(ws: Path) -> dict[str, dict[str, tuple[str, str]]]:
+    """T-2b: kökün kipi ``eski`` değilse ilk yinelemenin öneri kaydındaki adaylar: dosya → ad → (eski, yeni)."""
+    k = ws / "reconstructed" / f"{FX.XTRIDE_ONERI_DOSYASI}.json"
+    if not k.is_file():
+        return {}
+    veri = json.loads(k.read_text(encoding="utf-8"))
+    return {d: {o["ad"]: (o["eski"], o["yeni"]) for o in liste if o.get("eski") in ESKI_TIPLER
+                and str(o.get("yeni", "")).endswith("*")}
+            for d, liste in (veri.get("dosyalar") or {}).items()}
+
+
+def degisiklikleri_topla(ws: Path, typer, taban_kip: str = "eski") -> tuple[list[dict], collections.Counter]:
+    """Bir çalışma alanının XTRIDE değişiklikleri (dosya başına): R', X, adaylar, oynatma kaydı.
+
+    T-2b: kök ``eski`` dışında bir kipte koşulmuşsa (``taban_kip``) adaylar = ``typed``'a yazılanlar
+    ∪ ilk yinelemenin öneri kaydı; oynatma o kiple yapılır ve ``typed``'ı vermesi sayılır.
+    """
     S, X = ws / "reconstructed" / "src", ws / "reconstructed" / "typed"
     sayim = collections.Counter()
     dosyalar = []
+    oneri = oneri_adaylari(ws) if taban_kip != "eski" else {}
+    imzalar = FX.xtride_cagri_imzalari(X, ws / "static") if taban_kip == "tutarli2" else None
     for xs in sorted(X.glob("*.c")):
         sayim["dosya"] += 1
         x_m = xs.read_text(encoding="utf-8", errors="replace")
@@ -191,16 +208,22 @@ def degisiklikleri_topla(ws: Path, typer) -> tuple[list[dict], collections.Count
             sayim["dosya_srcde_yok"] += 1
             continue
         aday = xtride_adaylari(s_m, x_m)
+        yazilan = dict(aday)
+        for v, t in (oneri.get(xs.stem) or {}).items():
+            aday.setdefault(v, t)
         if not aday:
             continue
-        r_m, yok = geri_al(x_m, aday)
+        r_m, yok = geri_al(x_m, yazilan)
         sayim["geri_alinamayan_bildirim"] += yok
-        sonuc = FX.xtride_dosya_uygula(r_m, typer, kip="eski", dosya_adi=xs.stem)
+        sonuc = FX.xtride_dosya_uygula(r_m, typer, kip=taban_kip, dosya_adi=xs.stem, cagri_imzalari=imzalar)
         sayim["oynatma_esit" if sonuc.metin == x_m else "oynatma_farkli"] += 1
         oyn = {d["ad"]: d for d in sonuc.degisiklikler}
+        if taban_kip != "eski":
+            oyn.update({o["ad"]: o for o in sonuc.oneriler if o["ad"] not in oyn})
         sayim["aday"] += len(aday)
         sayim["oynatmada_olmayan_aday"] += len(set(aday) - set(oyn))
-        dosyalar.append({"dosya": xs.stem, "R": r_m, "X": x_m, "aday": aday, "oynatma": oyn})
+        dosyalar.append({"dosya": xs.stem, "R": r_m, "X": x_m, "aday": aday, "oynatma": oyn,
+                         "imzalar": imzalar})
     return dosyalar, sayim
 
 
@@ -261,7 +284,7 @@ def hakem_ikili(etiket: str, kok: Path, ana: Path, cikti: Path, typer, args) -> 
     ws = TA.calisma_alani(kok, anahtar)
     if ws is None:
         return {"durum": "calisma_alani_yok"}, []
-    dosyalar, sayim = degisiklikleri_topla(ws, typer)
+    dosyalar, sayim = degisiklikleri_topla(ws, typer, args.taban_kip)
     der = Derleyici(etiket, kok, ana, cikti, args.dosya_zaman_asimi)
     isler: list[tuple[str, str, str, str]] = []      # (dosya, biçim, birim anahtarı, metin)
     plan: dict[str, dict] = {}
@@ -275,12 +298,17 @@ def hakem_ikili(etiket: str, kok: Path, ana: Path, cikti: Path, typer, args) -> 
         taban, yok = geri_al(ham, d["aday"])
         if yok:
             sayim["cikti_bildirimi_yok"] += yok
-        bulunan = {v: t for v, t in d["aday"].items() if bildirim_deseni(v, t[1]).search(ham)}
-        plan[d["dosya"]] = {"birim": birim, "bulunan": bulunan, "ham": ham}
+        bulunan = {}
+        for v, (eski, yeni) in d["aday"].items():
+            # T-2b: tek biçim = taban + yalnız v yeni tipte (aday ham metinde eski tipte de olabilir:
+            # ``tutarli`` kökünde öneriye inenler).
+            tek, oldu = bildirimi_degistir(taban, v, eski, yeni)
+            if oldu:
+                bulunan[v] = tek
+        plan[d["dosya"]] = {"birim": birim, "bulunan": bulunan, "ham": ham, "taban": taban}
         isler.append((d["dosya"], "taban", birim, taban))
         isler.append((d["dosya"], "hepsi", birim, ham))
-        for v in bulunan:
-            tek, _ = geri_al(ham, d["aday"], haric=v)
+        for v, tek in bulunan.items():
             isler.append((d["dosya"], f"tek_{v}", birim, tek))
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.is_sayisi) as havuz:
         sonuclar = list(havuz.map(lambda i: der.derle(i[1], i[2], i[3]), isler))
@@ -312,7 +340,7 @@ def hakem_ikili(etiket: str, kok: Path, ana: Path, cikti: Path, typer, args) -> 
                                                         if tek else {})}),
                 "taban_gecer": taban.get("hata_K") == 0,
                 "dosyadaki_aday": len(d["aday"]),
-                "kullanim": kullanim_satirlari(p["ham"], v)})
+                "kullanim": kullanim_satirlari(p["taban"] if "taban" in p else p["ham"], v)})
     return {"durum": "tamam", "sayim": dict(sayim)}, kayitlar
 
 
@@ -342,12 +370,16 @@ def komut_hakem(args) -> int:
 KIP_KAPALI = "kapali"     # yalnız bu betikte: XTRIDE kapalı kolun öykünmesi (bütün bildirimler geri alınır)
 
 
-def urun_kararlari(d: dict, typer, kip: str) -> dict[str, dict]:
-    """Bir dosyanın adayları için ürünün ``kip``'teki kararı: ad → {yazildi, neden, kullanim}."""
+def urun_kararlari(d: dict, typer, kip: str, imzalar: dict | None = None) -> dict[str, dict]:
+    """Bir dosyanın adayları için ürünün ``kip``'teki kararı: ad → {yazildi, neden, kullanim}.
+
+    T-2b: ``tutarli2``'de ``imzalar`` (``FX.xtride_cagri_imzalari``) ürünün adımındaki gibi verilir;
+    kabulün dayanağı ``kanit`` alanında."""
     if kip == KIP_KAPALI:
         return {v: {"yazildi": False, "neden": KIP_KAPALI, "kullanim": None} for v in d["aday"]}
-    sonuc = FX.xtride_dosya_uygula(d["R"], typer, kip=kip, dosya_adi=d["dosya"])
-    karar = {x["ad"]: {"yazildi": True, "neden": None, "kullanim": None} for x in sonuc.degisiklikler}
+    sonuc = FX.xtride_dosya_uygula(d["R"], typer, kip=kip, dosya_adi=d["dosya"], cagri_imzalari=imzalar)
+    karar = {x["ad"]: {"yazildi": True, "neden": None, "kullanim": None,
+                       "kanit": x.get("kullanim_kaniti")} for x in sonuc.degisiklikler}
     for o in sonuc.oneriler:
         karar[o["ad"]] = {"yazildi": False, "neden": o.get("neden") or "olcum",
                           "kullanim": (o.get("kullanim") or {}).get("neden")}
@@ -376,21 +408,28 @@ def komut_kural(args) -> int:
         ws = TA.calisma_alani(kok, anahtar)
         if ws is None:
             continue
-        dosyalar, _ = degisiklikleri_topla(ws, typer)
+        dosyalar, _ = degisiklikleri_topla(ws, typer, args.taban_kip)
+        imzalar = (FX.xtride_cagri_imzalari(ws / "reconstructed" / "typed", ws / "static")
+                   if args.kip == "tutarli2" else None)
         for d in dosyalar:
-            for v, k in urun_kararlari(d, typer, args.kip).items():
+            for v, k in urun_kararlari(d, typer, args.kip, imzalar).items():
                 h = hakem.get((anahtar, d["dosya"], v)) or {}
                 goz = yargi.get((anahtar, d["dosya"], v))
                 kayitlar.append({"ikili": anahtar, "dosya": d["dosya"], "ad": v, "eski": d["aday"][v][0],
                                  "yeni": d["aday"][v][1], "yazildi": k["yazildi"], "neden": k["neden"],
                                  "kullanim_nedeni": k["kullanim"], "hakem": h.get("hakem"),
-                                 "taban_gecer": h.get("taban_gecer"), "goz": goz,
+                                 "taban_gecer": h.get("taban_gecer"), "goz": goz, "kanit": k.get("kanit"),
                                  # kural hükmü yalnız kullanım ölçütünden: isabet tablosunun elediği ayrı
                                  "kural": None if k["neden"] in ("olcum", "kararda_yok") else k["yazildi"]})
                 sayim["degisiklik"] += 1
                 sayim["bildirime_yazilan" if k["yazildi"] else f"oneriye_inen:{k['neden']}"] += 1
                 if k["kullanim"]:
                     sayim[f"kullanim_nedeni:{k['kullanim']}"] += 1
+                if k.get("kanit"):
+                    # T-2b: t2/2'nin genişlemesiyle yazılan (değişiklik başına bir kez) ve kanıt biçimi
+                    sayim["t2_2_ile_yazilan"] += 1
+                    for kn in k["kanit"]:
+                        sayim[f"kanit:{kn['bicim']}:{kn.get('kaynak', '-')}"] += 1
                 if goz:
                     dogru = goz in ("yd", "dd")
                     sayim[f"isabet:{'yazilan' if k['yazildi'] else 'oneri'}:{'dogru' if dogru else 'yanlis'}"] += 1
@@ -454,9 +493,11 @@ def komut_oynat(args) -> int:
         birim_bul: dict[str, list[Path]] = collections.defaultdict(list)
         for p in sorted((proje / "src").rglob("*.c")):
             birim_bul[p.stem].append(p)
-        dosyalar, _ = degisiklikleri_topla(ws, typer)
+        dosyalar, _ = degisiklikleri_topla(ws, typer, args.taban_kip)
+        imzalar = (FX.xtride_cagri_imzalari(ws / "reconstructed" / "typed", ws / "static")
+                   if args.kip == "tutarli2" else None)
         for d in dosyalar:
-            kararlar = urun_kararlari(d, typer, args.kip)
+            kararlar = urun_kararlari(d, typer, args.kip, imzalar)
             geri = {v: d["aday"][v] for v, k in kararlar.items() if not k["yazildi"]}
             toplam["degisiklik"] += len(kararlar)
             toplam["bildirimde_kalan"] += len(kararlar) - len(geri)
@@ -496,6 +537,8 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("--kok", required=True, help="ad=<S8 kökü> (eski kipte koşulmuş taban)")
     q.add_argument("--kip", required=True, choices=(*TIP_KAPISI_KIPLERI, KIP_KAPALI))
     for q in alt.choices.values():
+        # T-2b: kökün koşulduğu kip (``eski`` dışıysa adaylar öneri kaydından da okunur).
+        q.add_argument("--taban-kip", default="eski", choices=TIP_KAPISI_KIPLERI)
         q.add_argument("--cikti", required=True, type=Path)
         q.add_argument("--ad", required=True)
         q.add_argument("--yalniz", action="append", help="yalnız bu etiket (ör. debian/htop)")

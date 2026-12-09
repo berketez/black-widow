@@ -58,12 +58,46 @@ class XtrideDosyaSonucu:
         self.cikarim = cikarim
 
 
+def xtride_tablo_imzalari(bicim: str | None) -> dict[str, Any]:
+    """T-2b: belgeli kitaplık tablosunun (``gerikurma.imza_tablosu``) imzaları, koddaki adla.
+
+    Mach-O'da koddaki ad simge biçimindedir (``_malloc``); ELF'te ve biçim bilinmezken C adı.
+    """
+    from karadul.reconstruction.gerikurma import imza_tablosu as T
+    from karadul.reconstruction.xtride_typer import CAGRI_KAYNAGI_TABLO, CagriImzasi
+    on = "_" if bicim == T.BICIM_MACHO else ""
+    return {f"{on}{k.ad}": CagriImzasi(k.donus, tuple(k.parametreler), bool(k.degisken), CAGRI_KAYNAGI_TABLO)
+            for k in T.TABLO.values()}
+
+
+def xtride_bicim(static_dir: Path | None) -> str | None:
+    """Ghidra'nın ``program_info.executable_format``'ından biçim (dosya yoksa / okunamazsa None)."""
+    from karadul.reconstruction.gerikurma import imza_tablosu as T
+    if static_dir is None:
+        return None
+    yol = Path(static_dir) / "ghidra_combined_results.json"
+    try:
+        bilgi = json.loads(yol.read_text(encoding="utf-8")).get("program_info") or {}
+    except (OSError, ValueError, AttributeError):
+        return None
+    return T.bicim_oku(bilgi.get("executable_format"))
+
+
+def xtride_cagri_imzalari(decompiled_dir: Path, static_dir: Path | None) -> dict[str, Any]:
+    """T-2b (``tutarli2``): çağrılanların bilinen imzaları: kitaplık tablosu + dizindeki tanımlar."""
+    from karadul.reconstruction.xtride_typer import cagri_imzalari_kur
+    metinler = (p.read_text(encoding="utf-8", errors="replace")
+                for p in (sorted(decompiled_dir.rglob("*.c")) if decompiled_dir.exists() else []))
+    return cagri_imzalari_kur(metinler, xtride_tablo_imzalari(xtride_bicim(static_dir)))
+
+
 def xtride_dosya_uygula(
     metin: str,
     typer: Any,
     kip: str = "eski",
     dosya_adi: str = "",
     pat_cache: dict[str, re.Pattern[str]] | None = None,
+    cagri_imzalari: dict[str, Any] | None = None,
 ) -> XtrideDosyaSonucu:
     """Bir işlev dosyasına XTRIDE tip değişikliklerini uygula (``run_xtride_typing``'in dosya adımı).
 
@@ -72,10 +106,13 @@ def xtride_dosya_uygula(
     koda yazılmaz, ``oneriler``'e iner. ``kip="tutarli"`` (T-2): ``olculmus`` + kullanım tutarlılığı
     (``xtride_typer.kullanim_tutarliligi``): tip ancak değişkenin gövdedeki bütün kullanımları yeni
     tiple de geçerliyse bildirime yazılır; öneri kaydı ``neden`` alanı taşır (``olcum`` / ``kullanim``).
+    ``kip="tutarli2"`` (T-2b): ``tutarli`` + kuralın ``t2/2`` sürümü: ``cagri_imzalari`` (çağrılan →
+    bilinen imza; ``xtride_cagri_imzalari``) ile çağrı sonucu ataması ve ``&v`` argümanı da kabul
+    edilebilir (``xtride_typer.kullanim_tutarliligi``); verilmezse imza bilinmez sayılır.
     """
     from karadul.reconstruction.xtride_typer import (
         ONERI_NEDENI_KULLANIM, ONERI_NEDENI_OLCUM, TIP_KAPISI_KIPLERI, TIP_KAPISI_OLCULMUS,
-        TIP_KAPISI_TUTARLI, kullanim_tutarliligi, xtride_tip_karari)
+        TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2, kullanim_tutarliligi, xtride_tip_karari)
     if kip not in TIP_KAPISI_KIPLERI:
         raise ValueError(f"tip_kapisi: bilinmeyen kip {kip!r}")
     cache = {} if pat_cache is None else pat_cache
@@ -112,7 +149,7 @@ def xtride_dosya_uygula(
                 oneriler.append({**kayit, "satir": karar["satir"], "olcum": karar["olcum"],
                                  "wilson_alt": karar["wilson_alt"]})
                 continue
-        elif kip == TIP_KAPISI_TUTARLI:
+        elif kip in (TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2):
             # T-2: iki ayrı ölçüt (isabet ↔ derlenebilirlik). Önce T-1'in isabet tablosu; geçen
             # değişiklik ayrıca gövdedeki kullanımla tutarlı olmalı (metnin o anki hâlinde: önce
             # kabul edilen bildirimler yazılmış). Tutarsız tip silinmez, öneri kaydına iner.
@@ -123,11 +160,18 @@ def xtride_dosya_uygula(
             if not isabet_gecer:
                 oneriler.append({**oneri, "neden": ONERI_NEDENI_OLCUM})
                 continue
-            tutarlilik = kullanim_tutarliligi(new_code, xvar, xinf.inferred_type)
+            if kip == TIP_KAPISI_TUTARLI:
+                tutarlilik = kullanim_tutarliligi(new_code, xvar, xinf.inferred_type)
+            else:
+                # T-2b: t2/2; kabulün dayanağı (çağrılan, tip, kaynak) kayda girer.
+                tutarlilik = kullanim_tutarliligi(new_code, xvar, xinf.inferred_type,
+                                                  cagri_imzalari or {})
             if not tutarlilik["tutarli"]:
                 oneriler.append({**oneri, "neden": ONERI_NEDENI_KULLANIM,
                                  "kullanim": tutarlilik})
                 continue
+            if tutarlilik.get("kanit"):
+                kayit = {**kayit, "kullanim_kaniti": tutarlilik["kanit"]}
         new = f"{m.group(1)}{xinf.inferred_type} {xvar}{m.group(3)}"
         # Eşleşmenin kendi konumunda değiştir (ilk metin geçişinde değil).
         new_code = new_code[:m.start()] + new + new_code[m.end():]
@@ -158,8 +202,9 @@ def run_xtride_typing(
         return
 
     from karadul.reconstruction.xtride_typer import (
-        KULLANIM_TUTARLI_KURAL_SURUMU, ONERI_NEDENI_KULLANIM, TIP_KAPISI_OLCULMUS,
-        TIP_KAPISI_TUTARLI, XTRIDE_TIP_OLCUM_KAYNAGI, XTrideTyper, tip_kapisi_kipi)
+        KULLANIM_TUTARLI2_KURAL_SURUMU, KULLANIM_TUTARLI_KURAL_SURUMU, ONERI_NEDENI_KULLANIM,
+        TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2, XTRIDE_TIP_OLCUM_KAYNAGI,
+        XTrideTyper, tip_kapisi_kipi)
     # T-1: bilinmeyen kip açık hata (adım sessizce eski davranışa düşmez).
     kip = tip_kapisi_kipi(pc.config)
     try:
@@ -168,6 +213,11 @@ def run_xtride_typing(
         xtride_improved = 0
         xtride_rejected = 0
         oneriler: dict[str, list[dict[str, Any]]] = {}
+        kanitli: dict[str, list[dict[str, Any]]] = {}
+        cagri_imzalari: dict[str, Any] | None = None
+        if kip == TIP_KAPISI_TUTARLI2:
+            # T-2b: çağrılanların bilinen imzaları (kitaplık tablosu + bu dizindeki tanımlar).
+            cagri_imzalari = xtride_cagri_imzalari(decompiled_dir, _static_dizini(pc))
 
         xfiles = _target_files(decompiled_dir, incremental_files, iter_index)
         pat_cache: dict[str, re.Pattern[str]] = {}
@@ -175,12 +225,16 @@ def run_xtride_typing(
             try:
                 xcode = xf.read_text(encoding="utf-8", errors="replace")
                 sonuc = xtride_dosya_uygula(xcode, xtride, kip=kip, dosya_adi=xf.stem,
-                                            pat_cache=pat_cache)
+                                            pat_cache=pat_cache, cagri_imzalari=cagri_imzalari)
                 xtride_total += sonuc.cikarim
                 xtride_rejected += sonuc.reddedilen
                 xtride_improved += len(sonuc.degisiklikler)
                 if sonuc.oneriler:
                     oneriler[xf.stem] = sonuc.oneriler
+                k = [{"ad": d["ad"], "yeni": d["yeni"], "kullanim_kaniti": d["kullanim_kaniti"]}
+                     for d in sonuc.degisiklikler if d.get("kullanim_kaniti")]
+                if k:
+                    kanitli[xf.stem] = k
                 if sonuc.degisiklikler:
                     xf.write_text(sonuc.metin, encoding="utf-8")
             except Exception:
@@ -193,7 +247,7 @@ def run_xtride_typing(
         stats["xtride_type_improvements"] = xtride_improved
         stats["xtride_rejected_width_or_concrete"] = xtride_rejected
         stats["xtride_pattern_count"] = xtride.pattern_count
-        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI):
+        if kip in (TIP_KAPISI_OLCULMUS, TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2):
             # T-1: eşik altı çıkarım silinmez; koda değil köken kaydına öneri olarak yazılır.
             n_oneri = sum(len(v) for v in oneriler.values())
             stats[f"xtride_tip_onerisi_iter{iter_index}"] = n_oneri
@@ -202,14 +256,23 @@ def run_xtride_typing(
                 "sema": XTRIDE_ONERI_SEMASI, "kip": kip, "yineleme": iter_index,
                 "tablo_kaynagi": XTRIDE_TIP_OLCUM_KAYNAGI, "oneri_sayisi": n_oneri,
                 "dosyalar": {k: oneriler[k] for k in sorted(oneriler)}}
-            if kip == TIP_KAPISI_TUTARLI:
+            if kip in (TIP_KAPISI_TUTARLI, TIP_KAPISI_TUTARLI2):
                 # T-2: kullanımı tutarsız olduğu için öneriye inen tip sayısı ve kuralın sürümü.
                 n_kullanim = sum(1 for v in oneriler.values() for o in v
                                  if o.get("neden") == ONERI_NEDENI_KULLANIM)
                 stats[f"xtride_tip_onerisi_kullanim_iter{iter_index}"] = n_kullanim
-                kayit_govdesi["kullanim_kurali"] = KULLANIM_TUTARLI_KURAL_SURUMU
+                kayit_govdesi["kullanim_kurali"] = (KULLANIM_TUTARLI_KURAL_SURUMU
+                                                    if kip == TIP_KAPISI_TUTARLI
+                                                    else KULLANIM_TUTARLI2_KURAL_SURUMU)
                 kayit_govdesi["kullanim_onerisi"] = n_kullanim
                 kayit_govdesi["bildirime_yazilan"] = xtride_improved
+            if kip == TIP_KAPISI_TUTARLI2:
+                # T-2b: t2/2'nin genişlemesiyle bildirime yazılan tiplerin dayanağı (kaynak gösterilir).
+                n_kanitli = sum(len(v) for v in kanitli.values())
+                stats[f"xtride_tip_kanitli_iter{iter_index}"] = n_kanitli
+                kayit_govdesi["bildirime_yazilan_kanitli"] = n_kanitli
+                kayit_govdesi["kanitli_dosyalar"] = {k: kanitli[k] for k in sorted(kanitli)}
+                kayit_govdesi["cagri_imzasi_sayisi"] = len(cagri_imzalari or {})
             yol = xtride_oneri_dosyasi(decompiled_dir, iter_index)
             yol.write_text(json.dumps(
                 kayit_govdesi, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -225,6 +288,14 @@ def run_xtride_typing(
     stats[f"timing_xtride_typing_iter{iter_index}"] = round(
         time.monotonic() - step_start, 1,
     )
+
+
+def _static_dizini(pc: Any) -> Path | None:
+    """Çalışma alanının ``static`` dizini (Ghidra dökümleri); alınamazsa None."""
+    try:
+        return Path(pc.workspace.get_stage_dir("static"))
+    except Exception:  # noqa: BLE001 — sınama taklidi / eski çalışma alanı: biçim bilinmez sayılır
+        return None
 
 
 def run_dynamic_naming(
