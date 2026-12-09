@@ -74,3 +74,13 @@ Betik `T3b/ozet/u8_taban_say.py` (S8 `src`, `ANA/s8_taban_b1a76c34`; T-1'in DWAR
 
 - S8 ürün koşusu `genislik_isaret` (`T3b/s8_isaret/`): 6 / 8 bitti (cat 10:23 … Debian tmux 10:41), zstd sürüyor, sonra mac/tmux; **tahmini bitiş 10:55**. Ardından `T3b/ozet/urun_olc.sh` (eşitlik, `say`, `kol_fark`, oynatma ↔ ürün, ad hattı kapısı, K4P / K5P; ~12 dk).
 - S8 ürün koşusu `eski` (bayt eşitlik kolu; aynı ürün ağacı `urun-28919ad9`; `T3b/s8_eski/`) 10:43'te kuyruğa girdi; **tahmini bitiş 11:15 – 11:25** (kuyruğa bağlı). Ardından `s8_esitlik.py` (`ANA/s8_taban_b1a76c34` ↔ `T3b/s8_eski`). 11:35'te bitmeyen ikililer "ölçülmedi" yazılır.
+
+## Kalem 3 — ürün koşusu (S8, `genislik_isaret`; `urun-28919ad9`; 10:23 – 10:49, 8 / 8 çıkış 0; yük altında)
+
+Önce = ana oturumun `ANA/dogrulama/t3_genislik/s8_A`'sı (`urun-b1a76c34`, `genislik`). Betik `T3b/ozet/urun_olc.sh`, günlük `urun_olc.log`.
+
+- **Ghidra çıktısı ve ad haritaları (`s8_esitlik`, `s8_A` ↔ `s8_isaret`):** 8 / 8 ikilide JSON 0, decompile `.c` 0, `naming_map` 0 fark (bu kez zstd `FUN_001063c0` belirlenimsizliği de yok).
+- **`undefined4` (ürünün kendi çıktısı, `say`):** `src` 11 023 geçiş; `typed`'da önce `int32_t` 10 971 + başka adım `uint32_t` 50 + `int` 1 + `uint` 1 → sonra **`uint32_t` 11 021**, `int` 1, `uint` 1, `int32_t` **0**. `types.h`'den işareti farklı geçiş **10 971 → 0**. Düz `undefined` satırı değişmedi (980 / 980 `uint8_t`).
+- **Belirteç düzeyi fark (`kol_fark`):** `src` 10 316 / 10 316 eşit; `typed` 2 323 dosya, fark türü **yalnız `int32_t → uint32_t`** (10 972); son çıktı 2 395 dosya, `int32_t → uint32_t` 11 783 (başlık bildirimleri dahil) + 1 dosyada yalnız boşluk / kod dışı fark (araç ayrıntı dökmüyor; doğrulanmadı).
+- **Oynatma ↔ ürün (`kiyasla`, `typed`):** 10 315 / 10 316 dosya bayt eşit; tek fark zstd `FUN_001063c0` `local_160` (oynatmanın hizalayamadığı 1 geçiş; ürün orada da `uint32_t` yazıyor). Oynatmanın derleme / nesne / K2 sonuçları bu tek belirteç dışında ürüne aynen geçer.
+- **Ad hattı kapısı (`ad_bagi_olc.py`, `s8_A` ↔ `s8_isaret`):** `yapisal` korundu 23 132, belirsiz 15 500, kaydı / adı değişti / düştü / eklendi **0**; `islev_adi` değişen işlev adı **0**; `dogruluk` (Debian 7) K ve E birebir aynı (8 431 eşlenen; gevşek doğru 597, tam 230; geçiş yalnız `dogru_kaldi` / `yanlis_kaldi`) → **doğru → yanlış 0**.
