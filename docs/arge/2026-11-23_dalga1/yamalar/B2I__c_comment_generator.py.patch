@@ -1,0 +1,15 @@
+--- a/karadul/reconstruction/c_comment_generator.py	2026-12-09 12:53:09
++++ b/karadul/reconstruction/c_comment_generator.py	2026-12-09 12:53:09
+@@ -1312,8 +1312,11 @@
+ 
+         # GK-AD4: bayrak a14'te öneriye inen yerel / parametre adları (c_namer + R1 öneri
+         # dosyaları; ``reconstructed`` = girdi dizininin üstü). Bayrak kapalıyken okunmaz.
++        # B2I: c_namer'ın b2a / b2b kuralı açıkken de okunur (öneri dosyası aynı düzende).
++        from karadul.reconstruction.c_namer import B2I_YEREL_KURALLARI, b2i_kurallari
+         oneriler: dict[str, list[dict[str, Any]]] = {}
+-        if _yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14:
++        if (_yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14
++                or b2i_kurallari(self.config) & B2I_YEREL_KURALLARI):
+             oneriler = _yerel_ad.onerileri_topla(decompiled_dir.parent)
+ 
+         # C dosyalarini topla
