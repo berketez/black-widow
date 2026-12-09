@@ -9,12 +9,12 @@ Sert son: 9 Aralık 2026 15:00.
 
 | Kalem | Durum |
 |---|---|
-| 1. Testlerin veri bağları | bitti (`b97bfc84`); son tam takım bekleniyor |
+| 1. Testlerin veri bağları | bitti (`b97bfc84`, `2337e537`); bağsız tam takım **7 → 0 kalan** |
 | 2. `urun_onsoz_olc.py --hedef` öntanımı `urun` | bitti (`edb87cdb`) |
-| 3. `mutation_specs_p05b.json` tekil `find` | düzeltildi; mutasyon koşuyor |
-| 4. Ağ isteyen sınamalar | başlamadı |
-| 5. `-std` sabiti tek tanım | yamalar hazır; S8 yeniden oynatma 8 / 8 koşuldu (aşağıda) |
-| 6. `kripto_tanima_olc.py` Mach-O öneki | kod yazıldı; sınama bekliyor |
+| 3. `mutation_specs_p05b.json` tekil `find` | bitti (`74f08b60`); 25 / 25 |
+| 4. Ağ isteyen sınamalar | bitti (`1e6137f3`) |
+| 5. `-std` sabiti tek tanım | bitti (`bfc82b44`, `e530058f`; ürün kısmı 4 yama) |
+| 6. `kripto_tanima_olc.py` Mach-O öneki | bitti (`f8a16581`; sınama yaması) |
 
 ## Kalem 1 — önce say (kod değişmeden, bağsız worktree)
 
@@ -33,14 +33,15 @@ Komut: `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -m "no
 
 Bağlantı yüzünden toplam: **7 kalan + 69 atlama.**
 
-## Kalem 1 — onarım (`b97bfc84`)
+## Kalem 1 — onarım (`b97bfc84`, düzeltme `2337e537`)
 
 - `tests/conftest.py`: test modülleri içe aktarılmadan önce `_veri_koku_yedegi()` koşar. Bu ağaçta veri öğelerinden biri (`sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`, `vendor`) eksikse ve `KARADUL_SIG_DATA_DIR` verilmemişse değişken ana çalışma ağacına (`git rev-parse --path-format=absolute --git-common-dir`'in üstü) ayarlanır; ana ağaç veriyi taşımıyorsa ya da ağaç kendisiyse dokunulmaz. Değişken ürünün var olan çözücüsünün (`resolve_data_root`, `resolve_sig_lmdb_path`) okuduğu tek değişken: ürün imza verisini ana depodan okur. Oturum başlığına `veri kökü: … (bu ağaçta veri bağı yok)` satırı yazılır.
   - Denetlenen durumlar: bağsız worktree → `/Users/apple/Black_Widow`; ana ağaç → dokunulmaz; değişken dışarıdan verilmiş → dokunulmaz; git deposu değil → dokunulmaz. CI (tek ağaç, veri yok) → ana ağaç kendisi → dokunulmaz.
-- Testlerin veri yolları ürünün çözücüsünden (`resolve_data_root()[0]`): `tests/test_ps3b_full_write.py`, `tests/test_ps3b_gnulib_varlik.py`, `tests/test_ps3b_ic_ad.py`, `tests/test_ps3_gnulib_kanit.py`, `tests/test_gnulib_fingerprints.py` (`vendor/gnulib-ref`), `tests/test_pyc_decompiler.py`, `tests/test_python_pipeline_hardening.py` (`vendor/pycdc`), `tests/test_ngram_db_v2_smoke.py` (`sigs/ngram_name_db`). Yalnız yol satırı + içe aktarım.
+- Testlerin veri yolları ürünün çözücüsünden (`resolve_data_root()[0]`): `tests/test_ps3b_full_write.py`, `tests/test_ps3b_gnulib_varlik.py`, `tests/test_ps3b_ic_ad.py`, `tests/test_ps3_gnulib_kanit.py`, `tests/test_gnulib_fingerprints.py` (`vendor/gnulib-ref`), `tests/test_pyc_decompiler.py`, `tests/test_python_pipeline_hardening.py` (`vendor/pycdc`). Yalnız yol satırı + içe aktarım.
+- `tests/test_ngram_db_v2_smoke.py` önce aynı biçimde çözücüye bağlandı, sonra **geri alındı** (`2337e537`): `test_surum_oncesi_hatalar::TestNgramDumanTestiVeriYokken` duman testini geçici bir depo köküne kopyalayıp verinin dosyanın kendi konumuna göre arandığını sınıyor (atlama gerekçesi; boş dizinde düşme; mutantlar `so7_*`). Çözücüden okuyan kopya ana depodaki veriyi bulur, atlamaz. Bu tam takımın ilk koşusunda yakalanmadan önce fark edildi (koşu kesildi, `ozet/tam_takim_sonra_kesildi.log`). Bağsız worktree'de 17 n-gram sınaması atlanır (kalmaz).
 - `scripts/node_modules` değişkenle verilemez: Node ESM paketleri betiğin kendi dizininden yukarı arar, `NODE_PATH` okunmaz; ürünün davranışını değiştirmeden çözüm yok. Ana depodaki `scripts/`'i koşmak (betik ana ağaçtan) yanlış koddu (A-17 tuzağı). Projedeki kalıp (44 sınama zaten öyle): node betiği koşan dört kalan sınamaya `node ya da scripts/node_modules yok` atlaması eklendi (`tests/test_deobfuscator.py`, `tests/test_pipeline.py`, `tests/test_project_reconstructor.py`). Bağsız worktree'de 48 node sınaması atlanır; ana ağaçta ve bağlı worktree'de koşar.
 - Ürün kodu değişmedi.
-- Hedefli doğrulama (bağsız worktree, 15 dosya): **286 geçti / 8 atlandı / 0 kaldı** (gnulib, pycdc, n-gram sınamaları artık koşuyor; atlananlar 4 node + 4 "gerçek ikili yok").
+- Hedefli doğrulama (bağsız worktree, 15 dosya; n-gram geri alınmadan önce): **286 geçti / 8 atlandı / 0 kaldı** (gnulib ve pycdc sınamaları artık koşuyor; atlananlar 4 node + 4 "gerçek ikili yok"). Geri almadan sonra `test_surum_oncesi_hatalar` + `test_ngram_db_v2_smoke` 35 geçti / 17 atlandı / 0 kaldı.
 
 ## Kalem 2 — `--hedef` öntanımı `urun` (`edb87cdb`)
 
@@ -93,3 +94,54 @@ Sınama: ilgili 12 sınama dosyası (worktree) 535 geçti / 31 atlandı / 0 kald
 - Doğrulama: `test_kr1` + `test_kr2` 120 / 0; küçük sınama `ozet/k6_sinama.py`: S8 `cat` (ELF) → değil, `mac/tmux` ve `/bin/ls` → Mach-O; ELF'te `_start` korunur.
 - Sınama dosyası listemde yok → yeni sınama **yama**: `yamalar/ALT__test_kr1_kripto_olcum.py.patch` (`test_onek_yalniz_macho_da_soyulur`; `git apply --check` temiz; yamalı kopyada 42 / 0; iki el mutantını öldürüyor: nm'de koşulsuz soyma, `macho_mi` = "ELF değil").
 - Gerçek KR-1 koşusu yeniden yapılmadı (ölçüm sonucu değişir mi: ölçülmedi; ELF ikililerde yalnız `gercek_ad_gorunen` sayacı etkilenebilir).
+
+## Sapmalar (gönderim metnine göre)
+
+- Kalem 1: listede "veri bağı yüzünden **kalan** sınamaların dosyaları" yazıyor; yalnız atlanan (kalmayan) `test_gnulib_fingerprints.py`, `test_ps3_gnulib_kanit.py` (aynı `GNULIB_LIB` sabiti), `test_pyc_decompiler.py`, `test_python_pipeline_hardening.py`'nin de yalnız veri yolu satırını çözücüye bağladım (atlama → koşma). `test_ngram_db_v2_smoke.py` geri alındı (yukarıda).
+- Kalem 1: `node_modules` için "ana depodaki veriye düş" yapılamadı (ESM çözümlemesi; ürün değişmeden yol yok). Dört kalan sınama atlamaya çevrildi; bağsız worktree'de 48 node sınaması koşmaz.
+- Kalem 6: yeni sınama listemdeki bir dosyaya düşmüyor → yama (`ALT__test_kr1_kripto_olcum.py.patch`), kendi dalımda uygulanmadı.
+- Kalem 5: ürün kısmı (iki dosya) ve iki eski mutasyon tanımı yama; dalımdaki ürün kodu değişmedi.
+
+## Tam takım (son; bağsız worktree, HEAD `2337e537`, yamasız)
+
+Komut: `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider -rfEs` (öntanım seçimi; kalem 4'ten sonra ağ sınamaları zaten dışarıda: "önce" koşusuyla aynı seçim). 13:09–13:20, 684 sn; yük 12,6 → 6,3 (yük altında). Günlük `ozet/tam_takim_sonra.log`; kesilen ilk koşu `ozet/tam_takim_sonra_kesildi.log`.
+
+| | Önce (`7ebd3aea`) | Sonra (`2337e537`) |
+|---|---|---|
+| kaldı | **7** | **0** |
+| geçti | 14 304 | 14 315 |
+| atlandı | 148 | 144 |
+| seçilmedi | 161 | 161 |
+| atlama: `scripts/node_modules` | 44 | 48 (+4: kalan dört sınama atlamaya) |
+| atlama: `vendor/gnulib-ref` | 5 | 0 (koşuyor) |
+| atlama: `vendor/pycdc` | 3 | 0 (koşuyor) |
+| atlama: `sigs/ngram_name_db` | 17 | 17 |
+| atlama: veriyle ilgisiz | 79 | 79 |
+
+Toplam seçilen 14 459 iki koşuda aynı. Geçen +11 = gnulib kalan 3 + gnulib atlanan 5 + pycdc atlanan 3.
+
+## Mutasyon
+
+- `mutation_specs_p05b.json` (worktree): 25 / 25.
+- Yamalı kopyada: `gk_b` 22 / 22, `gk_tk2` 16 / 16 (yama sonrası); tek tanıma iki el mutantı 2 / 2.
+- Dalımda değişen dosyalara bakan 52 eski mutantın `find`'ı tekil (bayat 0); koşulmadı (yalnız `find` denetimi).
+
+## Öneriler
+
+- Ana oturum dört ürün / tanım yamasını birlikte uygular (`ALT__c_project_builder.py`, `ALT__birim.py`, `ALT__mutation_specs_gk_b.json`, `ALT__mutation_specs_gk_tk2.json`) ve sınama yamasını (`ALT__test_kr1_kripto_olcum.py`). Tek tanımın iki el mutantı (`C_STANDARD_YEAR = "23"`, `DIL_BAYRAGI = "-std=gnu23"`) `mutation_specs_gk_tk2.json`'a eklenebilir.
+- Ajan gönderimlerinden "yedi veri bağını kur" maddesi kalkabilir; isteyen yalnız `scripts/node_modules` bağını kurarak 48 node sınamasını da koşar. Kalıcı çözüm ürün düzeyinde (node betiklerinin paket kökü ayarı) — ürün davranışı olduğu için bu pakette yapılmadı.
+- `.github/workflows/ci.yml` yorumu ve isteğe bağlı ayrı `-m network` adımı (listemde değil).
+
+## Riskler
+
+- Bağsız worktree'de ürün başvuru verisini ana çalışma ağacından okur: bağlarla aynı içerik; ana ağacın verisi değişirse worktree testleri de onu görür (bağlarda da öyleydi).
+- Kısmi bağ (bazı öğeler var, bazıları yok) → bütün veri ana ağaçtan okunur (tek değişken).
+- CI artık ağ sınamalarını koşmuyor (öntanım seçimi değişti).
+- KR-1'in gerçek ölçümü yeniden koşulmadı: ELF ikililerde `gercek_ad_gorunen` sayacı değişebilir (ölçülmedi).
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/ALT/`: ara ürünler silindi (`k5_once`, `k5_sonra` ≈ 104 MB'er, `k5_mut` 35 MB, `k5_yamali` 12 MB, `k5_is`, `k6`); kalan yalnız `ozet/` ≈ 304 KB (günlükler, `k5_oynat.py`, `k5_esitlik.py`/`.json`, `k5_betik_duzelt.py`, `k5_betik_yukle.py`, `k6_sinama.py`). Volume Used 703,6 → 703,4 GB.
+- Worktree'de veri bağı YOK (kurulmadı). Ürün ağacı kurulmadı. Ghidra koşusu yok.
+
+## PAKET BİTTİ
