@@ -135,13 +135,18 @@ def test_ifade_argumani_oneri_almaz():
     assert _yay(namer, "g") == {}
 
 
-def test_celiskili_kayitta_kazanan_ad_rakip_kokende():
+def test_celiskili_kayit_kaynak_degil_koken_rakibi_tasir():
+    """R1-K2 K2b: çelişkili R2 kaydı kaynak değil (R1-K'da kazanan ad alınıyordu). Köken kaydı
+    yardımcısı rakip adı yine taşır (çelişkisiz sınıfta rakip alanı olmaz)."""
     codes = {"FUN_a": _caller("FUN_a", "param_1"), "g": _G_GOVDE}
     kayit = _oneri("param_1", "count", sinif="celiski", rakip_ad="len", rakip_kanal="api_param")
     namer = _namer(codes, "g", ["FUN_a"], {"FUN_a": {"param_1": kayit}})
-    assert _yay(namer, "g")["param_1"][0] == "count"
-    koken = namer._r1k_koken[("g", "param_1")]
+    assert _yay(namer, "g") == {}
+    assert ("g", "param_1") not in namer._r1k_koken
+    koken = sem._r1k_koken_kaydi(("count", "FUN_a", "param_1"), kayit, "gerekce")
     assert koken["sinif"] == "celiski" and koken["rakip_ad"] == "len"
+    assert "rakip_ad" not in sem._r1k_koken_kaydi(("count", "FUN_a", "param_1"),
+                                                  _oneri("param_1", "count"), "gerekce")
 
 
 def test_dizgi_kolu_oneriden_once_gelir():
@@ -264,14 +269,13 @@ def test_rename_a14_oneriden_yayilim_oneri_kaydina_kod_ayni(tmp_path):
     assert kayitlar["param_1"][sem.R1K_KOKEN_ALANI] == {
         "cagiran": "FUN_00102000", "ghidra_adi": "param_1", "ad": "count", "kanal": "body_param",
         "sinif": "tek"}
-    assert kayitlar["param_2"]["ad"] == "next"
-    assert kayitlar["param_2"][sem.R1K_KOKEN_ALANI]["rakip_ad"] == "len"
-    assert "rakip_ad" not in kayitlar["param_2"]  # çağıranın çelişkisi callee'nin rakibi değil
+    # R1-K2 K2b: lVar1'in R2 kaydı çelişkili → param_2'ye yayılım yok (R1-K'da "next" idi)
+    assert "param_2" not in kayitlar
     # önerisiz kolda yayılım ateşlemez (kaynak yok)
     assert "FUN_00103000" not in (once["r1"]["islevler"] or {})
     # köken kaydı: kabul girdisi öneriye inmiş, gerekçe kaynak öneriyi gösterir
     kabul = [a for a in d["res"].provenance["accepted"] if a["function"] == "FUN_00103000"]
-    assert {a["param"] for a in kabul} == {"param_1", "param_2"}
+    assert {a["param"] for a in kabul} == {"param_1"}
     assert all(a[Y.YAZIM_ALANI] == Y.YAZIM_ONERI for a in kabul)
     assert all("R2 suggestion" in a["reason"] for a in kabul)
 

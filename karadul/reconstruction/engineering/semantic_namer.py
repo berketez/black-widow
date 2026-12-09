@@ -2709,14 +2709,19 @@ class SemanticParameterNamer:
         """R1-K (a14): çağıranın Ghidra adlı argümanı için R2'nin öneri kaydındaki ad.
 
         Kayıt çağıranın dosya adıyla (``_r1k_stem``) ve argümanın Ghidra adıyla aranır. Kaydın
-        adı (kazanan aday; çelişkili kayıtta da) çağıranın değişkeni kolunun koddaki ada
-        uyguladığı süzgeçten geçer: düz tanımlayıcı, Ghidra / jenerik biçim değil, temizlenmiş
-        hâli en az iki karakter. Kayıt yoksa ya da ad süzgeçten geçmezse ``None``.
+        adı (kazanan aday) çağıranın değişkeni kolunun koddaki ada uyguladığı süzgeçten geçer:
+        düz tanımlayıcı, Ghidra / jenerik biçim değil, temizlenmiş hâli en az iki karakter.
+        Kayıt yoksa, kaydın sınıfı ``celiski`` ise (R1-K2 K2b) ya da ad süzgeçten geçmezse
+        ``None``.
         """
         if not self._r1k_oneriler:
             return None
         kayit = self._r1k_oneriler.get(self._r1k_stem.get(caller, caller), {}).get(arg)
         if not kayit:
+            return None
+        if kayit.get("sinif") == _yerel_ad.SINIF_CELISKI:
+            # R1-K2 K2b: çelişkili R2 kaydı kaynak değil (R1-K §8: isabet %2,6, çelişkisiz %10,4);
+            # çağıran döngüsü sonraki çağrıya / çağırana devam eder
             return None
         ad = str(kayit.get("ad") or "")
         if (
