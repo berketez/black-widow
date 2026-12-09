@@ -91,7 +91,7 @@ Betikler `ozet/betik/{kos.sh,olc.sh}`; çıktılar `ozet/urun_olc_{taban3,acik4,
 | İkili | nüfus | tam ad kapsamı kapalı → açık | kesinlik kapalı → açık (Wilson alt) | `dwarf_ayrik` ad / doğru | build-id, düzen, okuma sn |
 |---|---|---|---|---|---|
 | cat | 95 | 9 / 95 (%9,5) → **95 / 95 (%100)** | 11 / 11 → 100 / 100 (0,963) | 89 / 89 | eşleşti, paket dizini, 0,05 |
-| tree | 110 | 1 / 110 (%0,9) → **109 / 110 (%99,1)** | 3 / 3 → 113 / 114 (0,952) | 111 / 110 doğru (1 yanlış) | eşleşti, paket dizini, 0,06 |
+| tree | 110 | 1 / 110 (%0,9) → **109 / 110 (%99,1)** | 3 / 3 → 113 / 114 (0,952) | 111 / 110 (1 yanlış: çakışma eki) | eşleşti, paket dizini, 0,06 |
 | htop | 222 | 0 / 222 (%0) → **221 / 222 (%99,5)** | 2 / 3 → 236 / 237 (0,977) | 234 / 234 | eşleşti, paket dizini, 0,15 |
 | **toplam** | **427** | **10 / 427 (%2,3) → 425 / 427 (%99,5; alt 0,983)** | **16 / 17 → 449 / 451 (alt 0,984)** | **433 / 434 (alt 0,987)** | 3 / 3 |
 
