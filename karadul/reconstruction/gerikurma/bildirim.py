@@ -135,6 +135,9 @@ _ETIKET_SOZCUKLERI = frozenset({"struct", "union", "enum"})
 _PCODE_RE = re.compile(
     r"^(CONCAT\d+|SUB\d+|ZEXT\d+|SEXT\d+|CARRY\d+|SCARRY\d+|SBORROW\d+|LZCOUNT|POPCOUNT"
     r"|NAN|ABS|SQRT|ROUND|CEIL|FLOOR|TRUNC|FLOAT2FLOAT|INT2FLOAT|CONCAT|SUB|ZEXT|SEXT)$")
+# NANABS: Ghidra'nın kayan nokta sabit belirteçleri (``printc.cc`` ``PrintC::push_float`` 1454–1465: sonsuz →
+# ``INFINITY``, NaN → ``NAN``). Çağrısız geçtiklerinde de işleç başlığının işi (``pcode_baslik``).
+_PCODE_SABIT_RE = re.compile(r"^(NAN|INFINITY)$")
 
 # Adresi adında taşıyan Ghidra veri adları. Ghidra'nın "_" öneki (küçük simgeyle
 # örtüşen genel değişken uyarısı) dahil.
@@ -1194,6 +1197,9 @@ def birim_onsozu(metin: str, evren: Evren) -> BirimOnsozu:
                 yazilmayan.append((ad, karar.neden))
             continue
         if ad in cagrilan and _PCODE_RE.match(ad):
+            yazilmayan.append((ad, NEDEN_PCODE))
+            continue
+        if ad not in cagrilan and _PCODE_SABIT_RE.match(ad):
             yazilmayan.append((ad, NEDEN_PCODE))
             continue
         kaynak = _veri_adi_mi(ad, evren)
