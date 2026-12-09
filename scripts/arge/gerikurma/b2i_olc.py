@@ -198,8 +198,10 @@ def kol_say(anahtar: str, kok: Path, dwarf: dict | None, ofset: int, uretim: set
             ck = rec.get("cagri_yerleri")
             if ck is not None:
                 c["b2c:kayitli"] += 1
-        if rec.get("yazim") == "oneri" and rec.get("b2i_kural"):
-            c[f"oneri:{rec['b2i_kural']}"] += 1
+    # ürünün kendi B2I sayaçları (yineleme başına; kurallar kapalıyken bölüm yok)
+    for p in sorted((ws / "reconstructed").glob("src*/naming_provenance.json")):
+        for k, n in ((((_json(p) or {}).get("b2i")) or {}).get("sayim") or {}).items():
+            c[f"urun:{p.parent.name}:{k}"] += int(n)
     # --- I-1 ---
     govdeler = _govdeler(ws)
     r = dizgi_islevleri(_json(ws / "static" / "ghidra_strings.json"), govdeler)
