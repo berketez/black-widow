@@ -1,5 +1,5 @@
 {
- "_comment": "PK-4d (2026-12-09): hüküm 1 (BinaryDiffer / ReferenceDiffer tohumdan bağımsız: adres sıralı yineleme), hüküm 2 (urun_olc.olc() öntanımı son), hüküm 3 (eski yolun yön kapısı, A-14) ve hüküm 4 (Ghidra adlı işlev yeniden adlandırılmaz). Ön kayıt §3 m1–m15 + m16. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4d.json",
+ "_comment": "PK-4d (2026-12-09): hüküm 1 (BinaryDiffer / ReferenceDiffer tohumdan bağımsız: adres sıralı yineleme), hüküm 2 (urun_olc.olc() öntanımı son), hüküm 3 (eski yolun yön kapısı, A-14) ve hüküm 4 (Ghidra adlı işlev yeniden adlandırılmaz). Ön kayıt §3 m1–m15 + m16. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk4d.json Devam (ana oturum düzeltmesi, 2026-12-09 10:0x): yön kapısı bayrak arkasında; m11 find güncellendi, m17–m23 eklendi.",
  "mutants": [
   {
    "id": "pk4d_m1_bindiff_kalan_sirasiz",
@@ -83,11 +83,11 @@
   },
   {
    "id": "pk4d_m11_kapi_hep_acik",
-   "desc": "m11: direction_gate her zaman adı koda geçiriyor",
+   "desc": "m11: direction_gate açık kipte de adı koda geçiriyor",
    "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
    "test": "tests/test_pk4d_kapi.py",
-   "find": "    if izin:\n        st[\"ad\"] += len(named)",
-   "replace": "    if izin or True:\n        st[\"ad\"] += len(named)"
+   "find": "    if izin or kip != YON_KAPISI_ACIK:\n        st[\"ad\"] += len(named)",
+   "replace": "    if True:\n        st[\"ad\"] += len(named)"
   },
   {
    "id": "pk4d_m12_kanit_ozgun_ad_c_adi",
@@ -128,6 +128,62 @@
    "test": "tests/test_pk4d_kapi.py",
    "find": "            named = drop_known_targets(named, matches, stats=stats)",
    "replace": "            named = dict(named)"
+  },
+  {
+   "id": "pk4d_m17_kip_oentanimi_acik",
+   "desc": "m17 (devam): alan yokken kip açık (öntanım kapalı olmalı)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "    kip = getattr(br, YON_KAPISI_ALANI, YON_KAPISI_KAPALI)",
+   "replace": "    kip = getattr(br, YON_KAPISI_ALANI, YON_KAPISI_ACIK)"
+  },
+  {
+   "id": "pk4d_m18_bilinmeyen_kip_sessiz",
+   "desc": "m18 (devam): bilinmeyen kip hata vermiyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "    if kip not in YON_KAPISI_KIPLERI:",
+   "replace": "    if False:"
+  },
+  {
+   "id": "pk4d_m19_kapali_kipte_kapi",
+   "desc": "m19 (devam): kapalı kipte de eşik altı yön kanıt satırına iniyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "    if izin or kip != YON_KAPISI_ACIK:",
+   "replace": "    if izin:"
+  },
+  {
+   "id": "pk4d_m20_kip_gecirilmiyor",
+   "desc": "m20 (devam): _config_source okunan kipi direction_gate'e geçirmiyor (öntanım açık)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "stats=stats, basvuru=Path(ref_binary).name, kip=yon_kipi)",
+   "replace": "stats=stats, basvuru=Path(ref_binary).name)"
+  },
+  {
+   "id": "pk4d_m21_kapida_kalacakti_yok",
+   "desc": "m21 (devam): kapalı kipin sayacı (kapida_kalacakti) dolmuyor",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "        st[\"kapida_kalacakti\"] += len(named)",
+   "replace": "        st[\"kapida_kalacakti\"] += 0"
+  },
+  {
+   "id": "pk4d_m22_dizgi_olmayan_kip",
+   "desc": "m22 (devam): dizgi olmayan kip değeri kapalı sayılmıyor (hata veriyor)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "    if not isinstance(kip, str):\n        return YON_KAPISI_KAPALI",
+   "replace": "    if False:\n        return YON_KAPISI_KAPALI"
+  },
+  {
+   "id": "pk4d_m23_macho_program_3",
+   "desc": "m23 (devam): Mach-O ← Mach-O satırı 3 program (kapı açılır)",
+   "module": "karadul/pipeline/steps/_feedback_naming_bindiff.py",
+   "test": "tests/test_pk4d_kapi.py",
+   "find": "    (_olgu.MACHO, _olgu.MACHO): (337, 344, 2),",
+   "replace": "    (_olgu.MACHO, _olgu.MACHO): (337, 344, 30),"
   }
  ]
 }
