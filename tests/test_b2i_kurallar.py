@@ -300,6 +300,9 @@ def test_b2b_kazanan_api_param_degilse_dokunulmaz():
              cn._NamingCandidate("param_1", "len", 0.7, "api_param", cagri_yerleri=_TUTARSIZ)]
     assert namer._b2i_yerel_kurali(cands) is None
     assert namer._b2i_yerel_kurali(list(reversed(cands))) == "b2b"
+    # kural yalnız api_param kazananın kaydına bakar (başka stratejinin çağrı yeri alanı olsa bile)
+    yabanci = [cn._NamingCandidate("param_1", "x", 0.9, "body_param", cagri_yerleri=_TUTARSIZ)]
+    assert namer._b2i_yerel_kurali(yabanci) is None
 
 
 def test_i1_yalniz_kendi_govdesinde_gecen_dizgi_kalir(tmp_path, monkeypatch):
