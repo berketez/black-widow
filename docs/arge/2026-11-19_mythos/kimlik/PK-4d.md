@@ -119,19 +119,35 @@ Debian tmux 176 / 79 → 0 / 255, Mac tmux 463 / 140 → 0 / 603.
 | Debian sort ← gsort 9.12 (küçük sınama) | 5 / 5 → **0 / 0** | 15 / 14 / 12 → 10 / 9 / 7 | 5 (5 / 0) | 0 / 0 (239 aynı; 5 yol adresi) |
 | Debian htop ← GCC htop 3.5.3 | 14 / 14 → **0 / 0** | 17 / 16 / 12 → 3 / 2 / 0 | 14 (14 / 0) | 0 / 0 (594 aynı; 14 yol adresi) |
 | Debian tmux ← Mac tmux 3.8 | 94 / 100 → **0 / 0** | 264 / 240 / 227 → 164 / 146 / 136 | 176 (167 / 9) | 0 / 0 (1 817 aynı; 100 yol adresi) |
+| **ELF ← Mach-O havuzu (3 program)** | **113 / 119 (Wilson alt 0,8944) → 0 / 0** | 296 / 270 / 251 → 177 / 157 / 143 | 195 (186 / 9; alt 0,9146) | 0 / 0 |
+| Mac tmux (S8 mac/tmux) ← Mac tmux 3.8 | 281 / 285 → **0 / 0** | 521 / 486 / 486 → 236 / 205 / 205 | 463 (463 / 0) | 0 / 0 (2 301 aynı; 285 yol adresi; 2 adres tek kolda: `obur:tek_kolda`) |
+| Mac htop (S8 mac/htop) ← GCC htop 3.5.3 (hüküm 5) | 56 / 59 → **0 / 0** | 59 / 56 / 56 → 0 / 0 / 0 | 59 (56 / 3) | 0 / 0 (539 aynı; 59 yol adresi) |
+| **Mach-O ← Mach-O havuzu (2 program)** | **337 / 344 (0,9586) → 0 / 0** | 580 / 542 / 542 → 236 / 205 / 205 | 522 (519 / 3; alt 0,9832) | 0 / 0 |
 
-- Kod düzeyindeki fark (`onek_olc fark`, `kod`): değişen işlev adının HEPSİ bu yolun adreslerinde; hüküm geçişleri
-  yalnız `yol:doğru→yok` (sort 5, htop 14, tmux 94) ve `yol:yanlış→yok` (tmux 6). Başka kanal doğru → yanlış 0.
-- Harita ↔ kod uyuşmazlığı (PK-4b'nin c_namer sınıfı): Debian tmux 3 / 3 → **0 / 0** (o üç ad bu yolun adıydı); htop,
-  sort 0 → 0.
-- Kanıt satırına inen adların "koda yazılsaydı" hükmü (yön kapısının satırları, `degerlendir_elf`): kodda kalan
-  yol adından GENİŞ küme (yöntem kapısından geçen bütün adlar; kodda bunların bir kısmını başka kanal eziyordu):
-  tmux 176 satır 167 doğru, htop 14 / 14, sort 5 / 5.
-- Ghidra adlı işlev (hüküm 4): kod düzeyinde bu yoldan değişen ad önce 0, sonra 0 (üç hedef); karar düzeyinde htop'ta
-  8 öneri (`bindiff_known_target.bilinen_sorgu` 8, `ayni_ad` 8: hepsi PK-4c'nin no-op sınıfı), tmux 0, sort 0.
-- Yerel / parametre ad haritası (`pk4d_olc param`, kaba; doğruluk ölçülmedi): sort 33 → 37 yeniden adlandırma
-  (ortak işlevde değişen 0), htop 117 → 120 (değişen 2), tmux 298 → 346 (ortak işlevde değişen 20, işlev anahtarı
-  yalnız sonra 31: adı FUN_'a dönen işlevler). İşlev adları yerel ad kanallarının girdisi olduğu için beklenen yan etki.
+Ölçüm `ozet/olcum/{onek_B,onek_S,fark,kanit_S,kanit_B,param,ozet}.json` (yalnız sayı). "Önce" kolunun dört hedefi
+PK-4c'nin "sonra" sayılarıyla birebir (tmux 94 / 100, htop 14 / 14, sort 5 / 5, Mac tmux 281 / 285; toplamlar dahil).
+
+- Kod düzeyindeki fark (`onek_olc fark`, `kod`): değişen işlev adının HEPSİ bu yolun adreslerinde (Mac tmux'ta ek 2
+  adres yalnız bir kolda var: `obur:tek_kolda`, ad değil işlev kümesi farkı; hükme girmiyor); hüküm geçişleri yalnız
+  `yol:doğru→yok` (sort 5, htop 14, tmux 94, Mac tmux 281, Mac htop 56) ve `yol:yanlış→yok` (tmux 6, Mac tmux 4,
+  Mac htop 3). Başka kanal doğru → yanlış **0**.
+- Harita ↔ kod uyuşmazlığı (PK-4b'nin c_namer sınıfı; harita / dizin): Debian tmux 3 / 3 → **0 / 0**, Mac tmux
+  18 / 17 → **0 / 0** (uyuşmayanların hepsi bu yolun adıydı); htop, sort, Mac htop 0 → 0.
+- Kanıt satırına inen adların "koda yazılsaydı" hükmü (ölçüm kolu; yön kapısının satırları, `degerlendir_elf`): kodda
+  kalan yol adından GENİŞ küme (yöntem kapısından geçen bütün adlar; önce kolunda bunların bir kısmını başka kanal
+  eziyordu): ELF ← Mach-O 186 / 195 (Wilson alt 0,9146), Mach-O ← Mach-O 519 / 522 (0,9832). Dikkat: ELF ← Mach-O'da
+  bu geniş küme eşiğin ÜSTÜNDE, kodda kalan alt küme (113 / 119) ALTINDA: yanlışlar başka kanalın ad vermediği
+  adreslerde yoğun (tmux: 176 adın 9 yanlışından 6'sı kodda kalıyordu). Kapının birimi kodda kalan addır (PK-4c'nin
+  ölçüsü; `YON_OLCUMU`).
+- Ghidra adlı işlev (hüküm 4): kod düzeyinde bu yoldan değişen ad önce 0, sonra 0 (beş hedef); karar düzeyinde htop'ta
+  8 öneri (`bindiff_known_target.bilinen_sorgu` 8, `ayni_ad` 8: hepsi PK-4c'nin no-op sınıfı); öbür dört hedefte 0.
+- Hedef biçimi ürün koşusunda doğru okundu: Debian hedeflerde `bindiff_direction_gate.hedef` `elf`, Mac hedeflerde
+  `macho`.
+- Yerel / parametre ad haritası (`pk4d_olc param`, kaba; doğruluk ölçülmedi): yeniden adlandırma sayısı sort 33 → 37,
+  htop 117 → 120, Debian tmux 298 → 346, Mac tmux 398 → 549, Mac htop 68 → 97; ortak işlevde değeri değişen 0, 2, 20,
+  23, 4. İşlev anahtarı işlevin adıdır: adı FUN_'a dönen işlevler yeni anahtar (yalnız sonra 2, 3, 31, 109, 25). İşlev
+  adları yerel ad kanallarının girdisi (çağrı grafiği yayılımı) olduğu için beklenen yan etki; bağların doğruluğu
+  ölçülmedi (ad hattı kapısı: `ad_bagi_olc.py` koşulmadı, PK-4c'nin gerekçesiyle kod düzeyi sayım verildi).
 
 ## Hüküm 5 — Mach-O ← Mach-O iki program daha (diskte olan Mac derlemeleri)
 
