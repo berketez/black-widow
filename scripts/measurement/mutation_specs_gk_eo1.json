@@ -1,0 +1,133 @@
+{
+  "_comment": "GK-EÖ1 (ELF içe aktarılan veri adı C adıyla, bayrak arkasında) mutasyon koruması. Her mutant kuralın bir dalını bozar; tests/test_gk_eo1_elf_veri_adi.py KIRMIZI olmalı. Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_gk_eo1.json",
+  "mutants": [
+    {
+      "id": "gkeo1_bicim_kosulu_yok",
+      "desc": "Biçim koşulu kalkar: Mach-O / bilinmeyen biçimde de `_X` → `X`",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "    if fmt != FORMAT_ELF or not data_names:\n",
+      "replace": "    if not data_names:\n"
+    },
+    {
+      "id": "gkeo1_tablo_kosulu_yok",
+      "desc": "`X` içe aktarım tablosunda olmasa da dönüşür",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        if not symbol.startswith(\"_\") or target not in data_names or target not in imports:\n",
+      "replace": "        if not symbol.startswith(\"_\") or target not in data_names:\n"
+    },
+    {
+      "id": "gkeo1_islev_dislanmaz",
+      "desc": "Veri kümesi işlev adlarını dışlamaz (`_fileno` → `fileno`)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "    return frozenset(imports - function_names)\n",
+      "replace": "    return frozenset(imports)\n"
+    },
+    {
+      "id": "gkeo1_program_adi_kosulu_yok",
+      "desc": "`_X` programın kendi adı (yerel `_x` statik) olsa da dönüşür",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        if symbol in imports or symbol in program_names:\n",
+      "replace": "        if symbol in imports:\n"
+    },
+    {
+      "id": "gkeo1_onekli_tablo_kosulu_yok",
+      "desc": "`_X` içe aktarım tablosunun kendisi olsa da dönüşür",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        if symbol in imports or symbol in program_names:\n",
+      "replace": "        if symbol in program_names:\n"
+    },
+    {
+      "id": "gkeo1_ayrilmis_ad_yok",
+      "desc": "Ayrılmış ad koşulu kalkar",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        elif target in reserved:\n",
+      "replace": "        elif target in reserved and False:\n"
+    },
+    {
+      "id": "gkeo1_adres_disi_kullanim_yok",
+      "desc": "`X` kodda `&X` dışında geçse de dönüşür",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        if target in code_names and target not in clean:\n",
+      "replace": "        if False:\n"
+    },
+    {
+      "id": "gkeo1_ve_adres_sayilir",
+      "desc": "`a && X` adres alma sayılır",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "            if not (j >= 0 and content[j] == \"&\" and not (j >= 1 and content[j - 1] == \"&\")):\n",
+      "replace": "            if not (j >= 0 and content[j] == \"&\"):\n"
+    },
+    {
+      "id": "gkeo1_ontanim_acik",
+      "desc": "Alan yokken öntanım açık (c_adi)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        value = getattr(settings, ELF_DATA_NAME_SETTING, ELF_DATA_NAME_OFF)\n",
+      "replace": "        value = getattr(settings, ELF_DATA_NAME_SETTING, ELF_DATA_NAME_C)\n"
+    },
+    {
+      "id": "gkeo1_kip_denetimi_yok",
+      "desc": "Kip `kapali` iken de plan kurulur",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        if self._elf_data_name_mode() != ELF_DATA_NAME_C:\n",
+      "replace": "        if self._elf_data_name_mode() == \"__yok__\":\n"
+    },
+    {
+      "id": "gkeo1_bilinmeyen_deger_sessiz",
+      "desc": "Bilinmeyen kip değeri hata vermez",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        if value not in ELF_DATA_NAME_MODES:\n",
+      "replace": "        if False:\n"
+    },
+    {
+      "id": "gkeo1_kurucu_uygulamaz",
+      "desc": "Kurucu planı metne uygulamaz",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "                file_contents[stem] = rename_identifiers(file_contents[stem], elf_data_plan.renames)\n",
+      "replace": "                pass\n"
+    },
+    {
+      "id": "gkeo1_dizin_sayimi_yok",
+      "desc": "Dizine `sayim.elf_ice_veri_adi` yazılmaz",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "                index = self._with_elf_data_renames(index, elf_data_plan)\n",
+      "replace": "                pass\n"
+    },
+    {
+      "id": "gkeo1_veri_dokumu_program_adi_degil",
+      "desc": "Program adlarına veri dökümünün adları girmez",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "            for key in (\"ad\", \"ghidra_adi\", \"name\") if isinstance(record.get(key), str))\n",
+      "replace": "            for key in (\"name\",) if isinstance(record.get(key), str))\n"
+    },
+    {
+      "id": "gkeo1_iki_alt_cizgi",
+      "desc": "Bütün alt çizgiler soyulur (`__X` → `X`)",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "        target = symbol[1:]\n",
+      "replace": "        target = symbol.lstrip(\"_\")\n"
+    },
+    {
+      "id": "gkeo1_veri_dokumu_sarti_yok",
+      "desc": "Veri dökümü yokken de plan kurulur",
+      "module": "karadul/reconstruction/c_project_builder.py",
+      "test": "tests/test_gk_eo1_elf_veri_adi.py",
+      "find": "                or not isinstance(data_records, list):\n",
+      "replace": "                or False:\n"
+    }
+  ]
+}
