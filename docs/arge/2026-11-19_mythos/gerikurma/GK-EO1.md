@@ -17,8 +17,8 @@
 | 5 | Küçük sınama (cat + zstd) | bitti (aşağıda): tuttu, düşen 0 |
 | 6 | S8 iki kol | sürüyor (11:39'da kuyruğa girdi; bekleniyor: iki kol ≈ 40–50 dk, TAHMİN bitiş 12:35) |
 | 7 | Ölçüm + K2 | bekliyor |
-| 8 | Mutasyon | bekliyor |
-| 9 | Tam takım | bekliyor |
+| 8 | Mutasyon | bitti: 16 / 16; eski 148 / 148 |
+| 9 | Tam takım | sürüyor (12:01'de başladı; TAHMİN bitiş 12:15) |
 | 10 | Kapanış | bekliyor |
 
 ## Kalem 2–3 — önce say ve ön kayıt (`9a86ec47`)
@@ -66,4 +66,11 @@ Araç `baglama_yokla.py olc` (değiştirilmedi; K4 + `-c` + `nm`; eşzamanlı de
 ## Kalem 8 — mutasyon (11:47–11:50)
 
 - `scripts/measurement/mutation_specs_gk_eo1.json`: **16 / 16 öldü** (ön kayıt E7'nin m1–m12'si + onekli tablo, kip denetimi, bilinmeyen değer, veri dökümü şartı). `git diff` temiz. Günlük `ozet/mutasyon_gk_eo1.log`.
+- `c_project_builder.py`'ye bakan **eski** tanımlar (yalnız o dosyanın mutantları, `--id` ile; 11:53–12:00, yük altında): `gk_mo1` 14, `ca_b` 10, `ca_c` 15, `gk_b` 8, `gk_tk2` 4, `p18` 9, `project_builder` 39, `yerlesim` 49 → **148 / 148 öldü** (`ozet/eski_mutasyon.log`, betik `ozet/eski_mutasyon.sh`). Bayatlayan `find` 0.
 - Tekillik taraması: `c_project_builder.py`'ye bakan bütün mutasyon tanımlarında `find` tekil. İlk taramada `gkmo1_types_h_ayrilmis_degil`'in `find`'ı ELF planındaki aynı iki satır yüzünden iki kez geçiyordu; eski tanıma dokunulmadı, ELF dalındaki aynı değer farklı yazıldı (`a201e905`; davranış aynı, ölçüm ağacı `c97ccd76` bu yüzden geçerli).
+
+## Kalem 7b — K1 ve K2 (D-1(b))
+
+**K1 (`bayt_eş`, A kümesi; `linux_onek_olc.py k1` = `macho_onek_olc.k1` = `k1_olc.aday_koku` değiştirilmeden; yeniden oynatma kolları; 11:49–11:52, yük altında):** cat, tree, sort, htop, zstd; iki kolda derlenebilen (34 / 15 / 88 / 137 / 334) ve `geçti` (1 / 4 / 11 / 16 / 90) birebir, çözüm yolları birebir (cat, tree, sort); **hüküm geçişi 0** (`ozet/k1_kiyas_*.json`).
+
+**Bulgu (K2 örneklemini etkiliyor):** K1'in önsözü (GK-C / GK-0 yolu) dönüşümün değiştirdiği dosyaların HİÇBİRİNİ derlemiyor (zstd 505 / 505, htop 164 / 164, cat / tree / sort hepsi `derlenebilen: false`, iki kolda da). K2'nin olağan örneklem havuzu (K1 `geçmedi` ∩ değişen dosya) bu yüzden BOŞ: o yoldan K2 verisi yok. K2 bu yüzden ürünün K4P önsözüyle derlenen adaylarla koşuldu (`k2p`: dönüşümün değiştirdiği ve K4P'de iki kolda da geçen dosyalar; zstd'de 66 dosya; tohumlu 20; aday birim K2 profiliyle o kolun K4P önsözünden `-include types.h -include <önsöz>` ile `-c`). Sonuç aşağıda.
