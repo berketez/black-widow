@@ -17,6 +17,10 @@ Alt komutlar (worktree kökünden; ölçüm araçları bu ağacın ``scripts/mea
 
 ``param --once <kol kökü> --sonra <kol kökü> --json <çıktı>``
     Yerel / parametre ad haritasının (``param_naming_map.json``) iki kol arasındaki kaba farkı (yalnız sayı).
+
+``ozet --once <onek_olc önce> --sonra <onek_olc sonra> --kanit <kanit sonra> --json <çıktı>``
+    Yön başına havuz (ELF ← Mach-O, Mach-O ← Mach-O): eski yolun koda yazdığı ad önce / sonra ve kanıt satırına
+    inen adların hükmü; Wilson alt sınırı ``baglama.wilson`` ile.
 """
 from __future__ import annotations
 
@@ -171,6 +175,41 @@ def param(once_kok: Path, sonra_kok: Path) -> dict[str, Any]:
     return {"sema": "karadul-arge-pk4d-param/1", "once": str(once_kok), "sonra": str(sonra_kok), "ikililer": sonuc}
 
 
+def _yon(ikili: str) -> str:
+    return "macho<-macho" if ikili.startswith("mac/") else "elf<-macho"
+
+
+def ozet(once: Path, sonra: Path, kanit_json: Path) -> dict[str, Any]:
+    """Yön başına havuz: eski yolun koda yazdığı ad (önce / sonra; doğru, ad, Wilson alt) ve yön kapısının kanıt
+    satırına indirdiği adların hükmü. Girdi: ``onek_olc olc`` çıktıları (önce, sonra) ve ``kanit`` çıktısı (sonra).
+    Bütün hedefler başvurusu Mach-O olan çiftlerdir (ELF hedef ``debian/…``, Mach-O hedef ``mac/…``)."""
+    sys.path.insert(0, str(REPO))
+    from karadul.reconstruction.tarif.baglama import wilson
+    o = json.loads(once.read_text(encoding="utf-8"))["ikililer"]
+    s = json.loads(sonra.read_text(encoding="utf-8"))["ikililer"]
+    k = json.loads(kanit_json.read_text(encoding="utf-8"))["ikililer"]
+    havuz: dict[str, Counter] = {}
+    for ad in sorted(set(o) & set(s)):
+        h = havuz.setdefault(_yon(ad), Counter())
+        h["program"] += 1
+        h["once_dogru"] += o[ad]["yol"]["dogru"]
+        h["once_ad"] += o[ad]["yol"]["ad"]
+        h["sonra_dogru"] += s[ad]["yol"]["dogru"]
+        h["sonra_ad"] += s[ad]["yol"]["ad"]
+        if ad in k:
+            h["kanit_dogru"] += k[ad]["yon_kapisi"]["dogru"]
+            h["kanit_olculen"] += k[ad]["yon_kapisi"]["olculen"]
+    cikti: dict[str, Any] = {}
+    for yon, h in sorted(havuz.items()):
+        satir: dict[str, Any] = dict(sorted(h.items()))
+        for on in ("once", "sonra", "kanit"):
+            n = h[f"{on}_ad"] if on != "kanit" else h["kanit_olculen"]
+            satir[f"{on}_wilson_alt"] = round(wilson(h[f"{on}_dogru"], n)[0], 4) if n else None
+        cikti[yon] = satir
+    return {"sema": "karadul-arge-pk4d-ozet/1", "yonler": cikti,
+            "ikililer": sorted(set(o) & set(s))}
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     alt = ap.add_subparsers(dest="komut", required=True)
@@ -187,11 +226,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     pp = alt.add_parser("param")
     pp.add_argument("--once", type=Path, required=True)
     pp.add_argument("--sonra", type=Path, required=True)
-    for p in (k, t, pp):
+    oz = alt.add_parser("ozet")
+    oz.add_argument("--once", type=Path, required=True, help="onek_olc olc çıktısı (önce kolu)")
+    oz.add_argument("--sonra", type=Path, required=True, help="onek_olc olc çıktısı (sonra kolu)")
+    oz.add_argument("--kanit", type=Path, required=True, help="pk4d_olc kanit çıktısı (sonra kolu)")
+    for p in (k, t, pp, oz):
         p.add_argument("--json", type=Path, required=True)
     a = ap.parse_args(argv)
     if a.komut == "kanit":
         sonuc = kanit(a.kok, a.mac_veri, a.debian_indir)
+    elif a.komut == "ozet":
+        sonuc = ozet(a.once, a.sonra, a.kanit)
     elif a.komut == "param":
         sonuc = param(a.once, a.sonra)
     else:
