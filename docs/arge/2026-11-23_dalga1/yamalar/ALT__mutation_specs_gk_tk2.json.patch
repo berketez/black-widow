@@ -9,3 +9,12 @@
        "replace": "return [*flags, \"-ffreestanding\", \"-std=gnu23\", \"-w\", \"-Iinclude\"]"
      },
      {
+@@ -46,7 +46,7 @@
+       "desc": "CMake standardı 23'e kayar",
+       "module": "karadul/reconstruction/c_project_builder.py",
+       "test": "tests/test_gk_b_types_h.py::test_derleme_standardi_dort_noktada_c11",
+-      "find": "\"set(CMAKE_C_STANDARD 11)\",",
++      "find": "f\"set(CMAKE_C_STANDARD {C_STANDARD_YEAR})\",",
+       "replace": "\"set(CMAKE_C_STANDARD 23)\",  "
+     },
+     {
