@@ -14,8 +14,8 @@
 | 6 | S8 ölçümü | bitti: A5 + kapı (`s8_A5K`, `urun-234795a0`, 10:12–10:33) |
 | 7 | Mutasyon | bitti: ADK 12 / 12, GK-AD1 20 / 20 (`ozet/mutasyon.txt`) |
 | 8 | Tam takım | bitti: 14 121 geçti / 76 atlandı / 0 kaldı |
-| 9 | Kapanış ve temizlik | aşağıda |
-| 10 | ADK9 ürün düzeyinde: S8 `kapali` (yeni kod, `s8_KY`, `urun-234795a0`) ↔ `ANA/s8_taban_b1a76c34`, `s8_esitlik.py` | bekliyorum: koşu 10:38'de başladı, tahmini bitiş 11:00 – 11:10 (kuyruğa bağlı); sonra eşitlik ve temizlik |
+| 9 | Kapanış ve temizlik | bitti (10:57; aşağıda) |
+| 10 | ADK9 ürün düzeyinde: S8 `kapali` (yeni kod, `s8_KY`, `urun-234795a0`) ↔ `ANA/s8_taban_b1a76c34` | bitti: **8 / 8 ikilide fark yok** |
 
 ## İlk satır
 
@@ -67,7 +67,7 @@ Daraltılan işlevlerin parametreleri (K / A5 / A5K): R2 `type_based` + `dataflo
 
 ### Kalan doğru → yanlış (K → A5K), tek tek (onarılmadı)
 
-Daraltılan işlevin parametresindeki 12'nin **12'si de** doğru → yanlış olmaktan çıktı: 9'u doğruya döndü, 3'ü (tmux `0013c840` `param_2` ve zstd `00123404` `param_7`: K'da `passthrough`; zstd `001364c0` `param_3`: K'da R1) **doğru → yok** oldu (yanlış ad kalktı, K'nın doğru adı gelmedi). Kalan 4 gevşek + 1 tam, hepsi kapının dışında ve A5'tekiyle aynı:
+Daraltılan işlevin parametresindeki 12'nin **12'si de** doğru → yanlış olmaktan çıktı: 9'u doğruya döndü, 3'ü (tmux `0013c840` `param_2` ve zstd `00123404` `param_7`: K'da `passthrough`; zstd `001364c0` `param_3`: K'da R1) **doğru → yok** oldu (yanlış ad kalktı, K'nın doğru adı gelmedi). Örnek tmux `0013c840`: K'da imza `int *param_1, int param_2, …` ve `param_2`'yi `passthrough` adlandırıyor; A5'te P-a2 `param_1`'i `ulonglong` yaptı ve imzanın kapanış ayracı alt satıra kaydı; A5K'da `param_2`'nin tek önerisi kanıt satırında (`dataflow` `status_2`, `type_based` `result_2`), `passthrough` öneri vermedi. Nedeni (imza biçimi mi, çağrılanın değişen imzası mı) ayrılmadı. Kalan 4 gevşek + 1 tam, hepsi kapının dışında ve A5'tekiyle aynı:
 
 | ikili | işlev | değişken | sınıf | K → A5K kanal | not |
 |---|---|---|---|---|---|
@@ -106,7 +106,7 @@ A5 → A5K'nın 2 yeni doğru → yanlışı: zstd `0016e160` `param_4` (daralt�
 | ADK6 | `type_based` / `dataflow` daraltılan parametrelerde; `imza_param_kapi_daraltma` | 0; 181 | **0; 181** | TUTTU |
 | ADK7 | yeni kanal; kanıt satırı yeri | yok; yalnız daraltılan | **yok; dışarıda 0** | TUTTU |
 | ADK8 | derlenebilirlik farkı | 0 | **0 / 0** | TUTTU |
-| ADK9 | `kapali` bayt eşit | eşit | c_namer yeniden oynatması **8 / 8 fark 0**; S8 `kapali` ürün koşusu **koşulmadı** | kısmen (ürün düzeyinde ölçülmedi) |
+| ADK9 | `kapali` bayt eşit | eşit | S8 `kapali` ürün koşusu ↔ `s8_taban_b1a76c34`: **8 / 8 fark yok** (`s8_esitlik`); köken kaydı ve R1 haritası da eşit; c_namer yeniden oynatması 8 / 8 fark 0 | TUTTU |
 | ADK10 | rapor yokken / `imza_isleme` açıkken davranış | aynı | sınama ile aynı | TUTTU |
 
 Ön kayıtta yazılmayan, ölçülen: K → A5K **doğru → yok 8 → 11** (+3; yukarıda: daraltılan parametrede yanlış ad kalktı, K'nın `passthrough` / R1 adı gelmedi).
@@ -119,11 +119,41 @@ A5 → A5K'nın 2 yeni doğru → yanlışı: zstd `0016e160` `param_4` (daralt�
 
 ## Öntanım önerisi
 
-Kuralın kendi bayrağı yok, olmamalı: yalnız `acik_donus` koşusunun raporu varken çalışıyor ve bayrak kapalıyken çıktı aynı (yeniden oynatma 8 / 8). `acik_donus`'un açılma koşullarından ad hattı satırı bu kuralla S-2c'nin eşiğine indi: gevşek 17 → 4 (eşik ≤ 5: **tutuyor**); tam 3 → 1 (S-2c'nin eşiği 0: **hâlâ tutmuyor**; kalan tek ad daraltılan işlevin yereli, parametre kapısının dışında). Derlenebilirliğe etkisi 0.
+Kuralın kendi bayrağı yok, olmamalı: yalnız `acik_donus` koşusunun raporu varken çalışıyor ve bayrak kapalıyken ürün çıktısı S8'in 8 / 8 ikilisinde bayt eşit. `acik_donus`'un açılma koşullarından ad hattı satırı bu kuralla S-2c'nin eşiğine indi: gevşek 17 → 4 (eşik ≤ 5: **tutuyor**); tam 3 → 1 (S-2c'nin eşiği 0: **hâlâ tutmuyor**; kalan tek ad daraltılan işlevin yereli, parametre kapısının dışında). Derlenebilirliğe etkisi 0.
 
 ## Riskler
 
-- `kapali` bayt eşitliği ürün düzeyinde S8'de koşulmadı; c_namer'ın Ghidra'sız yeniden oynatmasıyla (aynı girdi, eski ↔ yeni ağaç; ön adlar verilmeden) 8 / 8 ikilide gösterildi ve K kökünde rapor yok. Ürün koşusunun c_namer çağrısı ön ad ve künye de verir; yeni kod yalnız `analyze`'ın başında raporun varlığına bakıyor.
 - A5 kolu S2d'nin koşusunun klonu (aynı ürün ağacı `urun-b1a76c34`, aynı gün); A5 ↔ A5K iki ayrı Ghidra koşusu. Decompile metni koşudan koşuya değişebilir; mac/tmux'ta A5 ↔ A5K `.c` 2 590 / 2 590 eşit, Debian'da incelenen işlevlerin decompile'ı A5 = A5K.
 - doğru → yok +3: kapı yanlış adı kaldırıyor ama K'daki `passthrough` / R1 adını her zaman geri getirmiyor.
 - R1'in rapordaki daraltılmayan 43 işlevde hiç bağ kurmaması (29 → 0) bu kapının dışında; S-1'in imza değişikliğinden (TAHMİN).
+
+## ADK9 — S8 `kapali`, yeni kodla (`s8_KY`)
+
+Ürün ağacı `urun-234795a0`, `karadul.yaml` yok (bayraklar öntanımda). Kuyruk 10:38:45–10:56:16 (yük altında, kuyruk künyesi yük 8,5 – 12,4); ürün süreleri cat 40,2 sn, sort 56,5, tree 44,5, sqlite3 85,4, htop 83,6, Debian tmux 175,9, zstd 190,7, mac/tmux 209,2. Künye 8 / 8 (`ozet/kunye/KY/`): `agac.commit` `234795a0`, `kirli` boş, `isci_koku.isci` = `urun-234795a0/karadul/__init__.py`, `agac_degisti` False.
+
+- `scripts/arge/hiz/s8_esitlik.py --once ANA/s8_taban_b1a76c34 --sonra ADK/s8_KY`: **8 / 8 ikilide fark yok** (JSON, `.c`, ad haritaları, `ghidra_status`; H3 8 / 8, H4 8 / 8; `ozet/esit_K_KY.{json,md}`).
+- `s8_esitlik`'in bakmadığı `reconstructed/src/naming_provenance.json` ve `reconstructed/param_naming_map.json` (`ozet/betikler/koken_esit.py`): 8 / 8 eşit (köken kaydında hariç tutulan tek alan `ngram_locals.db_dir`, ürün ağacının yolu); yeni alanlar (`imza_param_kanit`, `imza_param_kapi_daraltma`) yok.
+
+## Kapanış
+
+### Commit'ler (bu dal, `ddd6d717..`)
+
+- `25e74c7f` Belge: ADK ön kayıt ve ilerleme dosyası
+- `234795a0` Düzeltme: c_namer'da işlev başına GK-AD1 kapısı (dönüş daraltma raporu)
+- `5bedc9dd` Ölçüm: ADK mutasyon tanımı (12) ve GK-AD1'in bayatlayan find'ı
+- `a6cd1838` Belge: ADK ilerleme — kapali yeniden oynatması S8'in 8 / 8 ikilisinde bayt eşit
+- `684e35fd` Ölçüm: ADK S8 — ad hattı gevşek doğru → yanlış 17 → 4, tam 3 → 1; işlev adı 0; derlenebilirlik 2 037 / 3 107 aynı
+- `1d20cd62` Belge: ADK ilerleme — S8 kapali ürün koşusu (ADK9) bekleniyor
+- (bu commit) Belge: ADK9 ürün düzeyinde, kapanış
+
+Yama yok (`config.py`'ye alan gerekmedi). Dokunulmayan: `karadul/ghidra/`, `semantic_namer.py`, `_feedback_naming_bindiff.py`, `config.py`.
+
+### Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/ADK/`: 10:57'de `ozet/` dışı silindi (tek deneme, çıkış 0): `s8_A5` (S2d'nin `s8_A5`'inin APFS klonu, `du` 1,3 GB, gerçek yer paylaşılan bloklar), `s8_A5K` (1,2 GB), `s8_KY` (≈ 1,2 GB), `olcum/` (261 MB), `yeniden/` (160 MB), boş `kunye/`; `ozet/`'teki bağ başına ham dökümler (`dogruluk_*_bag.json`, ≈ 70 MB; DWARF kaynak adlarını taşıyordu). `diskutil` "Volume Used" 703,1 GB (10:06) → 702,8 GB (silmeden önce) → 698,3 GB (sonra; öbür paketlerin koşuları da sürüyor). **Kalan: `ozet/` ≈ 0,9 MB** (özet JSON'lar, günlükler, betikler, künyeler).
+- Ürün ağacı (git worktree, silinmedi; ORTAK §6): `~/karadul_olcum/urun-234795a0` (bu dalın `234795a0`'ı; ≈ 73 MB + altı veri bağı).
+- Worktree'deki izlenmeyen veri bağları (silinmedi): `vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `scripts/node_modules`.
+- Oturum scratchpad'i (`/private/tmp/claude-501/s/923723814309/scratchpad/`): `c_namer_main.py` ve iki belge betiği, < 1 MB.
+- Arka planda süreç: yok.
+
+## PAKET BİTTİ
