@@ -1,5 +1,13 @@
 # S-2d — dönüş daraltmasında kalan sınıflar (dar boy, sort q0), A6'nın tek ağaçtan temiz koşusu ve P-a2'nin tip bedeli — ilerleme
 
+## İlk satır
+
+**Ürünün kendi çıktısıyla S8 `donusum` (7 127 birim) K → A5 → A6: 2 869 → 3 107 → 3 102 (`onsoz` 1 945 → 2 037 → 2 037); ölçüm kolu (K5P / K4P `--hedef urun`) A5 3 107 / 2 037, A6 3 102 / 2 037, ürün ↔ kol dosya dosya fark 0. Teşhis kolu A6q = A5 + Q' (D'siz; htop yeniden koşuldu, öbür yedi ikili A6'nınki): `donusum` 3 109, `onsoz` 2 039.**
+
+- Dar boy 2 → **1** (htop `00128e40` D ile 8; tmux `00121ba0` katı D'nin dışında); sort q0 hatası 2 kip → **0**; kalan `[16]` bildirimli işlev 44 → **43** (Q' 4 kapattı, D'nin htop'ta yarattığı zincir 3 açtı; A6q'da 40).
+- Düşen dosya A5 → A6: `onsoz` **2**, `donusum` **7** — hepsi htop, `[16]`: D `FUN_00128e40`'ın dönüşünü 4 → 8 yapınca onu çağıran `RichString_appendWide` / `_appendnWide` / `_writeWide`'ın decompile dönüşü 16 bayta (x0:x1) çıkıyor (geçiş 1'de aday değillerdi). A5 → A6q düşen **0**. K → A6 düşen `donusum` 7 (zstd'nin P-b2 sınıfı 3 + htop zinciri 4), `onsoz` 0.
+- P-a2 tip isabeti (çağıranlı daraltılanların `param_N` sınıfı, Debian 7): A5 79 / 439 (%18,0) → A6 81 / 442 (%18,3). Hüküm 5'in küçük kolu A6p (P-a + E; cat, sort, tree): A6 10 / 33 → **A6p 28 / 33** (= K), `donusum` düşen 0, `onsoz` düşen 2.
+
 **Gönderim:** `docs/arge/2026-11-23_dalga1/gonderim/S2d.md`. **Kurallar:** `ORTAK.md` (2026-12-09). **Taban:** main `551be063` (`--ff-only`; ürün kodu `b1a76c34`). **Dal:** `worktree-agent-a5eed4be2a9f1648c`. **Koşu kökü:** `~/karadul_olcum/runs/dalga1-2026-11-23/S2d/`. **Sert son:** 11:30 (9 Aralık); hüküm 5'e 10:30'da başlanmadıysa yalnız sayım + tasarım notu. Başlangıç 08:34; `uptime` 08:37 yük 8,61 / 4,54 / 3,86; dolu 691,6 GB.
 
 ## Durum
@@ -114,3 +122,51 @@ Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve ti
 - P-a2 tip isabeti (çağıranlı daraltılanların `param_N`'leri, Debian 7): K 264 / 439 → A5 79 / 439; işaretçi → tamsayı 189.
 - Hüküm 1'in sayımı bu kökten yeniden: aynı (`ozet/kesif/h1_A5_S2d.json`).
 - Künyeler 8 / 8 `ozet/kunye/A5/<ikili>/kosu_kunyesi.json` (`agac.commit` `b1a76c34`, `isci_koku` `urun-b1a76c34`).
+
+## A6 — S8 (tek ağaç `urun-d8abeeb7`, tek kök `S2d/s8_A6`, `acik_donus` = A5 + D + Q'; koşu 08:53–09:58, ölçüm `ozet/analiz.sh A6` 09:58–10:07, yük altında 6 – 12)
+
+- Ürünün kendi çıktısı: `onsoz` **2 037**, `donusum` **3 102**; ölçüm kolu K4P 2 037 / K5P 3 102, dosya dosya fark **0** (`ozet/urun_kol_esit_A6.json`).
+- İkili başına A5 → A6 (`onsoz` / `donusum`): sort 109 → 110 / 133 → 134 (Q': `FUN_0010ed8c.c`); htop 169 → 168 / 244 → 238 (Q' +1: `sumPositiveValues.c`; D zinciri −2 / −7); öbür altısı aynı. Düşen dosyalar `ozet/dusen_A5_A6_{onsoz,donusum}.json`.
+- **D'nin zinciri (teşhis):** A6'da htop'ta `RichString_appendWide` (`00129400`), `RichString_appendnWide` (`00129584`), `RichString_writeWide` (`001296f0`) `uint8_t [16]` dönüşlü; A5'te ve K'da `int`. Üçü de `FUN_00128e40`'ı çağırıyor; D o işlevin kilitli dönüşünü 4 → 8 yaptı (DWARF'a göre doğru: K'da da `long`). Kilitli 8 baytlık dönüş, çağıranın dönüş çıkarımını x0:x1'e taşıyor (kilitli 4 baytta ve kilitsiz `long`'da taşımıyordu). Daraltma geçiş 1'i daraltmadan önceki durumu decompile ettiği için bu çağıranlar aday listesinde yok; ikinci dereceden etki. **A6q** (A5 + Q', D'siz) htop: `onsoz` 170, `donusum` 245 (A5'e göre +1 / +1, düşen 0) → düşüşün tamamı D'den.
+- Daraltılan **185** (`daralt` 124, `daralt_govde` 48, G+ 5, Z2 4, **Q' 4**); işleme hatası 0. D 1 işlev (htop `00128e40` 4 → 8, DWARF 8). Q' q0'lı 5 işlevden 4'ü (sort 2, htop 2; v0 hep `[d0]`), htop `0013cb80` P-b2'ye takıldı; 5'inin de DWARF dönüş tipi **kayan nokta, 8 bayt** (`ozet/q0_aile_A6.json`; doğru tip ailesi 4 / 4 daraltılan, yanlış 0).
+- DWARF: A'da yanlış 16 bayt olan 149'dan doğru boy **134** (A5 130); boyu yanlış: 8 ↔ 1: 3, 8 ↔ 4: 3, 4 ↔ 8: **1** (tmux `00121ba0`); kanıtlı daraltma ↔ kaynakta 16+ bayt 0; `void` → değer doğru 321 → **324**. Meşru 16 bayt (K'da 16 bayt dönen 10): 9 korunur, 1'i (htop `001323e0`, `sumPositiveValues`) Q' ile `double` — DWARF'a göre kayan 8 bayt, yani K'nın 16'sı yanlıştı.
+- Kalan `[16]`: bildirimli işlev 43 (dosya 165, bildirim 179); A6q'da htop 3 → 1, toplam 40 (çıkarsanan: A6'nın yedi ikilisi + A6q htop).
+- Decompile metni A5 ↔ A6 (`ozet/metin_A5_A6.json`): işlev kümesi / boy farkı 0; ortak 10 316'nın 14'ü değişti (8'inde dönüş + tanım satırı).
+- Ad hattı K ↔ A6: değişen işlev adı **0**; gevşek doğru → yanlış **17**, tam **3** (A5 ile aynı; c_namer kapısı yok, bilgi).
+- P-a2 tip isabeti: K 267 / 442 → A6 81 / 442; işaretçi → tamsayı 190 (Q''nun daralttığı iki işlevin parametreleri de P-a2'den geçiyor).
+- E A6'da etkisiz: önsöz evreninde GK-C3 119 imzada çağrılıyor, 119'u uyumlu, E sınıfı 0 (`ozet/c3_A6.json`; A5 aynı). Bu yüzden bu dalın `bildirim.py`'siyle (E'li) yeniden oynatma ürünün (`d8abeeb7`) önsözüyle aynı.
+- Künyeler 8 / 8 `ozet/kunye/A6/<ikili>/` (`agac.commit` `d8abeeb7`, `isci_koku` `urun-d8abeeb7/karadul/__init__.py`, `kirli` boş, `agac_degisti` False).
+
+## Ön kayıt beklentileri (C1 … C15, `81969d8a`)
+
+| | Beklenti (TAHMİN) | Ölçülen | Sonuç |
+|---|---|---|---|
+| C1 | A5 yeniden üretimi 2 037 / 3 107 (± 3) | 2 037 / 3 107 | tuttu |
+| C2 | A6 `donusum` 3 108 … 3 112 | **3 102** (A6q 3 109) | **tutmadı** (D zinciri −7) |
+| C3 | A6 `onsoz` 2 038 … 2 041 | **2 037** (A6q 2 039) | **tutmadı** (D zinciri −2) |
+| C4 | A5 → A6 düşen 0 | `onsoz` 2, `donusum` 7 (`[16]`, htop) | **tutmadı** |
+| C5 | K → A6 düşen `[16]` 3 … 4 | `donusum` 7, `onsoz` 0 (A6q: 3 / 0) | **tutmadı** |
+| C6 | kalan `[16]` işlev 39 … 42 | 43 (A6q 40) | **tutmadı** |
+| C7 | dar boy 2 → 1 (0 … 1) | 1 | tuttu |
+| C8 | sort q0 → 0 | 0 | tuttu |
+| C9 | Q' 3 … 5 işlev, DWARF kayan ve doğru | 4 (+1 P-b2'ye takıldı), 4 / 4 kayan 8 | tuttu |
+| C10 | doğru boy 131 … 132 | 134 | aralık üstü (yön tuttu) |
+| C11 | D 1 işlev, DWARF bozulan 0 | 1, 0 | tuttu (ama derlenebilirlikte zincir: C2–C6) |
+| C12 | `void` → değer 321, meşru 16, kanıtlı 16+ 0 | 324; 9 / 10 (1'i DWARF'a göre düzeltme); 0 | tuttu (meşru 16'nın 1'i bilerek değişti) |
+| C13 | P-a2 tip isabeti %18 (± 1) | %18,3 | tuttu |
+| C14 | ad hattı 15 … 20 / 2 … 4 / 0 | 17 / 3 / 0 | tuttu |
+| C15 | kol = ürün | fark 0 | tuttu |
+
+## K2 listeleri (`ozet/`; S-2c'nin adlarıyla + yeni ikisi; ad / tip metni yok)
+
+`k2_16_daraltilan_rapor_A6.json` (185; `neden` ile), `k2_void_deger_K_A_A6.json`, `k2_16_daraltilan_K_A_A6.json`, `k2_16_kalan_K_A_A6.json`; yeni **`k2_D_Q_degisen_A6.json`** (5: D 1 + Q' 4; A5'teki neden / boy ile) ve **`k2_pa2_tip_A6.json`** (205 parametre: K ↔ A6 sınıfı farklı, DWARF sınıfıyla). Öncelik önerisi: Q''nun `double` yaptığı 4 işlev, P-a2'nin işaretçi → `ulonglong` yaptığı parametreler (A6 ↔ A6p yan yana: `ozet/kucuk/h1e_*`), D'nin `00128e40`'ı ve zinciri.
+
+## Öntanım önerisi ve bayrağın açılması için kalanlar
+
+**`stack_chk_imzasi` öntanımı `kapali` kalsın.** Önerim: **`acik_donus`'tan D çıkarılsın** (A6q = A5 + Q': `donusum` 3 109, `onsoz` 2 039, A5'e göre düşen 0, sort'un q0 dosyası derleniyor); bu paket `acik_donus`'u ön kayıttaki tanımıyla (A6) bıraktı, karar ana oturumun.
+
+1. `[16]` (K → kol): zstd'nin P-b2 sınıfı 3 dosya (`001243e4`, `001aa960`; ayrı paket); sort'unki kapandı (Q'). htop `0013cb80` q0 P-b2'ye takılı (dosya düşürmüyor).
+2. Dar boy: htop'u D kapattı ama zincir yarattı; tmux `00121ba0` (bir yolda x0 çağrının dönüşü) D-geniş ister. Öneri: D, daraltılan işlevin çağıranlarını yeniden decompile eden bir **geçiş 3** ile birlikte (çağıranın dönüşü yeni x0:x1 16 bayt olursa aynı kurallarla karar) ölçülsün; tek başına `acik_donus`'a girmesin.
+3. Ad hattı 17 / 3: c_namer'da işlev başına kapı (ayrı paket).
+4. Parametre tipi: hüküm 5 — P-a + E tip isabetini K'ya döndürüyor (küçük kol: 10 → 28 / 33), `donusum`'da düşen 0, `onsoz`'da 2 (`-Wint-conversion`). Öneri: S8'de A6q'nun P-a + E'lisi (`pa` + `q_govde` + …) ölçülsün; karar `donusum`'a göre verilirse P-a2 yerine P-a + E.
+5. Bayt eşitliği bu paketin koduyla ölçülmedi: `kapali` yolunda kod değişmedi (bayrak kapalıyken daraltma geçişine girilmez; S-1 / S-2 / S-2c sınamaları yeşil), E'nin K'da hiç ateşlemediği ölçüldü (GK-C3 K'da çağrılmıyor). Ana oturumun `s8_esitlik`'i önerilir.
