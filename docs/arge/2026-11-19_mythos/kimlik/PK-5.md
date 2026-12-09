@@ -35,7 +35,8 @@ Worktree dalı `worktree-agent-a2b123bddd2630098`, taban main `0555341b`. Koşu 
      fark yalnız `ayrik_debug.py` (bayrak kapalıyken yüklenmez) → kapalı kol için kod aynıdır. Açık kol `s8_ACIK4`
      baştan `e3b95cc6` ile.
 8. Tam takım (yamasız): `d8b4e8ab` koduyla **14 377 geçti / 76 atlandı / 0 kaldı** (955 sn, yük 15–25 / 14 çekirdek;
-   `ozet/tam_takim_d8b4e8ab.log`); son kodla yeniden koşu sürüyor (`ozet/tam_takim.log`).
+   `ozet/tam_takim_d8b4e8ab.log`); son kodla (HEAD `017f09e0`, kod `e3b95cc6`) **14 377 / 76 / 0** (880 sn, yük ~15;
+   `ozet/tam_takim.log`). main `f90f941d`: 14 344 / 76 / 0 → fark +33 = `test_pk5_ayrik_debug.py`.
 9. Ölçüm betiği — `65c43168`, `d82fe197` (`scripts/arge/kimlik/ayrik_debug_olc.py`; `--hepsi`).
 
 ## Ölçüm kolu (yeniden oynatma, Ghidra'sız; S8 tabanı `ANA/s8_taban_e5205d18`, 7 Debian ikilisi) — DÖNGÜSEL
