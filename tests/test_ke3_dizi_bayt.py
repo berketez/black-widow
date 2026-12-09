@@ -323,6 +323,7 @@ def _proje(tmp_path: Path) -> tuple[Path, Path]:
     (proje / "src" / "FUN_a.c").write_text('#include "types.h"\n\n' + _DONEN, encoding="utf-8")
     (proje / "src" / "FUN_b.c").write_text('#include "types.h"\n\n' + _CAGIRAN.replace(
         "x.auVar4 = 1; y = auVar4 == 0;", ""), encoding="utf-8")
+    (proje / "src" / "FUN_q.c").write_text('#include "types.h"\n\n' + _DONEN_Q0, encoding="utf-8")
     (proje / "naming_map.json").write_text("{}\n", encoding="utf-8")
     statik = tmp_path / "static"
     statik.mkdir()
@@ -350,6 +351,9 @@ def test_urun_acik2_derler_acik_ve_kapali_degismez(tmp_path):
     assert "unsigned __int128 FUN_a(uint len); /* tanimdan */" in onsoz_b and "[16] FUN_a" not in onsoz_b
     for kip in (DN.KISMI_KAPALI, DN.KISMI_ACIK):
         assert "uint8_t [16] FUN_a(uint len); /* tanimdan */" in sonuc[kip][2]["onsoz/src/FUN_b.c.h"].decode()
+    onsoz_q = a2["onsoz/src/FUN_q.c.h"].decode()          # q0 dönüşü: bildirim acik2'de de değişmez
+    assert "[16] FUN_q(double *buf,long n);" in onsoz_q and "__int128 FUN_q" not in onsoz_q
+    assert onsoz_q == sonuc[DN.KISMI_ACIK][2]["onsoz/src/FUN_q.c.h"].decode()
     k = k2["donusum"]["kismi"]
     assert k["surum"] == KE.KE3_SURUMU and k["ke3_geri_alinan_dosya"] == {}
     assert k["dizi_yazilan"] == {KE.DIZI_ATAMA_SAG: 2, KE.DIZI_ATAMA_SOL: 3, KE.DIZI_DONUS: 1, KE.DIZI_RETURN: 2}
@@ -357,6 +361,8 @@ def test_urun_acik2_derler_acik_ve_kapali_degismez(tmp_path):
     assert "dizi_yazilan" not in sonuc[DN.KISMI_ACIK][1]["donusum"]["kismi"]
     # acik2'nin ürün komutlarıyla iki birim derlenir; src/ değişmez
     for k_ in json.loads(a2["compile_commands.json"]):
+        if k_["file"].endswith("FUN_q.c"):
+            continue                                         # q0 dönüşlü işlev çevrilmez (derlenmez)
         arg = list(k_["arguments"])
         arg[arg.index("-c")] = "-fsyntax-only"
         arg[0] = _CLANG
