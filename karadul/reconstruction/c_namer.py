@@ -205,6 +205,15 @@ YUKSEK_DEGISKEN_DOKUMU = ("ghidra_output", "pcode.jsonl")
 IMZA_PARAM_KANIT_KANALLARI: frozenset[str] = frozenset({"type_based", "dataflow"})
 #: Kanıt satırı adayının stratejisi (seçimden önce ad adaylarından ayrılır; ad yazmaz).
 STRATEGY_IMZA_PARAM_KANIT = "imza_param_kanit"
+#: ADK (S-2c AD): dönüş daraltma geçişinin raporunun ``static/`` altındaki yolu (yalnız
+#: ``analysis.stack_chk_imzasi = acik_donus`` koşusunda var). Geçiş daraltılan işlevin parametre
+#: tiplerini veritabanına işler: o işlevlerin parametre üst verisi de imza işlemesinden gelir.
+#: Dosya adı ``karadul.ghidra.imza_isleme.DONUS_DARALTMA_RAPORU``'dur; içe aktarılmaz (paket
+#: ``headless``'ı yükler); eşitliği ``tests/test_adk_islev_kapisi.py`` denetler.
+DONUS_DARALTMA_YOLU = ("ghidra_output", "stack_chk_donus.json")
+#: ADK: daraltılan işlevin ``neden``'i bu önekle başlar (``daralt``, ``daralt_govde``,
+#: ``daralt_okuyansiz``, ``daralt_tutarsiz_kanit``); öbür nedenler daraltılmayan adaylardır.
+DARALTMA_NEDEN_ONEKI = "daralt"
 #: Yerel kimliğe giren depolama alanları (GK-AS3 ``ad_bagi_olc.KIMLIK_ALANLARI`` ile aynı tanım).
 YEREL_KIMLIK_ALANLARI = ("register", "stack")
 _DEPOLAMA = re.compile(r"^\((\w+),\s*(0x[0-9a-fA-F]+|-?\d+),\s*(\d+)\)$")
@@ -260,6 +269,37 @@ def _yerel_kimlikler(dokum: Path | None) -> dict[str, dict[str, tuple[str, int]]
     except OSError:
         return {}
     return out
+
+
+def _adres_anahtari(adres: Any) -> str:
+    """ADK: adres karşılaştırma anahtarı (``0x`` öneki, büyük harf ve baştaki sıfırlar yok sayılır)."""
+    s = str(adres or "").strip().lower()
+    try:
+        return format(int(s, 16), "x")
+    except ValueError:
+        return s
+
+
+def _daraltilan_islevler(rapor: Path | None) -> frozenset[str]:
+    """ADK: dönüş daraltma raporunda ``neden``'i ``daralt`` önekli işlevlerin adres anahtarları.
+
+    Rapor yoksa, okunamıyorsa ya da biçimi beklenmedikse boş küme (kapı açılmaz: bugünkü davranış).
+    """
+    if rapor is None:
+        return frozenset()
+    try:
+        veri = json.loads(Path(rapor).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("Dönüş daraltma raporu okunamadı (%s): %s", rapor, exc)
+        return frozenset()
+    islevler = veri.get("islevler") if isinstance(veri, dict) else None
+    out: set[str] = set()
+    for x in islevler if isinstance(islevler, list) else []:
+        if not isinstance(x, dict):
+            continue
+        if str(x.get("neden") or "").startswith(DARALTMA_NEDEN_ONEKI) and x.get("adres"):
+            out.add(_adres_anahtari(x["adres"]))
+    return frozenset(out)
 
 
 @dataclass
@@ -383,6 +423,8 @@ class _ProvenanceRecorder:
         # None iken bölüm yazılmaz (bayrak kapalı koşunun kaydı aynı kalır).
         self.imza_param_kanit: dict[str, list[dict[str, Any]]] | None = None
         self.imza_param_kanit_ana_surec = 0
+        # ADK: kapı dönüş daraltma raporundan açıldıysa kapının açıldığı işlev sayısı (None: bölüm yok).
+        self.imza_param_kapi_daraltma: int | None = None
         # GK-AD4: bayrak ``a14``'te kip adı (bölüm yazılır); None iken bölüm yazılmaz.
         self.yerel_ad_esigi: str | None = None
         # P12b / AD-01: kebap dizgisinin fonksiyondaki rolü (ad değil): anahtar -> [{string, role,
@@ -630,6 +672,8 @@ class _ProvenanceRecorder:
         if self.imza_param_kanit is not None:
             out["imza_param_kanit"] = self.imza_param_kanit
             out["imza_param_kanit_ana_surec"] = self.imza_param_kanit_ana_surec
+        if self.imza_param_kapi_daraltma is not None:
+            out["imza_param_kapi_daraltma"] = self.imza_param_kapi_daraltma
         if self.yerel_ad_esigi is not None:
             out["yerel_ad_esigi"] = {
                 "kip": self.yerel_ad_esigi, "kaynak": _yerel_ad.YEREL_AD_OLCUM_KAYNAGI,
@@ -2433,6 +2477,18 @@ class CVariableNamer:
         if self._imza_isleme_acik:
             for info in self._functions.values():
                 info.imza_isleme = True
+        # ADK (S-2c AD): dönüş daraltma geçişinin işlediği işlevlerde parametre üst verisi de
+        # imza işlemesinden gelir: kapı işlev başına açılır (bu işlevlerde kanıt satırı, öbürlerinde
+        # ad). İşçi kapısı ``info.imza_isleme``'yi, ana süreç kapısı ``_imza_isleme_acik`` + işlev
+        # başına alanı okur; ikisi aynı kararı verir. Rapor yoksa (bayrak kapalı) hiçbir şey olmaz.
+        self._donus_daraltma_islev = 0
+        if not self._imza_isleme_acik:
+            dar = _daraltilan_islevler(_static_yolu(functions_json, *DONUS_DARALTMA_YOLU))
+            for info in self._functions.values():
+                if dar and _adres_anahtari(info.address) in dar:
+                    info.imza_isleme = True
+                    self._donus_daraltma_islev += 1
+            self._imza_isleme_acik = self._donus_daraltma_islev > 0
         # GK-AD1: yerel ad çakışma ekinin sırası depolama kimliğinden.
         self._yerel_kimlik = _yerel_kimlikler(
             _static_yolu(functions_json, *YUKSEK_DEGISKEN_DOKUMU),
@@ -2666,6 +2722,8 @@ class CVariableNamer:
             if getattr(self, "_imza_isleme_acik", False):
                 prov.imza_param_kanit = imza_kanit
                 prov.imza_param_kanit_ana_surec = getattr(self, "_kanit_ana_surec", 0)
+                if getattr(self, "_donus_daraltma_islev", 0):
+                    prov.imza_param_kapi_daraltma = self._donus_daraltma_islev
             prov.string_roles = string_roles
             prov.candidate_keys = sum(1 for c in self._candidates.values() if c)
             prov.pre_names_given = len(pre_names) if pre_names else 0
