@@ -696,6 +696,10 @@ class BinaryReconstructionConfig:
     # değilse öneri kaydına ``neden: kullanim`` ile iner. yerel_ad_esigi="a14"ün derlenebilirlik
     # önkoşulu (S8 K4P: a14 1 603, a14 + tutarli 1 962; ölçüm gerikurma/T-2.md). Değer denetimi
     # xtride_typer.tip_kapisi_kipi'nde (bilinmeyen değer hata).
+    # T-2b (2026-12-09): "tutarli2" = "tutarli" + kuralın t2/2 sürümü: çağrılanın bilinen imzasıyla
+    # (belgeli kitaplık tablosu, sonra projedeki tanım başlığı) v = f(…) ataması, f(…, &v) / f(…, v)
+    # argümanı ve v == 0 / v != 0 da tutarlı sayılır; kabulün dayanağı öneri kaydında
+    # (kanitli_dosyalar). Ölçüm gerikurma/T-2b.md.
     tip_kapisi: str = "eski"
     # GK-EÖ1 (2026-12-09): ELF çıktısında `_` önekli içe aktarılan veri adının yazımı. "kapali" (öntanım):
     # bugünkü davranış, çıktı bayt eşit (Ghidra'nın erişim genişliği öneki: `_stderr`, `___stack_chk_guard`).
