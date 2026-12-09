@@ -11,10 +11,10 @@
 | 3 | Ön kayıt | bitti, `0c943dde` |
 | 4 | B-2c, B-2a / B-2b, I-1, I-3 | bitti, `00638ebc` (tek commit: zaman; gönderim "her biri ayrı commit" diyordu, sapma), `dbd24b48` (mutasyon tanımı + davranışı aynı satır düzeni) |
 | 5 | Küçük sınama | bitti: açık kol `cat` 44 sn, köken kaydında `b2i` bölümü var (b2a 15 = hüküm 1'in cat sayısı, b2b 4); bayrak ürüne ulaşıyor |
-| 6 | S8 iki kol | sürüyor (12:51'den; kapalı `urun-00638ebc`, açık `urun-00638ebc-b2i` = aynı commit + config yaması, künyede `kirli: M karadul/config.py`); **beklenen bitiş 13:05 – 13:20** (kuyruğa bağlı) |
-| 7 | Ölçüm | bekliyor |
+| 6 | S8 iki kol | bitti: kapalı 12:51 – 13:09:47, açık 12:51 – 13:10 (8 / 8 çıkış 0; yük altında 8 – 17). Üçüncü kol `acik_r1` (açık + `semantic_namer` yaması) 13:20'de başladı, **beklenen bitiş 13:40 – 13:50** |
+| 7 | Ölçüm | iki kol bitti (aşağıda); üçüncü kol bekleniyor |
 | 8 | Mutasyon | bitti: **17 / 17 öldü** (ilk koşu 16 / 17: `b2i_b2b_kazanan_sinamasi_yok` hayatta; sınama eklendi `33d43584`, yeniden koşuda öldü). GK-AD4'ün tanımı yeniden koşuldu: 28 / 28 (c_namer'a dokunan eski tanımlarda bayatlayan `find` yok; `gkad4_rakip_secimi`'nin metni benim satırımla çakışıyordu, benim satırım değiştirildi) |
-| 9 | Tam takım | sürüyor (12:59'dan; kod `014d35a7`) |
+| 9 | Tam takım | bitti: **14 412 geçti / 76 atlandı / 0 kaldı** (871 sn; kod `014d35a7`, yamasız; yük altında 14,7 → 8,0) |
 | 10 | Kapanış | bekliyor |
 
 ## Kurallar (kod `00638ebc`; `karadul/reconstruction/c_namer.py`)
