@@ -1,0 +1,101 @@
+{
+  "_comment": "ADK (S-2c AD): c_namer'da işlev başına GK-AD1 kapısı (dönüş daraltma raporu stack_chk_donus.json; neden daralt*). Ön kayıt §3'ün sekiz mutantı + ek dördü. find dosyada tekil, replace uzunluğu farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_adk.json",
+  "mutants": [
+    {
+      "id": "adk_rapor_yolu",
+      "desc": "(1) rapor yolu değişir: kapı hiç açılmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "DONUS_DARALTMA_YOLU = (\"ghidra_output\", \"stack_chk_donus.json\")",
+      "replace": "DONUS_DARALTMA_YOLU = (\"ghidra_output\", \"stack_chk_imzasi.json\")"
+    },
+    {
+      "id": "adk_onek_esitlik",
+      "desc": "(2) neden öneki eşitliğe döner: daralt_govde / daralt_okuyansiz / daralt_tutarsiz_kanit dışarıda",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "        if str(x.get(\"neden\") or \"\").startswith(DARALTMA_NEDEN_ONEKI) and x.get(\"adres\"):",
+      "replace": "        if str(x.get(\"neden\") or \"\") == DARALTMA_NEDEN_ONEKI and x.get(\"adres\"):"
+    },
+    {
+      "id": "adk_islev_suzgeci_yok",
+      "desc": "(3) işlev başına süzgeç kalkar: rapor varken bütün işlevlerde kapı",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "                if dar and _adres_anahtari(info.address) in dar:",
+      "replace": "                if dar:"
+    },
+    {
+      "id": "adk_ana_surec_kapisi_kapali",
+      "desc": "(4) ana süreç kapısı açılmaz (_imza_isleme_acik False kalır)",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "            self._imza_isleme_acik = self._donus_daraltma_islev > 0",
+      "replace": "            self._imza_isleme_acik = False"
+    },
+    {
+      "id": "adk_imza_korumasi_yok",
+      "desc": "(5) imza raporu varken de daraltma raporu karara girer",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "        if not self._imza_isleme_acik:\n            dar = _daraltilan_islevler(",
+      "replace": "        if True:\n            dar = _daraltilan_islevler("
+    },
+    {
+      "id": "adk_adres_normal_yok",
+      "desc": "(6) adres anahtarı normalleştirilmez (0x / baştaki sıfır)",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "        return format(int(s, 16), \"x\")",
+      "replace": "        return s"
+    },
+    {
+      "id": "adk_bozuk_rapor_hata",
+      "desc": "(7) okunamayan rapor hata fırlatır (boş küme yerine)",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "        logger.warning(\"Dönüş daraltma raporu okunamadı (%s): %s\", rapor, exc)\n        return frozenset()",
+      "replace": "        raise"
+    },
+    {
+      "id": "adk_koken_alani_yok",
+      "desc": "(8a) köken kaydına imza_param_kapi_daraltma yazılmaz",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "                    prov.imza_param_kapi_daraltma = self._donus_daraltma_islev",
+      "replace": "                    pass"
+    },
+    {
+      "id": "adk_koken_alani_her_zaman",
+      "desc": "(8b) köken kaydı alanı kapı kapalıyken de yazılır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "        if self.imza_param_kapi_daraltma is not None:",
+      "replace": "        if True:"
+    },
+    {
+      "id": "adk_sayac_sifirlanmaz",
+      "desc": "(ek) koşu başında sayaç sıfırlanmaz (aynı namer'ın ikinci koşusu)",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "        self._donus_daraltma_islev = 0\n",
+      "replace": "        self._donus_daraltma_islev = getattr(self, \"_donus_daraltma_islev\", 0)\n"
+    },
+    {
+      "id": "adk_islev_bayragi_yazilmaz",
+      "desc": "(ek) işçi kapısı alanı (info.imza_isleme) işlenmez; yalnız ana süreç kapısı kalır",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": "                    info.imza_isleme = True\n                    self._donus_daraltma_islev += 1",
+      "replace": "                    self._donus_daraltma_islev += 1"
+    },
+    {
+      "id": "adk_adres_suzgeci_yok",
+      "desc": "(ek) adresi boş kayıt da kümeye girer",
+      "module": "karadul/reconstruction/c_namer.py",
+      "test": "tests/test_adk_islev_kapisi.py",
+      "find": ".startswith(DARALTMA_NEDEN_ONEKI) and x.get(\"adres\"):",
+      "replace": ".startswith(DARALTMA_NEDEN_ONEKI):"
+    }
+  ]
+}

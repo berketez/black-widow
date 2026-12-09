@@ -14,8 +14,8 @@
       "desc": "işlevlere imza işleme bayrağı işlenmez",
       "module": "karadul/reconstruction/c_namer.py",
       "test": "tests/test_gk_ad1_kanallar.py",
-      "find": "                info.imza_isleme = True",
-      "replace": "                info.imza_isleme = bool(0)"
+      "find": "            for info in self._functions.values():\n                info.imza_isleme = True",
+      "replace": "            for info in self._functions.values():\n                info.imza_isleme = bool(0)"
     },
     {
       "id": "gkad1_kapi_veya",
