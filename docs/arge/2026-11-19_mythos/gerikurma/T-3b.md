@@ -9,7 +9,7 @@
 | 3 | Kalem 2: `_TYPE_SIZES["undefined"]` | bitti, `e23a7c6f` (10:19) |
 | 4 | Ön kayıt | bitti, **`0b177867`** (10:20; ölçümden önce) |
 | 5 | Kalem 3: `undefined4` → `uint32_t` | sürüyor: kod + sınama + yama `28919ad9`; oynatma bitti; derleme (K4P / K5P) sürüyor; S8 ürün koşusu (`urun-28919ad9`, `genislik_isaret`) kuyrukta, cat bitti ve denetlendi |
-| 6 | Kalem 4: `undefined8` bağlama göre | başlanmayacak (zaman: kalem 3'ün ölçümü 10:45'i geçiyor; ayrıntı kapanışta) |
+| 6 | Kalem 4: `undefined8` bağlama göre | uygulanmadı; yalnız önce say (keşif, 10:31): kural S8'de **0** bildirimde ateşlerdi (aşağıda) |
 | 7 | Mutasyon | bekliyor |
 | 8 | Tam takım | bekliyor |
 | 9 | Kapanış ve temizlik | bekliyor |
@@ -51,3 +51,12 @@ S8 ateşleme (`ANA/s8_taban_b1a76c34`; betik `T3b/ozet/undefined_boyut_say.py`, 
 **Nesne kodu (K2 profili; 10:30; `undefined4` geçen ve iki kolda derlenen dosyalar, `say` kaydından):** K4P 377 işlevin 369'u bayt eşit, **8 farklı**; yalnız K5P'de derlenen 232 işlevin 212'si bayt eşit, **20 farklı** → **28 işlev** (%95,4 bayt eşit). Komut farkı (`nesne_komut_farki.py`): `ldrsw` → `ldr` 25, `sxtw` → `mov` 4, `sxtw` → yok 3, yok → `mov` 2, `ldpsw` → `ldp` 1, `ldpsw ldrsw` → `ldp sxtw ldr` 1, **`cmp; b.lt` → `cmn; b.hi` 1** (işaretli karşılaştırma işaretsize döndü). Sayılar T-3'ün keşfiyle (taban `21583a47`, düz `undefined` eski) birebir aynı: işaret farkı düz `undefined`'ın genişlik onarımından bağımsız.
 
 **Ürün koşusu (küçük sınama):** `urun-28919ad9` (bu dalın `28919ad9`'u; altı bağ; künyede `kirli: []`, `isci_koku` = `urun-28919ad9`), `karadul.yaml` ile `tip_esleme: genislik_isaret`. cat 10:23'te bitti: `typed`'da `uint32_t` 53, `int32_t` 0 (kip ürüne ulaşıyor). Öbür yedi ikili kuyrukta (yük 14 – 20). **Bekleniyor:** derleme ~10:35; nesne + K2 ~10:50; ürün koşusu (kuyruğa bağlı) 11:30 civarı — bitmeyen ikililer kapanışta "ölçülmedi".
+
+## Kalem 4 — `undefined8` bağlama göre: önce say (keşif; kural uygulanmadı)
+
+Betik `T3b/ozet/u8_taban_say.py` (S8 `src`, `ANA/s8_taban_b1a76c34`; T-1'in DWARF yargıları `T1/ozet/olcum/isabet_T0_debian_v2_yargi.json`), döküm `T3b/ozet/olcum/u8_taban_say_K.json`. Sınıflayıcı yapay satırlarda sınandı (`*(int *)(v + 8)`, `*(undefined8 *)v` → taban; `v = …` → tanım; `f(v)` → başka).
+
+- S8'de `undefined8` bildirimi **7 308** (yerel 5 076, parametre 2 232). `*(T *)(v + k)` / `*(T *)v` tabanı olarak kullanılan: **0**. Sınıf: taban değil 6 841, kullanım yok 467 (parametre).
+- Neden (örnekler): Ghidra taban olarak kullandığı değişkeni zaten `long` / `T *` yazıyor (`*(long *)(lVar4 + …)`, `*(…)(param_1 + …)`); `undefined8` kalan değişkenler çağrı dönüşünü bir sonraki çağrıya taşıyor (`uVar4 = FUN_0010cdc0(); __fprintf_chk(…, uVar4);`).
+- DWARF (Debian 7; `undefined8` yargısı 576, sınıf doğru 70): bugünkü S8 `src`'yle (ikili, işlev, ad) eşleşen 474'ün **474'ü "taban değil"** (DWARF işaretçi 305, yapı 87, tamsayı 58, dizi 23, kayan 1); eşleşmeyen 102 (T0 ile bugünkü ad farkı).
+- **Hüküm (çıkarsanan):** tanımlanan kural S8'de hiçbir bildirime dokunmaz → isabet 70 / 574 değişmez; ön kayıttaki D1 aralığı (150 – 320) bu kuralla ulaşılamaz. DWARF işaretçilerin çoğu çağrı argümanı / dönüşü olarak taşınıyor: bunları işaretçiye çevirmek çağrılan işlevin imzasından gelen kanıt ister (bildirim ↔ imza; S-2 / GK-V2 alanı), bağlam kuralından değil. Kural uygulanmadı (saat ve bu sayım); D1 – D3 ölçülmedi.
