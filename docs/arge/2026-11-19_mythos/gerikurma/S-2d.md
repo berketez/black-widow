@@ -7,9 +7,9 @@
 | Sıra | Kalem | Durum |
 |---|---|---|
 | D1 | Değer düzeni + sınamalar + config yaması | bitti, `129c3de0` (10:13) |
-| D2 | Mutasyon (s2d, s2c, s2, s2b, s1) + tam takım | 10:14'te başladı (sıralı, arka planda) |
+| D2 | Mutasyon (s2d, s2c, s2, s2b, s1) + tam takım | mutasyon bitti 10:14–10:21: **106 / 106 öldü** (s2d 23 / 23, s2c 25 / 25, s2 20 / 20, s2b 26 / 26, s1 12 / 12; sonra `git status` temiz; gk_as1 / gk_as2 / gk_c3'ün dosya satırlarına dokunulmadı, bayat `find` yok: yeniden koşulmadı). Tam takım 10:21'de başladı |
 | D3 | A6q S8 (ürün ağacı `~/karadul_olcum/urun-129c3de0`, kök `S2d/s8_A6q`) | 10:14'te kuyrukta: cat, htop (küçük sınama) önce, ardından öbür altı aynı betikte (süre yüzünden; küçük sınama tutmazsa kalanlar durdurulur). Bekliyorum: ≈ 10:50 |
-| D4 | K'nın (b1a76c34) ürün yeniden oynatması | 10:15'te başladı (Ghidra'sız) |
+| D4 | K'nın (b1a76c34) ürün yeniden oynatması | bitti 10:15–10:21: `onsoz` 1 945, `donusum` 2 869; S-2'nin `6e0d919d` tabanının yeniden oynatmasıyla dosya dosya fark **0** (`ozet/urun_Kb1a_{onsoz,donusum}.json`) |
 
 - **Değer düzeni (`129c3de0`):** `STACK_CHK_DONUS_KURALLARI` = A5 + `q_govde`; yeni `STACK_CHK_DONUS_D_KURALLARI` (= + `d`) `acik_donus_d` değerinde.
 - **Bayatlayan sınamalar:** `test_s2_donus_daraltma.py::test_bayrak_degerleri` (kapı değerlerine `acik_donus_d`), `::test_bayrak_degeri` (`acik_donus_d` satırı); `test_s2d_dar_boy_q_govde.py::test_bayrak_a6` (yeni düzen + `acik_donus_d` + bilinmeyen değer), `::test_acik_donus_a6` (A6 artık `acik_donus_d`, `acik_donus` D'siz). İlgili 14 dosya 472 geçti.
