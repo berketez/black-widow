@@ -10,9 +10,9 @@ Taban: main `0555341b` (ürün kodu `e5205d18` + ADK + T3b; KE2'nin kodu dahil).
 | 3 | Ön kayıt | `5d9b09fe` (11:36; ölçümden önce) |
 | 4 | Hüküm 2, 3, 4 | `9db041b6` (11:45; tek commit, aşağıda "sapmalar"); düzeltme `a377152b` (11:56; dizi dönüşü yalnız x0:x1 kanıtlıysa: aşağıda "bulgu: q0 dönüşü"); `mutation_specs_ke.json`'da bayatlayan 7 `find` `53c0b532`; sınama `tests/test_ke3_dizi_bayt.py` 16 / 16; ilgili sınamalar 358 / 358 |
 | 5 | Küçük sınama (zstd + cat; Ghidra'sız yeniden oynatma, ürün kodu) | bitti 11:42: 597 → 601 (zstd 538 → 542), düşen 0 → tuttu |
-| 6 | S8 iki kol | yeniden oynatma (son kod `a377152b`) bitti 12:00: **2 873 → 2 877** (+4, hepsi zstd), düşen 0 (`9db041b6` ile 2 878'di: htop `sumPositiveValues` yanlış ABI ile derleniyordu, aşağıda). İlk gerçek koşu (`s8_ACIK2`, `9db041b6`) kod düzeltmesi için 3 ikilide durduruldu (11:55; geçersiz). Gerçek koşu `s8_ACIK2b` (`a377152b`) 11:56'da kuyruğa girdi, cat 12:01'de bitti; kuyruk dolu (EOE1, PK5, T2B, ANA), tahmini bitiş 12:50 |
+| 6 | S8 iki kol | yeniden oynatma (son kod `a377152b`) bitti 12:00: **2 873 → 2 877** (+4, hepsi zstd), düşen 0 (`9db041b6` ile 2 878'di: htop `sumPositiveValues` yanlış ABI ile derleniyordu, aşağıda). İlk gerçek koşu (`s8_ACIK2`, `9db041b6`) kod düzeltmesi için 3 ikilide durduruldu (11:55; geçersiz). Gerçek koşu `s8_ACIK2b` (`a377152b`): 12:00–12:37, 8 / 8 çıkış 0 (yük 7–18 / 14 çekirdek: yük altında). **Ürünün kendi çıktısı 2 873 → 2 877**, aynı 4 dosya, düşen 0; gerçek ↔ yeniden oynatma `geri_kurma/` 7 / 8 eşit (zstd: Ghidra'nın `FUN_001063c0` decompile farkı). Künye: `isci_koku` = worktree, son ikilide `kirli` [], `agac_degisti` False; koşu boyunca `karadul/` değişmedi (`git diff a377152b 5d0738a1 -- karadul/` boş) |
 | 7 | K2 ve nesne kodu | bitti 12:18: örneklem **8** işlev (hepsi); çeviriye bağlı yeni `fark_var` **0**; nesne kodu eşleşmeyen 0 (aşağıda) |
-| 8 | Ad hattı | — |
+| 8 | Ad hattı | bitti 12:38 (taban `s8_taban_e5205d18` ↔ gerçek `acik2`): işlev adı değişen **0**; yapısal kaydı / adı değişti / düştü / eklendi **0 / 0 / 0 / 0**, kayan 0; doğru → yanlış **0** |
 | 9 | Mutasyon | bitti 12:12, ayrı kod klonunda (`KE3/kod_mut`: worktree'nin `karadul/`, `tests/`, `scripts/` APFS klonu; gerçek koşu worktree kodunu yüklediği için): `ke3` **19 / 19** (ilk koşuda `ke3_onsoz_izin_yok` yaşadı → ürün sınamasına q0 dönüşlü işlev eklendi `23f4629d`, yeniden 19 / 19), `ke` **34 / 34**; klon kodu worktree ile `diff` eşit |
 | 10 | Tam takım | **14 360 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 837 sn; 12:06–12:20, yük 14–17 / 14 çekirdek: yük altında; kod `19c66558`, yamasız). Main'in son ölçümü 14 344 / 76 / 0 (`f90f941d`); fark + 16 = bu paketin `test_ke3_dizi_bayt.py` sınamaları. `23f4629d`'deki sınama değişikliği (aynı 16 sınama, biri genişledi) ayrıca koşuldu: 16 / 16. Günlük `ozet/tam_takim.log` |
 | 11 | Kapanış ve temizlik | — |
@@ -82,11 +82,44 @@ Aday: ürünün derleme komutu + K2 profili (`-O1 -fno-inline -fno-builtin -fno-
 - **`FUN_0011c24c`** (çağıran): her `bl FUN_0011962c`'den sonra özgün `cmn x0,#0x78` / `cmp w5,w1` / `asr x1,x1,#32` + `cmp`; aday `cmn x0,#0x78` / `cmp w20,w1` / `lsr x8,x1,#32` + `cmp`. Okunan dönüş baytları ([0,8) x0; [8,12) w1; [12,16) x1 >> 32) aynı; `asr` ↔ `lsr` ardından 32 bitlik karşılaştırmada aynı sonucu verir.
 - **Eşleşmeyen 0** (F6).
 
+## Ön kayıt: tutan / tutmayan (F1–F9; `K-E3_on_kayit.md`, `5d9b09fe`)
+
+| Kod | Beklenti | Ölçülen | Hüküm |
+|---|---|---|---|
+| F1 | KE2 kolu 2 873 (± 0) → `acik2` 2 873–2 878 | yeniden oynatma **2 873 → 2 877**; gerçek ürün koşusu (Ghidra, `s8_ACIK2b`, kod `a377152b`) **2 873 → 2 877**, aynı 4 dosya; gerçek ↔ yeniden oynatma `geri_kurma/` ağacı 7 / 8 ikili dosya dosya eşit (zstd'de tek birim farklı: `FUN_001063c0.c`, Ghidra'nın decompile çıktısı tabandan farklı; aşağıda) | tuttu |
+| F2 | düşen 0 | **0** | tuttu |
+| F3 | dizi dönen 96 → 0–10; dizi ataması 263 → 0–80; S ∉ üye erişimi 105 → 0–20 | 96 → **14**; 263 → **81**; 105 → **3** | **kısmen**: S ∉ tuttu; dizi dönen tutmadı (kalan 14 hata htop'un q0 dönüşlü iki işlevi: ön kayıttan sonra bulunan ABI ayrımıyla bilerek çevrilmiyor); dizi ataması 1 hatayla tutmadı (sol yanı `*(T (*) [16])(…)` olan saklamalar kural dışı) |
+| F4 | ölçüm kolu ürünle aynı kazanılan dosyalar (± 1) | `kol2` 2 869 → 2 877, ürünle aynı 8 dosya | tuttu |
+| F5 | K2 ≥ 30 tutmayacak (TAHMİN 4–9); çeviriye bağlı yeni `fark_var` 0 | örneklem **8** (hepsi); çeviriye bağlı yeni `fark_var` **0** (`FUN_0011c24c`'ninki K2'nin çağrı modelinin x5'i bozmasından, koddan çıkarsandı) | tuttu (≥ 30 öngörüldüğü gibi tutmadı) |
+| F6 | nesne kodunda eşleşmeyen 0 | zstd'nin 4 yeni işlevinde **0** | tuttu |
+| F7 | ad hattı 0 / 0 / 0 | işlev adı değişen **0**; yapısal kaydı / adı değişti / düştü / eklendi **0 / 0 / 0 / 0**, kayan 0 (korundu 23 132, belirsiz 15 500); doğruluk (Debian 7 ikili, DIE başına) gevşek 596 doğru / 7 414 yanlış, tam 230 / 7 780, iki kolda aynı; doğru → yanlış **0**, yeni kanal 0 | tuttu |
+| F8 | `kapali` ve `acik` main koduyla bayt eşit | iki kipte 8 / 8 dosya dosya eşit; tek fark `modul_surumleri`; gerçek koşunun Ghidra çıktısı ↔ S8 tabanı (`s8_esitlik`): 5 / 8 ikili tam eşit; debian/tmux, zstd, mac/tmux'ta BSim alanları (B zincirinin ayrı önbelleği ve koşu sırası); zstd'de ayrıca `.c` 1 / 1 444 (`FUN_001063c0`: iki yerelin `local_180` parçalarına atanma sırası) ve ad haritası 2 / 3. İkisi de decompile aşamasında, bu paketin kodu çalışmadan önce | tuttu |
+| F9 | `ke3` ≥ 10 mutant hepsi ölür; `ke` 34 / 34 | `ke3` **19 / 19** (ilk koşuda 18 / 19; sınama genişletildi), `ke` **34 / 34**; bayatlayan `find` 7 düzeltildi (`ke`), 188 mutantta tekil | tuttu |
+
+## Öntanım önerisi
+
+**`kapali` kalsın; `acik2` açılmaya hazır ama kazancı küçük.**
+- S8'de `acik` → `acik2` +4 dosya (2 873 → 2 877), düşen 0, bayrak kapalıyken ve `acik`'ta çıktı main'inkiyle aynı.
+- Davranış kanıtı: dizi dönen iki işlev K2'de 226 girdide `fark_yok`; nesne kodunda dönüş yazmaçları (x0, x1) dört işlevde özgünle aynı. Ama K2 örneklemi yine 8 işlev: ≥ 30 bu sınıflarla ulaşılamıyor.
+- Geçişli dosyaların ilk hatası artık büyük ölçüde `cagri_tip` (111) ve `deger_tip_uyusmazligi` (88); NEON işleçleri bildirimsiz (`eksik_bildirim_islev`). K2 örneklemini büyütecek sonraki iş bunlar.
+- `acik` yerine `acik2` öntanım adayı olur (`acik2` ⊇ `acik`, birim başına `acik`'tan kötü olamaz: geri alma sırası).
+
+## Kalan
+
+1. **Dizi ataması: kalan 81 hata** (`ozet/atama_ke3b.json`). 13'ü `acik2`'de geri alınan 3 zstd biriminde (`yakinsamadi`; `FUN_0012ae2c`, `FUN_0012aeac`, `FUN_0012b070`). Kalan 68'in çoğu sol yanı ad olmayan biçim: `*(uint8_t (*) [16])(ifade) = …` (belleğe 16 bayt saklama). Kural yalnız ad sol yanını çeviriyor.
+2. **q0 dönüşlü dizi işlevleri** (htop 2 işlev): doğru C tipi 16 baytlık vektör (`vector_size(16)`; AAPCS64'te v0'da döner). Ama gövdedeki `result._0_8_ = accumulator` (double) K-E'nin tamsayı görünümüyle değer dönüşümü yapıyor (bit kopyası değil): önce K-E'nin kayan noktalı sağ yan anlamı çözülmeli.
+3. **Bayt görünümünün (S ∉) davranış kanıtı yalnız anlam sınamasında:** S8'de bu görünümü taşıyan 33 birimin hiçbiri derlenmiyor.
+4. **AAPCS64 belgesinin kendisi okunmadı** (çevrimdışı yok); ABI gerekçesi Ghidra'nın cspec'i, özgün ikilinin komutları ve yerel clang'ın kod üretimiyle.
+
 ## Sapmalar
 
 - **Hüküm 2, 3, 4 tek commit.** Üç kural aynı bayrak değerini (`acik2`), aynı dönüşüm katmanı çağrısını (`turlu_donustur(ke3=)`) ve aynı geri alma sırasını paylaşıyor; ayrı commit'lere bölmek ara durumda yarım bayrak bırakırdı. Sınamalar kural başına ayrı (`test_bayt_*`, `test_dizi_donus_*`, `test_dizi_cevir_*`).
 - **Gerçek S8 koşusu yalnız `acik2` kolunda.** KE2 kolu (`acik`) bu dalın koduyla Ghidra'sız yeniden oynatıldı; sayıları KE2'nin gerçek koşusuyla birebir (2 873, 749, 21 023, 3 816 / 3 711). GK-M2 M10 ve KE2'nin 4 074 / 4 074 dosya eşitliği yeniden oynatma = gerçek koşu diyor; `acik2` için de gerçek koşunun `geri_kurma/` ağacı yeniden oynatmayla karşılaştırılacak.
-- **Ürün ağacı = bu worktree** (ORTAK §6 izin veriyor; künyedeki `isci_koku` worktree'yi göstermeli). Gerçek koşu sürerken worktree'de kod değişmez: mutasyon sona bırakıldı.
+- **Ürün ağacı = bu worktree** (ORTAK §6 izin veriyor; künyedeki `isci_koku` worktree'yi gösteriyor). Gerçek koşu sürerken `karadul/` değişmedi; mutasyon ayrı bir kod klonunda (`KE3/kod_mut`) koşuldu.
+- **İlk gerçek koşu durduruldu.** `s8_ACIK2` (`9db041b6`) cat, sort, tree bittikten sonra 11:55'te durduruldu: q0 bulgusu kod değişikliği gerektirdi. Sonuçları kullanılmadı.
+- **Gerçek koşu iki zincirde.** Ghidra kuyruğu doluydu (4 paket). Sort'un kuyruk sırası korunarak zincir A (sort, tree, sqlite3, htop) ve zincir B (mac/tmux, zstd, debian/tmux) olarak sürdü. B'nin BSim önbelleği ayrı (`cacheB`); bu yüzden `s8_esitlik`'te üç ikilide BSim alanları farklı (ORTAK §5).
+- **Ön kayıttan sonra kural değişti** (`a377152b`, q0 dönüşü). Eşik ve beklentiler değişmedi; F3'ün "dizi dönen 0–10" beklentisi bu yüzden tutmadı (bilerek çevrilmeyen 14 hata).
+- **K4P / K5P ayrı ölçülmedi** (yukarıda "Sonuçlar"). İlk satırın iki sayısı: ürünün kendi çıktısı (gerçek koşu) ve ölçüm kolu (`kol2`).
 
 ## Ara sonuçlar (yeniden oynatma, S8; `ozet/kiyas_ke3a.json`)
 
