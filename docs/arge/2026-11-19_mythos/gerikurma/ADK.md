@@ -15,6 +15,7 @@
 | 7 | Mutasyon | bitti: ADK 12 / 12, GK-AD1 20 / 20 (`ozet/mutasyon.txt`) |
 | 8 | Tam takım | bitti: 14 121 geçti / 76 atlandı / 0 kaldı |
 | 9 | Kapanış ve temizlik | aşağıda |
+| 10 | ADK9 ürün düzeyinde: S8 `kapali` (yeni kod, `s8_KY`, `urun-234795a0`) ↔ `ANA/s8_taban_b1a76c34`, `s8_esitlik.py` | bekliyorum: koşu 10:38'de başladı, tahmini bitiş 11:00 – 11:10 (kuyruğa bağlı); sonra eşitlik ve temizlik |
 
 ## İlk satır
 
