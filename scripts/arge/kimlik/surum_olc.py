@@ -1,6 +1,9 @@
 #!/usr/bin/env python
 """PK-9 — program sürümü okuma (Ölçüm A), başvuru seçici (Ölçüm B) ve PK-4'ün dört çifti (hüküm 3, 4).
 
+PK-9b: aynı araç; ``surum.py``'nin K0–K5 kuralları (kontrol karakterli dizgiler, ESC soyma, sürüm parçası sınırı,
+bağlam biçimleri, ``GNU <paket>``, gömülü kitaplık ayrımı). Ölçüm A satırına K5 sayacı eklendi (``bayt_dislanan``).
+
 Kural ve seçici ``karadul/reconstruction/kimlik/surum.py``'de; bu betik yalnız veriyi toplar ve sayar.
 Hiçbir ikili çalıştırılmaz: dizgiler ikilinin baytlarından (``surum.c_dizgileri``: ``/usr/bin/strings -a -n 3``'ün
 NUL sınırlı alt kümesi; ``capraz`` alt komutu ikisini karşılaştırır) ya da var olan ``--stage static`` dökümünden
@@ -262,7 +265,10 @@ def komut_a(a) -> dict[str, Any]:
         ps = S.program_surumu(b.dizgiler, _program_adi(b))
         r = {"kaynak": b.kaynak, "paket": b.paket, "program": b.program, "sha256": b.sha256, "gt": b.gt_surum,
              "yazim_seti": b.yazim_seti, "bayt_kural": ps.kural, "bayt": _hukum(ps, b.gt_surum),
-             "bayt_okunan_esit_gt": (ps.surum == b.gt_surum) if ps.surum else None}
+             "bayt_okunan_esit_gt": (ps.surum == b.gt_surum) if ps.surum else None,
+             # PK-9b K5: gömülü kitaplığa ayrılan yalın sürüm sayısı; GT'nin kendisi ayrıldıysa (yanlış ayrım) işaret
+             "bayt_dislanan": len(getattr(ps, "dislanan", ())),
+             "bayt_gt_dislandi": b.gt_surum.lower() in getattr(ps, "dislanan", ())}
         if b.static is not None:
             ds = _static_dizgileri(b.static)
             pg = S.program_surumu(ds, _program_adi(b))
@@ -293,6 +299,13 @@ def komut_a(a) -> dict[str, Any]:
     for r in satir:
         kural[r["bayt_kural"] or "-"][r["bayt"]] += 1
     out["kural"] = {k: dict(v) for k, v in sorted(kural.items())}
+    # PK-9b K5: kitaplık ayrımının ateşlendiği ikililer (paket başına) ve GT'yi yanlışlıkla ayırdığı ikililer
+    k5: dict[str, Counter] = defaultdict(Counter)
+    for r in satir:
+        if r["bayt_dislanan"]:
+            k5[r["paket"]]["ateslendi"] += 1
+            k5[r["paket"]]["gt_dislandi"] += r["bayt_gt_dislandi"]
+    out["k5_kitaplik_ayrimi"] = {k: dict(v) for k, v in sorted(k5.items())}
     # yanlışların künyesi (sayı + sha256; okunan dizgi yazılmaz)
     out["yanlislar"] = [{k: r[k] for k in ("kaynak", "paket", "program", "sha256", "gt", "bayt_kural")}
                         for r in satir if r["bayt"] == "yanlis"]

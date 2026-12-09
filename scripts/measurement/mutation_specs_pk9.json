@@ -14,8 +14,8 @@
    "desc": "m2 (plan): bağlamsız yalın sayı sürüm sayılır (biçim bağlamı denetimi kalkar)",
    "module": "karadul/reconstruction/kimlik/surum.py",
    "test": "tests/test_pk9_surum.py",
-   "find": "    if prog and _bicim_baglami(degerler, prog):",
-   "replace": "    if True:"
+   "find": "    yb = bool(prog) and _bicim_baglami(degerler, prog)",
+   "replace": "    yb = bool(prog)"
   },
   {
    "id": "pk9_m3_surum_sonu_siniri",
@@ -54,16 +54,16 @@
    "desc": "Y-B'de tek farklı yalın sürüm şartı kalkar (ilk yalın sürüm alınır)",
    "module": "karadul/reconstruction/kimlik/surum.py",
    "test": "tests/test_pk9_surum.py",
-   "find": "        if len(y) == 1:",
-   "replace": "        if y:"
+   "find": "    if len(y) == 1:",
+   "replace": "    if y:"
   },
   {
    "id": "pk9_m8_bicim_baglami_sozcuk_siniri",
    "desc": "biçim bağlamında program adının sözcük sınırı kalkar (xprog %s bağlam sayılır)",
    "module": "karadul/reconstruction/kimlik/surum.py",
    "test": "tests/test_pk9_surum.py",
-   "find": "    d = re.compile(rf\"(?<![\\w-]){re.escape(program)} %s\", re.IGNORECASE)",
-   "replace": "    d = re.compile(rf\"{re.escape(program)} %s\", re.IGNORECASE)"
+   "find": "    d = re.compile(rf\"(?<![\\w-]){re.escape(program)}{_BICIM_ARA}%s\", re.IGNORECASE)",
+   "replace": "    d = re.compile(rf\"{re.escape(program)}{_BICIM_ARA}%s\", re.IGNORECASE)"
   },
   {
    "id": "pk9_m9_bos_aday_listesi",
@@ -86,8 +86,8 @@
    "desc": "C dizgisinin öncesinde NUL şartı kalkar (kod baytı parçaları dizgi sayılır)",
    "module": "karadul/reconstruction/kimlik/surum.py",
    "test": "tests/test_pk9_surum.py",
-   "find": "rb\"(?:(?<=\\x00)|^)([\\t\\x20-\\x7e]{%d,})\\x00\"",
-   "replace": "rb\"([\\t\\x20-\\x7e]{%d,})\\x00\""
+   "find": "rb\"(?:(?<=\\x00)|^)(%s{%d,})\\x00\"",
+   "replace": "rb\"(%s{%d,})\\x00\""
   },
   {
    "id": "pk9_m12_karsilastirma_hep_ayni",

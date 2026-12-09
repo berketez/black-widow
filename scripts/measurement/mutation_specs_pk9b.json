@@ -1,0 +1,109 @@
+{
+ "_comment": "PK-9b (2026-12-09): program sürümü okumanın genel kuralları K0–K5 (kimlik/surum.py; ön kayıt kimlik/PK-9b_on_kayit.md §4'ün on mutantı + 3 ek). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk9b.json",
+ "mutants": [
+  {
+   "id": "pk9b_m1_k0_kontrol_karakteri_yok",
+   "desc": "K0 kalkar: okuyucu satır sonu / ESC içeren dizgileri almaz (tmux %s\\n, ESC P >|tmux %s okunmaz)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "    sinif = _C_SINIF_KONTROLLU if kontrol else _C_SINIF_YAZDIRILABILIR",
+   "replace": "    sinif = _C_SINIF_YAZDIRILABILIR"
+  },
+  {
+   "id": "pk9b_m2_k0_gorunur_karakter_sarti",
+   "desc": "K0'ın görünür karakter şartı kalkar (yalnız kontrol / boşluk dizgisi dizgi sayılır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "        if kontrol and _KONTROL_VAR.search(d) and not _GORUNUR.search(d):",
+   "replace": "        if False:"
+  },
+  {
+   "id": "pk9b_m3_k1_esc_soyulmaz",
+   "desc": "K1 kalkar: ESC dizileri soyulmaz (CSI ile bitişik <ad> %s tanınmaz)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "    return _KONTROL_KARAKTERI.sub(\" \", _ESC_DIZISI.sub(\" \", dizgi))",
+   "replace": "    return _KONTROL_KARAKTERI.sub(\" \", dizgi)"
+  },
+  {
+   "id": "pk9b_m4_k2_basamak_siniri_yok",
+   "desc": "K2 kalkar: sürüm parçası basamak sınırı gevşer (derleme kimliği yalın sürüm olur → belirsiz)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "SURUM_PARCA_EN_UZUN = 4 ",
+   "replace": "SURUM_PARCA_EN_UZUN = 40 "
+  },
+  {
+   "id": "pk9b_m5_k3_version_bicimi_yok",
+   "desc": "K3'ün '<ad> version %s' biçimi kalkar",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "_BICIM_ARA = r\"(?: version | v=| v| |/)\"",
+   "replace": "_BICIM_ARA = r\"(?: v=| v| |/)\""
+  },
+  {
+   "id": "pk9b_m6_k4_gnu_baglami_yok",
+   "desc": "K4 kalkar: GNU <paket> bağlamı denenmez (coreutils okunmaz)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "    gnu = [] if yb else gnu_paketleri(degerler)",
+   "replace": "    gnu = []"
+  },
+  {
+   "id": "pk9b_m7_k4_tam_eslesme_yok",
+   "desc": "K4'ün tam eşleşme şartı kalkar ('GNU pkg utils' gibi dizgi paket adı sayılır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "_GNU_PAKET = re.compile(r\"^GNU ([A-Za-z][A-Za-z0-9_+-]*)$\")",
+   "replace": "_GNU_PAKET = re.compile(r\"GNU ([A-Za-z][A-Za-z0-9_+-]*)\")"
+  },
+  {
+   "id": "pk9b_m8_k5_kitaplik_dislanmaz",
+   "desc": "K5 kalkar: gömülü kitaplığın yalın sürümü dışlanmaz (tmux belirsiz)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "    dis = tuple(sorted(kitaplik_surumleri(degerler, prog)))",
+   "replace": "    dis = ()"
+  },
+  {
+   "id": "pk9b_m9_k5_bagimlilik_sarti_yok",
+   "desc": "K5'in bağımlılık şartı kalkar (programın kendi sürümü 'missing %s' komşusu yüzünden dışlanır)",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "            if any(a != prog and _kitaplik_adi_mi(a, bag) for a in adlar):",
+   "replace": "            if any(a != prog for a in adlar):"
+  },
+  {
+   "id": "pk9b_m10_k5_yalniz_onceki_komsu",
+   "desc": "K5'in komşu penceresi yalnız öncekine iner",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "        for j in (i - 1, i + 1):",
+   "replace": "        for j in (i - 1,):"
+  },
+  {
+   "id": "pk9b_m11_k5_kisa_ad_korumasi_yok",
+   "desc": "K5: tek harfli ad (libc'deki 'c') kitaplık adı sayılır",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "    if len(ad) < KITAPLIK_AD_EN_KISA:",
+   "replace": "    if False:"
+  },
+  {
+   "id": "pk9b_m12_k5_programin_kendi_adi",
+   "desc": "K5: komşu biçim programın kendi adını taşısa da kitaplık sayılır",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "            if any(a != prog and _kitaplik_adi_mi(a, bag) for a in adlar):",
+   "replace": "            if any(_kitaplik_adi_mi(a, bag) for a in adlar):"
+  },
+  {
+   "id": "pk9b_m13_k4_iki_paket_belirsiz_degil",
+   "desc": "K4: iki farklı GNU paket adı varken belirsiz denmez",
+   "module": "karadul/reconstruction/kimlik/surum.py",
+   "test": "tests/test_pk9b_surum.py",
+   "find": "    if len(gnu) > 1:",
+   "replace": "    if False:"
+  }
+ ]
+}

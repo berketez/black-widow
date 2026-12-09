@@ -3,7 +3,8 @@
 Öğrenme yok; kural listesi küçük ve yazılı (``docs/arge/2026-11-19_mythos/kimlik/PK-9_on_kayit.md``). Program adına
 özel kural yoktur: program adı bir GİRDİDİR (hedefin dosya adı), kurallar her programa aynı uygulanır.
 
-Sürüm biçimi ``SURUM_DESENI``: ``\\d+\\.\\d+(\\.\\d+)?[a-z]?`` (``3.5a``, ``9.7``, ``1.5.7``).
+Sürüm biçimi ``SURUM_DESENI``: ``\\d{1,4}\\.\\d{1,4}(\\.\\d{1,4})?[a-z]?`` (``3.5a``, ``9.7``, ``1.5.7``). Parça başına
+en çok ``SURUM_PARCA_EN_UZUN`` basamak (PK-9b K2): derleme kimliği / tarih birleşimleri sürüm değildir.
 
 Dizgi kuralları (``surum_dizgileri`` yalnız bu biçimlerdeki dizgileri döndürür; ``program_surumu`` sırayla dener):
 
@@ -14,9 +15,17 @@ Dizgi kuralları (``surum_dizgileri`` yalnız bu biçimlerdeki dizgileri döndü
 - **V (``v`` önekli):** tek başına ``v<sürüm>`` dizgisi (``v`` öneki bağlamdır).
 - **Y (yalın):** tek başına ``<sürüm>`` dizgisi. **Bağlamsız yalın sayı sürüm SAYILMAZ** (``1.3.1`` gibi gömülü
   kitaplık sürümleri yalın durur). Bağlam (kural Y-B): ikilide program adını taşıyan bir sürüm biçim dizgisi
-  (``<program> %s``, sözcük sınırlı) VAR ve ikilide yalnız BİR farklı yalın sürüm dizgisi var.
+  (``<program> %s``, ``<program> version %s``, ``<program> v%s``, ``<program> v=%s``, ``<program>/%s``; sözcük
+  sınırlı, büyük / küçük harf duyarsız; PK-9b K3) VAR ve ikilide yalnız BİR farklı yalın sürüm dizgisi var.
+  Biçim bağlamı aranmadan önce ESC dizileri ve kontrol karakterleri soyulur (PK-9b K1: ``ESC P >|prog %s ESC \\``).
+- **Y-G (GNU paket bağlamı; PK-9b K4):** ikilide dizginin TAMAMI ``GNU <ad>`` olan tek bir paket adı dizgisi var
+  (GNU ``version_etc`` / ``PACKAGE_NAME`` düzeni: sürüm iletisi ``%s (%s) %s``, program adı biçimde değil) ve
+  yalnız BİR farklı yalın sürüm var. Y-B bağlamı varsa denenmez.
+- **Gömülü kitaplık ayrımı (PK-9b K5):** yalın sürüm dizgisinin dizgi sırasındaki komşusu (±1) başka bir adın
+  sürüm biçim dizgisiyse (``using <ad> %s``) VE bu ad ikilinin bir bağımlılık dizgisinde geçiyorsa (paylaşılan
+  kitaplık adı / yolu, sembol sürümü ``<AD>…_<sayı>``), o yalın sürüm kitaplığındır: Y-B / Y-G kümesine girmez.
 
-``program_surumu`` sırası: B → V → Y-B; bir kuralın hükmü tek bir farklı sürüm değilse ``belirsiz`` (sonraki
+``program_surumu`` sırası: B → V → Y-B → Y-G; bir kuralın hükmü tek bir farklı sürüm değilse ``belirsiz`` (sonraki
 kurala geçilmez: çelişen kanıt varken daha zayıf kurala inilmez); hiçbir kural bir şey bulmazsa ``yok``.
 
 Seçici (``basvuru_sec``): aday başına çapa sayısı = hedefle ortak dizgi sayısı (en az ``DIZGI_EN_KISA``
@@ -37,7 +46,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 
-SURUM_DESENI = r"\d+\.\d+(?:\.\d+)?[a-z]?"
+SURUM_PARCA_EN_UZUN = 4   # PK-9b K2: sürüm parçası en çok bu kadar basamak (``8.0.2`` + 20 basamaklı kimlik sürüm değil)
+SURUM_DESENI = (rf"\d{{1,{SURUM_PARCA_EN_UZUN}}}\.\d{{1,{SURUM_PARCA_EN_UZUN}}}"
+                rf"(?:\.\d{{1,{SURUM_PARCA_EN_UZUN}}})?[a-z]?")
 _SURUM_SONU = r"(?![\w.])"
 _AD_DESENI = r"[A-Za-z][A-Za-z0-9_+]*(?:-[A-Za-z][A-Za-z0-9_+]*)*"
 
@@ -50,6 +61,20 @@ _BIRLESIK = re.compile(
 KURAL_B = "B"
 KURAL_V = "V"
 KURAL_YB = "Y-B"
+KURAL_YG = "Y-G"          # PK-9b K4: ``GNU <paket>`` bağlamı
+
+# PK-9b K1: ESC dizileri (CSI ``ESC [ … harf``, OSC ``ESC ] … BEL|ST``, iki baytlık ``ESC <@-_>``: DCS girişi
+# ``ESC P``, ST ``ESC \``) ve kalan kontrol karakterleri biçim bağlamı aranmadan önce boşluğa çevrilir
+_ESC_DIZISI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-_])")
+_KONTROL_KARAKTERI = re.compile(r"[\x00-\x1f\x7f]")
+# PK-9b K3: sürüm biçim bağlamı ``<ad><ara>%s``
+_BICIM_ARA = r"(?: version | v=| v| |/)"
+_AD_BICIMI = re.compile(rf"(?<![\w-])({_AD_DESENI}){_BICIM_ARA}%s")   # K5: komşu dizgideki ``<ad> %s``
+# PK-9b K4: dizginin tamamı ``GNU <paket>``
+_GNU_PAKET = re.compile(r"^GNU ([A-Za-z][A-Za-z0-9_+-]*)$")
+# PK-9b K5: bağımlılık dizgisi (paylaşılan kitaplık adı / yolu, çerçeve, sembol sürümü)
+_BAGIMLILIK = re.compile(r"\.so(?:\.\d|$)|\.dylib$|\.framework/|^[A-Z][A-Z0-9_]*_\d[\d.]*$")
+KITAPLIK_AD_EN_KISA = 3   # bağımlılıkta aranan kitaplık adının en kısa uzunluğu (tek harfli ad her yerde geçer)
 
 # program_surumu durumları
 OKUMA_TAMAM = "tamam"
@@ -71,6 +96,11 @@ SECIM_ADAY_YOK = "aday_yok"
 
 # ``c_dizgileri``: yazdırılabilir ASCII (sekme dahil) ve en kısa uzunluk (``/usr/bin/strings -n 3`` ile aynı eşik)
 C_DIZGI_EN_KISA = 3
+# PK-9b K0: biçim dizgilerinde geçen kontrol karakterleri (satır sonu, satır başı, ESC) de dizginin parçası sayılır
+_C_SINIF_YAZDIRILABILIR = rb"[\t\x20-\x7e]"
+_C_SINIF_KONTROLLU = rb"[\t\n\r\x1b\x20-\x7e]"
+_KONTROL_VAR = re.compile(r"[\n\r\x1b]")
+_GORUNUR = re.compile(r"[\x21-\x7e]")
 
 
 @dataclass(frozen=True)
@@ -86,6 +116,7 @@ class ProgramSurumu:
     surum: Optional[str] = None
     kural: Optional[str] = None
     adaylar: tuple[str, ...] = ()    # belirsizlikte çelişen sürümler (sıralı)
+    dislanan: tuple[str, ...] = ()   # K5: gömülü kitaplığa ayrılan yalın sürümler (sıralı)
 
 
 def dizgi_degerleri(strings: Any) -> list[str]:
@@ -97,23 +128,34 @@ def dizgi_degerleri(strings: Any) -> list[str]:
     return []
 
 
-def c_dizgileri(veri: bytes, en_kisa: int = C_DIZGI_EN_KISA) -> list[str]:
+def c_dizgileri(veri: bytes, en_kisa: int = C_DIZGI_EN_KISA, kontrol: bool = True) -> list[str]:
     """İkilinin baytlarındaki NUL ile sınırlı yazdırılabilir ASCII dizgileri (C dizgileri), dosya sırasıyla.
 
     ``/usr/bin/strings -a -n <en_kisa>`` çıktısının, iki ucu NUL (ya da dosya başı) olan alt kümesi: kod baytlarının
     rastgele yazdırılabilir parçaları elenir. İkili çalıştırılmaz; yalnız okunmuş baytlar.
+    ``kontrol`` (PK-9b K0): satır sonu, satır başı ve ESC de dizginin parçası (``tmux %s\\n``, ``ESC P >|tmux %s``);
+    yalnız kontrol / boşluktan oluşan dizgi alınmaz. ``kontrol=False`` PK-9'un okuyucusudur.
     """
+    sinif = _C_SINIF_KONTROLLU if kontrol else _C_SINIF_YAZDIRILABILIR
     out: list[str] = []
-    for m in re.finditer(rb"(?:(?<=\x00)|^)([\t\x20-\x7e]{%d,})\x00" % en_kisa, veri):
-        out.append(m.group(1).decode("ascii"))
+    for m in re.finditer(rb"(?:(?<=\x00)|^)(%s{%d,})\x00" % (sinif, en_kisa), veri):
+        d = m.group(1).decode("ascii")
+        if kontrol and _KONTROL_VAR.search(d) and not _GORUNUR.search(d):
+            continue
+        out.append(d)
     return out
+
+
+def kontrol_soy(dizgi: str) -> str:
+    """ESC dizilerini ve kontrol karakterlerini boşluğa çevirir (PK-9b K1)."""
+    return _KONTROL_KARAKTERI.sub(" ", _ESC_DIZISI.sub(" ", dizgi))
 
 
 def surum_dizgileri(strings: Any) -> list[SurumDizgisi]:
     """Sürüm biçimli dizgiler (kural adaylarıyla). Yalın dizgi ``"Y"`` etiketiyle döner (tek başına sürüm değil)."""
     out: list[SurumDizgisi] = []
     for d in dizgi_degerleri(strings):
-        s = d.strip()
+        s = kontrol_soy(d).strip()
         if not s:
             continue
         if _YALIN.match(s):
@@ -129,9 +171,53 @@ def surum_dizgileri(strings: Any) -> list[SurumDizgisi]:
 
 
 def _bicim_baglami(degerler: Iterable[str], program: str) -> bool:
-    """İkilide ``<program> %s`` biçim dizgisi var mı (program adı sözcük sınırlı, büyük / küçük harf duyarsız)."""
-    d = re.compile(rf"(?<![\w-]){re.escape(program)} %s", re.IGNORECASE)
-    return any(d.search(v) for v in degerler)
+    """İkilide ``<program> %s`` türü biçim dizgisi var mı (K3 biçimleri; program adı sözcük sınırlı, büyük / küçük
+    harf duyarsız; ESC dizileri ve kontrol karakterleri soyulmuş metinde: K1)."""
+    d = re.compile(rf"(?<![\w-]){re.escape(program)}{_BICIM_ARA}%s", re.IGNORECASE)
+    return any(d.search(kontrol_soy(v)) for v in degerler)
+
+
+def gnu_paketleri(degerler: Iterable[str]) -> list[str]:
+    """K4: dizginin tamamı ``GNU <ad>`` olan paket adları (küçük harf, sıralı, tekil)."""
+    out = set()
+    for v in degerler:
+        m = _GNU_PAKET.match(kontrol_soy(v).strip())
+        if m:
+            out.add(m.group(1).lower())
+    return sorted(out)
+
+
+def _bagimlilik_dizgileri(degerler: Sequence[str]) -> list[str]:
+    return [v.lower() for v in degerler if _BAGIMLILIK.search(v.strip())]
+
+
+def _kitaplik_adi_mi(ad: str, bagimliliklar: Sequence[str]) -> bool:
+    if len(ad) < KITAPLIK_AD_EN_KISA:
+        return False
+    d = re.compile(rf"(?<![a-z0-9]){re.escape(ad)}|lib{re.escape(ad)}")
+    return any(d.search(b) for b in bagimliliklar)
+
+
+def kitaplik_surumleri(degerler: Sequence[str], program: Optional[str]) -> set[str]:
+    """K5: komşusu (±1) başka bir adın sürüm biçim dizgisi olan VE o adı bir bağımlılık dizgisinde geçen yalın
+    sürümler (küçük harf): gömülü kitaplığın sürümü, programınki değil."""
+    prog = (program or "").strip().lower()
+    bag = _bagimlilik_dizgileri(degerler)
+    if not bag:
+        return set()
+    out: set[str] = set()
+    for i, v in enumerate(degerler):
+        s = kontrol_soy(v).strip()
+        if not _YALIN.match(s):
+            continue
+        for j in (i - 1, i + 1):
+            if not 0 <= j < len(degerler):
+                continue
+            adlar = {m.group(1).lower() for m in _AD_BICIMI.finditer(kontrol_soy(degerler[j]))}
+            if any(a != prog and _kitaplik_adi_mi(a, bag) for a in adlar):
+                out.add(s.lower())
+                break
+    return out
 
 
 def _tek(surumler: Iterable[str]) -> list[str]:
@@ -158,13 +244,20 @@ def program_surumu(strings: Any, program: Optional[str]) -> ProgramSurumu:
     if len(v) > 1:
         return ProgramSurumu(OKUMA_BELIRSIZ, None, KURAL_V, tuple(v))
 
-    if prog and _bicim_baglami(degerler, prog):
-        y = _tek(a.surum for a in adaylar if a.kural == "Y")
-        if len(y) == 1:
-            return ProgramSurumu(OKUMA_TAMAM, y[0], KURAL_YB)
-        if len(y) > 1:
-            return ProgramSurumu(OKUMA_BELIRSIZ, None, KURAL_YB, tuple(y))
-    return ProgramSurumu(OKUMA_YOK)
+    yb = bool(prog) and _bicim_baglami(degerler, prog)
+    gnu = [] if yb else gnu_paketleri(degerler)
+    if not yb and not gnu:
+        return ProgramSurumu(OKUMA_YOK)
+    kural = KURAL_YB if yb else KURAL_YG
+    if len(gnu) > 1:
+        return ProgramSurumu(OKUMA_BELIRSIZ, None, kural, tuple(gnu))
+    dis = tuple(sorted(kitaplik_surumleri(degerler, prog)))
+    y = [s for s in _tek(a.surum for a in adaylar if a.kural == "Y") if s not in dis]
+    if len(y) == 1:
+        return ProgramSurumu(OKUMA_TAMAM, y[0], kural, (), dis)
+    if len(y) > 1:
+        return ProgramSurumu(OKUMA_BELIRSIZ, None, kural, tuple(y), dis)
+    return ProgramSurumu(OKUMA_YOK, None, None, (), dis)
 
 
 def surum_karsilastir(hedef: Optional[str], basvuru: Optional[str]) -> str:
