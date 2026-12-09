@@ -11,10 +11,10 @@ Taban: main `0555341b` (ürün kodu `e5205d18` + ADK + T3b; KE2'nin kodu dahil).
 | 4 | Hüküm 2, 3, 4 | `9db041b6` (11:45; tek commit, aşağıda "sapmalar"); düzeltme `a377152b` (11:56; dizi dönüşü yalnız x0:x1 kanıtlıysa: aşağıda "bulgu: q0 dönüşü"); `mutation_specs_ke.json`'da bayatlayan 7 `find` `53c0b532`; sınama `tests/test_ke3_dizi_bayt.py` 16 / 16; ilgili sınamalar 358 / 358 |
 | 5 | Küçük sınama (zstd + cat; Ghidra'sız yeniden oynatma, ürün kodu) | bitti 11:42: 597 → 601 (zstd 538 → 542), düşen 0 → tuttu |
 | 6 | S8 iki kol | yeniden oynatma (son kod `a377152b`) bitti 12:00: **2 873 → 2 877** (+4, hepsi zstd), düşen 0 (`9db041b6` ile 2 878'di: htop `sumPositiveValues` yanlış ABI ile derleniyordu, aşağıda). İlk gerçek koşu (`s8_ACIK2`, `9db041b6`) kod düzeltmesi için 3 ikilide durduruldu (11:55; geçersiz). Gerçek koşu `s8_ACIK2b` (`a377152b`) 11:56'da kuyruğa girdi, cat 12:01'de bitti; kuyruk dolu (EOE1, PK5, T2B, ANA), tahmini bitiş 12:50 |
-| 7 | K2 ve nesne kodu | — |
+| 7 | K2 ve nesne kodu | aday 12:03 (8 işlev: zstd 4 + mac/tmux 4; hepsi K2 profiliyle derlendi); K2 zstd bitti 12:08; mac/tmux kuyrukta. Nesne kodu (zstd'nin 4 yeni işlevi) bitti 12:05 |
 | 8 | Ad hattı | — |
-| 9 | Mutasyon | tanım yazıldı (`mutation_specs_ke3.json`, 16 mutant); gerçek koşu bitince koşulacak (koşu worktree kodunu yüklüyor) |
-| 10 | Tam takım | — |
+| 9 | Mutasyon | bitti 12:12, ayrı kod klonunda (`KE3/kod_mut`: worktree'nin `karadul/`, `tests/`, `scripts/` APFS klonu; gerçek koşu worktree kodunu yüklediği için): `ke3` **19 / 19** (ilk koşuda `ke3_onsoz_izin_yok` yaşadı → ürün sınamasına q0 dönüşlü işlev eklendi `23f4629d`, yeniden 19 / 19), `ke` **34 / 34**; klon kodu worktree ile `diff` eşit |
+| 10 | Tam takım | 12:07'de başladı (`19c66558`, yamasız; yük altında) |
 | 11 | Kapanış ve temizlik | — |
 
 ## Bulgu: q0 dönüşü (nesne kodu, 11:53)
@@ -26,6 +26,43 @@ Taban: main `0555341b` (ürün kodu `e5205d18` + ADK + T3b; KE2'nin kodu dahil).
 - Ön kayıt §2'nin ABI gerekçesi yalnız x0:x1 durumu için doğru. q0 durumunu kapsamıyordu.
 
 Onarım (`a377152b`): dönüş yeri birimin özgün makine kodu dökümünden (Karadul'un `DISASSEMBLY` bloğu) hesaplanır (`kismi_erisim.donus_yazmaci_x01`). Koşul: v0 ailesine (`q0`/`d0`/`s0`/`h0`/`b0`/`v0`) yazan komut yok ve 16 baytta `x1`/`w1`'e yazan komut var. Kanıt yoksa ne tanım ne önsöz bildirimi değişir (`x01_donuslu_islevler`). Sonuç: htop'un iki işlevi (`sumPositiveValues`, `Platform_setCPUValues`) çevrilmiyor, S8 kazancı 5 → 4. Denetim (`ozet/donus_yeri.json`): S8'in 10 dizi dönen işlevinde dökümden verilen karar Ghidra'nın pcode `RETURN` depolamasıyla **10 / 10** aynı (8 join = x0:x1 → çevrilir; 2 q0 → çevrilmez).
+
+## Sonuçlar (yeniden oynatma, son kod; S8)
+
+**Derlenen dosya (ürünün kendi çıktısı, `geri_kurma = donusum`, `compile_commands.json` komutları, `-fsyntax-only`):** KE2 kolu (`acik`) **2 873** → bu paketin kolu (`acik2`) **2 877** (+4, hepsi zstd; düşen 0). **Ölçüm kolu** (`kismi_erisim_olc.py kol2`: kapalı çıktının metnine yalnız `cevir(bayt)` + `dizi_cevir`, önsözde dizi dönüşü; geri alma yok): kapalı 2 869 → **2 877**, ürünle aynı 8 dosya (K-E'nin mac/tmux 4'ü + K-E3'ün zstd 4'ü). `ozet/kiyas_ke3b.json`, `ozet/kol2.json`.
+
+| İkili | KE2 → `acik2` | `uye_erisimi_tip` | hata | kazanılan |
+|---|---|---|---|---|
+| cat | 59 → 59 | 2 → 2 | 302 → 302 | — |
+| sort | 125 → 125 | 18 → 16 | 1 347 → 1 344 | — |
+| tree | 68 → 68 | 31 → 31 | 367 → 367 | — |
+| sqlite3 | 118 → 118 | 105 → 96 | 3 307 → 3 287 | — |
+| htop | 221 → 221 | 90 → 86 | 2 098 → 2 062 | — |
+| debian/tmux | 636 → 636 | 154 → 139 | 5 975 → 5 941 | — |
+| zstd | 538 → **542** | 192 → 139 | 3 322 → 3 207 | `FUN_0011c24c`, `FUN_0011962c`, `FUN_001dc940`, `FUN_001b05a0` |
+| mac/tmux | 1 108 → 1 108 | 157 → 138 | 4 305 → 4 275 | — |
+| **Toplam** | **2 873 → 2 877** | **749 → 647** | **21 023 → 20 785** | **4**; düşen **0** |
+
+- **K4P:** bayrak önsöz kipinde etkisiz (`geri_kurma = onsoz` iken `DonusumAyari` yok; önsöz kancası yalnız `donusum.kismi == acik2`'de). Ayrı ürün koşusu yapılmadı.
+- **K5P (`urun_onsoz_olc.py --hedef urun`):** koşulmadı. Bu ölçüm kolu `out/src`'yi okur; `out/src` bütün kollarda bayt eşit (çeviri yalnız `geri_kurma/birim/` ve önsözde), aynı sayıyı verirdi. KE2'deki gibi kısmi erişimin ölçüm kolu `kol2`.
+- **Sınıf başına hata (aday dosyalar; `ozet/say_ke2.json` → `say_ke3b.json`):** dizi dönen bildirim / tanım 96 → **14** (kalan: htop'un q0 dönüşlü iki işlevi, bilerek çevrilmiyor); dizi ataması 263 → **81** (sol yanı `*(uint8_t (*) [16])(…)` olan saklamalar ve `acik2`'de geri alınan 4 birim); S ∉ geçiş satırındaki üye erişimi 105 → **3**. İlk hata sınıfı (aday dosyalar): `cagri_tip` 95 → 111, `deger_tip_uyusmazligi` 86 → 88, önsözde `gecersiz_bildirim` 37 → 4: KE3 sınıfları kalkınca dosyalar sıradaki sınıfa geçiyor.
+- **Çeviri sayaçları:** kısmi geçiş çevrilen 3 711 → 3 813 (S ∉ geçişlerinden 102'si; kalan 3'ü adres alan ya da çevrilemeyen); dizi değişimi 287 (sol 252, sağ 13, dönüş tipi 8, return 14); `ke3` geri alınan dosya 4 (`yakinsamadi`; dördü `acik`'ta da geri alınıyor).
+- **Bayt görünümü (S ∉) hiçbir yeni derlenen işleve girmedi:** görünüm 33 birimde var, hiçbiri derlenmiyor. Bu kuralın kanıtı yalnız UBSan'lı anlam sınaması (`test_bayt_anlami_clang_ile_calistirilir`, 21 (O, S) × 3 kullanım, -O0 / -O2).
+
+### Bayrak kapalı ve `acik` eşitliği (F8; `ozet/agac_kiyas_{acik,kapali}_main_son.json`)
+
+- `acik`, bu dalın son kodu ↔ main kodu (`yeniden_ke2`, 11:27): **8 / 8 ikili dosya dosya eşit** (139 … 4 074 dosya); tek fark `geri_kurma.json` `modul_surumleri` (`bildirim.py`, `birim.py`, `donusum.py`, `kismi_erisim.py` sha256).
+- `kapali` (`geri_kurma = donusum`, kısmi yok), bu dalın kodu ↔ main kodu (`KE3/kod_main`: kod klonu + `git show main:` ile 4 ürün dosyası ve ölçüm betiği): **8 / 8 eşit**, tek fark aynı `modul_surumleri`.
+- `geri_kurma = kapali` (öntanım) iken adım hiç çalışmıyor (kod yolu değişmedi); S8 tabanı `s8_taban_e5205d18` ile ayrı Ghidra koşusu yapılmadı.
+
+### Nesne kodu (zstd'nin 4 yeni işlevi; `ozet/nesne/`, üçüncü taraf: commit'lenmez)
+
+Aday: ürünün derleme komutu + K2 profili (`-O1 -fno-inline -fno-builtin -fno-stack-protector -mno-outline`) + `-g`. Özgün: `objdump` (Ghidra adresi − 0x100000).
+- **`FUN_001b05a0`** (dönüş 16 bayt): 4 dönüş yolunun 4'ünde (x0, x1) özgünle aynı değer: len = 100 → (0, 0x1f_0000000a); len = 0x3ed → (0, 0x2_0000_0000_0400); 1000 ≤ len ≤ 0x3ec → (0, 1 << 32); öbürü → (−40, 0). Özgün `x1`'i `bfxil`/`bfi` ile, aday `mov`/`movk` ile kuruyor.
+- **`FUN_001dc940`**: özgün `ldr w1,[x0,#0x18]; cbnz …abort; ldp x0,x1,[x0]; ret`; aday `ldr w8,[x0,#0x18]; cbz …; ldp x0,x1,[x0]; ret` (öbür dal `bl` abort). Aynı.
+- **`FUN_0011962c`**: dönüş yolları `x0 = uVar1`, `x1 = uVar4 | uVar3 << 32` (özgün `bfxil x1,x3` + `bfi x1,x2,#32`; aday `orr x1,x8,x9,lsl #32`); denetlenen 4 yol aynı.
+- **`FUN_0011c24c`** (çağıran): her `bl FUN_0011962c`'den sonra özgün `cmn x0,#0x78` / `cmp w5,w1` / `asr x1,x1,#32` + `cmp`; aday `cmn x0,#0x78` / `cmp w20,w1` / `lsr x8,x1,#32` + `cmp`. Okunan dönüş baytları ([0,8) x0; [8,12) w1; [12,16) x1 >> 32) aynı; `asr` ↔ `lsr` ardından 32 bitlik karşılaştırmada aynı sonucu verir.
+- **Eşleşmeyen 0** (F6).
 
 ## Sapmalar
 
