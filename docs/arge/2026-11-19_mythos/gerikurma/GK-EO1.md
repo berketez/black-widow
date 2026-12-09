@@ -15,7 +15,7 @@
 | 3 | Ön kayıt | bitti (bu commit) |
 | 4 | Kural + sınama | bitti, `c97ccd76` (34 test; kurucuya bakan 24 dosya 862 geçti / 2 atlandı) |
 | 5 | Küçük sınama (cat + zstd) | bitti (aşağıda): tuttu, düşen 0 |
-| 6 | S8 iki kol | sürüyor (11:39'da kuyruğa girdi; bekleniyor: iki kol ≈ 40–50 dk, TAHMİN bitiş 12:35) |
+| 6 | S8 iki kol | sürüyor: 7 ELF iki kolda bitti (K 12:05, A 12:09; hepsi çıkış 0); mac/tmux kuyrukta (K 12:05'ten, A 12:09'dan beri bekliyor; kuyrukta dört paket daha var); bekleniyor, TAHMİN bitiş 12:30 |
 | 7 | Ölçüm + K2 | bekliyor |
 | 8 | Mutasyon | bitti: 16 / 16; eski 148 / 148 |
 | 9 | Tam takım | sürüyor (12:01'de başladı; TAHMİN bitiş 12:15) |
