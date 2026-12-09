@@ -19,7 +19,7 @@ Eski ajanın aşağıdaki iddiaları hipotezdir; bu bölümde kendi dalımda yen
 | 9a | E20 nesne kodu (S8 bekleme süresinde; mac/tmux'un 4 işlevi, 14 geçiş) | bitti 09:00, aşağıda "E20"; gerçek AÇIK çıktısının 4 birimi ve önsözü yeniden oynatmayla bayt eşit (09:51) |
 | 9 | K2 + nesne kodu | K2 bitti 09:59 (4 işlev, hepsi; çeviriye bağlı yeni `fark_var` 0); ölü çeviri kanıtı 10:02 |
 | 10 | Tam takım (yamasız) | **14 126 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 770,9 sn; 08:47–09:00, yük 8,1 → 11,7, Ghidra kuyruğu dolu: yük altında). Kod `d078bebe` (ürün kodu `ac5f793a` ile aynı; sonrası yalnız belge). Main `b1a76c34`: 14 097 / 77 / 0. Fark +29 geçen / −1 atlanan: bu paketin 28 sınaması (hepsi geçiyor; eski ajanın yamasız atlanan ürün sınaması artık koşuyor) + main'in bir atlanan sınaması burada koştu: `tests/test_p0_paket_koku.py` (ana depoda "kurulu karadul bu ağaç" diye atlanıyor, worktree'de koşuyor; ortam farkı, bu paketle ilgisiz; dosya başına `s` sayımı `KE2/ozet/betikler/atlanan_kiyas.py`). Kalan yok. Günlük `KE2/ozet/tam_takim.log` |
-| 11 | Kapanış ve temizlik | — |
+| 11 | Kapanış ve temizlik | bitti 10:05: ara ürün silindi (tek deneme, başarılı), `diskutil` 705,8 → 702,6 GB; `ozet/` 3,5 MB; aşağıda "Devam kapanışı" |
 
 ## Devam sonuçları (gerçek ürün koşusu, S8; 9 Aralık)
 
@@ -134,6 +134,41 @@ Yöntem: AÇIK kolda derlenen ve çeviri içeren 4 işlevin (hepsi mac/tmux) bir
 - **9 geçişin nedeni çeviri değil, değişken bölünmesi:** özgünde `uStack_78`, `CONCAT44_ret` tek bir yığın yapısının parçaları. FUN_10006ad8c'de bu yapı `sp+0x10`, 0x70 B; adresi `FUN_10004d314`'e geçiyor. FUN_10005fce4'te yapı `sp+0x70`'ten başlıyor, `FUN_10007d78c` onu okuyor. Ghidra bunları ayrı yerellere bölüyor (`local_a0`, `uStack_78`, `auStack_160 [32]`, `CONCAT44_ret` …). C'de ayrı yerel olunca yazılan değer hiç okunmuyor ve derleyici saklamayı siliyor. Çağrılan işlev ise özgünde o baytları okuyor.
 - Bu, K2'deki FUN_10005fce4 `fark_var`'ının (aday `bl 0x10007d78c`, özgün boş sayfa tuzağı) ve FUN_10006ad8c `fark_var_arayuz`'unun (kanal b: `0x10004d314`) aday nedeni. Ölçülmedi, çıkarsandı.
 - Gönderimin 10 işlev hedefine ulaşılamadı: tam birim nesnesine yalnız 4 işlev ulaşıyor (ön kayıt §5).
+
+### Devam kapanışı (10:05)
+
+**Uygulanan yamalar:**
+- `KE__birim.py.patch` uygulandı: `344b8bb1`.
+- `KE__geri_kurma.py.patch` uygulandı: `ac5f793a`.
+- `KE__config.py.patch` yama olarak kaldı (A-19). `git apply --check` geçiyor. Yalnız ürün ağacı `urun-ac5f793a`'ya uygulandı, commit'siz.
+- Yama dosyaları silinmedi.
+
+**Test ve mutasyon:**
+- `test_ke_kismi_erisim.py` 28 / 28 (7'si yeni).
+- Mutasyon `ke` 34 / 34 (12'si yeni bağlama mutantı); `gk_do1` 23 / 23; `gk_m2`'nin bayat `find`'ı düzeltildi, öldü.
+- Tam takım (yamasız) 14 126 / 76 / 0.
+- Bayatlayan sınama yok. Var olan sınamalarda değişiklik yok; yalnız `mutation_specs_gk_m2.json`'da bir `find` düzeltildi.
+
+**Commit'ler (bu oturum, taban `551be063`):**
+- `60cce48d` Belge: devam bölümü açıldı
+- `5259f80a` Belge: ön kayıt eki E12–E20 (ölçümden önce)
+- `344b8bb1` Ürün: bağlama — `birim.py` (yama `KE__birim.py.patch`)
+- `ac5f793a` Ürün: bağlama — geri_kurma adımı bayrağı okur (yama `KE__geri_kurma.py.patch`)
+- `cf71bb2f` Test: bağlama sınamaları ve 12 mutant (34 / 34)
+- `8880f6a7` Test: `gkm2_wint_kapisi_yok` bayat `find`
+- `717581b1`, `d078bebe`, `1565901b`, `4c1c2f2b`, `c5f3a251`, `f9d1ec07`, `58366d48`, `6e1a5221`, `3d50d7d9`, `45ec5899` ve bu commit: Belge (ilerleme ve sonuçlar)
+
+**Ayak izi:**
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/KE2/`: yalnız `ozet/` kaldı, 3,5 MB. İçinde özet JSON / MD, günlükler, `betikler/`, iki kolun künyesi ve `nesne/` (özgün ve aday disassembly'leri; üçüncü taraf ikiliden, commit'lenmez).
+- Silinen ara ürün (10:04, tek deneme, başarılı):
+  - `s8_KAPALI`, `s8_ACIK` (~1,4 GB + 1,4 GB);
+  - `yeniden_acik`, `yeniden_main`;
+  - `kol`, `k2nesne`, `nesne_replay`, `olu_kanit`;
+  - `ozet/` içindeki ad bağı dökümleri (`bag_*.json`, `dogruluk_ke2_bag.json`; 67 MB).
+- `diskutil` "Volume Used": başta 691,8 GB → koşu sonunda 705,8 GB (makinedeki öbür paketler dahil) → silmeden sonra 702,6 GB.
+- Ürün ağacı `~/karadul_olcum/urun-ac5f793a` (~72 MB; altı bağ + commit'siz config yaması) duruyor. ORTAK §6 gereği silinmedi.
+- Worktree'de yedi veri bağı (`vendor`, `scripts/node_modules`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`) izlenmeyen dosya olarak bırakıldı.
+- Arka planda açık süreç yok; kuyrukta KE2 bileti yok.
 
 ---
 
@@ -309,3 +344,5 @@ Bayrak açıkken yeni derlenen işlev yalnız 4 (hepsi mac/tmux). N1: bu 4 işle
 - `01002b84` Belge: K-E ara sonuçlar (S8 iki kol 2 869 → 2 873, zstd uye_erisimi_tip 8 937 → 192; K2 ke-1 işaret hatası; N1 tutmadı)
 - `ba931912` Belge: K-E K2 ke-2 (FUN_10002a218'in dal ayrışması kalktı; çeviriye bağlanan yeni fark_var 0; N1 1 / 8 ayırt edildi)
 - `5ebf6b33` Belge: K-E sonuçları (E9 bayt eşit 8 / 8, ölçüm kolu 2 869 → 2 873, mutasyon 22 / 22, öntanım önerisi kapalı, kalanlar)
+
+## PAKET BİTTİ
