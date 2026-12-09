@@ -863,10 +863,15 @@ class BinaryReconstructionConfig:
     # Ölçüm: docs/arge/2026-11-19_mythos/kimlik/PK-4c.md (B5), PK-4d.md (ELF ← Mach-O 113 / 119, alt 0,894;
     # Mach-O ← Mach-O 337 / 344, alt 0,959, 2 program). Açılma kararı hedef seti ölçümünden sonra Berke'nin.
     bindiff_yon_kapisi: str = "kapali"
-    # PK-5: GNU build-id'si eşleşen ayrık .debug dosyasından fonksiyon adı okunur.
-    enable_separate_debug_naming: bool = False  # ETKİSİZ: PK-5 bağlayacak (INERT_SETTINGS)
-    # PK-5: ayrık hata ayıklama dosyalarının aranacağı dizinler (analistin verdiği).
-    debug_file_dirs: list[str] = field(default_factory=list)  # ETKİSİZ: PK-5 bağlayacak (INERT_SETTINGS)
+    # PK-5 (kimlik PLAN O8): GNU build-id'si eşleşen ayrık .debug dosyasından (``debug_file_dirs``'ta; ağ yok)
+    # işlev adı okunur: K-4 kanalı ``dwarf_ayrik`` (okuyan ``pipeline/steps/_feedback_naming_candidates.
+    # _add_separate_debug``, okuyucu ``analyzers/ayrik_debug.py``). Öntanım KAPALI: ölçüm kollarında hep kapalı
+    # kalır (GT ile aynı kaynak); analist kullanımında açılması Berke kararı. Ölçüm: docs/arge/2026-11-19_mythos/
+    # kimlik/PK-5.md.
+    enable_separate_debug_naming: bool = False
+    # PK-5: ayrık hata ayıklama dosyalarının aranacağı dizinler (analistin verdiği): <d>/.build-id/xx/yyyy.debug,
+    # <d>/usr/lib/debug/.build-id/…, bir düzey paket alt dizini, düz <build-id>.debug / <ikili>.debug / *.debug.
+    debug_file_dirs: list[str] = field(default_factory=list)
     # PK-7: satır içi tanığı olan başvuru eşlemesi ad değil kanıt satırı yazar.
     anchored_reference_witness_gate: bool = False  # ETKİSİZ: PK-7 bağlayacak (INERT_SETTINGS)
     # ÖZ KOD. ÖK-1: kanıt dizgisi tek tanımlayıcıysa ad dönüştürülmeden yazılır.
@@ -1453,9 +1458,6 @@ INERT_SETTINGS: dict[str, str] = {
     "kaynak.disk_on_denetim": _pending_binding("ÖL-6"),
     "kaynak.disk_guvenlik_carpani": _pending_binding("ÖL-6"),
     "kaynak.azami_bellek_orani": _pending_binding("ÖL-6"),
-    # PK-5 (Dalga 3)
-    "binary_reconstruction.enable_separate_debug_naming": _pending_binding("PK-5"),
-    "binary_reconstruction.debug_file_dirs": _pending_binding("PK-5"),
     # PK-7 (Dalga 3)
     "binary_reconstruction.anchored_reference_witness_gate": _pending_binding("PK-7"),
     # ÖK-4b (Dalga 3)
