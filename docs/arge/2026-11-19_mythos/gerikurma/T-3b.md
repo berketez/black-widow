@@ -6,10 +6,10 @@
 |---|---|---|
 | 1 | Okuma | bitti (10:12) |
 | 2 | Kalem 1: bilinmeyen kip hatası | bitti, `06ef4244` (10:20) |
-| 3 | Kalem 2: `_TYPE_SIZES["undefined"]` | bitti (10:22; commit aşağıda) |
-| 4 | Ön kayıt | bekliyor |
-| 5 | Kalem 3: `undefined4` → `uint32_t` | bekliyor |
-| 6 | Kalem 4: `undefined8` bağlama göre | bekliyor (10:45'ten sonra başlanmaz) |
+| 3 | Kalem 2: `_TYPE_SIZES["undefined"]` | bitti, `e23a7c6f` (10:19) |
+| 4 | Ön kayıt | bitti, **`0b177867`** (10:20; ölçümden önce) |
+| 5 | Kalem 3: `undefined4` → `uint32_t` | sürüyor: kod + sınama + yama `28919ad9`; oynatma bitti; derleme (K4P / K5P) sürüyor; S8 ürün koşusu (`urun-28919ad9`, `genislik_isaret`) kuyrukta, cat bitti ve denetlendi |
+| 6 | Kalem 4: `undefined8` bağlama göre | başlanmayacak (zaman: kalem 3'ün ölçümü 10:45'i geçiyor; ayrıntı kapanışta) |
 | 7 | Mutasyon | bekliyor |
 | 8 | Tam takım | bekliyor |
 | 9 | Kapanış ve temizlik | bekliyor |
@@ -39,3 +39,11 @@ S8 ateşleme (`ANA/s8_taban_b1a76c34`; betik `T3b/ozet/undefined_boyut_say.py`, 
 - **Hangi kipte etkili:** `genislik` (ve kalem 3'ün yeni kipi). Gerekçe: aynı kip düz `undefined`'ı kod metninde `uint8_t` (1 bayt) yazıyor; yapı tarafının aynı belirteci 8 bayt sayması o kipte kendi içinde çelişki olur.
 - **Etki (S8):** iki yolun ateşlemesi 0 → `genislik` kipinin S8 çıktısı bu kalemle değişmez (ölçüm: sayım; ürün koşusu gerekmez). `eski` kipte tablo bayt bayt eskisi (sınama).
 - Sınama `tests/test_t3b_tip_boyutu.py` (14): tablo, kip tabloları, `_get_type_size`, alan erişimi boyu ve çakışma kipe göre, Ghidra yapı üyesi kipe göre, `_same_width` / `_offset_scale` değişmez.
+
+## Kalem 3 — `genislik_isaret` (sürüyor)
+
+**Kod (`28919ad9`):** yeni kip `genislik_isaret` = `genislik` + `_ISARET_DUZELTMESI = {"undefined4": "uint32_t"}`; `eski` ve `genislik`'in eşlemesi değişmez (seçimin gerekçesi ön kayıtta). Sınama `tests/test_t3b_isaret.py` (9). Bayatlayan `tests/test_t3_tip_esleme.py::test_kipler_ve_ontanim` (kip listesi üçe çıktı). Yama `docs/arge/2026-11-23_dalga1/yamalar/T3b__config.py.patch` (yalnız açıklama; alan var), `git apply --check` geçti. Bayatlayan mutant `find`'ları (`mutation_specs_t3.json`): `t3_gecersiz_denetimi_yok` (kalem 1: uyarı → hata), `t3_kip_listesi_eksik` (kip listesi üç; eski `find` yeni satırın öneki kaldığı için mutant sözdizimi hatasıyla "ölürdü").
+
+**Oynatma (10:23; Ghidra'sız; kök `ANA/dogrulama/t3_genislik/s8_A` = ürünün kendi `genislik` çıktısı; gölge `T3b/oynat_isaret/`; günlük `T3b/ozet/oynat_isaret.log`):** `undefined4` geçişinin `typed`'da 10 971'i, son çıktıda **10 970'i** `int32_t` → `uint32_t` (hizalanamayan 1; 2 322 dosya). "Başka adım" 1 045 = düz `undefined`'ın 980'i (bu kökte zaten `uint8_t`) + başka adımın yazdığı tipler.
+
+**Ürün koşusu (küçük sınama):** `urun-28919ad9` (bu dalın `28919ad9`'u; altı bağ; künyede `kirli: []`, `isci_koku` = `urun-28919ad9`), `karadul.yaml` ile `tip_esleme: genislik_isaret`. cat 10:23'te bitti: `typed`'da `uint32_t` 53, `int32_t` 0 (kip ürüne ulaşıyor). Öbür yedi ikili kuyrukta (yük 14 – 20). **Bekleniyor:** derleme ~10:35; nesne + K2 ~10:50; ürün koşusu (kuyruğa bağlı) 11:30 civarı — bitmeyen ikililer kapanışta "ölçülmedi".

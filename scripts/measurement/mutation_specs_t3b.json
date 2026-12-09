@@ -1,0 +1,85 @@
+{
+ "_comment": "T-3b: bilinmeyen kip hatası, _TYPE_SIZES[\"undefined\"] (kipe bağlı), genislik_isaret (ön kayıt gerikurma/T-3b_on_kayit.md M1–M10). replace uzunluğu find'dan farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_t3b.json",
+ "mutants": [
+  {
+   "id": "t3b_bilinmeyen_kip_eski",
+   "desc": "M1: bilinmeyen dizgi yine eski'ye düşer (hata kalkar)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_kip_hatasi.py",
+   "find": "    if kip not in TIP_ESLEME_KIPLERI:\n        raise ValueError(\n            f\"binary_reconstruction.tip_esleme",
+   "replace": "    if kip not in TIP_ESLEME_KIPLERI:\n        return TIP_ESLEME_ESKI\n        raise ValueError(\n            f\"binary_reconstruction.tip_esleme"
+  },
+  {
+   "id": "t3b_dizgi_denetimi_yok",
+   "desc": "M2: dizgi olmayan değer denetimi kalkar (Mock ayar hata verir)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_kip_hatasi.py",
+   "find": "    if not isinstance(kip, str):\n        return TIP_ESLEME_ESKI\n    if kip not in TIP_ESLEME_KIPLERI:\n        raise",
+   "replace": "    if False:\n        return TIP_ESLEME_ESKI\n    if kip not in TIP_ESLEME_KIPLERI:\n        raise"
+  },
+  {
+   "id": "t3b_tablo_undefined_8",
+   "desc": "M3: _TYPE_SIZES[\"undefined\"] yeniden 8",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_tip_boyutu.py",
+   "find": "    \"undefined\": 1,\n    \"void *\": 8,",
+   "replace": "    \"undefined\": 8,  # eski\n    \"void *\": 8,"
+  },
+  {
+   "id": "t3b_eski_duzeltme_bos",
+   "desc": "M4: _ESKI_BOYUT_DUZELTMESI boş (eski kipte 1; bayt eşitlik bozulur)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_tip_boyutu.py",
+   "find": "_ESKI_BOYUT_DUZELTMESI: dict[str, int] = {\"undefined\": 8}",
+   "replace": "_ESKI_BOYUT_DUZELTMESI: dict[str, int] = {}"
+  },
+  {
+   "id": "t3b_merge_tablo_gecmez",
+   "desc": "M5: _merge_parse_result kipin tablosunu geçmez",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_tip_boyutu.py",
+   "find": "            size = self._get_type_size(c_type, boyutlar)",
+   "replace": "            size = self._get_type_size(c_type)"
+  },
+  {
+   "id": "t3b_ghidra_tablo_yok",
+   "desc": "M6: _load_ghidra_types kipin tablosu yerine _TYPE_SIZES",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_tip_boyutu.py",
+   "find": "                    fld_size = boyutlar.get(fld_type, 8)",
+   "replace": "                    fld_size = _TYPE_SIZES.get(fld_type, 8)"
+  },
+  {
+   "id": "t3b_isaret_hedefi_int32",
+   "desc": "M7: _ISARET_DUZELTMESI'nin hedefi int32_t (onarım etkisiz)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_isaret.py",
+   "find": "_ISARET_DUZELTMESI: dict[str, str] = {\"undefined4\": \"uint32_t\"}",
+   "replace": "_ISARET_DUZELTMESI: dict[str, str] = {\"undefined4\": \"int32_t\"}"
+  },
+  {
+   "id": "t3b_isaret_kipi_duzeltmesiz",
+   "desc": "M8: genislik_isaret işaret düzeltmesini uygulamaz",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_isaret.py",
+   "find": "        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI, **_ISARET_DUZELTMESI}",
+   "replace": "        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI}"
+  },
+  {
+   "id": "t3b_genislik_isarete_sizar",
+   "desc": "M9: genislik kipi işaret düzeltmesini de uygular (sızma)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_isaret.py",
+   "find": "        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI}\n",
+   "replace": "        return {**_UNDEFINED_DEFAULTS, **_GENISLIK_DUZELTMESI, **_ISARET_DUZELTMESI}\n"
+  },
+  {
+   "id": "t3b_kip_listesinde_isaret_yok",
+   "desc": "M10: kip listesinden genislik_isaret düşer (okuyucu hata verir)",
+   "module": "karadul/reconstruction/c_type_recoverer.py",
+   "test": "tests/test_t3b_isaret.py",
+   "find": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK, TIP_ESLEME_GENISLIK_ISARET)",
+   "replace": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK)"
+  }
+ ]
+}

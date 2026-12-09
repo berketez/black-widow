@@ -27,11 +27,11 @@
   },
   {
    "id": "t3_gecersiz_denetimi_yok",
-   "desc": "M4: geçersiz kip değeri olduğu gibi döner (eski'ye düşmez, uyarı yok)",
+   "desc": "M4: geçersiz kip değeri olduğu gibi döner (hata yok; T-3b'de uyarı → hata, find güncellendi)",
    "module": "karadul/reconstruction/c_type_recoverer.py",
    "test": "tests/test_t3_tip_esleme.py",
-   "find": "    if kip not in TIP_ESLEME_KIPLERI:\n        logger.warning(",
-   "replace": "    if False and kip not in TIP_ESLEME_KIPLERI:\n        logger.warning("
+   "find": "    if kip not in TIP_ESLEME_KIPLERI:\n        raise ValueError(\n            f\"binary_reconstruction.tip_esleme",
+   "replace": "    if False and kip not in TIP_ESLEME_KIPLERI:\n        raise ValueError(\n            f\"binary_reconstruction.tip_esleme"
   },
   {
    "id": "t3_yayilim_kipi_yok_sayar",
@@ -59,11 +59,11 @@
   },
   {
    "id": "t3_kip_listesi_eksik",
-   "desc": "M8: geçerli kip listesinden genislik düşer (okuyucu onu geçersiz sayar)",
+   "desc": "M8: geçerli kip listesinden genislik düşer (okuyucu onu geçersiz sayar; T-3b'de liste üç kip, find güncellendi)",
    "module": "karadul/reconstruction/c_type_recoverer.py",
    "test": "tests/test_t3_tip_esleme.py",
-   "find": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK)",
-   "replace": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI,)"
+   "find": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK, TIP_ESLEME_GENISLIK_ISARET)",
+   "replace": "TIP_ESLEME_KIPLERI = (TIP_ESLEME_ESKI, TIP_ESLEME_GENISLIK_ISARET)"
   },
   {
    "id": "t3_isci_ustune_yazmaz",
