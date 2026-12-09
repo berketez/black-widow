@@ -1,0 +1,60 @@
+--- a/karadul/reconstruction/engineering/semantic_namer.py	2026-12-09 13:14:27
++++ b/karadul/reconstruction/engineering/semantic_namer.py	2026-12-09 13:14:27
+@@ -2599,6 +2599,9 @@
+         # R1-K2 K2a (yalnız a14): R2 önerisi olan parametrede düşen R1 adayları, kanal → sayı.
+         # Bayrak kapalıyken ``None`` (köken kaydına alan yazılmaz).
+         self._r1k2_r2_onceligi: dict[str, int] | None = None
++        # B2I (yalnız a14 kapalıyken c_namer'ın b2a / b2b kuralı açıksa): R2'nin bu kurallarla
++        # öneriye indirdiği parametreler (dosya adı → Ghidra adı → kayıt); ``_r2_oncelikli`` okur.
++        self._b2i_r2_oneriler: dict[str, dict[str, dict[str, Any]]] = {}
+ 
+     @staticmethod
+     def _local_threshold(config: Any) -> float:
+@@ -2744,9 +2747,10 @@
+         koddaydı ve R1 o parametreye bakmıyordu: aynı durum). Düşen aday kanal başına sayılır.
+         Bayrak kapalıyken (harita boş) liste aynen döner.
+         """
+-        if not self._r1k_oneriler or not adaylar:
++        harita = self._r1k_oneriler or self._b2i_r2_oneriler
++        if not harita or not adaylar:
+             return adaylar
+-        r2_kayitlari = self._r1k_oneriler.get(self._r1k_stem.get(func_name, func_name))
++        r2_kayitlari = harita.get(self._r1k_stem.get(func_name, func_name))
+         if not r2_kayitlari:
+             return adaylar
+         kalan: list[SemanticName] = []
+@@ -2824,6 +2828,11 @@
+         # karar mantığı değişmez, yalnız adın yazıldığı yer değişir.
+         yerel_a14 = (_yerel_ad.yerel_ad_esigi_kipi(self._config)
+                      == _yerel_ad.YEREL_AD_ESIGI_A14)
++        # B2I: c_namer'ın b2a / b2b kuralı açıkken (a14 kapalı) o kuralların öneriye indirdiği
++        # parametrede R1 aday üretmez (R1-K2 K2a'nın kuralı, yalnız ``b2i_kural`` taşıyan öneriler;
++        # R1-K'nın yayılım kolu açılmaz). a14'te R1-K2 zaten bütün R2 önerilerini kapsar.
++        from karadul.reconstruction.c_namer import B2I_YEREL_KURALLARI, b2i_kurallari
++        b2i_r2 = (not yerel_a14) and bool(b2i_kurallari(self._config) & B2I_YEREL_KURALLARI)
+         oneri_ids: set[int] = set()
+         r1_oneriler: dict[str, list[dict[str, Any]]] = {}
+         func_stem: dict[str, str] = {}
+@@ -2882,7 +2891,7 @@
+         for c_file in c_files:
+             try:
+                 code = c_file.read_text(encoding="utf-8", errors="replace")
+-                onceki = set(self._func_codes) if yerel_a14 else None
++                onceki = set(self._func_codes) if (yerel_a14 or b2i_r2) else None
+                 self._extract_functions_from_code(code)
+                 if onceki is not None:
+                     for fn in self._func_codes.keys() - onceki:
+@@ -2903,6 +2912,13 @@
+             self._r1k_oneriler = {}
+             self._r1k_stem = {}
+             self._r1k2_r2_onceligi = None
++        self._b2i_r2_oneriler = {}
++        if b2i_r2:
++            self._b2i_r2_oneriler = {
++                kok: {g: r for g, r in v.items() if r.get("b2i_kural")}
++                for kok, v in _yerel_ad.r2_oneri_haritasi(output_dir.parent).items()}
++            self._r1k_stem = func_stem
++            self._r1k2_r2_onceligi = {}
+ 
+         # 5. Her fonksiyon icin stratejileri uygula (2 fazli paralel yaklasim)
+         #
