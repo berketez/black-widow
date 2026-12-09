@@ -79,13 +79,43 @@ Yanlış build-id sınaması (S8): her ikiliye bir sonrakinin `.debug`'ı üç d
 DWARF ↔ `.symtab`: DWARF'ın adresli kaydı olan her adreste ad aynı (2 716 / 2 716; çelişki 0); DWARF'ın `.symtab`'a
 eklediği adres 0. cat'te (dwz) DWARF adresli kayıt 0.
 
-## Ürün kolu (sürüyor)
+## Ürün kolu (ürünün kendi çıktısı; `urun_olc --harita son`)
 
-Bayrak kapalı = `ANA/s8_taban_e5205d18`; açık = bu dalın ürünü (`e3b95cc6`), kol `s8_ACIK4` (cat, tree, htop),
-ikili başına `karadul.yaml` (`ozet/betik/karadul_acik.yaml`; yamasız ağaçta alan var, yükleyici yalnız "etkisiz"
-uyarısı basar). S8 kapalı kolu `s8_KAPALI` (8 ikili) ve `s8_KAPALISON` (cat, son koddan sonra). Eski `s8_ACIK`,
+Bayrak kapalı = `ANA/s8_taban_e5205d18` (üç ikilinin bağlı görünümü `taban3/`); açık = bu dalın ürünü (`e3b95cc6`),
+kol `s8_ACIK4` (cat, tree, htop; künye `kirli: []`, `isci_koku` = worktree), ikili başına `karadul.yaml`
+(`ozet/betik/karadul_acik.yaml`; yamasız ağaçta alan var, yükleyici yalnız "etkisiz" uyarısı basar). Eski `s8_ACIK`,
 `s8_ACIK2`, `s8_ACIK3` kolları kod değişmeden önceki / yarıda kesilen koşular (kullanılmaz; kapanışta silinir).
-Betikler `ozet/betik/{kos.sh,olc.sh}`.
+Betikler `ozet/betik/{kos.sh,olc.sh}`; çıktılar `ozet/urun_olc_{taban3,acik4,fark}.{json,md}`,
+`ozet/urun_kanal_acik4.json`.
+
+| İkili | nüfus | tam ad kapsamı kapalı → açık | kesinlik kapalı → açık (Wilson alt) | `dwarf_ayrik` ad / doğru | build-id, düzen, okuma sn |
+|---|---|---|---|---|---|
+| cat | 95 | 9 / 95 (%9,5) → **95 / 95 (%100)** | 11 / 11 → 100 / 100 (0,963) | 89 / 89 | eşleşti, paket dizini, 0,05 |
+| tree | 110 | 1 / 110 (%0,9) → **109 / 110 (%99,1)** | 3 / 3 → 113 / 114 (0,952) | 111 / 110 doğru (1 yanlış) | eşleşti, paket dizini, 0,06 |
+| htop | 222 | 0 / 222 (%0) → **221 / 222 (%99,5)** | 2 / 3 → 236 / 237 (0,977) | 234 / 234 | eşleşti, paket dizini, 0,15 |
+| **toplam** | **427** | **10 / 427 (%2,3) → 425 / 427 (%99,5; alt 0,983)** | **16 / 17 → 449 / 451 (alt 0,984)** | **433 / 434 (alt 0,987)** | 3 / 3 |
+
+Program düzeyi makro tam ad kapsamı %3,5 → %99,5. Kaybedilen doğru ad 0 / 16; giderilen yanlış 0; yeni yanlış 1.
+
+Açık koldaki iki yanlış:
+- **tree, `dwarf_ayrik` (ad çakışma eki):** `.symtab`'ta aynı adı taşıyan iki statik işlev (iki derleme biriminde); ürün
+  ikincisine `unique_name` ile `_2` ekledi. Adres bağlama doğru; tam eşitlik ölçüsünde yanlış, proje
+  normalleştirmesinde doğru. Ön kaydın H1'de öngördüğü "ad çakışma eki" sınıfı.
+- **htop, `string_context/oz_ad`:** tabanda da olan c_namer adı (B3: birleştirici c_namer'ın kararını geçersiz
+  kılmaz); kanal bu anahtara ad vermedi.
+htop'ta bir `dwarf_ayrik` adı ikilide başka bir işlevin adıyla çakıştığı için yazılmadı (`collides_with_existing_function`;
+yanlış değil, kapsam dışı kaldı). Birleştirici kararlarının hepsi tek kaynaklı (`sources = [dwarf_ayrik]`); köken
+kaydında güven `null` (`UNMEASURED_SOURCES`), etiket yok (`etiketsiz`).
+
+### Ad hattı kapısı (`ad_bagi_olc.py`, taban3 ↔ açık; `ad_bagi/ozet/`)
+
+- değişen işlev adı **436** (kanalın yazdığı adlar; beklenen);
+- yeni kanal ateşlemesi: `dwarf_ayrik` (434 ad koda);
+- işlev adında doğru → yanlış **0** (`urun_olc karsilastir`: kaybedilen doğru 0);
+- yapısal bağ (parametre / yerel): kaydı **0**; düştü 5 / 18 / 43, eklendi 3 / 2 / 1, adı değişti 0 / 0 / 15
+  (cat / tree / htop; işlev adı değişince adlandırıcının bağlamı değişiyor);
+- doğruluk (DIE başına; yalnız cat — tree'de araç `pcode` okuyamadı, `TypeError`; ölçülmedi): tam doğru 10 → 10,
+  doğru → yanlış 0; gevşek doğru 13 → 12 (1 doğru → ad yok).
 
 ## Bulgular (kanalın dışında; bu paketin dosyası değil)
 
