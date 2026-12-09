@@ -170,7 +170,13 @@ def yanlis_bid(kosular: list[tuple[str, Path]]) -> dict[str, Any]:
         hazir.append((anahtar, ws, ikili, bid))
     sonuc: dict[str, Any] = {}
     for i, (anahtar, ws, ikili, bid) in enumerate(hazir):
-        baska_anahtar = hazir[(i + 1) % len(hazir)][0]
+        # build-id'si FARKLI olan bir sonraki ikili (aynı dosyanın kopyaları aynı build-id'yi taşır:
+        # redis-check-aof = redis-check-rdb)
+        sonrakiler = [hazir[(i + j) % len(hazir)] for j in range(1, len(hazir))]
+        baska_anahtar = next((h[0] for h in sonrakiler if h[3] != bid), None)
+        if baska_anahtar is None:
+            sonuc[anahtar] = {"durum": "veri_yok", "neden": "farkli build-id'li dosya yok"}
+            continue
         baska = dosyalar[baska_anahtar][0]
         gecici = Path(tempfile.mkdtemp(prefix="pk5_yanlis_"))
         try:
@@ -193,13 +199,18 @@ def cmd_oynat(a: argparse.Namespace) -> int:
     kok = a.s8_taban.expanduser()
     ikililer: dict[str, Any] = {}
     kosular = []
-    for anahtar in S8_DEBIAN:
+    anahtarlar = (sorted(f"debian/{p.parent.name}/{p.name}" for p in (kok / "debian").glob("*/*") if p.is_dir())
+                  if a.hepsi else S8_DEBIAN)
+    for anahtar in anahtarlar:
         kosu = kok / anahtar
         if not (kosu / "BITTI").is_file():
             ikililer[anahtar] = {"durum": "veri_yok"}
             continue
         kosular.append((anahtar, kosu))
-        ikililer[anahtar] = oynat_bir(kosu, a.dizin.expanduser())
+        try:
+            ikililer[anahtar] = oynat_bir(kosu, a.dizin.expanduser())
+        except (ValueError, OSError, SystemExit) as exc:   # GT kurulamadı (ör. soyulmamış girdi)
+            ikililer[anahtar] = {"durum": "hata", "neden": f"{type(exc).__name__}: {exc}"[:200]}
     olculen = [v for v in ikililer.values() if "dogru" in v]
     top_d = sum(v["dogru"] for v in olculen)
     top_y = sum(v["yanlis"] for v in olculen)
@@ -215,7 +226,9 @@ def cmd_oynat(a: argparse.Namespace) -> int:
     a.json.parent.mkdir(parents=True, exist_ok=True)
     a.json.write_text(json.dumps(cikti, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
     print(json.dumps(cikti["toplam"], ensure_ascii=False))
-    print(json.dumps({k: (v["aday"], v["durum"], v["neden"]) for k, v in cikti["yanlis_build_id"].items()},
+    yb = cikti["yanlis_build_id"]
+    print(json.dumps({"yanlis_build_id_ikili": len(yb), "aday_toplam": sum(v.get("aday", 0) for v in yb.values()),
+                      "durumlar": dict(Counter(f"{v.get('durum')}/{v.get('neden')}" for v in yb.values()))},
                      ensure_ascii=False))
     return 0
 
@@ -275,6 +288,7 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--s8-taban", type=Path, required=True)
     o.add_argument("--dizin", type=Path, default=Path.home() / "karadul_olcum" / "downloads" / "debian13")
     o.add_argument("--json", type=Path, required=True)
+    o.add_argument("--hepsi", action="store_true", help="kökteki bütün Debian ikilileri (S8 yerine)")
     o.set_defaults(f=cmd_oynat)
     u = alt.add_parser("urun")
     u.add_argument("--kok", type=Path, required=True)
