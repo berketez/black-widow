@@ -25,8 +25,9 @@ from karadul.analyzers.gnulib_fingerprints import (
     match_call_shape,
     match_function,
 )
+from karadul.config import resolve_data_root
 
-GNULIB_LIB = Path(__file__).resolve().parents[1] / "vendor" / "gnulib-ref" / "lib"
+GNULIB_LIB = resolve_data_root()[0] / "vendor" / "gnulib-ref" / "lib"  # bağsız worktree: conftest
 GNULIB_ROOT = GNULIB_LIB.parent  # vendor/gnulib-ref
 
 

@@ -96,6 +96,8 @@ class TestPipelineExecution:
 
     def test_identify_and_static(self, pipeline_config: Config, sample_js_path: Path) -> None:
         """Identify + Static stage'leri birlikte calisabilmeli."""
+        if not (pipeline_config.scripts_dir / "node_modules").is_dir():
+            pytest.skip("node ya da scripts/node_modules yok")  # JS static aşaması node betiği koşar; bağsız worktree
         pipeline = Pipeline(pipeline_config)
         pipeline.register_stage(IdentifyStage())
         pipeline.register_stage(StaticAnalysisStage())

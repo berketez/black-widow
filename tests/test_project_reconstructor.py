@@ -360,6 +360,8 @@ class TestReconstructIntegration:
         modules_dir: Path,
     ):
         """Acik modul dizini ile reconstruction. Script olmasa bile fallback calisir."""
+        if not (config.scripts_dir / "node_modules").is_dir():
+            pytest.skip("node ya da scripts/node_modules yok")  # betik var, paketleri yok: düşer; bağsız worktree
         reconstructor = ProjectReconstructor(config)
         result = reconstructor.reconstruct(
             workspace, target_info, modules_dir=modules_dir,

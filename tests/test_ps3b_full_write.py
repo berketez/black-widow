@@ -11,9 +11,10 @@ import json
 from pathlib import Path
 
 from karadul.analyzers.gnulib_fingerprints import GNULIB_CALL_SHAPES, match_call_shape
+from karadul.config import resolve_data_root
 from karadul.stages import ReconstructionStage
 
-GNULIB_LIB = Path(__file__).resolve().parents[1] / "vendor" / "gnulib-ref" / "lib"
+GNULIB_LIB = resolve_data_root()[0] / "vendor" / "gnulib-ref" / "lib"  # bağsız worktree: conftest
 GETOPT_GHIDRA = "%s: option \\'%s%s\\' doesn\\'t allow an argument\\n"
 VERSION_ETC_GHIDRA = "General help using GNU software: <%s>\\n"
 

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from karadul.config import resolve_data_root
 from karadul.reconstruction.ngram_namer import (
     NGRAM_SIZES,
     NgramDB,
@@ -21,7 +22,7 @@ from karadul.reconstruction.ngram_namer import (
 
 # Repo root tespiti (bu test dosyasi tests/ altinda)
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-_DB_DIR = _REPO_ROOT / "sigs" / "ngram_name_db"
+_DB_DIR = resolve_data_root()[0] / "sigs" / "ngram_name_db"  # bağsız worktree: conftest
 
 # Veritabanı depoda izlenmez (üretilen veri). Dizin hiç yoksa testler düşmez,
 # gerekçesiyle atlanır. Dizin var ama içi eksikse testler yine DÜŞER: yarım

@@ -4,12 +4,66 @@ Pytest fixture'lari — Black Widow (Karadul) test altyapisi.
 
 from __future__ import annotations
 
+import os
+import subprocess
 from pathlib import Path
 from typing import Generator
 
 import pytest
 
-from karadul.config import Config
+from karadul.config import DATA_ROOT_ENV, Config
+
+
+# ---------------------------------------------------------------------------
+# Başvuru verisinin kökü (ALT kalem 1): worktree'de veri bağı yoksa ana çalışma ağacı
+# ---------------------------------------------------------------------------
+#
+# İzlenmeyen başvuru verisi (``sigs/``, ``signatures_*.json``, ``sigs_macos_system.json``,
+# ``signatures.lmdb``, ``vendor/``) yalnız ana çalışma ağacında durur; ``git worktree`` ile açılan
+# ağaçta yoktur (eskiden her ajan bağ kuruyordu, kurmazsa 4–7 sınama kalıyordu). Ürünün çözücüsü
+# ``resolve_data_root()`` ``KARADUL_SIG_DATA_DIR``'ı okur (yoksa paket kökü); testler veriyi de o
+# çözücüyle bulur. Bu ağaçta öğelerden biri eksikse ve değişken verilmemişse değişken, ana çalışma
+# ağacı (``git rev-parse --git-common-dir``'in üstü) veriyi taşıyorsa ona ayarlanır. Ana ağaçta,
+# bağları tam worktree'de ve CI'da (tek ağaç) hiçbir şey değişmez; değişken dışarıdan verilmişse
+# dokunulmaz. ``scripts/node_modules`` bu yolla verilemez: Node ESM paketleri betiğin kendi
+# dizininden arar (``NODE_PATH`` okunmaz); onu isteyen sınamalar bağ yoksa atlanır.
+VERI_OGELERI = ("sigs", "signatures_homebrew.json", "signatures_homebrew_bytes.json",
+                "sigs_macos_system.json", "signatures.lmdb", "vendor")
+
+
+def _ana_calisma_agaci(depo: Path) -> Path | None:
+    """``depo`` bir git worktree'siyse ana çalışma ağacının kökü; değilse ya da git yoksa None."""
+    try:
+        r = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           cwd=depo, capture_output=True, text=True, timeout=10, check=False,
+                           stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    ortak = Path(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
+    return ortak.parent if ortak is not None and ortak.name == ".git" else None
+
+
+def _veri_koku_yedegi(depo: Path) -> Path | None:
+    """Gerekirse ``KARADUL_SIG_DATA_DIR``'ı ana çalışma ağacına ayarlar; ayarladığı kökü döndürür."""
+    if os.environ.get(DATA_ROOT_ENV, "").strip():
+        return None
+    if all((depo / o).exists() for o in VERI_OGELERI):
+        return None
+    ana = _ana_calisma_agaci(depo)
+    if ana is None or ana.resolve() == depo.resolve() or not any((ana / o).exists() for o in VERI_OGELERI):
+        return None
+    os.environ[DATA_ROOT_ENV] = str(ana)
+    return ana
+
+
+#: Test modülleri içe aktarılmadan önce (modül düzeyindeki veri yolları çözücüden okunur).
+VERI_KOKU_YEDEGI = _veri_koku_yedegi(Path(__file__).resolve().parents[1])
+
+
+def pytest_report_header(config: pytest.Config) -> str | None:
+    if VERI_KOKU_YEDEGI is None:
+        return None
+    return f"veri kökü: {VERI_KOKU_YEDEGI} ({DATA_ROOT_ENV}; bu ağaçta veri bağı yok)"
 
 
 # ---------------------------------------------------------------------------

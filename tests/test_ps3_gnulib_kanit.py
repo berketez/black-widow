@@ -20,9 +20,10 @@ from pathlib import Path
 
 import pytest
 
+from karadul.config import resolve_data_root
 from karadul.stages import ReconstructionStage
 
-GNULIB_LIB = Path(__file__).resolve().parents[1] / "vendor" / "gnulib-ref" / "lib"
+GNULIB_LIB = resolve_data_root()[0] / "vendor" / "gnulib-ref" / "lib"  # bağsız worktree: conftest
 
 # gnulib varlık işaretleri (upstream kaynakta birebir geçen dizgiler)
 PROGNAME = "A NULL argv[0] was passed through an exec system call.\n"

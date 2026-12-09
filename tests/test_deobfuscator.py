@@ -311,6 +311,8 @@ class TestExtractModules:
 
         if not extract_script.exists():
             pytest.skip("extract-modules.mjs bulunamadi")
+        if not (deob_config.scripts_dir / "node_modules").is_dir():
+            pytest.skip("node ya da scripts/node_modules yok")  # bağsız worktree (tests/conftest.py)
 
         output_dir = tmp_path / "modules_output"
 
@@ -364,6 +366,8 @@ class TestExtractModules:
 
         if not extract_script.exists():
             pytest.skip("extract-modules.mjs bulunamadi")
+        if not (deob_config.scripts_dir / "node_modules").is_dir():
+            pytest.skip("node ya da scripts/node_modules yok")  # bağsız worktree (tests/conftest.py)
 
         output_dir = tmp_path / "fixture_modules"
 

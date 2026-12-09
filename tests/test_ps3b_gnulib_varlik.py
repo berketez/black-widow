@@ -21,9 +21,10 @@ from karadul.analyzers.gnulib_fingerprints import (
     presence_evidence,
     unescape_ghidra_quotes,
 )
+from karadul.config import resolve_data_root
 from karadul.stages import ReconstructionStage
 
-GNULIB_LIB = Path(__file__).resolve().parents[1] / "vendor" / "gnulib-ref" / "lib"
+GNULIB_LIB = resolve_data_root()[0] / "vendor" / "gnulib-ref" / "lib"  # bağsız worktree: conftest
 
 # Ghidra'nın decompile çıktısındaki biçim: tek tırnak \' diye kaçırılmış.
 GETOPT_GHIDRA = "%s: option \\'%s%s\\' doesn\\'t allow an argument\\n"

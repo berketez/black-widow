@@ -17,6 +17,7 @@ import pytest
 
 from karadul.analyzers import pyc_decompiler as pd
 from karadul.analyzers.pyc_decompiler import repair_pyc_header
+from karadul.config import resolve_data_root
 
 RUNNING = f"{sys.version_info.major}.{sys.version_info.minor}"
 
@@ -1230,12 +1231,12 @@ class TestTur2Madde4CiktiTavani:
         p.write_bytes(repair_pyc_header(marshal.dumps(compile("x = 1", "m", "exec")), other))
         assert pd._disassemble(p, other, timeout=30) is None
 
-    @pytest.mark.skipif(not (Path(__file__).resolve().parents[1] / "vendor" / "pycdc" / "pycdas").is_file(),
+    @pytest.mark.skipif(not (resolve_data_root()[0] / "vendor" / "pycdc" / "pycdas").is_file(),
                         reason="vendor/pycdc yok (scripts/setup_pycdc.sh)")
     def test_gercek_pycdas_tavanda_kesilir(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        vendor = str(Path(__file__).resolve().parents[1] / "vendor" / "pycdc")
+        vendor = str(resolve_data_root()[0] / "vendor" / "pycdc")  # bağsız worktree: conftest
         monkeypatch.setattr(pd, "_CHILD_MAX_OUTPUT_BYTES", 4096)
         src = "".join(f"def f{i}(a, b):\n    return a * {i} + b\n" for i in range(200))
         p = _pyc(tmp_path / "buyuk.pyc", src)

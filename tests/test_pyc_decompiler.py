@@ -30,13 +30,14 @@ from karadul.analyzers.pyc_decompiler import (
     repair_pyc_header,
     version_from_pyc_bytes,
 )
+from karadul.config import resolve_data_root
 
 RUNNING = f"{sys.version_info.major}.{sys.version_info.minor}"
 # Çalışan sürümden FARKLI bir sürüm: stdlib dis bu .pyc için kullanılamaz.
 OTHER = "3.8" if RUNNING != "3.8" else "3.9"
 
 # setup_pycdc.sh çıktısı (git-ignored). Yoksa gerçek-ikili testleri atlanır.
-_VENDOR_PYCDC = Path(__file__).resolve().parents[1] / "vendor" / "pycdc"
+_VENDOR_PYCDC = resolve_data_root()[0] / "vendor" / "pycdc"  # bağsız worktree: conftest
 _HAS_VENDOR_PYCDC = (_VENDOR_PYCDC / "pycdc").is_file() and (_VENDOR_PYCDC / "pycdas").is_file()
 
 
