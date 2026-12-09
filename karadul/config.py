@@ -668,6 +668,10 @@ class BinaryReconstructionConfig:
     # Ghidra'da 1 bayttır, projenin types.h'si de uint8_t der; uint8_t yazılır (eski satır
     # *(undefined *) erişimini ve undefined * üstündeki adımı 1 → 8 bayta çıkarıyordu).
     # Ölçüm ve gerekçe: docs/arge/2026-11-19_mythos/gerikurma/T-3.md, T-3_TASARIM.md.
+    # T-3b (2026-12-09): "genislik_isaret" = "genislik" + undefined4 → uint32_t (types.h'nin
+    # typedef uint32_t undefined4; ile aynı işaret; ölçüm gerikurma/T-3b.md). eski dışındaki
+    # kiplerde yapı tarafı da düz undefined'ı 1 bayt sayar (_TYPE_SIZES). Bilinmeyen değer hata
+    # verir (c_type_recoverer.tip_esleme_kipi).
     tip_esleme: str = "eski"
     enable_algorithm_id: bool = True
     enable_comment_generation: bool = True
