@@ -83,3 +83,19 @@ Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve ti
 | sort `onsoz` | 110 | **109 — düşen 1** (`FUN_00110ff0.c`: aynı sınıf, `uint64_t` → `uint8_t *` `-Wint-conversion`) |
 | sort `donusum` | 134 | **134** (düşen 0) |
 | çağıranlı daraltılanların `param_N` sınıf isabeti | 4 / 12 | **10 / 12** (K: 10 / 12; işaretçi → tamsayı 6 → 0) |
+
+### tree (09:28) ve hüküm 5'in küçük sınama sonucu
+
+| ölçüt (cat + sort + tree) | K | A6 (P-a2) | **A6p (P-a + E)** |
+|---|---|---|---|
+| `onsoz` | 180 | 191 | **189 — düşen 2** (cat `FUN_00105eb0.c`, sort `FUN_00110ff0.c`; ikisi de `-Wint-conversion`: çağıranın `uint64_t` argümanı işaretçi parametreye) |
+| `donusum` | 252 | 267 | **267 — düşen 0** |
+| çağıranlı daraltılanların `param_N` sınıf isabeti (DWARF) | 28 / 33 | 10 / 33 | **28 / 33** (işaretçi → tamsayı 18 → 0) |
+| E'nin ateşlediği (GK-C3) | GK-C3 hiç çağrılmıyor | 0 (A6'da E etkisiz) | 15 imza: `bilgisiz_isaretci` 19 konum, `bilgisiz_lp64` 7; E dışında kalan çelişki 1 (tree, `boy_bilinmiyor`: E2 tablosu dışı tip) |
+
+**Ön kayıt §6 karar ölçütleri:** D5a (A6 → A6p düşen 0) **TUTMADI** — `onsoz`'da 2 dosya düşüyor, `donusum`'da 0 (TAHMİN `onsoz` 0 … 3, `donusum` 0 … 1: içinde). D5b (tip isabeti A6'dan yüksek) **TUTTU** — 10 / 33 → 28 / 33, K'nın değerine eşit (TAHMİN aralığı S8 oranıyla yazılmıştı: A6 %15 … %25 → A6p %45 … %60; bu üç ikilide K'nın kendisi %85, A6 %30, A6p %85: aralık dışı, örneklem küçük). Kural gereği `acik_donus` DEĞİŞMEDİ (P-a2 kalır); E `bildirim.py`'de duruyor ve A6'da etkisiz (çelişki yok).
+
+**Neden ve tasarım notu (P-a2'nin tip bedeli):**
+- P-a2 tip bedelini derlenebilirlik için ödüyor: işaretçi parametre `ulonglong` kilitlenince çağıranların decompile'ı da tamsayı görüyor, tanım ↔ bildirim ↔ çağrı tutarlı. P-a (yansız `undefined8`) işaretçiyi tanımda geri getiriyor (decompiler kilitli `undefined8` yuvasını yine `char *` gösteriyor), E bildirimi yazdırıyor; ama P-a işaretçi tipini çağıranlara yaymadığı için çağıranın argümanı tamsayı kalıyor. `donusum` kipi bu tamsayı → işaretçi geçişine açık dönüşüm ekliyor (düşen 0), `onsoz` kipi eklemiyor (düşen 2).
+- Öneri (sonraki paket): `acik_donus`'ta `pa2` → `pa` + E, ölçütü `donusum` (en iyi kolun kipi) olan bir S8 ölçümüyle; `onsoz` için iki yol: (a) kabul (`onsoz` tanı kipi; düşen dosyanın nedeni tek sınıf), (b) `onsoz`'da da yalnız daraltılan işlevin çağrı yerlerine dönüşümün tamsayı → işaretçi kuralını uygulamak (`birim.py` / `donusum.py`; bu paketin dosyası değil). K2 bu parametrelerin okunabilirliğini A6 ↔ A6p olarak görmeli (`k2_pa2_tip_A6.json`).
+- E'nin güvenliği: K'nın sekiz ikilisinde GK-C3 hiç çağrılmıyor (bayrak kapalıyken önsöz değişmez); E yalnız imza işleme / daraltma kollarında ateşler. İmza işlemenin öbür kolları (GK-AS*) E'yle ölçülmedi: o kollar açılırsa önsöz sayıları değişebilir (bilgi).
