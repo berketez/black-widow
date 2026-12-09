@@ -15,7 +15,7 @@ Taban: main `0555341b` (ürün kodu `e5205d18` + ADK + T3b; KE2'nin kodu dahil).
 | 8 | Ad hattı | bitti 12:38 (taban `s8_taban_e5205d18` ↔ gerçek `acik2`): işlev adı değişen **0**; yapısal kaydı / adı değişti / düştü / eklendi **0 / 0 / 0 / 0**, kayan 0; doğru → yanlış **0** |
 | 9 | Mutasyon | bitti 12:12, ayrı kod klonunda (`KE3/kod_mut`: worktree'nin `karadul/`, `tests/`, `scripts/` APFS klonu; gerçek koşu worktree kodunu yüklediği için): `ke3` **19 / 19** (ilk koşuda `ke3_onsoz_izin_yok` yaşadı → ürün sınamasına q0 dönüşlü işlev eklendi `23f4629d`, yeniden 19 / 19), `ke` **34 / 34**; klon kodu worktree ile `diff` eşit |
 | 10 | Tam takım | **14 360 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 837 sn; 12:06–12:20, yük 14–17 / 14 çekirdek: yük altında; kod `19c66558`, yamasız). Main'in son ölçümü 14 344 / 76 / 0 (`f90f941d`); fark + 16 = bu paketin `test_ke3_dizi_bayt.py` sınamaları. `23f4629d`'deki sınama değişikliği (aynı 16 sınama, biri genişledi) ayrıca koşuldu: 16 / 16. Günlük `ozet/tam_takim.log` |
-| 11 | Kapanış ve temizlik | — |
+| 11 | Kapanış ve temizlik | bitti 12:41: ara ürün silindi (tek deneme, başarılı), `ozet/` 10 MB; aşağıda "Kapanış" |
 
 ## Bulgu: q0 dönüşü (nesne kodu, 11:53)
 
@@ -138,3 +138,24 @@ Aday: ürünün derleme komutu + K2 profili (`-O1 -fno-inline -fno-builtin -fno-
 - Kısmi geçiş: çevrilen 3 711 → 3 813 (S ∉ geçişlerinden 102'si; kalan 3'ü adres alan ya da `__int128`'siz). `ke3` geri alınan dosya 4 (`yakinsamadi`; bunlar `acik`'ta da geri alınıyor).
 - Sınıf hataları (aday dosyalar; `ozet/say_ke3a.json`): dizi dönen bildirim / tanım **96 → 0**; dizi ataması **263 → 81**; S ∉ geçiş satırındaki üye erişimi **105 → 3**. Kalan 81 dizi atamasının çoğu sol yanı `*(uint8_t (*) [16])(ifade) = …` (belleğe 16 bayt saklama; kural yalnız ad sol yanını çeviriyor) ve `acik2`'de geri alınan birimler.
 - Ön kayıt §1'in "üst sınır 1" sayısı kaskadı görmüyordu: dizi dönen işlevlerin kendi dosyaları (`FUN_0011962c`, `FUN_001dc940`, `FUN_001b05a0`, `sumPositiveValues`) da geçti.
+
+## Kapanış (12:41)
+
+**Yama:** `docs/arge/2026-11-23_dalga1/yamalar/KE3__config.py.patch` (yalnız `analysis.geri_kurma_kismi` yorumuna `acik2`; alan `str`, değer kodda `donusum.KISMI_DEGERLERI`). `git apply --check` geçiyor, ağaca uygulanmadı. Kod alanı `getattr(…, "kapali")` ile okuyor; alan yokken ve varken sınanıyor (KE2'nin sınamaları).
+
+**Sınama ve mutasyon:**
+- `tests/test_ke3_dizi_bayt.py` 16 / 16 (yeni). Var olan sınamalarda değişiklik yok (bayatlayan sınama yok).
+- Mutasyon `ke3` 19 / 19 (yeni), `ke` 34 / 34. `mutation_specs_ke.json`'da bayatlayan 7 `find` düzeltildi. Bu paketin dört dosyasına bakan 188 mutantın `find`'ı tekil; başka paketin mutantına dokunulmadı.
+- Tam takım (yamasız, `19c66558`) 14 360 / 76 / 0.
+
+**Commit'ler (taban `0555341b`):** `b2cc7078` ilerleme dosyası; `5d9b09fe` ön kayıt; `9db041b6` ürün (acik2); `ed2a5649` belge + mutasyon tanımı; `53c0b532` bayat `find`; `a377152b` düzeltme (x0:x1 kanıtı); `98a44ae3` belge (q0 bulgusu); `19c66558` ölçüm (`kol2`); `23f4629d` sınama (q0 ürün sınaması); `04b56175`, `955af028`, `5d0738a1`, `872354a8` ve bu commit: belge.
+
+**Ayak izi:**
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/KE3/`: yalnız `ozet/` kaldı, 10 MB. İçinde özet JSON / JSONL / MD, günlükler, `betikler/`, `abi/` ve `nesne/` (özgün ve aday disassembly'leri; üçüncü taraf ikiliden, commit'lenmez).
+- Silinen ara ürün (12:40, tek deneme, başarılı): gerçek koşular `s8_ACIK2` (durdurulan) ve `s8_ACIK2b`; yeniden oynatmalar `yeniden_ke2`, `yeniden_ke3a`, `yeniden_ke3b`, `yeniden_kapali`, `yeniden_kapali_main`, `yeniden_acik_son`; `kol2`, `k2nesne`, `nesne`, `deneme`; kod klonları `kod_main`, `kod_mut`; ad bağı dökümleri `ad/` (`bag_*.json` 30 MB; özetleri `ozet/ad/`'da).
+- `diskutil` "Volume Used": başta 697,6 GB → silmeden önce 706,0 GB (makinedeki öbür paketler dahil) → silmeden sonra 703,9 GB.
+- Ürün ağacı kurulmadı (ürün bu worktree'den koşuldu).
+- Worktree'de yedi veri bağı (`vendor`, `scripts/node_modules`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb`) izlenmeyen dosya olarak bırakıldı.
+- Arka planda açık süreç yok; kuyrukta KE3 bileti yok.
+
+## PAKET BİTTİ
