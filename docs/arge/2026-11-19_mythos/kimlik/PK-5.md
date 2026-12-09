@@ -192,3 +192,25 @@ Ek ölçüm (ön kayıtta yoktu; planın 116 ELF'lik oynatması): 20 921 / 20 92
 - Mach-O / PE için eşdeğeri yok (Homebrew şişesinde `.dSYM` yok; PDB var olan yol).
 - Depo herkese açık: belgede ve commit iletilerinde birkaç açık kaynak işlev adı örnek olarak geçiyor (gnulib /
   libgcc); ad listesi, GT dökümü ya da üçüncü taraf ikili commit'lenmedi.
+
+## Kalan (bu pakette yapılmadı)
+
+- `ad_bagi_olc.py dogruluk` yalnız cat'te sonuç verdi; tree'de araç `pcode` okuyamadı (`TypeError`, bağlı taban
+  görünümünde); htop ölçülmedi.
+- Planın nüfus tanımıyla (OLGU, 18 229) 116 ELF kapsamı kurulmadı; oynatma kendi paydasıyla (20 481) raporlandı.
+- 119 koşuda süre artışı (planın (d) maddesi) ölçülmedi; yalnız kanalın okuma süresi ve üç ikilinin yük altındaki
+  ürün süresi var.
+- B1–B4 bulguları başka dosyaların sahiplerine; B3 (c_namer önceliği) birleştirici kuralı ister.
+
+## Kapanış ve temizlik
+
+- Koşu kökünde `ozet/` dışındaki ara ürünler silindi: `s8_ACIK` (152 MB), `s8_ACIK2`, `s8_ACIK3` (23 MB), `s8_ACIK4`
+  (154 MB), `s8_KAPALI` (790 MB), `s8_KAPALISON` (22 MB), `taban3/` (yalnız bağlar), `ad_bagi/` (özetleri
+  `ozet/ad_bagi/`'de). Kalan `ozet/` 2,2 MB: özet JSON / MD'ler, günlükler, künyeler (`ozet/kunye/<kol>/`), betikler
+  (`ozet/betik/`). Oturum scratchpad'indeki kopyalar (mutasyon kopyaları, yamalı kopya; 83 MB, APFS klonu) silindi.
+  `diskutil` dolu alan 708,2 GB (silmeden önce) → 704,9 GB (sonra; başka ajanlar da yazıyor).
+- Worktree'deki veri bağları (`vendor`, `sigs`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`,
+  `sigs_macos_system.json`, `signatures.lmdb`, `scripts/node_modules`) izlenmeyen dosya olarak bırakıldı.
+- Arka planda süreç yok.
+
+## PAKET BİTTİ
