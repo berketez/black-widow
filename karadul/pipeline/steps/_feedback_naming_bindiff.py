@@ -24,6 +24,18 @@ biçimi)`` (çapalı kanalın aynı kuralı; Mach-O ``_`` soyulur, derleyici klo
 ad sayılmaz). Kod her hedefte C adı taşıdığı için (Mach-O hedefte de ürün adları öneksiz) kural hedefin
 biçimine bağlı değildir; ELF başvurunun adı (``_start``, ``__libc_…``) olduğu gibi kalır. Kanıt satırları
 (``reference_evidence``) başvurudaki özgün adı korur. Başvuru verilmeyen koşuda bu yol hiç çalışmaz.
+
+PK-4d (KARARLAR A-14, A-50 madde 3; bayrak yok, başvurulu koşunun öntanımı değişir): kaynak (a)'nın
+``BinaryDiffer`` yolunda iki kapı daha:
+  - **Ghidra'nın adlı bulduğu işlev yeniden adlandırılmaz** (``drop_known_targets``): anahtar (hedefin Ghidra
+    adı) jenerik değilse (``olgu.jenerik_ad``; çapalı kanalın "sorgunun adı jenerik değilse ad yazılmaz"
+    kuralı) ad yazılmaz; sayaç ``stats[KNOWN_TARGET_STAT]``.
+  - **Yön kapısı** (``direction_gate``): adın kesinliği yön başına (hedef biçimi ← başvuru biçimi) ölçülmüş
+    (``YON_OLCUMU``). Ölçülmüş yön A-14'ü sağlamıyorsa (Wilson %95 alt sınırı ≥ ``AD_ESIGI`` ve ≥
+    ``A14_EN_AZ_PROGRAM`` bağımsız program) ad koda yazılmaz; ``reference_evidence``'a kanıt satırı olur
+    (neden ``yon_kapisi``, özgün ad + C adı + yön + ölçüm). Ölçülmemiş yön bugünkü gibi ad yazar.
+    Sayaç ``stats[DIRECTION_GATE_STAT]``.
+Başvuru verilmeyen koşuda ikisi de çalışmaz (``_config_source`` ilk satırda döner).
 """
 
 from __future__ import annotations
@@ -33,6 +45,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from karadul.core.naming_labels import A14_EN_AZ_PROGRAM, AD_ESIGI
 from karadul.reconstruction.kimlik import olgu as _olgu
 from karadul.reconstruction.kimlik import yontem_kapisi as _kapi
 from karadul.reconstruction.tarif import baglama as _baglama
@@ -54,6 +67,21 @@ _ANCHORED_NAME_ROWS = "_anchored_reference_name_rows"
 _ANCHORED_EVIDENCE_ROWS = "_anchored_reference_evidence_rows"
 # PK-4c: ``BinaryDiffer`` adlarının C adına indirilmesi (sayaç ``stats``'ta bu anahtarla)
 NAME_NORMALIZATION_STAT = "bindiff_name_normalization"
+# PK-4d: Ghidra'nın adlı bulduğu işlev (sayaç) ve yön kapısı (sayaç, kanıt satırının nedeni)
+KNOWN_TARGET_STAT = "bindiff_known_target"
+DIRECTION_GATE_STAT = "bindiff_direction_gate"
+NEDEN_YON_KAPISI = "yon_kapisi"
+# Eski ``BinaryDiffer`` yolunun (``string_refs`` adları, PK-4c onarımından sonra) ölçülmüş kesinliği, yön başına:
+# (hedef biçimi, başvuru biçimi) → (doğru, ad verilen, bağımsız program sayısı). Kaynak PK-4c
+# (``docs/arge/2026-11-19_mythos/kimlik/PK-4c.md`` B5; ürünün kendi çıktısı, ``urun_olc --harita son``):
+# ELF ← Mach-O üç program havuzu (Debian tmux ← Mac tmux 3.8 94 / 100, Debian htop ← GCC htop 14 / 14, Debian sort
+# ← gsort 5 / 5); Mach-O ← Mach-O tek program (S8 mac/tmux ← Mac tmux 3.8). Wilson alt sınırı tabloya YAZILMAZ,
+# ``baglama.wilson`` ile hesaplanır. Tabloda olmayan yön ölçülmemiştir: bugünkü davranış (ad yazar).
+YON_OLCUMU: dict[tuple[str, str], tuple[int, int, int]] = {
+    (_olgu.ELF, _olgu.MACHO): (113, 119, 3),
+    (_olgu.MACHO, _olgu.MACHO): (281, 285, 1),
+}
+YON_OLCUM_KAYNAGI = "docs/arge/2026-11-19_mythos/kimlik/PK-4c.md (B5)"
 
 
 def reference_platform(ref_binary: Path) -> str:
@@ -100,6 +128,123 @@ def normalize_reference_names(
             sayac["klon"] += int(c_name != onekli)
         out[anahtar] = (c_name, conf, method)
     return out
+
+
+def _target_addresses(matches: Any) -> dict[str, str]:
+    """Hedef adı → hedef adresi (eşleşmelerden; ilk eşleşme)."""
+    addr_of: dict[str, str] = {}
+    for m in matches or ():
+        t = getattr(m, "target_name", None)
+        if t and t not in addr_of:
+            addr_of[t] = getattr(m, "target_address", None)
+    return addr_of
+
+
+def _adres_sayisi(adres: Any) -> tuple[int, ...]:
+    try:
+        return (int(str(adres), 16),)
+    except (TypeError, ValueError):
+        return ()
+
+
+def drop_known_targets(
+    named: dict[str, tuple[str, float, str]],
+    matches: Any,
+    *,
+    stats: dict[str, Any],
+) -> dict[str, tuple[str, float, str]]:
+    """PK-4d hüküm 4: Ghidra'nın adlı bulduğu (jenerik olmayan) işleve eski yol ad yazmaz.
+
+    Anahtar hedefin Ghidra adıdır; ``olgu.jenerik_ad(anahtar, adres)`` (çapalı kanalın ``Fonksiyon.bilinen``
+    tanımı) değilse eşleşme düşer. Sayaç ``stats[KNOWN_TARGET_STAT]``: ``bilinen_sorgu`` (düşen), ``ayni_ad``
+    (düşenlerden başvuru adı Ghidra adıyla aynı ya da yalnız ``_`` önekiyle farklı olan: PK-4c'nin no-op
+    sınıfı), ``jenerik`` (geçen).
+    """
+    say = stats.setdefault(KNOWN_TARGET_STAT, {"bilinen_sorgu": 0, "ayni_ad": 0, "jenerik": 0})
+    addr_of = _target_addresses(matches)
+    out: dict[str, tuple[str, float, str]] = {}
+    for anahtar, deger in named.items():
+        if _olgu.jenerik_ad(anahtar, _adres_sayisi(addr_of.get(anahtar))):
+            say["jenerik"] += 1
+            out[anahtar] = deger
+            continue
+        say["bilinen_sorgu"] += 1
+        say["ayni_ad"] += int(deger[0] in (anahtar, "_" + anahtar))
+    return out
+
+
+def target_platform(pc: Any) -> str:
+    """Hedefin ikili biçimi: ``pc.target.target_type`` (ELF / Mach-O / evrensel Mach-O), yoksa dosyanın ilk dört
+    baytı (``reference_platform`` ile aynı okuyucu). Bilinmiyorsa ``olgu.BILINMIYOR``."""
+    target = getattr(pc, "target", None)
+    tur = getattr(getattr(target, "target_type", None), "value", None)
+    if tur == "elf_binary":
+        return _olgu.ELF
+    if tur in ("macho_binary", "universal_binary"):
+        return _olgu.MACHO
+    yol = getattr(target, "path", None)
+    return _olgu._platform_tani(Path(yol)) if yol else _olgu.BILINMIYOR
+
+
+def direction_allows_names(hedef: str, basvuru: str) -> tuple[bool, list[dict[str, Any]]]:
+    """Yön kapısı: bu yönde eski yol ad yazabilir mi (A-14) ve dayandığı ölçüm satırları.
+
+    Satırlar ``YON_OLCUMU``'ndan: hedef biçimi biliniyorsa yalnız (hedef, başvuru); bilinmiyorsa başvuru biçimi
+    tutan bütün satırlar (biri bile A-14'ü sağlamıyorsa kapı kapalı: hedefin hangi yön olduğu gösterilemez).
+    Satır yoksa yön ölçülmemiştir: ``(True, [])`` (bugünkü davranış).
+    """
+    if hedef == _olgu.BILINMIYOR:
+        anahtarlar = sorted(k for k in YON_OLCUMU if k[1] == basvuru)
+    else:
+        anahtarlar = [(hedef, basvuru)] if (hedef, basvuru) in YON_OLCUMU else []
+    satirlar: list[dict[str, Any]] = []
+    for h, b in anahtarlar:
+        dogru, n, program = YON_OLCUMU[(h, b)]
+        alt = _baglama.wilson(dogru, n)[0]
+        satirlar.append({"yon": f"{h}<-{b}", "dogru": dogru, "n": n, "program": program,
+                         "wilson_alt": round(alt, 4),
+                         "a14": bool(alt >= AD_ESIGI and program >= A14_EN_AZ_PROGRAM)})
+    return all(s["a14"] for s in satirlar), satirlar
+
+
+def direction_gate(
+    named: dict[str, tuple[str, float, str]],
+    original: dict[str, tuple[str, float, str]],
+    matches: Any,
+    *,
+    hedef: str,
+    basvuru_bicimi: str,
+    stats: dict[str, Any],
+    basvuru: str | None = None,
+) -> tuple[dict[str, tuple[str, float, str]], list[dict[str, Any]]]:
+    """PK-4d hüküm 3: A-14'ü sağlamayan yönde ad koda değil kanıt satırına.
+
+    ``named``: C adına inmiş adlar (``normalize_reference_names`` çıktısı); ``original``: aynı anahtarların
+    başvurudaki özgün adı (kanıt satırına ``ozgun_ad`` olarak). Dönen: (koda gidecek adlar, kanıt satırları).
+    Satır ``yontem_kapisi.kanit_satiri`` biçiminde; ``nedenler`` ``[yon_kapisi]``, ek alanlar ``c_adi``,
+    ``yon``, ``yon_olcumu``. Sayaç ``stats[DIRECTION_GATE_STAT]``.
+    """
+    izin, satirlar = direction_allows_names(hedef, basvuru_bicimi)
+    st = stats.setdefault(DIRECTION_GATE_STAT, {
+        "hedef": hedef, "basvuru": basvuru_bicimi, "ad_verebilir": izin, "olcum": satirlar,
+        "kaynak": YON_OLCUM_KAYNAGI, "ad": 0, "kanit": 0})
+    if izin:
+        st["ad"] += len(named)
+        return named, []
+    addr_of = _target_addresses(matches)
+    rows: list[dict[str, Any]] = []
+    for anahtar, (c_name, conf, method) in named.items():
+        ozgun = (original.get(anahtar) or (c_name,))[0]
+        satir = _kapi.kanit_satiri(
+            kaynak=KAYNAK_BINDIFF, anahtar=anahtar, ad=ozgun, yontem=method,
+            adres=addr_of.get(anahtar), eslesme_guveni=conf, basvuru=basvuru)
+        satir["nedenler"] = [NEDEN_YON_KAPISI]
+        satir["c_adi"] = c_name
+        satir["yon"] = f"{hedef}<-{basvuru_bicimi}"
+        satir["yon_olcumu"] = satirlar
+        rows.append(satir)
+    st["kanit"] += len(rows)
+    return {}, rows
 
 
 def anchored_enabled(pc: Any) -> bool:
@@ -359,13 +504,22 @@ def _config_source(
         conf_map = differ.transfer_names_with_confidence(diff_result)
         if conf_map:
             # PK-1: yalnız kapıdan geçen yöntemin eşleşmesi ad yazar; kalan kanıt satırı
+            matches = getattr(diff_result, "matches", None)
             named, evidence = split_by_method_gate(
-                conf_map, getattr(diff_result, "matches", None),
+                conf_map, matches,
                 stats=stats, basvuru=Path(ref_binary).name,
             )
+            # PK-4d hüküm 4: Ghidra'nın adlı bulduğu işlev yeniden adlandırılmaz
+            named = drop_known_targets(named, matches, stats=stats)
             # PK-4c: koda giden ad C adı (Mach-O başvurunun ``_`` öneki soyulur); kanıt satırı özgün adla
-            named = normalize_reference_names(
-                named, reference_platform(Path(ref_binary)), stats=stats)
+            ref_platform = reference_platform(Path(ref_binary))
+            original = dict(named)
+            named = normalize_reference_names(named, ref_platform, stats=stats)
+            # PK-4d hüküm 3: A-14'ü sağlamayan yönde ad kanıt satırına (köken kaydı ``reference_evidence``)
+            named, yon_kaniti = direction_gate(
+                named, original, matches, hedef=target_platform(pc), basvuru_bicimi=ref_platform,
+                stats=stats, basvuru=Path(ref_binary).name)
+            evidence = evidence + yon_kaniti
             bindiff_confidence_map.update(named)
             bindiff_names.update({t: v[0] for t, v in named.items()})
             stats.setdefault("bindiff_evidence", []).extend(evidence)

@@ -154,7 +154,14 @@ MATCHES = [
 ]
 
 
-def test_macho_basvuru_koda_c_adi_kanitta_ozgun_ad(tmp_path):
+@pytest.fixture
+def yon_olculmemis(monkeypatch):
+    # PK-4d: Mach-O başvurunun iki ölçülmüş yönü yön kapısında (ad kanıt satırına). PK-4c'nin C adı kuralı yön
+    # kapısı açık bir yönde sınanır: ölçüm tablosu boş = ölçülmemiş yön = ad yazılır (kapı: test_pk4d_kapi.py).
+    monkeypatch.setattr(FB, "YON_OLCUMU", {})
+
+
+def test_macho_basvuru_koda_c_adi_kanitta_ozgun_ad(tmp_path, yon_olculmemis):
     conf_map, names, stats = _config_source(tmp_path, MACHO_BAS, MATCHES)
     assert names == {"FUN_00101000": "parse_args", "FUN_00103000": "_priv"}
     assert {k: v[0] for k, v in conf_map.items()} == names
@@ -168,14 +175,16 @@ def test_macho_basvuru_koda_c_adi_kanitta_ozgun_ad(tmp_path):
     assert stats["bindiff_config_matches"] == 3
 
 
-def test_hedefin_kendi_adi_yazilmaz(tmp_path):
+def test_hedefin_kendi_adi_yazilmaz(tmp_path, yon_olculmemis):
     # ELF hedefte Ghidra'nın adlı bulduğu işlev (dışa aktarılan) ↔ Mach-O başvurunun aynı adı: yazılacak ad yok,
     # ön ad sözlüğüne de girmez (PK-4c htop: girince ikinci yinelemede başka biçime dönüyordu)
     m = [_match("Settings_write", "_Settings_write", 0.85, "string_refs", "101000"),
          _match("FUN_00102000", "_Settings_read", 0.85, "string_refs", "102000")]
     conf_map, names, stats = _config_source(tmp_path, MACHO_BAS, m)
     assert names == {"FUN_00102000": "Settings_read"} and set(conf_map) == {"FUN_00102000"}
-    assert stats[FB.NAME_NORMALIZATION_STAT]["hedef_adi"] == 1
+    # PK-4d: Ghidra'nın adlı bulduğu işlev normalleştirmeden önce düşer (hedef_adi sınıfını kapsar)
+    assert stats[FB.KNOWN_TARGET_STAT] == {"bilinen_sorgu": 1, "ayni_ad": 1, "jenerik": 1}
+    assert stats[FB.NAME_NORMALIZATION_STAT]["hedef_adi"] == 0
     assert stats[FB.NAME_NORMALIZATION_STAT]["onek"] == 1
 
 
@@ -187,7 +196,7 @@ def test_elf_basvuru_ad_degismez(tmp_path):
     assert stats[FB.NAME_NORMALIZATION_STAT]["ayni"] == 2
 
 
-def test_run_bindiff_on_ad_ve_aday_c_adiyla(tmp_path, monkeypatch):
+def test_run_bindiff_on_ad_ve_aday_c_adiyla(tmp_path, monkeypatch, yon_olculmemis):
     ref = _ref_binary(tmp_path, MACHO_BAS)
     pc = _pc(tmp_path, reference_binary=str(ref), reference_db_path=str(tmp_path / "yok"))
     ctx = SimpleNamespace(pipeline_context=pc, artifacts={})
