@@ -8,11 +8,11 @@
 | 2 | Kalem 1: bilinmeyen kip hatası | bitti, `06ef4244` (10:20) |
 | 3 | Kalem 2: `_TYPE_SIZES["undefined"]` | bitti, `e23a7c6f` (10:19) |
 | 4 | Ön kayıt | bitti, **`0b177867`** (10:20; ölçümden önce) |
-| 5 | Kalem 3: `undefined4` → `uint32_t` | sürüyor: kod + sınama + yama `28919ad9`; oynatma bitti; derleme (K4P / K5P) sürüyor; S8 ürün koşusu (`urun-28919ad9`, `genislik_isaret`) kuyrukta, cat bitti ve denetlendi |
+| 5 | Kalem 3: `undefined4` → `uint32_t` | bitti, **kabul** (kod `28919ad9`; oynatma, derleme, nesne, K2, S8 ürün koşusu, ad hattı kapısı) |
 | 6 | Kalem 4: `undefined8` bağlama göre | uygulanmadı; yalnız önce say (keşif, 10:31): kural S8'de **0** bildirimde ateşlerdi (aşağıda) |
 | 7 | Mutasyon | bitti (10:42): `mutation_specs_t3b.json` **10 / 10** öldü; `mutation_specs_t3.json` (iki `find` güncellendi) **10 / 10**; `git diff` temiz |
 | 8 | Tam takım | bitti (10:40): **14 181 geçti / 76 atlandı / 1 kaldı** (823,5 sn; `4426e83e`, yamasız; yük altında: başta 24,9 / 18,1 / 14,2, sonda 12,4 / 11,3 / 12,4); kalan 1 bu paketle ilgisiz (aşağıda) |
-| 9 | Kapanış ve temizlik | bekliyor |
+| 9 | Kapanış ve temizlik | bitti (11:06) |
 
 ## Kalem 2 — önce say (keşif; Ghidra'sız; kod değişmeden)
 
@@ -100,3 +100,38 @@ Betik `T3b/ozet/u8_taban_say.py` (S8 `src`, `ANA/s8_taban_b1a76c34`; T-1'in DWAR
 | C8 | `uint32_t` tam 110 / 176 (T-3 sayımı) | yeniden sayıldı: 110 / 176 (çıkarsanan; ürün koşusundan yeniden yargılanmadı) | tuttu |
 
 **Karar ölçütü:** K2'de kötüleşen 0 ✓, K4P / K5P düşen 0 ✓ (ürünün kendi çıktısında ve oynatmada) → **kalem 3 kabul** (bayrak arkasında, öntanım `eski`).
+
+## Bayt eşitliği (E1, E2)
+
+- **E1 — `eski` kip (bu dalın ürünü `urun-28919ad9`, `tip_esleme: eski`; S8 10:43 – 11:03, 8 / 8 çıkış 0; `T3b/ozet/eski_olc.sh`):** `ANA/s8_taban_b1a76c34` ↔ `T3b/s8_eski`: `s8_esitlik` 8 / 8 ikilide JSON, decompile `.c`, `naming_map` 0 fark; `src` **10 316 / 10 316**, `typed` **10 316 / 10 316**, son çıktı (`out`, `.c` / `.h`) **7 316 / 7 316** bayt eşit; yapı adayı dosyaları (`types_candidates.txt`) 11 / 11 eşit. **Tuttu.**
+- **E2 — kalem 2 `genislik` ailesinde:** `genislik_isaret` ürün koşusu (1 baytlık tabloyla) ↔ `s8_A` farkı yalnız `int32_t → uint32_t` (`kol_fark`): kalem 2 S8 çıktısını değiştirmedi. **Tuttu.**
+
+## Kapanış
+
+**İlk satır:** ürünün kendi çıktısıyla (S8, `urun-28919ad9`, `genislik` → `genislik_isaret`) K4P **1 945 → 1 945**, K5P **2 869 → 2 869** (düşen 0, kazanılan 0); yeniden oynatmayla aynı. K2 (nesnesi değişen 28 işlev): `fark_var_arayuz` → `fark_yok` **10**, kötüleşen **0**, `fark_var` 1 → 1.
+
+| Kalem | Hüküm | Commit |
+|---|---|---|
+| 1 bilinmeyen kip hatası | **kabul** (sınamayla gösterildi) | `06ef4244` |
+| 2 `_TYPE_SIZES["undefined"]` 8 → 1, `eski`'de 8 | **kabul** (S8 ateşleme 0; `eski` bayt eşit, aşağıda) | `e23a7c6f` |
+| 3 `genislik_isaret` (`undefined4` → `uint32_t`) | **kabul** (ön kayıt ölçütü: kötüleşen 0, düşen 0) | `28919ad9` |
+| 4 `undefined8` bağlama göre | **uygulanmadı**: önce say kuralın S8'de 0 bildirime dokunacağını gösterdi; DWARF işaretçilerin kanıtı çağrı imzasında | — |
+
+**Öntanım önerisi:** `tip_esleme` öntanımı ana oturumun kararı. Ölçüme göre `genislik_isaret`, `genislik`in üstüne yalnız işaret değişimini ekliyor ve hiçbir ölçütte geriye gitmiyor (derlenebilirlik aynı, K2 kötüleşen 0 / iyileşen 10, ad hattı 0, DWARF tam isabeti 39 → 110 / 176). `genislik` öntanımda açılırsa `genislik_isaret`in de açılmasını öneririm; ayrı adım isteniyorsa önce `genislik`, sonra `genislik_isaret`.
+
+**Riskler / doğrulanmayan:**
+- İşaret değişimi 28 işlevde nesne kodunu değiştiriyor; birinde karşılaştırma işaretli → işaretsiz döndü (`cmp; b.lt` → `cmn; b.hi`). K2 bu 28 işlevin 15'inde arayüz kanalında (`fark_var_arayuz`, b / d) kalıyor: arayüz bilinmeden kesin değil. 1 işlev (zstd `FUN_001888d0`) önce hükümsüzdü, sonra `fark_var_arayuz`.
+- İsabet (39 → 110 / 176) T-1'in DWARF yargılarından çıkarsandı; ürün çıktısı ayrıca yargılanmadı.
+- Kalem 1: geçersiz `tip_esleme` değeri artık tip adımını hatayla durdurur (önce sessizce `eski`). `karadul.yaml`'da yazım hatası olan bir kullanıcı bunu görür; istenen davranış bu (öbür bayraklar gibi).
+- Kalem 2'nin iki okuma yolu S8'de hiç ateşlemedi: 1 baytlık değerin yapı adayı üzerindeki etkisi ölçülmedi (yalnız sınamayla).
+- Tam takımda 1 kalan (`test_struct_parallel_solve::test_solve_parallel_deterministic`) bu paketle ilgisiz; yük altında paralel belirlenimsizlik. Ayrıca bakılmalı.
+- T-3'ün `t3_isci_ustune_yazmaz` mutantında `find` / `replace` aynı uzunlukta (T-3'ten kalma).
+- `check-consistency` kancası `STRUCT_CANDIDATES_FILENAME` için `c_type_recoverer.py` ↔ `struct_recovery.py` tutarsızlığı bildiriyor (eskiden kalma, bu paketin dosya listesi dışında; dokunulmadı).
+
+**Commit'ler:** `3cd6f200` (ilerleme), `06ef4244` (kalem 1), `e23a7c6f` (kalem 2), **`0b177867` (ön kayıt)**, `28919ad9` (kalem 3 + yama), `4426e83e` (mutant tanımları), `fba3df62`, `070fcf6f`, `89dc94a6`, `0006397c`, `609121e6`, `5bde0651`, `d96b1289` ve bu kapanış (belge).
+
+**Yama:** `docs/arge/2026-11-23_dalga1/yamalar/T3b__config.py.patch` (yalnız `tip_esleme` açıklaması; yeni alan yok; `git apply --check` geçti). Kod alanı `getattr` ile okuyor; sınamalar yamasız ağaçta geçti.
+
+**Koşu kökü:** `~/karadul_olcum/runs/dalga1-2026-11-23/T3b/`. **Temizlik (11:05):** `ozet/` dışındaki ara ürünler tek komutla silindi (iki S8 ürün koşusu `s8_isaret` ≈ 1,2 GB ve `s8_eski` ≈ 0,6 GB, oynatma kökü `oynat_isaret` 135 MB, iki derleme kökü ≈ 253 MB, nesne kökü 5 MB; `diskutil` dolu alan 699,9 → 696,8 GB, öbür ajanlar aynı anda yazıyor). Kalan `ozet/` ≈ 42 MB: `olcum/` (özet ve döküm JSON'ları), `kunye/` (iki ürün koşusunun `kosu_kunyesi.json`'ı, ilerleme, yük, derleme özetleri, oynatma özeti), günlükler, betikler (`kos_s8_isaret.sh`, `kos_s8_eski.sh`, `derle_olc.sh`, `isaret_olc.sh`, `urun_olc.sh`, `eski_olc.sh`, `undefined_boyut_say.py`, `u8_taban_say.py`, `nesne_komut_farki.py`, `k2_gecis.py`). Ürün ağacı `~/karadul_olcum/urun-28919ad9` (≈ 72 MB; altı bağ; temiz) bırakıldı (ORTAK §6: ağaçlar silinmez).
+
+## PAKET BİTTİ
