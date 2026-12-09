@@ -18,12 +18,12 @@
 | 2 | Hüküm 1 (keşif, Ghidra'sız) | bitti 08:38 (aşağıda) |
 | 3 | Ön kayıt | bitti, `81969d8a` (08:40) |
 | 4 | Kural D, kural Q' + testler | bitti, `d8abeeb7` (08:44; tek commit: aynı karar döngüsü); mutasyon tanımı `33196766` |
-| 5 | Küçük sınama (cat, sort) → A6 S8 | küçük sınama **TUTTU** (09:03; aşağıda); A6'nın kalan altı ikilisi 09:03'te aynı köke (`S2d/s8_A6`, ürün ağacı `urun-d8abeeb7`) kuyrukta. Bekliyorum: ≈ 09:10–10:00 (kuyruk kalabalık) |
-| 6 | Ölçüm + K2 listeleri | bekliyor |
+| 5 | Küçük sınama (cat, sort) → A6 S8 | küçük sınama **TUTTU** (09:03); A6 S8 koşusu 08:53–09:58 (tek ağaç, tek kök, 8 / 8 çıkış 0); teşhis kolu A6q (htop) 10:05–10:06 |
+| 6 | Ölçüm + K2 listeleri | bitti: A5 09:38–09:47, A6 09:58–10:07 (`ozet/analiz.sh`), K2 listeleri 10:08 |
 | 7 | Hüküm 5 (P-a2) | 08:53'te başladı: ön kayıt eki `dae023dd`; E (GK-C3) `e5bdf61f`; küçük kol A6p (P-a + E; cat, sort, tree) 08:59'da kuyrukta |
 | 8 | Mutasyon | bitti 08:47–08:58: **163 / 163 öldü** — s2d 20 / 20 (D + Q' 14, E 6), s2c 25 / 25 (bayat sınama düzeltildikten sonra; ilk koşu 24 / 25), s2 20 / 20, s2b 26 / 26, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26, gk_c3 17 / 17; sonra `git status` temiz |
 | 9 | Tam takım | bitti 08:59–09:12 (kod `bf7d64dc` + yalnız belge `f7640f71`; yük altında, `uptime` 11,7 → 12,8): **14 149 geçti / 76 atlandı / 0 kaldı** (152 seçilmedi; 759,9 sn; `ozet/tam_takim.log`). main `b1a76c34`: 14 097 / 77 / 0 |
-| 10 | Kapanış | bekliyor |
+| 10 | Kapanış | bitti 10:09–10:12 (aşağıda "Ayak izi") |
 
 **A5 kolu (yeniden üretim):** ürün kodu main'deki `acik_donus` (= S-2c'nin A5'i) olduğu için kuyruk kalabalığından önce 08:37'de sabit ürün ağacı `~/karadul_olcum/urun-b1a76c34`'ten (bu dalın tabanıyla `imza_isleme.py` bayt eşit) tek köke (`S2d/s8_A5`) kuyruğa girdi; bu paketin kodu bu kolu etkilemez. Künyeler ikili başına `ozet/kunye/A5/<ikili>/` (Python ile, glob yok).
 
@@ -43,7 +43,7 @@ Main'in `acik_donus`'u S-2c'nin A5'iyle aynı kural kümesi ve aynı ürün kodu
 - **D (`d`):** `d_boyu(boy, x0)` — x0 sınıf kümesi tam `{x0}` ve boy < 8 ise 8. x0 yürüyüşü artık W ya da D açıkken (`_w_uygula(…, kurallar)`: önce W, sonra D; D'nin büyüttüğü işlevde rapora `d_once`). Q / Q''ya uygulanmaz.
 - **Q' (`q_govde`):** `depo_q0_mi` + `q_govde_karari(gelen, v0)`: çağıran yoksa `cagiran_yok`; v0 sınıf kümesi tam `{d0}` → 8 / `{s0}` → 4, değilse `q0_kanit_yok`; bir okuma kanıtın boyunu aşıyorsa `q0_ust_okunuyor`; yoksa `daralt_q_govde`. Yürüyüş `v0_son_yazanlar` (S-2c'nin genel `son_yazanlar`'ı, yeni `yaziyor` yüklemiyle: sonuç nesnesinin adı ya da taban yazmacının adı `b0/h0/s0/d0/q0/v0/z0`), sınıf ilk işlenenden (`v0_sinifi`). İşleme: `_q_govde_kaydi` (dönüş `double` / `float`, depo çağrı düzeninin verdiği; V1'in `undefined<n>` yolu yok, `donus_boy=None`). Q ile ikisi açıksa önce Q', tutmazsa Q (yalnız ölçüm).
 - **Bayrak:** `acik_donus` = A6 = A5 + `d` + `q_govde`; A5 `acik_donus_s2c` adlı değeriyle (ve `acik_donus_olcum:pa2+pb2+g+g_arti+w+z_tutarsiz`) yeniden üretilir.
-- **Sınamalar:** yeni `tests/test_s2d_dar_boy_q_govde.py` (35). Bayatlayan: `test_s2_donus_daraltma.py::test_bayrak_degerleri` (kapı değerleri listesine `acik_donus_s2c`), `::test_bayrak_degeri` (iki değer eklendi), `test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak` ve `::test_acik_donus_a5_hepsi_birlikte` (A5 artık `acik_donus_s2c`). İmza işlemeyle ilgili 12 sınama dosyası 391 geçti.
+- **Sınamalar:** yeni `tests/test_s2d_dar_boy_q_govde.py` (25). Bayatlayan: `test_s2_donus_daraltma.py::test_bayrak_degerleri` (kapı değerleri listesine `acik_donus_s2c`), `::test_bayrak_degeri` (iki değer eklendi), `test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak` ve `::test_acik_donus_a5_hepsi_birlikte` (A5 artık `acik_donus_s2c`). İmza işlemeyle ilgili 12 sınama dosyası 391 geçti.
 - **Mutasyon tanımı (`33196766`):** yeni `mutation_specs_s2d.json` 14 mutant; s2c'nin bayatlayan üç `find`'ı (`s2c_q_donus_boy`, `s2c_q_kural_kapisi` — sınaması S-2d'nin `test_q_govde_kanit_yok_ve_q_yedegi`'ne taşındı, `s2c_w_kural_kapisi`), niyet aynı. `donus_genisligi_olc.py gkanit` listesine `v0`, `d_once`, q0 adayında DWARF tipi.
 - s2d mutasyonu: **14 / 14 öldü** (08:47–08:48; `ozet/mutasyon_s2d.log`).
 - s2c'nin `s2c_acik_donus_a5` mutantı ilk koşuda hayatta kaldı: sınaması (`test_olcum_degeri_ve_bayrak`) S-2d'den beri A5'i `acik_donus_s2c`'de denetliyor. Sınama alanı S-2d'nin `test_bayrak_a6`'sına taşındı (`b68b589b`; `find` aynı); yeniden koşu 25 / 25.
@@ -170,3 +170,36 @@ Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve ti
 3. Ad hattı 17 / 3: c_namer'da işlev başına kapı (ayrı paket).
 4. Parametre tipi: hüküm 5 — P-a + E tip isabetini K'ya döndürüyor (küçük kol: 10 → 28 / 33), `donusum`'da düşen 0, `onsoz`'da 2 (`-Wint-conversion`). Öneri: S8'de A6q'nun P-a + E'lisi (`pa` + `q_govde` + …) ölçülsün; karar `donusum`'a göre verilirse P-a2 yerine P-a + E.
 5. Bayt eşitliği bu paketin koduyla ölçülmedi: `kapali` yolunda kod değişmedi (bayrak kapalıyken daraltma geçişine girilmez; S-1 / S-2 / S-2c sınamaları yeşil), E'nin K'da hiç ateşlemediği ölçüldü (GK-C3 K'da çağrılmıyor). Ana oturumun `s8_esitlik`'i önerilir.
+
+## Testler, mutasyon, tam takım
+
+- Yeni sınamalar **48**: `tests/test_s2d_dar_boy_q_govde.py` 25 (D, Q', v0 yürüyüşü, `_q_govde_kaydi`, geçişe bağlanma, A6 bileşimi), `tests/test_s2d_gk_c3_e.py` 23 (E).
+- Bayatlayan ve güncellenen sınamalar: `test_s2_donus_daraltma.py::test_bayrak_degerleri`, `::test_bayrak_degeri`; `test_s2c_kalan_siniflar.py::test_olcum_degeri_ve_bayrak`, `::test_acik_donus_a5_hepsi_birlikte`; `test_gk_c3_celiski.py::TestCeliskiKalir::test_celiski` (4 satır), `::test_konum_karsilastir` (2 satır + 2 yeni). `test_gk_c_bildirim.py` değişmedi.
+- Mutasyon **163 / 163** öldü: s2d 20 / 20, s2c 25 / 25, s2 20 / 20, s2b 26 / 26, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26, gk_c3 17 / 17; her takımdan sonra `git status` temiz.
+- Tam takım: **14 149 geçti / 76 atlandı / 0 kaldı** (kod `bf7d64dc`; 759,9 sn, yük altında 11,7 – 12,8). main `b1a76c34`: 14 097 / 77 / 0.
+
+## Yama
+
+`docs/arge/2026-11-23_dalga1/yamalar/S2d__config.py.patch` (uygulanmadı; `git apply --check` geçiyor): yalnız `stack_chk_imzasi` açıklaması (A6, `acik_donus_s2c`, `d`, `q_govde`). S2c'nin yaması main'de uygulanmış; bu onun üstüne.
+
+## Riskler
+
+- **D derlenebilirliği düşürüyor** (htop zinciri; yukarıda): `acik_donus` ön kayıttaki A6 tanımıyla bırakıldı; öneri D'yi çıkarmak (A6q).
+- A6q (A5 + Q') ön kayıt dışı teşhis koludur ve iki kökten birleşiktir (yedi ikili A6'dan, htop A6q'dan): D yalnız htop'ta ateşledi (öbür yedi raporda `d_once` yok), ama birleşim varsayımı ölçülmedi.
+- Q' yalnız S8'in Debian ikililerinde (sort, htop) ateşledi; `s0` (float) dalı gerçek veride hiç ateşlemedi (yalnız sınamalarla denetli).
+- Hüküm 5'in A6p'si yalnız üç küçük ikilide; E imza işlemenin öbür kollarında (GK-AS*) ölçülmedi.
+- `kapali` bayt eşitliği bu paketin koduyla koşulmadı (kod yolu değişmedi; E'nin K'da ateşlemediği ölçüldü).
+- Tam takım E mutantlarının commit'inden önce, aynı ürün koduyla koşuldu (sonrası yalnız belge ve yama).
+
+## Commit'ler (`551be063..`)
+
+`81969d8a` ön kayıt · `d8abeeb7` D + Q' · `33196766` mutasyon tanımı + gkanit alanları · `4a50931e` ilerleme · `b68b589b` s2c mutantının sınaması · `dae023dd` ön kayıt eki (hüküm 5) · `e5bdf61f` GK-C3 E · `bf7d64dc` E mutantları · `f7640f71` config yaması · `7f2f4436`, `74e7c6ac`, `ab1a10e2`, `a1e1d5ba`, `d92c1eaa`, `d0b49de9`, `bf4a4a86` ilerleme · `fc2912eb` ön kayıt eki §7 (A6q) · `a718bca3` A6 sonucu · (bu dosyanın son hâli ayrı commit).
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/S2d/`: 10:09'da `ozet/` dışı silindi (tek deneme, çıkış 0; `ozet/temizle.sh`, `ozet/temizlik.txt`): `yeniden` 2 649 152 KB, `s8_A6` 1 278 440 KB, `s8_A5` 1 274 808 KB, `olcum` 267 500 KB, `s8_A6p` 103 556 KB, `s8_A6q` 98 636 KB (`du`; APFS klonları abartır). `diskutil` "Volume Used" 698,5 → 696,3 GB. **Kalan: `ozet/` ≈ 34 MB.**
+- Ürün ağacı (git worktree, silinmedi; ORTAK §6): `~/karadul_olcum/urun-d8abeeb7` (≈ 73 MB + altı veri bağı). `urun-b1a76c34` ana oturumundur (yalnız okundu).
+- Worktree'deki izlenmeyen veri bağları (silinmedi): `vendor`, `sigs`, `signatures.lmdb`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `scripts/node_modules`.
+- Arka planda süreç: yok.
+
+## PAKET BİTTİ
