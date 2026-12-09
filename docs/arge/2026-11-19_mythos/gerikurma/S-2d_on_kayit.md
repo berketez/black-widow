@@ -66,3 +66,18 @@ Yeni belirteçler `acik_donus_olcum:` ile ayrıca açılabilir. A5 = eski `acik_
 10. v0 yazımı tanıması: ad kümesinden `d0` çıkar.
 11. `acik_donus` kümesinden `d` ya da `q_govde` çıkar.
 12. Q''ya W / D uygulanması.
+
+## 6. Ek (08:55; kural kodundan ve ölçümünden ÖNCE): hüküm 5 — P-a2'nin tip bedeli
+
+**Keşif (Ghidra'sız, `S2d/ozet/betikler/c3_say.py`, `kesif/c3_K.json`):** önsöz evreni kurulurken GK-C3'ün imza karşılaştırması (`imza_uyumu`) K'nın (bayrak kapalı, `ANA/s8_taban_6e0d919d`) sekiz ikilisinde **hiç çağrılmıyor**: K'da her tanımın başlığı Ghidra kaydıyla birebir aynı. A5'in cat / sort / tree'sinde 10 kez çağrılıyor, 10'u uyumlu (P-a2'nin `ulonglong`'u tanımda da `ulonglong`). Yani GK-C3'e eklenen bir sınıf bayrak kapalıyken S8'de önsözü değiştiremez (bayt eşitliği kapalıda korunur; ölçümle denetlenecek: K'nın sekiz ikilisinde yeniden oynatma).
+
+**Kural (H5 = P-a + E):**
+- İmza işlemede yeni kod yok: çağıranlı daraltılanın parametreleri P-a ile (yansız `undefined<n>`; belirteç `pa`, S-2b'den beri var) işlenir. Kol: **A6p = `acik_donus_olcum:pa+pb2+g+g_arti+w+z_tutarsiz+d+q_govde`** (A6'da `pa2` yerine `pa`).
+- **E (GK-C3, `bildirim.py`):** tanım ↔ Ghidra imzası farkında Ghidra konumu tam olarak `undefined8` ve (E1) tanım tipi tek düzeyli işaretçi (Ghidra derinliği 0, tanımın 1; şimdiki `derinlik_t_fazla`) ya da (E2) tanım tipi 8 baytlık veri modeli tipi (`long`, `unsigned long`, `size_t`, `ssize_t`, `intptr_t`, `uintptr_t`, `ptrdiff_t`, `off_t`, `ulong` …; şimdiki `boy_bilinmiyor`) ise konum bilgisizdir: yeni sınıflar `bilgisiz_isaretci` ve `bilgisiz_lp64`; bildirim tanımın başlığının kopyası (işaretçi korunur). Gerekçe: iki taraf aynı decompile'ın iki görünümü; kilitli `undefined8` yuvasını decompiler yalnız 8 baytlık bir tiple gösterir, yani tanımdaki işaretçi / `long` o programda 8 bayttır (veri modeli ayrıca varsayılmaz). Ghidra konumu işaretçi ↔ tanım tamsayı (`derinlik_g_fazla`) ve öbür sınıflar çelişki kalır.
+- **Karar ölçütü (küçük sınama: cat, sort, tree; A6 ↔ A6p, iki kip; ayrı ayrı):**
+  - (D5a) derlenebilirlik: A6 → A6p düşen dosya **0** (her düşen incelenir); eksik bildirim 0.
+  - (D5b) tip isabeti (S-2c'nin `h1e_param_tip`'i, çağıranlı daraltılanların `param_N`'leri, sınıf düzeyi): A6p'de A6'dan yüksek.
+  - İkisi de tutarsa öneri: `acik_donus`'ta `pa2` → `pa` + E (bu pakette `acik_donus` DEĞİŞMEZ; S8'in tamamı ayrı ölçüm). Biri tutmazsa bulgu + tasarım notu.
+- **TAHMİN (aralıklı):** D5a düşen 0 … 3 (`onsoz`'da çağıranın tamsayı argümanı işaretçi parametreye: tamsayı → işaretçi örtük dönüşümü clang'de hata), `donusum`'da 0 … 1; D5b sınıf isabeti A6 %15 … %25 → A6p %45 … %60 (K'nın %60'ına yakın); kapalı yeniden oynatma bayt eşit (K'da GK-C3 çağrılmıyor).
+- Mutantlar (E): (13) E1'in derinlik koşulu (`gd == 0 and td == 1`) gevşer; (14) E'nin `undefined8` koşulu `undefined` ailesine genişler; (15) E2 tablosundan bir ad çıkar; (16) yeni sınıflar `BILGISIZ_KONUMLAR`'dan çıkar.
+- Saat sınırı: A6p'nin üç koşusu 10:45'e kadar bitmezse yalnız kod + sınama + tasarım notu, ölçüm "kalan".
