@@ -39,10 +39,9 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 |---|---|---|---|
 | T-2'nin adayları (T2B main'de, 9 Aralık: `tutarli2`, `a14`'te bildirimde kalan tip 23 → 57, K4P aynı) | (B) tipi koruyup tutarsız kullanıma dönüşüm (`donusum.py`; GK-DÖ1 kuralıyla); hakemin tutarlı bulduğu 95 değişiklik için çağrılanın dönüş tipini gövdeden çıkaran kural; `eski` kipte 1 bayt adımlı olmayan işaretçide `v + k` (K2 sorusu); `tutarli2`'nin bayrak açık K2'si (öykünmeyle) | `tip_kapisi` öntanımı `eski`; `a14` açılırsa `tutarli2` | Opus |
 | T-3'ün kalanları (T3b main'de, 9 Aralık: bilinmeyen kip hatası, `undefined` boyu 1, yeni değer `genislik_isaret`) | (1) **`genislik` / `genislik_isaret` öntanımı**: 119'luk sette geriye gitme yok ölçümü (tek koşuda `genislik_isaret` ile; Berke'ye soruldu); (2) `undefined8` bağlama göre kuralı S8'de hiç ateşlemiyor (7 308 bildirimin 0'ı taban): işaretçi kanıtı çağrılanın imzasında, ayrı tasarım | S8'de ölçüldü (K4P / K5P aynı, K2 kötüleşen 0) | ana oturum |
-| B-2 kalanı | çelişkili / çağrı yerleri tutarsız değişkene ad yazmama; köken kaydına `api_param`'ın çağrılanı | küçük | Opus |
+| B2I'nin kalanları (B2I main'de, 9 Aralık: `b2i_kurallari`, öntanım boş) | (1) `B2I__semantic_namer.py.patch`'in sınaması + uygulanması (b2a / b2b önerisi olan parametrede R1 aday üretmez; yamalı kolda doğru → yanlış 18 → 0); (2) `B2I__c_comment_generator.py.patch` (belge bloğu b2a / b2b önerilerini okusun) ölçülüp uygulanması; (3) c_namer gövde ayırıcısı kusuru (`_extract_function_bodies` çok satırlı çağrıyı tanım sanıyor); (4) öntanım kararları: `i3` aç önerisi, `b2a` + `b2b` (1) ve (2) ile, `i1` açılmasın | Berke (A-50) | Opus, küçük |
 | B-4 | Ad kayıtlarının depolama kimliğiyle anahtarlanması (yargılanamayan bağ payı %67–68) | tasarım | Mythos |
 | C-2, C-3 | İmza işleme: K ↔ EV ad ölçümünün yenilenmesi; büyük ikilide süre ve bellek | C-4'ün (öntanım) önkoşulları | ana oturum / Opus |
-| I-1, I-3 | `__func__` kalıbı çağrılana ad kanıtı sayılmasın; bildirimi olmayan ad çağrı yerine yazılmasın | durumları 3 Aralık bloğunda anılmıyor: göndermeden önce koddan doğrula | Opus |
 | H hattı (kripto) | KR-3 tablo veride, bağımsız küme ölçümü, KR-4 yapıyla tanıma | kapsama %15 | Opus / Mythos |
 
 ## 4. Kimlik (bir yuva)
@@ -82,6 +81,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `binary_reconstruction.bindiff_yon_kapisi` (PK-4d; 9 Aralık) | `kapali` | `acik`: A-14'ü sağlamayan yönde eski `BinaryDiffer` yolunun adı kanıt satırına (ELF ← Mach-O 113 / 119, alt 0,894; Mach-O ← Mach-O 337 / 344, 2 program). Bedeli beş hedefte 450 doğru / 13 yanlış ad. Karar Berke'nin; önce çapalı kanalın (aşağıda) ve Mach-O ← Mach-O üçüncü programın ölçümü |
 | `binary_reconstruction.elf_ice_veri_adi` (GK-EÖ1; 9 Aralık) | `kapali` | `c_adi`: kayıpsız (K4P / K5P aynı, bağlama sınıfı 13 / 77 → 0, ad hattı 0); 119 ve Berke |
 | `binary_reconstruction.enable_separate_debug_naming` (PK-5; 9 Aralık) | `False` | açık kipte kapsam %2,3 → %99,5 (1 / 434 yanlış); "dizin verildiyse aç" önerisi; B1–B4 bulguları; Berke |
+| `binary_reconstruction.b2i_kurallari` (B2I; 9 Aralık) | boş (hepsi kapalı) | `i3` kayıpsız (I-3 1 → 0); `b2a` / `b2b` `semantic_namer` yamasıyla doğru → yanlış 0, doğru → yok 59; `i1` açılmasın; Berke |
 | `binary_reconstruction.enable_anchored_reference_matching` | kapalı | PK-6c (platform farklı merdiven, LTO, güven satırları), bayrak açık ürün ölçümü (üç program). Sürüm uzaklığı kapısı PK-6b'yle zayıfladı (ρ +0,39) |
 
 ## 7. Berke'den bekleyen kararlar
