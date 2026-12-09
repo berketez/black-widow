@@ -74,3 +74,17 @@ Araç `baglama_yokla.py olc` (değiştirilmedi; K4 + `-c` + `nm`; eşzamanlı de
 **K1 (`bayt_eş`, A kümesi; `linux_onek_olc.py k1` = `macho_onek_olc.k1` = `k1_olc.aday_koku` değiştirilmeden; yeniden oynatma kolları; 11:49–11:52, yük altında):** cat, tree, sort, htop, zstd; iki kolda derlenebilen (34 / 15 / 88 / 137 / 334) ve `geçti` (1 / 4 / 11 / 16 / 90) birebir, çözüm yolları birebir (cat, tree, sort); **hüküm geçişi 0** (`ozet/k1_kiyas_*.json`).
 
 **Bulgu (K2 örneklemini etkiliyor):** K1'in önsözü (GK-C / GK-0 yolu) dönüşümün değiştirdiği dosyaların HİÇBİRİNİ derlemiyor (zstd 505 / 505, htop 164 / 164, cat / tree / sort hepsi `derlenebilen: false`, iki kolda da). K2'nin olağan örneklem havuzu (K1 `geçmedi` ∩ değişen dosya) bu yüzden BOŞ: o yoldan K2 verisi yok. K2 bu yüzden ürünün K4P önsözüyle derlenen adaylarla koşuldu (`k2p`: dönüşümün değiştirdiği ve K4P'de iki kolda da geçen dosyalar; zstd'de 66 dosya; tohumlu 20; aday birim K2 profiliyle o kolun K4P önsözünden `-include types.h -include <önsöz>` ile `-c`). Sonuç aşağıda.
+
+**K2 (`k2p`, zstd; önce 11:58:40–11:58:58, sonra 12:03:56–12:04:18, kuyrukta 5 + 10 dk bekleme; yük 16–17, yük altında; betik `ozet/k2.sh`, kıyas `ozet/k2_kiyas.py` → `ozet/k2_kiyas_zstd.json`):** örneklem dönüşümün değiştirdiği ve K4P'de iki kolda da geçen 66 zstd dosyasından tohumlu 20 (tohum `k2_aday_olc.ORNEK_TOHUM`; `ozet/k2_ornek_zstd.json`), iki kolda AYNI çiftler; 20 / 20 birim iki kolda derlendi. GK-E3 kuralları açık (öntanım), D-1(b) (`yerlestir.VERI_ADI_ESLEME`) öntanımda açık. Özgün ikili ve aday nesneler yalnız okundu; işlevler P-code yorumlayıcısında yürüdü (A-46); K2 damga yazmadı (A-47).
+
+| zstd (20 çift, aynı çiftler) | önce (kapali) | sonra (c_adi) |
+|---|---|---|
+| `fark_var` / `fark_var_arayuz` / `hükümsüz` / `fark_yok` | 3 / 4 / 13 / 0 | 3 / 4 / 13 / 0 |
+| hüküm geçişi; aynı hükümde neden / kanal değişen | | **0**; 0 |
+| **yeni `fark_var`** | | **0** |
+| çözüm: "içe aktarılan veri adı (_X → X)" (D-1(b)) | **66** | **0** |
+| çözüm: "içe aktarılan ad" (ham eşitlik) | 125 | **191** (+66) |
+| çözüm: adres taşıyan ad / değişmez veri tek yer / kopya / ad haritası | 77 / 83 / 12 / 1 | 77 / 83 / 12 / 1 |
+
+- D-1(b)'nin 66 başvurusunun 66'sı artık ham içe aktarım eşitliğinden çözülüyor (aday `X`'e başvuruyor); hükümler birebir. GK-E5 §7'nin kabul ölçütü ("içe aktarılan veri adı" satırı 0'a iner) bu örneklemde tuttu: kural öntanımda açılırsa D-1(b) dalı ölçümle kaldırılabilir (`veri_adi_esle`, `VERI_ADI_ESLEME`, …; bu pakette yapılmadı).
+- Örneklemde `fark_yok` yok: hükümsüzlerin nedeni değişmez veri kopyası (4), SIMD (3), kapsam (6); bu sınıf K2'nin genel sınırları, dönüşümle ilgisiz (iki kolda aynı).
