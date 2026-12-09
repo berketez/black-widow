@@ -7,8 +7,8 @@
 | Sıra | Kalem | Durum |
 |---|---|---|
 | D1 | Değer düzeni + sınamalar + config yaması | bitti, `129c3de0` (10:13) |
-| D2 | Mutasyon (s2d, s2c, s2, s2b, s1) + tam takım | mutasyon bitti 10:14–10:21: **106 / 106 öldü** (s2d 23 / 23, s2c 25 / 25, s2 20 / 20, s2b 26 / 26, s1 12 / 12; sonra `git status` temiz; gk_as1 / gk_as2 / gk_c3'ün dosya satırlarına dokunulmadı, bayat `find` yok: yeniden koşulmadı). Tam takım 10:21'de başladı |
-| D3 | A6q S8 (ürün ağacı `~/karadul_olcum/urun-129c3de0`, kök `S2d/s8_A6q`) | 10:14'te kuyrukta: cat, htop (küçük sınama) önce, ardından öbür altı aynı betikte (süre yüzünden; küçük sınama tutmazsa kalanlar durdurulur). Bekliyorum: ≈ 10:50 |
+| D2 | Mutasyon (s2d, s2c, s2, s2b, s1) + tam takım | mutasyon bitti 10:14–10:21: **106 / 106 öldü** (s2d 23 / 23, s2c 25 / 25, s2 20 / 20, s2b 26 / 26, s1 12 / 12; sonra `git status` temiz; gk_as1 / gk_as2 / gk_c3'ün dosya satırlarına dokunulmadı, bayat `find` yok: yeniden koşulmadı). Tam takım (yamasız, kod `129c3de0`) 10:21–10:34: **14 150 geçti / 76 atlandı / 0 kaldı** (801,8 sn, yük altında 19 → 11; `ozet/tam_takim_devam.log`) |
+| D3 | A6q S8 (ürün ağacı `~/karadul_olcum/urun-129c3de0`, kök `S2d/s8_A6q`) | koşu 10:14–10:37 (8 / 8 çıkış 0; cat, htop önce — küçük sınama tuttu), ölçüm `ozet/analiz_devam.sh` 10:37–10:46; K2 listeleri 10:46; ara ürün silindi 10:46 |
 | D4 | K'nın (b1a76c34) ürün yeniden oynatması | bitti 10:15–10:21: `onsoz` 1 945, `donusum` 2 869; S-2'nin `6e0d919d` tabanının yeniden oynatmasıyla dosya dosya fark **0** (`ozet/urun_Kb1a_{onsoz,donusum}.json`) |
 
 - **Değer düzeni (`129c3de0`):** `STACK_CHK_DONUS_KURALLARI` = A5 + `q_govde`; yeni `STACK_CHK_DONUS_D_KURALLARI` (= + `d`) `acik_donus_d` değerinde.
@@ -16,6 +16,15 @@
 - **Bayat `find`:** s2d'de 1 (`s2d_acik_donus_kume`); yeni mutant 3 (`s2d_acik_donus_d_icinde`, `s2d_acik_donus_d_kume`, `s2d_acik_donus_d_deger`); s2c, s2, s2b, s1, gk_as1, gk_as2, gk_c3'te bayat `find` yok.
 - **Config yaması** `S2d__config.py.patch` yeni düzene göre yeniden üretildi; `git apply --check` geçiyor.
 - **Küçük sınama (cat + htop, 10:17) — TUTTU:** A5 → A6q cat 50 / 61 → 50 / 61 (düşen 0), htop 169 / 244 → **170 / 245** (kazanılan `sumPositiveValues.c`, düşen 0). htop raporu: kurallar `g, g_arti, pa2, pb2, q_govde, w, z_tutarsiz` (D yok); `00128e40` 4 bayt kaldı; Q' `001323e0`, `0013c140` `double`; `0013cb80` P-b2'ye takılı. İşleme hatası 0. Kalan altı ikili sürüyor.
+- **A6q S8 sonucu (tek ağaç `urun-129c3de0`, tek kök; künyeler 8 / 8 `ozet/kunye/A6q/`: `agac.commit` `129c3de0`, `isci_koku` `urun-129c3de0`, `kirli` boş):**
+  - Ürünün kendi çıktısı K → A5 → A6q: `donusum` **2 869 → 3 107 → 3 109**, `onsoz` **1 945 → 2 037 → 2 039**; ölçüm kolu K5P 3 109 / K4P 2 039, ürün ↔ kol dosya dosya fark **0**.
+  - A5 → A6q: kazanılan 2 / 2 (sort `FUN_0010ed8c.c`, htop `sumPositiveValues.c`; iki kipte), **düşen 0 / 0**. K → A6q: `onsoz` düşen 0; `donusum` düşen **3** (zstd `FUN_00126ba0.c`, `FUN_00126c50.c`, `FUN_001ab22c.c`; `[16]`, P-b2'nin bıraktığı sınıf — A5'te de vardı, incelendi: değişmedi).
+  - Kalan `[16]` bildirimli işlev 44 → **40** (dosya 156 → 148, bildirim 171 → 161). Dar boy **2** (D yok: htop `00128e40`, tmux `00121ba0`; `acik_donus_d` ile 1). sort q0 hatası 2 kip → **0**. Q' 4 işlev `double` (sort 2, htop 2), 1'i P-b2'ye takılı; 5'inin de DWARF'ı kayan nokta 8 bayt.
+  - DWARF doğru boy (A'da yanlış 16 bayt olan 149'dan) 130 → **133**; kanıtlı daraltma ↔ kaynakta 16+ bayt 0; `void` → değer doğru 321 → **324**; meşru 16 bayt 9 / 10 (1'i htop `001323e0`: K'nın 16'sı yanlıştı, Q' ile `double`, DWARF kayan 8).
+  - Ad hattı K ↔ A6q (bilgi için): değişen işlev adı **0**; gevşek doğru → yanlış **17**, tam **3** (A5 ile aynı).
+  - P-a2 tip isabeti: 81 / 442 (değişmedi; K 267 / 442).
+  - K2 listeleri: `k2_16_daraltilan_rapor_A6q.json`, `k2_void_deger_K_A_A6q.json`, `k2_16_daraltilan_K_A_A6q.json`, `k2_16_kalan_K_A_A6q.json`, `k2_D_Q_degisen_A6q.json` (Q' 4), `k2_pa2_tip_A6q.json` (205).
+- **Ayak izi (devam):** `ozet/` dışı 10:46'da silindi (tek deneme, çıkış 0): `yeniden` 2 292 164 KB, `s8_A6q` 1 277 284 KB, `olcum` 133 728 KB (`du`); `diskutil` 702,2 → 700,4 GB (başka paketler de yazıyor). Kalan `ozet/` ≈ 51 MB. Yeni ürün ağacı `~/karadul_olcum/urun-129c3de0` (git worktree, ≈ 73 MB + altı bağ) silinmedi; `urun-d8abeeb7` de duruyor. Arka planda süreç yok.
 - Önceki teşhis kolunun (htop) künyesi ve raporu `ozet/kunye/A6q_teshis/`, `ozet/rapor_tam/A6q_teshis/` adına taşındı (yeni A6q onları ezmesin).
 
 ## İlk satır
@@ -221,3 +230,5 @@ Okuma: E bildirimi yazdırıyor (S-2b'nin P-a'sındaki eksik bildirim yok) ve ti
 - Arka planda süreç: yok.
 
 (İlk bölüm 10:11'de bitti; devam başta.)
+
+## PAKET BİTTİ
