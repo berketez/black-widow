@@ -28,6 +28,7 @@ from karadul.core.naming_labels import (
     metadata_confidence,
 )
 from karadul.pipeline.steps._feedback_naming_candidates import (
+    DEBUG_FILE_DIRS_FIELD,
     K4_CHANNEL_FLAGS,
     UNMEASURED_SOURCES,
     collect_candidates,
@@ -380,6 +381,11 @@ def k4_inputs(ctx: Any, functions_json: Path | None) -> dict[str, Any]:
     pc = ctx.pipeline_context
     br = getattr(pc.config, "binary_reconstruction", None)
     flags = {src: config_flag(br, flag) for src, flag in K4_CHANNEL_FLAGS.items()}
+    # PK-5: ayrık .debug kanalının dizinleri (``binary_reconstruction`` bölümünün ``debug_file_dirs`` alanı;
+    # liste değilse boş)
+    debug_dirs = getattr(br, DEBUG_FILE_DIRS_FIELD, None)
+    debug_dirs = [str(d) for d in debug_dirs if isinstance(d, (str, Path))] if isinstance(
+        debug_dirs, (list, tuple)) else []
     arts = getattr(ctx, "artifacts", None)
     get = arts.get if arts is not None and hasattr(arts, "get") else (lambda _k: None)
     binary_path = get("binary_for_byte_match")
@@ -424,6 +430,7 @@ def k4_inputs(ctx: Any, functions_json: Path | None) -> dict[str, Any]:
         # Kanallar doldurur; birleştirici köken kaydına yazar (anahtar → künye; kanıt satırları).
         "metadata_records": {},
         "metadata_evidence": [],
+        "debug_file_dirs": debug_dirs,
     }
 
 

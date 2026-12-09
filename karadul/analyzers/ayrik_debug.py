@@ -2,7 +2,8 @@
 
 Dağıtım ikilisi soyulmuştur; aynı derlemenin ayrık ``.debug`` dosyası (Debian ``-dbgsym``, Fedora
 ``-debuginfo``; ``objcopy --only-keep-debug``) ikilinin GNU build-id'siyle bulunur. Analist bu dosyaları
-``binary_reconstruction.debug_file_dirs`` ile verirse işlev adları eşlemesiz, aynı derlemeden okunur.
+``debug_file_dirs`` ayarıyla (``binary_reconstruction`` bölümü) verirse işlev adları eşlemesiz, aynı
+derlemeden okunur.
 
 Kurallar (ön kayıt ``docs/arge/2026-11-19_mythos/kimlik/PK-5_on_kayit.md`` §2):
 

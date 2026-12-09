@@ -6,6 +6,7 @@ soyulmuş "ikili" (build-id notu + yürütülebilir bölüm, ``.symtab`` yok) ve
 """
 from __future__ import annotations
 
+import json
 import struct
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,11 +14,17 @@ from types import SimpleNamespace
 import pytest
 
 from karadul.analyzers import ayrik_debug as AD
+from karadul.config import Config
+from karadul.core.naming_labels import NAMING_PROVENANCE_FILE
+from karadul.pipeline.steps import _feedback_naming_candidates as FC
+from karadul.pipeline.steps import _feedback_naming_merger as FM
 
 BID = bytes.fromhex("fd454726f7ad74a034a07a5259d3a354633ae685")
 BID_HEX = BID.hex()
 OTHER_BID = bytes.fromhex("0123456789abcdef0123456789abcdef01234567")
 TEXT = (0x1000, 0x3000)      # yürütülebilir aralık (bağlama adresi)
+PIE_DELTA = 0x100000         # Ghidra PIE ELF'i 0x100000'e taşır
+SRC = FC.SOURCE_SEPARATE_DEBUG
 
 STT_FUNC, STT_OBJECT = 2, 1
 STB_LOCAL, STB_GLOBAL = 0, 1
@@ -269,3 +276,151 @@ def test_dwarf_fills_addresses_symtab_lacks(pair, monkeypatch) -> None:
     assert _names(r)[0x1200] == "parse_args"           # .symtab birincil
     assert r.sayac["dwarf_symtab_ayni"] == 1 and r.sayac["dwarf_symtab_farkli"] == 1
     assert r.sayac["dwarf_eklenen"] == 1
+
+
+# --- kanal (K-4) --------------------------------------------------------------------------------
+
+def _index(*addrs: int, named: dict[int, str] | None = None, delta: int = 0) -> FC.GhidraFunctionIndex:
+    by_addr = {a: f"FUN_{a:08x}" for a in addrs}
+    by_addr.update(named or {})
+    return FC.GhidraFunctionIndex(by_addr=by_addr, names=frozenset(by_addr.values()), delta=delta)
+
+
+def _flags(**on: bool) -> dict[str, bool]:
+    return {src: bool(on.get(src)) for src in FC.K4_CHANNEL_FLAGS}
+
+
+def _run(index, binary, dirs, **on):
+    cands: dict = {}
+    stats: dict = {}
+    FC.add_k4_channels(flags=_flags(**on), index=index, binary_path=binary, pdb_symbols=[],
+                       pdb_status=None, bn_functions=[], bn_status=None, trex_structs=[],
+                       trex_status=None, debug_file_dirs=dirs, candidates=cands, stats=stats)
+    return cands, stats["naming_channels"][SRC]
+
+
+def test_channel_registered_and_unmeasured() -> None:
+    assert FC.K4_CHANNEL_FLAGS[SRC] == "enable_separate_debug_naming"
+    assert SRC in FC.UNMEASURED_SOURCES
+
+
+def test_channel_pie_delta_binding(pair, no_dwarf) -> None:
+    """Adres ikilinin bağlama adresi; Ghidra anahtarı + delta (m2)."""
+    write(_bid_path(pair.root), pair.dbg)
+    g = [a + PIE_DELTA for a in (0x1100, 0x1200, 0x1300)]
+    idx = _index(*g, named={0x1400 + PIE_DELTA: "already_named"}, delta=PIE_DELTA)
+    cands, ch = _run(idx, pair.ikili, [str(pair.root)], dwarf_ayrik=True)
+    got = {k: v[0].name for k, v in cands.items()}
+    assert got == {f"FUN_{g[0]:08x}": "main", f"FUN_{g[1]:08x}": "parse_args",
+                   f"FUN_{g[2]:08x}": "emit_line"}
+    assert all(v[0].source == SRC and v[0].confidence == FC.SEPARATE_DEBUG_CONFIDENCE
+               for v in cands.values())
+    assert "özgün ad emit_line.part.0" in cands[f"FUN_{g[2]:08x}"][0].reason
+    assert ch["durum"] == "calisti" and ch["tuttu"] == 3 and ch["ghidra_adli"] == 1
+    assert ch["build_id"] == BID_HEX and ch["dosya"].endswith(".debug") and ch["duzen"] == "build_id"
+
+
+def test_channel_flag_off_is_disabled(pair, no_dwarf) -> None:
+    write(_bid_path(pair.root), pair.dbg)
+    cands, ch = _run(_index(0x1100), pair.ikili, [str(pair.root)])
+    assert cands == {} and ch["durum"] == "kapali"          # m3
+
+
+def test_channel_wrong_build_id_writes_no_name(pair, no_dwarf) -> None:
+    write(_bid_path(pair.root), make_elf(build_id=OTHER_BID, syms=DEBUG_SYMS, debug=True))
+    cands, ch = _run(_index(0x1100, 0x1200), pair.ikili, [str(pair.root)], dwarf_ayrik=True)
+    assert cands == {} and ch["durum"] == "hata" and ch["neden"] == "build_id_uyusmuyor"
+
+
+@pytest.mark.parametrize("dirs,reason", [([], "debug_file_dirs boş"), (None, "debug_file_dirs boş")])
+def test_channel_no_dirs(pair, dirs, reason) -> None:
+    cands, ch = _run(_index(0x1100), pair.ikili, dirs, dwarf_ayrik=True)
+    assert cands == {} and ch["durum"] == "veri_yok" and ch["neden"] == reason
+
+
+def test_channel_reader_exception_is_error(pair, monkeypatch) -> None:
+    import karadul.analyzers.ayrik_debug as mod
+
+    def boom(*_a, **_k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(mod, "ayrik_debug_oku", boom)
+    cands, ch = _run(_index(0x1100), pair.ikili, [str(pair.root)], dwarf_ayrik=True)
+    assert cands == {} and ch["durum"] == "hata"
+
+
+# --- birleştirici: bayrak ve dizin yapılandırmadan (m11) ----------------------------------------
+
+def _ctx(cfg, binary: Path) -> SimpleNamespace:
+    return SimpleNamespace(
+        pipeline_context=SimpleNamespace(config=cfg, metadata={}, target=None, workspace=None),
+        artifacts={"binary_for_byte_match": binary})
+
+
+def test_k4_inputs_passes_debug_dirs_from_config(pair) -> None:
+    cfg = Config()
+    cfg.binary_reconstruction.enable_separate_debug_naming = True
+    cfg.binary_reconstruction.debug_file_dirs = [str(pair.root)]
+    k4 = FM.k4_inputs(_ctx(cfg, pair.ikili), None)
+    assert k4["flags"][SRC] is True and k4["debug_file_dirs"] == [str(pair.root)]
+
+
+def test_k4_inputs_without_fields_defaults_off(pair) -> None:
+    """Alan yokken (yama uygulanmamış eski ayar nesnesi) bayrak kapalı, dizin listesi boş."""
+    br = SimpleNamespace(min_naming_confidence=0.7)
+    k4 = FM.k4_inputs(_ctx(SimpleNamespace(binary_reconstruction=br), pair.ikili), None)
+    assert k4["flags"][SRC] is False and k4["debug_file_dirs"] == []
+    br.debug_file_dirs = "not-a-list"
+    assert FM.k4_inputs(_ctx(SimpleNamespace(binary_reconstruction=br), pair.ikili), None)[
+        "debug_file_dirs"] == []
+
+
+def test_run_name_merger_writes_debug_names(tmp_path, pair, no_dwarf) -> None:
+    """Uçtan uca: bayrak açık + dizin → ad koda gider; köken kaydında kaynak ``dwarf_ayrik``, güven null."""
+    write(_bid_path(pair.root), pair.dbg)
+    cfg = Config()
+    cfg.binary_reconstruction.enable_separate_debug_naming = True
+    cfg.binary_reconstruction.debug_file_dirs = [str(pair.root)]
+    dec = tmp_path / "src"
+    dec.mkdir()
+    k1, k2 = "FUN_00001100", "FUN_00001200"
+    (dec / "a.c").write_text(f"void {k1}(void){{ {k2}(); }}\n")
+    (dec / NAMING_PROVENANCE_FILE).write_text(json.dumps({"schema": "x", "global": {}}))
+    fj = tmp_path / "ghidra_functions.json"
+    fj.write_text(json.dumps({"functions": [{"name": k1, "address": "1100"},
+                                            {"name": k2, "address": "1200"}]}))
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    stats: dict = {}
+    errors: list[str] = []
+    harita, _adli, dizin = FM.run_name_merger(
+        ctx=_ctx(cfg, pair.ikili), iter_index=0, decompiled_dir=dec, reconstructed_dir=rec,
+        incremental_files=None, extracted_names={}, naming_result=None, bindiff_confidence_map={},
+        refdiff_naming={}, fid_json=tmp_path / "fid.json", computation_result=None,
+        pcode_naming_candidates=[], stats=stats, errors=errors, artifacts={}, functions_json=fj)
+    assert errors == []
+    assert harita == {k1: "main", k2: "parse_args"}
+    assert "parse_args();" in (dizin / "a.c").read_text()
+    karar = json.loads((dec / NAMING_PROVENANCE_FILE).read_text())["name_merger"]["decisions"][k1]
+    assert karar["sources"] == [SRC] and karar["confidence"] is None
+    assert stats["naming_channels"][SRC]["build_id"] == BID_HEX
+
+
+def test_run_name_merger_flag_off_writes_nothing(tmp_path, pair, no_dwarf) -> None:
+    write(_bid_path(pair.root), pair.dbg)
+    cfg = Config()
+    cfg.binary_reconstruction.debug_file_dirs = [str(pair.root)]   # dizin var, bayrak kapalı
+    dec = tmp_path / "src"
+    dec.mkdir()
+    (dec / "a.c").write_text("void FUN_00001100(void){}\n")
+    fj = tmp_path / "ghidra_functions.json"
+    fj.write_text(json.dumps({"functions": [{"name": "FUN_00001100", "address": "1100"}]}))
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    stats: dict = {}
+    harita, _adli, _d = FM.run_name_merger(
+        ctx=_ctx(cfg, pair.ikili), iter_index=0, decompiled_dir=dec, reconstructed_dir=rec,
+        incremental_files=None, extracted_names={}, naming_result=None, bindiff_confidence_map={},
+        refdiff_naming={}, fid_json=tmp_path / "fid.json", computation_result=None,
+        pcode_naming_candidates=[], stats=stats, errors=[], artifacts={}, functions_json=fj)
+    assert not harita
+    assert stats["naming_channels"][SRC]["durum"] == "kapali"

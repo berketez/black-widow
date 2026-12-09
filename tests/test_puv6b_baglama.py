@@ -249,7 +249,8 @@ def test_rtti_is_not_unmeasured_name_channel_and_swift_is_metadata() -> None:
     assert RT in nl.METADATA_EVIDENCE_SOURCES
     assert RT not in FC.UNMEASURED_SOURCES and SW not in FC.UNMEASURED_SOURCES
     assert FC.UNMEASURED_SOURCES == frozenset(
-        {"pdb", "dwarf", "rust_demangler", "go_demangler", "bn_symbol", "trex_struct"})
+        {"pdb", "dwarf", "rust_demangler", "go_demangler", "bn_symbol", "trex_struct",
+         "dwarf_ayrik"})  # PK-5: ayrık .debug kanalı (güveni ölçülene dek null)
 
 
 # --- 4. tablo ------------------------------------------------------------------------------

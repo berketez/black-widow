@@ -183,7 +183,14 @@ K4_CHANNEL_FLAGS: dict[str, str] = {
     SOURCE_GO_PCLNTAB: "enable_go_pclntab_naming",
     SOURCE_OBJC_METHOD: "enable_objc_metadata_naming",
     SOURCE_SWIFT_TYPE: "enable_swift_metadata_naming",
+    # PK-5 (kimlik PLAN O8): build-id'si eşleşen ayrık .debug dosyası (``_add_separate_debug``).
+    "dwarf_ayrik": "enable_separate_debug_naming",
 }
+# PK-5: ayrık .debug kanalının kaynağı ve dizin alanı (``binary_reconstruction`` bölümünün
+# ``debug_file_dirs``'ı; birleştiricinin ``k4_inputs``'u okur, ``add_k4_channels``'a ``debug_file_dirs`` olarak geçer).
+SOURCE_SEPARATE_DEBUG = "dwarf_ayrik"
+DEBUG_FILE_DIRS_FIELD = "debug_file_dirs"
+SEPARATE_DEBUG_CONFIDENCE = 0.95
 # Güveni ölçülmemiş ad kanalları (köken kaydında güven ``null``). Üst veri ad kanalları ölçüldü
 # (tablo); RTTI (P-ÜV6b) ad yazmadığı için güveni yoktur, bu kümede de değildir.
 UNMEASURED_SOURCES: frozenset[str] = (frozenset(K4_CHANNEL_FLAGS) - frozenset(METADATA_SOURCES)
@@ -440,6 +447,7 @@ def add_k4_channels(
     rtti_classes_path: Path | str | None = None,
     metadata_records: dict[str, dict[str, Any]] | None = None,
     metadata_evidence: list[dict[str, Any]] | None = None,
+    debug_file_dirs: list[str] | None = None,
     candidates: dict[str, list[Any]],
     stats: dict[str, Any],
 ) -> None:
@@ -447,6 +455,7 @@ def add_k4_channels(
 
     ``metadata_records`` (anahtar → üst veri adayı künyesi) ve ``metadata_evidence`` (ad yazılmayan
     üst veri kaydı = kanıt satırı) verilirse doldurulur; birleştirici köken kaydına yazar.
+    ``debug_file_dirs``: PK-5 ayrık .debug kanalının arayacağı dizinler (analistin verdiği).
     """
     for source in K4_CHANNEL_FLAGS:
         if not flags.get(source):
@@ -476,6 +485,8 @@ def add_k4_channels(
         _add_swift_types(swift_types or [], swift_slots or [], swift_status, index, candidates,
                          stats, records, evidence)
     metadata_keys = frozenset(records)
+    if flags.get(SOURCE_SEPARATE_DEBUG):
+        _add_separate_debug(binary_path, debug_file_dirs, index, candidates, stats)
     if flags.get("dwarf"):
         _add_dwarf(binary_path, index, candidates, stats)
     if flags.get("rust_demangler") or flags.get("go_demangler"):
@@ -532,6 +543,79 @@ def _add_dwarf(
                     f"{getattr(fn, 'line_number', '?')})"),
         )
     _set_status(stats, "dwarf", CH_RAN)
+
+
+# PK-5: okuyucunun nedeni → (P-S1 durumu, açıklama)
+_SEPARATE_DEBUG_STATUS: dict[str, tuple[str, str]] = {
+    "dizin_yok": (CH_NO_DATA, "debug_file_dirs'te var olan dizin yok"),
+    "build_id_yok": (CH_NO_DATA, "ikilide GNU build-id yok"),
+    "dosya_yok": (CH_NO_DATA, "build-id'si eşleşen .debug dosyası yok"),
+    "build_id_uyusmuyor": (CH_ERROR, "build_id_uyusmuyor"),
+    "dosya_cok_buyuk": (CH_ERROR, "dosya_cok_buyuk"),
+    "bag_tabani_uyusmuyor": (CH_ERROR, "bag_tabani_uyusmuyor"),
+    "ayristirilamadi": (CH_ERROR, "ayristirilamadi"),
+}
+
+
+def _add_separate_debug(
+    binary_path: Path | None,
+    debug_file_dirs: list[str] | None,
+    index: GhidraFunctionIndex,
+    candidates: dict[str, list[Any]],
+    stats: dict[str, Any],
+) -> None:
+    """PK-5: ikilinin GNU build-id'siyle eşleşen ayrık ``.debug`` dosyasından işlev adları.
+
+    Dosya analistin verdiği dizinlerde aranır (``karadul.analyzers.ayrik_debug``; ağ yok); adlar ``.symtab``
+    (birincil) ve DWARF'tan, adres ikilinin bağlama adresidir (``index.delta`` var olan yolla Ghidra'ya taşır).
+    Köken künyesi (build-id, dosya yolu, düzen, sayaçlar) ``stats["naming_channels"]["dwarf_ayrik"]``'ta.
+    Build-id yoksa / dosya yoksa / uyuşmuyorsa hiçbir ad yazılmaz.
+    """
+    src = SOURCE_SEPARATE_DEBUG
+    if binary_path is None or not Path(binary_path).is_file():
+        _set_status(stats, src, CH_NO_DATA, "ikili yolu yok")
+        return
+    dirs = [str(d) for d in (debug_file_dirs or []) if isinstance(d, (str, Path)) and str(d).strip()]
+    if not dirs:
+        _set_status(stats, src, CH_NO_DATA, "debug_file_dirs boş")
+        return
+    try:
+        from karadul.analyzers.ayrik_debug import ayrik_debug_oku
+    except ImportError:
+        _set_status(stats, src, CH_NO_TOOL, "ayrik_debug yüklenemedi")
+        return
+    try:
+        result = ayrik_debug_oku(Path(binary_path), dirs)
+    except Exception as exc:  # güvenilmez girdi: akış sürer
+        logger.debug("ayrık .debug okunamadı: %s", exc, exc_info=True)
+        _set_status(stats, src, CH_ERROR, type(exc).__name__)
+        return
+    ch = _channel(stats, src)
+    ch["build_id"] = result.build_id
+    ch["dosya"] = str(result.dosya) if result.dosya is not None else None
+    ch["duzen"] = result.duzen
+    ch["okuma_sn"] = result.sure_sn
+    ch["sayac"] = dict(result.sayac)
+    if result.neden is not None:
+        status, reason = _SEPARATE_DEBUG_STATUS.get(result.neden, (CH_ERROR, result.neden))
+        _set_status(stats, src, status, reason)
+        return
+    if not result.adlar:
+        _set_status(stats, src, CH_NO_DATA, ".debug dosyasında işlev adı yok")
+        return
+    short_id = (result.build_id or "")[:12]
+    for rec in result.adlar:
+        reason = f"ayrık .debug {rec.kaynak} (build-id {short_id}…)"
+        if rec.konum:
+            reason += f" {rec.konum}"
+        if rec.ozgun_ad != rec.ad:
+            reason += f"; özgün ad {rec.ozgun_ad}"
+        _add_resolved(
+            source=src, addr=rec.adres, symbol=None, qualified=rec.ad,
+            confidence=SEPARATE_DEBUG_CONFIDENCE, index=index, candidates=candidates, stats=stats,
+            reason=reason,
+        )
+    _set_status(stats, src, CH_RAN)
 
 
 def _extract_binary_symbols(binary_path: Path | None) -> list[tuple[str, int]]:
