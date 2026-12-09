@@ -392,6 +392,61 @@ def kol(kapali: Path, kapali_derle: Path, hedef: Path, a: str) -> dict:
             "uye_kol": sum((sonuc[b]["uye"] if b in sonuc else r["uye"]) for b, r in k0.items())}
 
 
+def kol2(kapali: Path, kapali_derle: Path, hedef: Path, a: str) -> dict:
+    """K-E3 ölçüm kolu (``acik2``; ürünün birim / kapı / geri alma yolundan bağımsız): bayrak kapalı ürün
+    çıktısındaki her birimin metnine (dönüşüm kopyası varsa o) yalnız ``cevir(bayt=True)`` + ``dizi_cevir``;
+    önsözdeki dizi dönen bildirim ``bildirim.dizi_donen_onsoz`` ile (x0:x1 kanıtlı adlar, kapalı ağacın
+    ``src/``'sinden). Metni ya da önsözü değişen birim ürünün komutuyla (önsöz yolu yenisiyle) ``-fsyntax-only``;
+    öbürlerinin sonucu kapalı kolun derlemesinden. Ek GK-DÖ1 turu ve geri alma YOK."""
+    from karadul.reconstruction.gerikurma import bildirim as BL
+    from karadul.reconstruction.gerikurma import birim as BR
+    _cikti_denetle(kapali, hedef)
+    proje = proje_dizini(kapali, a)
+    komutlar = {k["file"]: k for k in json.loads((proje / "geri_kurma" / "compile_commands.json").read_text(encoding="utf-8"))}
+    k0 = _jsonl(kapali_derle / f"{a.replace('/', '__')}.jsonl")
+    bilgi = json.loads((proje / "geri_kurma" / "geri_kurma.json").read_text(encoding="utf-8"))
+    int128 = (bilgi.get("donusum") or {}).get("veri_modeli", {}).get("isaretci") == 8
+    x01 = KE.x01_donuslu_islevler(BR.birimleri_oku(proje), int128)
+    isler = []
+    for f, k in komutlar.items():
+        if not f.endswith(".c") or "/veri/" in f:
+            continue
+        b = f[len("geri_kurma/birim/"):] if f.startswith("geri_kurma/birim/") else f
+        metin = (proje / f).read_text(encoding="utf-8", errors="replace")
+        yeni = KE.cevir(metin, DN.kod_maskesi(metin), int128, bayt=True).metin if "._" in metin else metin
+        yeni = KE.dizi_cevir(yeni, DN.kod_maskesi(yeni), int128).metin if "[" in yeni else yeni
+        onsoz_yolu = proje / BR.onsoz_yolu(b)
+        onsoz = onsoz_yolu.read_text(encoding="utf-8")
+        satirlar = []
+        for satir in onsoz.splitlines(keepends=True):
+            m = KE._DIZI_DONUS_RE.match(satir)
+            s = KE.dizi_donus_basligi(satir, int128) if m and m["ad"] in x01 else None
+            satirlar.append(satir if s is None else s)
+        yeni_onsoz = "".join(satirlar)
+        if yeni == metin and yeni_onsoz == onsoz:
+            continue
+        arg = list(k["arguments"])
+        if yeni_onsoz != onsoz:
+            yo = hedef / a / "onsoz" / (b + ".h")
+            yo.parent.mkdir(parents=True, exist_ok=True)
+            yo.write_text(yeni_onsoz, encoding="utf-8")
+            arg[[i for i, x in enumerate(arg) if str(x).endswith(".c.h")][0]] = str(yo)
+        yol = hedef / a / b
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        yol.write_text(yeni, encoding="utf-8")
+        arg[-1] = str(yol)
+        isler.append((b, {"arguments": arg}))
+    siteli = {b: set() for b, _ in isler}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=IS_SAYISI) as h:
+        sonuc = dict(zip([b for b, _ in isler], h.map(lambda t: _derle_tek(proje, t[1], siteli), isler)))
+    gecen = sum(1 for b, r in k0.items() if (sonuc[b]["gecti"] if b in sonuc else r["gecti"]))
+    return {"ikili": a, "degisen_birim": len(isler), "gecen_kapali": sum(r["gecti"] for r in k0.values()),
+            "gecen_kol": gecen, "yeni": sorted(b for b, r in sonuc.items() if r["gecti"] and not k0[b]["gecti"]),
+            "dusen": sorted(b for b, r in sonuc.items() if not r["gecti"] and k0[b]["gecti"]),
+            "uye_kapali": sum(r["uye"] for r in k0.values()),
+            "uye_kol": sum((sonuc[b]["uye"] if b in sonuc else r["uye"]) for b, r in k0.items())}
+
+
 def _betik_yukle(ad: str):
     yol = Path(__file__).resolve().parent / f"{ad}.py"
     spec = importlib.util.spec_from_file_location(f"ke_{ad}", yol)
@@ -421,12 +476,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--s8-taban", type=Path, required=True)
     p.add_argument("--kok", type=Path, required=True, help="nesnelerin yazılacağı kök")
     p.add_argument("--cikti", type=Path, required=True)
-    p = alt.add_parser("kol")
-    p.add_argument("--kapali", type=Path, required=True, help="bayrak kapalı yeniden oynatma kökü")
-    p.add_argument("--kapali-derle", type=Path, required=True)
-    p.add_argument("--hedef", type=Path, required=True)
-    p.add_argument("--ozet", type=Path, required=True)
-    p.add_argument("--yalniz", action="append", default=[])
+    for ad in ("kol", "kol2"):
+        p = alt.add_parser(ad)
+        p.add_argument("--kapali", type=Path, required=True, help="bayrak kapalı yeniden oynatma kökü")
+        p.add_argument("--kapali-derle", type=Path, required=True)
+        p.add_argument("--hedef", type=Path, required=True)
+        p.add_argument("--ozet", type=Path, required=True)
+        p.add_argument("--yalniz", action="append", default=[])
     p = alt.add_parser("derle")
     p.add_argument("--kok", type=Path, required=True)
     p.add_argument("--taban", type=Path)
@@ -450,6 +506,9 @@ def main(argv: list[str] | None = None) -> int:
             out = args.ozet
         elif args.komut == "kol":
             r = kol(args.kapali, args.kapali_derle, args.hedef, a)
+            out = args.ozet
+        elif args.komut == "kol2":      # K-E3
+            r = kol2(args.kapali, args.kapali_derle, args.hedef, a)
             out = args.ozet
         else:
             _cikti_denetle(args.kok, args.cikti) if args.taban is None else None
