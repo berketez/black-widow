@@ -10,7 +10,7 @@
 | 2 | Hüküm 1 (keşif, Ghidra'sız) | bitti 08:38 (aşağıda) |
 | 3 | Ön kayıt | bitti, `81969d8a` (08:40) |
 | 4 | Kural D, kural Q' + testler | bitti, `d8abeeb7` (08:44; tek commit: aynı karar döngüsü); mutasyon tanımı `33196766` |
-| 5 | Küçük sınama (cat, sort) → A6 S8 | sürüyor: ürün ağacı `~/karadul_olcum/urun-d8abeeb7` (git worktree, altı bağ), kök `S2d/s8_A6`; cat + sort 08:45'te kuyrukta (kuyruk kalabalık: ANA, R1K2, PK4d, KE2). Bekliyorum: küçük sınama ≈ 09:05, A6'nın kalan altı ikilisi ≈ 09:10–10:00 |
+| 5 | Küçük sınama (cat, sort) → A6 S8 | küçük sınama **TUTTU** (09:03; aşağıda); A6'nın kalan altı ikilisi 09:03'te aynı köke (`S2d/s8_A6`, ürün ağacı `urun-d8abeeb7`) kuyrukta. Bekliyorum: ≈ 09:10–10:00 (kuyruk kalabalık) |
 | 6 | Ölçüm + K2 listeleri | bekliyor |
 | 7 | Hüküm 5 (P-a2) | 08:53'te başladı: ön kayıt eki `dae023dd`; E (GK-C3) `e5bdf61f`; küçük kol A6p (P-a + E; cat, sort, tree) 08:59'da kuyrukta |
 | 8 | Mutasyon | bitti 08:47–08:58: **163 / 163 öldü** — s2d 20 / 20 (D + Q' 14, E 6), s2c 25 / 25 (bayat sınama düzeltildikten sonra; ilk koşu 24 / 25), s2 20 / 20, s2b 26 / 26, s1 12 / 12, gk_as1 20 / 20, gk_as2 26 / 26, gk_c3 17 / 17; sonra `git status` temiz |
@@ -50,3 +50,17 @@ Main'in `acik_donus`'u S-2c'nin A5'iyle aynı kural kümesi ve aynı ürün kodu
 ## Küçük sınama — A5'in yeniden üretimi (cat, sort; `ozet/kucuk.sh`)
 
 A5 (`urun-b1a76c34`, `acik_donus`): cat `onsoz` / `donusum` 50 / 61, sort 109 / 133 — S-2c'nin A5'iyle aynı; K'ya göre düşen cat 0, sort 1 (`FUN_0010ed8c.c`, iki kipte; S-2c'deki gibi).
+
+## Küçük sınama — A6 (cat, sort; `ozet/kucuk.sh`, `ozet/kucuk/`) — TUTTU (09:03)
+
+| ikili | kip | K | A5 | **A6** | A5 → A6 düşen | K → A6 düşen |
+|---|---|---|---|---|---|---|
+| cat | `onsoz` | 47 | 50 | **50** | 0 | 0 |
+| cat | `donusum` | 59 | 61 | **61** | 0 | 0 |
+| sort | `onsoz` | 102 | 109 | **110** | 0 | **0** (A5'te `FUN_0010ed8c.c` `[16]`) |
+| sort | `donusum` | 125 | 133 | **134** | 0 | **0** |
+
+- **Q'** (sort): q0'lı iki işlevin ikisi de `daralt_q_govde`, v0 sınıfı `[d0]` (her dönüş yolunda `d0` yazımı), boy 8 → `double`; **okuyanı olmayan `0010ec80` dahil** (S-2c'de Q'nun dışında kalan). DWARF dönüş tipi (T-1'in `dwarf_sinif`'i, `ozet/betikler/q0_aile.py`): ikisi de **kayan nokta, 8 bayt**. Gerçek Ghidra'da v0 yürüyüşü çalışıyor (d0 yazımının sonuç nesnesi tanındı). sort'un `[16]` dosyası `FUN_0010ed8c.c` iki kipte derleniyor.
+- **D:** cat ve sort'ta dokunduğu işlev yok (`d_once` 0; hep 64 bitlik yazıp 8'in altına inen yok).
+- Ön kayıt §2'nin üç koşulu tuttu (düşen 0; Q' `0010ec80`'i `double` yaptı; işleme hatası 0). **A6 = A5 + D + Q' S8'e girer** (kod değişmedi).
+- Künye (cat): `agac.commit` `d8abeeb7`, `isci_koku` `urun-d8abeeb7/karadul/__init__.py`, `kirli` boş.
