@@ -59,7 +59,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 - Kuyruğa kod, test ve mutasyon bittikten sonra gir; Ghidra'sız yeniden oynatmayla verilebilen her hüküm önce onunla verilir.
 - Uzun koşu arka planda (Bash `run_in_background`), süre sınırıyla (`urun_kos.py --zaman-asimi` ya da `timeout`). `until grep … sleep` biçiminde süresiz bekleme döngüsü bırakma.
 - `PYTHONHASHSEED=0`; koşuya özel `KARADUL_CACHE_DIR`; gerekirse `GHIDRA_INSTALL_DIR=$HOME/Library/BlackWidowBuild/ghidra_12.1.2_PUBLIC`.
-- **Sabit ürün ağacı (bugünkü main'in ürün kodu):** `~/karadul_olcum/urun-b1a76c34` (9 Aralık; altı bağ kurulu). Eskisi `urun-6e0d919d` (7 Aralık sabahı kodu) de duruyor. Kendi dalının ürününü kendi worktree'nden koşabilirsin (`urun_kos` künyesindeki `isci_koku` worktree'ni göstermeli; dönüş mesajına yaz) ya da `git -C /Users/apple/Black_Widow worktree add --detach ~/karadul_olcum/urun-<kısa-hash> <hash>` + aynı altı bağ (`ls -la ~/karadul_olcum/urun-6e0d919d | grep -- '->'`). Bu ağaçları silme.
+- **Sabit ürün ağacı (bugünkü main'in ürün kodu):** `~/karadul_olcum/urun-e5205d18` (9 Aralık öğlen; KE2, R1K2, PK4d, PK9b, S2d dahil; altı bağ kurulu). ADK ve T3b'nin kodu bundan sonra main'e girdi (bayrak kapalıyken ürün çıktısı aynı; kendi koşularında ölçüldü): onların yolunu koşacak paket kendi ağacını kurar. Eskileri `urun-b1a76c34`, `urun-6e0d919d`. Kendi dalının ürününü kendi worktree'nden koşabilirsin (`urun_kos` künyesindeki `isci_koku` worktree'ni göstermeli; dönüş mesajına yaz) ya da `git -C /Users/apple/Black_Widow worktree add --detach ~/karadul_olcum/urun-<kısa-hash> <hash>` + aynı altı bağ (`ls -la ~/karadul_olcum/urun-6e0d919d | grep -- '->'`). Bu ağaçları silme.
 - **S8 koşusu** (ikili başına bir çağrı, bu sırayla):
 
   ```
@@ -74,7 +74,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
   ```
 
   Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_21583a47/kos.sh`.
-- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. 7 Aralık ürün koduyla taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bu taban. 9 Aralık'ta `b1a76c34` koduyla **`ANA/s8_taban_b1a76c34/`** koşuldu: `s8_taban_6e0d919d` ile 8 / 8 ikilide bayt eşit. K kolu için ikisi de geçerli; yeni paketler `s8_taban_b1a76c34`'ü kullanır. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
+- **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. 7 Aralık ürün koduyla taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bu taban. 9 Aralık'ta `ANA/s8_taban_b1a76c34/` (sabah) ve **`ANA/s8_taban_e5205d18/`** (öğlen; beş paket) koşuldu: üçü birbirine 8 / 8 bayt eşit. Yeni paketler `s8_taban_e5205d18`'i kullanır. Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
 
 ## 7. Veri ve disk
 
