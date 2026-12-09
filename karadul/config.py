@@ -841,6 +841,14 @@ class BinaryReconstructionConfig:
     # gelir (``kimlik/kanal.py``; okuyan ``pipeline/steps/_feedback_naming_bindiff.anchored_enabled``).
     # Ölçüm: docs/arge/2026-11-19_mythos/kimlik/PK-4.md. Öntanım KAPALI (açılma kararı ana oturumun).
     enable_anchored_reference_matching: bool = False
+    # PK-4d (KARARLAR A-14, A-50 madde 3): eski ``BinaryDiffer`` yolunun (çapalı kanal kapalıyken başvuru adları)
+    # yön kapısı. "kapali" (öntanım): adlar PK-4c'deki gibi koda yazılır, kapının kararı yalnız sayaçta
+    # (``bindiff_direction_gate.kapida_kalacakti``). "acik": A-14'ü sağlamayan yönde (Wilson alt < AD_ESIGI ya da
+    # < 3 program) ad koda değil köken kaydına kanıt satırı (``reference_evidence``, neden ``yon_kapisi``).
+    # Okuyan ``pipeline/steps/_feedback_naming_bindiff.direction_gate_mode`` (bilinmeyen değer hata verir).
+    # Ölçüm: docs/arge/2026-11-19_mythos/kimlik/PK-4c.md (B5), PK-4d.md (ELF ← Mach-O 113 / 119, alt 0,894;
+    # Mach-O ← Mach-O 337 / 344, alt 0,959, 2 program). Açılma kararı hedef seti ölçümünden sonra Berke'nin.
+    bindiff_yon_kapisi: str = "kapali"
     # PK-5: GNU build-id'si eşleşen ayrık .debug dosyasından fonksiyon adı okunur.
     enable_separate_debug_naming: bool = False  # ETKİSİZ: PK-5 bağlayacak (INERT_SETTINGS)
     # PK-5: ayrık hata ayıklama dosyalarının aranacağı dizinler (analistin verdiği).
