@@ -28,8 +28,8 @@ Süre kaydı denetimi (HZ-1 ön kaydı H3 / H4; sonra kolunda): ``analysis.analy
 çıkarılıp kalan kıyaslanır, ham hâlde farklı ``// Callers:`` satırı olan dosyalar ayrıca sayılır.
 
 ``--gecici-ad-ayri`` (BLR; öntanım kapalı, ham kıyas bugünkü gibi): ``.c``'de bayt farkı olan dosya,
-Ghidra geçici adları (``iVar11``, ``local_28`` …; ``belirlenim_olc.GECICI_AD_RE``) tek yer tutucuya
-indirgenince eşitse fark sayılmaz, ``c_gecici_ad`` listesinde ayrıca sayılır (koşudan koşuya
+Ghidra geçici adları (``iVar11``, ``local_28`` …) yer tutucuya indirgenince satır çoklu kümesi
+eşitse (``belirlenim_olc.gecici_ad_esit``) fark sayılmaz, ``c_gecici_ad`` listesinde ayrıca sayılır (koşudan koşuya
 değişebilen Ghidra numaralandırması; BLR sınıf 3).
 
 Kullanım (depo kökünden):
@@ -55,7 +55,7 @@ from karadul.ghidra.headless import DURUM_SURE_ALANLARI, GHIDRA_ADIMLARI, caller
 _HIZ = Path(__file__).resolve().parent
 if str(_HIZ) not in sys.path:
     sys.path.insert(0, str(_HIZ))
-from belirlenim_olc import gecici_ad_normal  # noqa: E402
+from belirlenim_olc import gecici_ad_esit  # noqa: E402
 
 # S8 alt kümesi (hiz/PLAN.md §1; ORTAK_D0 §6'daki koşu sırası).
 S8_ANAHTARLARI: tuple[str, ...] = (
@@ -210,8 +210,8 @@ def ikili_kiyasla(once: Path, sonra: Path, sira_normal_kiyas: bool = False,
         ba, bb = ca[ad].read_bytes(), cb[ad].read_bytes()
         if ba == bb:
             continue
-        if gecici_ad_ayri and (gecici_ad_normal(ba.decode("utf-8", errors="replace"))
-                               == gecici_ad_normal(bb.decode("utf-8", errors="replace"))):
+        if gecici_ad_ayri and gecici_ad_esit(ba.decode("utf-8", errors="replace"),
+                                             bb.decode("utf-8", errors="replace")):
             sonuc["c_gecici_ad"].append(ad)
             continue
         if not sira_normal_kiyas:

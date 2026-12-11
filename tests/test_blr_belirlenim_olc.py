@@ -28,6 +28,17 @@ def test_gecici_ad_normal_numarayi_siler() -> None:
     assert bo.gecici_ad_normal("Variable11") == "Variable11"
 
 
+def test_gecici_ad_esit_takas_ve_sira() -> None:
+    """V-İ örneğinin biçimi: iki bağımsız atamanın sırası ve numarası birlikte değişiyor."""
+    a = "  iVar11 = (int)local_180;\n  iVar12 = local_180._4_4_;\n  f(iVar10,iVar11,iVar12);"
+    b = "  iVar11 = local_180._4_4_;\n  iVar12 = (int)local_180;\n  f(iVar10,iVar12,iVar11);"
+    assert bo.gecici_ad_normal(a) != bo.gecici_ad_normal(b)
+    assert bo.gecici_ad_esit(a, b)
+    assert bo.sinifla("out/src/mem/FUN_1.c", [a.encode(), b.encode()]) == bo.SINIF_GECICI_AD
+    # Geçici ad dışı içerik farkı eşit sayılmaz.
+    assert not bo.gecici_ad_esit(a, a.replace("(int)", "(uint)"))
+
+
 def test_kunye_normal_kok_zaman_sure() -> None:
     a = ('{"decompiled_dir": "/k/A/ws/workspaces/z/20261209_102844/static",'
          ' "duration_seconds": 37.87, "timing_c_naming_iter0": 13.8}\n'

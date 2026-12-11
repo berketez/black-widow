@@ -25,9 +25,10 @@ Fark sınıfları (``SINIFLAR``; bir dosya tek sınıfa girer, sıra öncelik s�
 - ``algoritma``  algoritma bulgu dosyası (``algorithms.json`` / ``algorithms.md``) ya da farklı
                  satırlarında algoritma etiketi (``@algorithm``, ``ALGORITHM:``) geçen dosya
                  (gönderimin sınıf 2'si).
-- ``gecici_ad``  Ghidra geçici değişken numaraları (``iVar11``, ``local_28`` …) tek yer tutucuya
-                 indirgenince eşit olan dosya (gönderimin sınıf 3'ü; aşağı akım metninde).
 - ``sira``       satır kümesi (çoklu küme) eşit, yalnız sıra farklı.
+- ``gecici_ad``  Ghidra geçici değişken numaraları (``iVar11``, ``local_28`` …) tek yer tutucuya
+                 indirgenince satır çoklu kümesi eşit olan dosya (``gecici_ad_esit``; gönderimin
+                 sınıf 3'ü; ``static/`` altında görülürse sınıfı ``ghidra``).
 - ``diger``      öbür her fark.
 
 Kullanım (worktree kökünden):
@@ -63,7 +64,7 @@ SINIF_GECICI_AD = "gecici_ad"
 SINIF_SIRA = "sira"
 SINIF_DIGER = "diger"
 SINIFLAR: tuple[str, ...] = (
-    SINIF_KUNYE, SINIF_BSIM, SINIF_GHIDRA, SINIF_ALGORITMA, SINIF_GECICI_AD, SINIF_SIRA,
+    SINIF_KUNYE, SINIF_BSIM, SINIF_GHIDRA, SINIF_ALGORITMA, SINIF_SIRA, SINIF_GECICI_AD,
     SINIF_DIGER,
 )
 
@@ -149,6 +150,16 @@ def gecici_ad_normal(metin: str) -> str:
     return GECICI_AD_RE.sub(GECICI_YER_TUTUCU, metin)
 
 
+def gecici_ad_esit(a: str, b: str) -> bool:
+    """İki metin yalnız Ghidra geçici ad numarasında (ve bu adları taşıyan satırların sırasında) mı farklı?
+
+    Geçici adlar yer tutucuya indirgenir, satırlar çoklu küme olarak kıyaslanır. Ölçülen örnek
+    (V-İ ``s3_K`` ↔ ``s3_A``, zstd ``FUN_001063c0``): Ghidra iki bağımsız atamanın sırasını ve
+    ``iVar11`` / ``iVar12`` numarasını birlikte değiştiriyor; yer tutucu tek başına yetmez.
+    """
+    return sorted(gecici_ad_normal(a).splitlines()) == sorted(gecici_ad_normal(b).splitlines())
+
+
 def kunye_normal(metin: str, kokler: Iterable[str] = ()) -> str:
     """Koşu kökü, oturum zamanı, tarih ve süre değerlerini yer tutucuya indirger."""
     for k in sorted(kokler, key=len, reverse=True):
@@ -166,7 +177,7 @@ def sinifla(goreli: str, icerikler: Iterable[bytes], kokler: Iterable[str] = ())
 
     ``icerikler`` en az iki farklı içerik taşır (eşitse çağrılmaz); ``kokler`` koşu kökleri
     (mutlak yol; künye normalleştirmesi için). Öncelik sırası ``SINIFLAR`` sırasıdır:
-    künye > BSim > Ghidra > algoritma > geçici ad > sıra > diğer.
+    künye > BSim > Ghidra > algoritma > sıra > geçici ad > diğer.
     """
     kokler = list(kokler)
     ad = goreli.rsplit("/", 1)[-1]
@@ -191,10 +202,10 @@ def sinifla(goreli: str, icerikler: Iterable[bytes], kokler: Iterable[str] = ())
     if len({tuple(sorted(algoritma_izleri(c).items(), key=repr)) for c in farkli}) > 1:
         return SINIF_ALGORITMA
     metinler = normal
-    if len({gecici_ad_normal(m) for m in metinler}) == 1:
-        return SINIF_GECICI_AD
     if len({tuple(sorted(m.splitlines())) for m in metinler}) == 1:
         return SINIF_SIRA
+    if all(gecici_ad_esit(metinler[0], m) for m in metinler[1:]):
+        return SINIF_GECICI_AD
     return SINIF_DIGER
 
 
