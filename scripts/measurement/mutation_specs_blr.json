@@ -1,0 +1,109 @@
+{
+ "_comment": "BLR (2026-12-11): koşudan koşuya belirlenimsizlik — yapı çözücüsünde eş aday indirgemesi (solver.kanonik_aday_indeksi), algoritma bulgularının dosya sırasıyla birleşmesi (c_algorithm_id.identify), ölçüm aracı (scripts/arge/hiz/belirlenim_olc.py) ve s8_esitlik --gecici-ad-ayri. Ön kayıt docs/arge/2026-11-23_dalga1/BLR_on_kayit.md §4. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_blr.json",
+ "mutants": [
+  {
+   "id": "blr_m1_kanonik_yok",
+   "desc": "kanonik_aday_indeksi seçileni döndürür (indirgeme yok)",
+   "module": "karadul/computation/struct_recovery/solver.py",
+   "test": "tests/test_blr_yapi_kanonik.py",
+   "find": "        if aday.size == secilen.size and aday.fields == secilen.fields:\n            return j\n    return k",
+   "replace": "        if aday.size == secilen.size and aday.fields == secilen.fields:\n            return (k)\n    return k"
+  },
+  {
+   "id": "blr_m2_boy_denetimi_yok",
+   "desc": "eşlik denetiminde boy karşılaştırması düşer",
+   "module": "karadul/computation/struct_recovery/solver.py",
+   "test": "tests/test_blr_yapi_kanonik.py",
+   "find": "        if aday.size == secilen.size and aday.fields == secilen.fields:",
+   "replace": "        if aday.fields == secilen.fields:"
+  },
+  {
+   "id": "blr_m3_alan_denetimi_yok",
+   "desc": "eşlik denetiminde alan listesi karşılaştırması düşer",
+   "module": "karadul/computation/struct_recovery/solver.py",
+   "test": "tests/test_blr_yapi_kanonik.py",
+   "find": "        if aday.size == secilen.size and aday.fields == secilen.fields:",
+   "replace": "        if aday.size == secilen.size:"
+  },
+  {
+   "id": "blr_m4_isci_indirgemesiz",
+   "desc": "işçi gövdesi (_solve_component_in_worker) indirgemeyi kullanmaz",
+   "module": "karadul/computation/struct_recovery/solver.py",
+   "test": "tests/test_blr_yapi_kanonik.py",
+   "find": "                if _z3.is_true(val):\n                    assigned[cls.type_family] = problem.all_candidates[\n                        kanonik_aday_indeksi(problem.all_candidates, cand_idxs, k)\n                    ]",
+   "replace": "                if _z3.is_true(val):\n                    assigned[cls.type_family] = problem.all_candidates[k]"
+  },
+  {
+   "id": "blr_m5_decode_indirgemesiz",
+   "desc": "sıralı çözümün _decode'u indirgemeyi kullanmaz",
+   "module": "karadul/computation/struct_recovery/solver.py",
+   "test": "tests/test_blr_yapi_kanonik.py",
+   "find": "                if z3.is_true(val):\n                    assigned[cls.type_family] = problem.all_candidates[\n                        kanonik_aday_indeksi(problem.all_candidates, cand_idxs, k)\n                    ]",
+   "replace": "                if z3.is_true(val):\n                    assigned[cls.type_family] = problem.all_candidates[k]"
+  },
+  {
+   "id": "blr_m6_bitis_sirasi",
+   "desc": "identify bitiş sırasıyla birleştirir (eski davranış)",
+   "module": "karadul/reconstruction/c_algorithm_id.py",
+   "test": "tests/test_blr_algoritma_sira.py",
+   "find": "                        dosya_sonuclari[futures[future]] = file_matches",
+   "replace": "                        dosya_sonuclari[0] = dosya_sonuclari[0] + file_matches"
+  },
+  {
+   "id": "blr_m7_ters_dosya_sirasi",
+   "desc": "identify dosya sonuçlarını ters dosya sırasıyla birleştirir",
+   "module": "karadul/reconstruction/c_algorithm_id.py",
+   "test": "tests/test_blr_algoritma_sira.py",
+   "find": "        for file_matches in dosya_sonuclari:\n            all_matches.extend(file_matches)",
+   "replace": "        for file_matches in reversed(dosya_sonuclari):\n            all_matches.extend(file_matches)"
+  },
+  {
+   "id": "blr_m8_kunye_normali_yok",
+   "desc": "belirlenim_olc.sinifla: künye normalleştirmesi devre dışı",
+   "module": "scripts/arge/hiz/belirlenim_olc.py",
+   "test": "tests/test_blr_belirlenim_olc.py",
+   "find": "    normal = [kunye_normal(c.decode(\"utf-8\", errors=\"replace\"), kokler) for c in farkli]",
+   "replace": "    normal = [c.decode(\"utf-8\", errors=\"replace\") for c in farkli]"
+  },
+  {
+   "id": "blr_m9_iz_komsusuz",
+   "desc": "belirlenim_olc.algoritma_izleri: iz komşusuz sayılır (yer değiştiren yorum kaçar)",
+   "module": "scripts/arge/hiz/belirlenim_olc.py",
+   "test": "tests/test_blr_belirlenim_olc.py",
+   "find": "        out[(once, s, sonra)] += 1",
+   "replace": "        out[(None, s, None)] += 1"
+  },
+  {
+   "id": "blr_m10_gecici_desen_numarasiz",
+   "desc": "belirlenim_olc.GECICI_AD_RE: numara deseni kalkar (yalnız önek eşleşir)",
+   "module": "scripts/arge/hiz/belirlenim_olc.py",
+   "test": "tests/test_blr_belirlenim_olc.py",
+   "find": "    r\"[0-9a-fA-F]+\\b\",",
+   "replace": "    r\"(?=[0-9a-fA-F])\","
+  },
+  {
+   "id": "blr_m11_bsim_ghidra_arkasinda",
+   "desc": "belirlenim_olc.sinifla: BSim sınıfı Ghidra'nın arkasına düşer",
+   "module": "scripts/arge/hiz/belirlenim_olc.py",
+   "test": "tests/test_blr_belirlenim_olc.py",
+   "find": "    if nfark and all(BSIM_IZI in s.lower() for s in nfark):\n        return SINIF_BSIM\n    if any(goreli.startswith(o) or (\"/\" + o) in goreli for o in GHIDRA_ONEKLERI):\n        return SINIF_GHIDRA",
+   "replace": "    if any(goreli.startswith(o) or (\"/\" + o) in goreli for o in GHIDRA_ONEKLERI):\n        return SINIF_GHIDRA\n    if nfark and all(BSIM_IZI in s.lower() for s in nfark):\n        return SINIF_BSIM  # m11"
+  },
+  {
+   "id": "blr_m12_gecici_esit_sirali",
+   "desc": "belirlenim_olc.gecici_ad_esit: satır sırası duyarlı (V-İ takası kaçar)",
+   "module": "scripts/arge/hiz/belirlenim_olc.py",
+   "test": "tests/test_blr_belirlenim_olc.py",
+   "find": "    return sorted(gecici_ad_normal(a).splitlines()) == sorted(gecici_ad_normal(b).splitlines())",
+   "replace": "    return gecici_ad_normal(a).splitlines() == gecici_ad_normal(b).splitlines()"
+  },
+  {
+   "id": "blr_m13_s8_gecici_ayri_her_zaman",
+   "desc": "s8_esitlik: geçici ad ayrımı bayrak kapalıyken de uygulanır (öntanım değişir)",
+   "module": "scripts/arge/hiz/s8_esitlik.py",
+   "test": "tests/test_blr_belirlenim_olc.py",
+   "find": "        if gecici_ad_ayri and gecici_ad_esit(",
+   "replace": "        if \"c_gecici_ad\" in sonuc or gecici_ad_esit("
+  }
+ ]
+}
