@@ -36,3 +36,13 @@ Onarılmış çıktı bugünkü olası çıktılardan biridir (birleştirme sır
 11. `belirlenim_olc.sinifla`: BSim sınıfı öncelik sırasında Ghidra'nın arkasına düşer.
 
 Mutasyon eşiği: hepsi öldürülür (kalan mutant varsa sınama eklenir, ön kayıt değişmez).
+
+## Ek ön kayıt (≈ 09:40; bayrak kolu ölçülmeden önce): `algoritma_adres_anahtari`
+
+Gönderim hüküm 2 (2): "etiketin adla değil adresle bağlanması (KR-2 bir kısmını yaptı: kalanı bul)". Kalan: `CAlgorithmIdentifier._merge_matches`'in anahtarı (ad, **işlev adı**). Onarım (2) sırayı belirlenimli yaptı ama aynı adlı ayrı işlevler hâlâ tek bulguya iniyor (adres sıralı ilk dosyanınki). Adresle anahtarlama çıktıyı değiştirir (bulgu sayısı, yorum yeri) → bayrak arkasında, öntanım kapalı (alan `BLR__config.py.patch`; kod `getattr(…, False)`).
+
+Beklenen (bayrak açık ↔ kapalı, Ghidra'sız yeniden oynatma, aynı döküm; TAHMİN):
+- zstd `algorithms.json` toplamı 10 → **12 – 14** (`deflate`, `inflate` üçer tanım; dış tanımın gövdesi varsa üçü de); sqlite3 7 → **8 – 12** (`deflate`, `inflate`, `uncompress` …).
+- Yeni `@algorithm` / `ALGORITHM:` yorumu yalnız aynı adlı thunk / dış tanım dosyalarında (`import_thunks_part*.c`, `annotated/` ve `commented/` altındaki `deflate*`, `inflate*`, `uncompress*`); başka `.c` farkı 0.
+- Ad haritası (`naming_map.json`, üç yer) **bayt eşit** (işlevlerin adı zaten var; algoritma adı yalnız `FUN_` işlevlere ad önerir). Eşit değilse ad hattı kapısı sayımı (`ad_bagi_olc.py`) yapılır.
+- Öntanım önerisi bu ölçümden sonra; bu pakette öntanım değişmez.
