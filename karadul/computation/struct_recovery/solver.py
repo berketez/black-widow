@@ -79,6 +79,27 @@ from karadul.computation.struct_recovery.types import (
 # v1.10.0 Batch 6D (FIX 5 full): Paralel solve destek veri tipleri.
 # ---------------------------------------------------------------------------
 
+def kanonik_aday_indeksi(
+    all_candidates: list[StructCandidate], cand_idxs: list[int], k: int,
+) -> int:
+    """Seçilen adayın eş yerleşimli adaylarından ilkinin (en küçük indeks) indeksi.
+
+    BLR: aynı boy ve aynı alan listesine sahip adaylar (ör. ``cand_direct_a8_s8``
+    ile ``cand_direct_a2_s8``) amaç işlevine aynı katkıyı verir; Z3 bunlardan
+    hangisini seçeceğini süreç içi bağlam durumuna göre belirler (aynı süreçte
+    kaçıncı çözüm olduğu; havuzda hangi işçinin hangi bileşeni aldığı). Seçim
+    eş yerleşimin aile içindeki ilk adayına indirgenir: amaç değeri ve açıklanan
+    erişimler aynı kalır, yalnız ad belirlenimli olur; sıralı ve paralel yol
+    aynı adı verir. Yeni aday üretilmez.
+    """
+    secilen = all_candidates[k]
+    for j in cand_idxs:
+        aday = all_candidates[j]
+        if aday.size == secilen.size and aday.fields == secilen.fields:
+            return j
+    return k
+
+
 @dataclass
 class ComponentResult:
     """Bir component'in paralel solve ciktisi.
@@ -208,7 +229,9 @@ def _solve_component_in_worker(
                     continue
                 val = model.eval(var, model_completion=True)
                 if _z3.is_true(val):
-                    assigned[cls.type_family] = problem.all_candidates[k]
+                    assigned[cls.type_family] = problem.all_candidates[
+                        kanonik_aday_indeksi(problem.all_candidates, cand_idxs, k)
+                    ]
                     seen_family.add(cls.type_family)
                     break
 
@@ -534,7 +557,9 @@ class StructLayoutSolver:
                     continue
                 val = model.eval(var, model_completion=True)
                 if z3.is_true(val):
-                    assigned[cls.type_family] = problem.all_candidates[k]
+                    assigned[cls.type_family] = problem.all_candidates[
+                        kanonik_aday_indeksi(problem.all_candidates, cand_idxs, k)
+                    ]
                     seen_family.add(cls.type_family)
                     break
 
