@@ -1359,6 +1359,109 @@ def yeniden(taban: Path, hedef: Path, cagri: str, a: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# nesne: çağrı öbeğinde yazılan argüman yazmaçları — özgün ↔ aday nesne (yalnız ELF; hiçbir şey çalıştırılmaz)
+# ---------------------------------------------------------------------------
+_AKIS_KESEN = frozenset({"b", "bl", "blr", "br", "ret", "cbz", "cbnz", "tbz", "tbnz", "retaa", "retab",
+                         "blraa", "blrab", "braa", "brab"})
+
+
+def obek_yazmalari(komutlar: list, i: int) -> int:
+    """``komutlar[i]`` çağrısından geriye, bir önceki akış komutuna kadar (çağrının düz öbeği) yazılan
+    argüman yazmaçları (bit 0–7 x). Yaklaşım: dal HEDEFLERİ öbeği bölmez (yalnız dal komutları)."""
+    m = 0
+    j = i - 1
+    while j >= 0 and not (komutlar[j].mnemonic in _AKIS_KESEN or komutlar[j].mnemonic.startswith("b.")):
+        try:
+            m |= capstone_etkisi(komutlar[j])[1]
+        except Exception:  # noqa: BLE001
+            pass
+        j -= 1
+    return m & ((1 << ARG_N) - 1)
+
+
+def nesne_cagrilari(nesne: Path, islev: str, cagrilanlar: set[str], md) -> list[tuple[str, int]] | None:
+    """ELF nesnesinde ``islev``'in ``cagrilanlar``'a giden çağrıları: (çağrılan, öbekte yazılan yazmaçlar)."""
+    import lief
+
+    o = lief.parse(str(nesne))
+    if not isinstance(o, lief.ELF.Binary):
+        return None
+    sim = next((x for x in o.symbols if x.name == islev and x.size), None)
+    metin = next((x for x in o.sections if x.name == ".text"), None)
+    if sim is None or metin is None:
+        return None
+    kod = bytes(metin.content)[sim.value: sim.value + sim.size]
+    komutlar = list(md.disasm(kod, sim.value))
+    sira = {k.address: n for n, k in enumerate(komutlar)}
+    sonuc = []
+    for r in o.relocations:
+        if not (r.has_symbol and r.has_section and r.section.name == ".text" and r.symbol.name in cagrilanlar):
+            continue
+        if "CALL26" not in str(r.type) and "JUMP26" not in str(r.type):
+            continue
+        n = sira.get(r.address)
+        if n is not None:
+            sonuc.append((r.symbol.name, obek_yazmalari(komutlar, n)))
+    return sonuc
+
+
+def nesne_kiyas(m_kok: Path, taban: Path, aday_json: Path) -> dict:
+    """``k2_aday.json``'daki Debian işlevleri: uzlaşma yazılan çağrılanlara giden çağrıların öbeğinde yazılan
+    argüman yazmaçları — özgün ikili ↔ uzlaşmalı aday ↔ kontrol (atılan argümanlar geri konmuş).
+
+    Ölçü: çağrı başına "D ve üstü (atılan konumlardaki) yazmaçlardan öbekte yazılan var mı". Çağrılar sıra ile
+    eşlenmez; işlev başına çoklu küme olarak sayılır."""
+    import lief
+
+    DO = _betik("donusum_olc")
+    d = json.loads(aday_json.read_text(encoding="utf-8"))
+    md = _capstone()
+    onbellek: dict[str, tuple] = {}
+    c: collections.Counter = collections.Counter()
+    for k in [x for x in d["kayitlar"] if x["kume"] == KUME_YENI]:
+        e = k["cikti"]
+        a = DO.UO.S8_ANAHTARLARI[e]
+        if e not in onbellek:
+            girdi, _ev = evren_yukle(m_kok, a)
+            ikili = lief.parse(str(ham_ikili(taban, a)))
+            kayit = json.loads((proje_dizini(m_kok, a) / BR.DIZIN / BR.KAYIT_DOSYASI).read_text(encoding="utf-8"))
+            onbellek[e] = (tanim_adresleri(girdi), ikili, kayit)
+        adres, ikili, kayit = onbellek[e]
+        if not isinstance(ikili, lief.ELF.Binary):
+            c["mac_olculmedi"] += 1
+            continue
+        ks = (kayit["donusum"]["birimler"].get(k["dosya"], {}).get("cagri") or {}).get("kayitlar", [])
+        dler = {x["cagrilan"]: x["sonra"] for x in ks}
+        kanitlar = {x["cagrilan"]: x["kanit"] for x in ks}
+        kontrol = next((x for x in d["kayitlar"] if x["kume"] == KUME_KONTROL and x["cikti"] == e
+                        and x["dosya"] == k["dosya"] and x["islev"] == k["islev"]), None)
+        # özgün
+        bas, boy = int(k["adres"], 16), k["boyut"]
+        kod = bytes(ikili.get_content_from_virtual_address(bas - VAO.ELF_GHIDRA_TABANI, boy))
+        komutlar = list(md.disasm(kod, bas))
+        ters = {adres[ad]: ad for ad in dler if ad in adres}
+        ozgun = [(ters[dal_hedefi(i)], obek_yazmalari(komutlar, n)) for n, i in enumerate(komutlar)
+                 if i.mnemonic in ("bl", "b") and dal_hedefi(i) in ters]
+        yeni = nesne_cagrilari(Path(k["nesne_k2"]), k["islev"], set(dler), md) if k["nesne_k2"] else None
+        kont = nesne_cagrilari(Path(kontrol["nesne_k2"]), k["islev"], set(dler), md) \
+            if kontrol and kontrol["nesne_k2"] else None
+        c["islev"] += 1
+        for etiket_, liste in (("ozgun", ozgun), ("uzlasmali", yeni), ("kontrol", kont)):
+            if liste is None:
+                c[f"{etiket_}:nesne_yok"] += 1
+                continue
+            for ad, m in liste:
+                ust = m & ~((1 << dler[ad]) - 1)
+                for on in (etiket_, f"{etiket_}|{kanitlar[ad]}"):
+                    c[f"{on}:cagri"] += 1
+                    c[f"{on}:atilan_konumda_yazma_var"] += bool(ust)
+                c[f"{etiket_}:atilan_konumda_yazilan_yazmac"] += bin(ust).count("1")
+        if yeni is not None:
+            c["cagri_sayisi_esit (ozgun = uzlasmali)"] += len(ozgun) == len(yeni)
+    return dict(sorted(c.items()))
+
+
+# ---------------------------------------------------------------------------
 # olcum_kolu: ürün bağlamasından BAĞIMSIZ kol (saf modül + dönüşüm; birim kabulü / geri alma yok)
 # ---------------------------------------------------------------------------
 def olcum_kolu(k_kok: Path, hedef: Path, a: str, kip: str, dok_k: Path) -> dict:
@@ -1480,6 +1583,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n", type=int, default=ORNEK_N, help="ikili başına örneklem")
     p.add_argument("--tohum", type=int, default=ORNEK_TOHUMU)
     p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("nesne")
+    p.add_argument("--m-kok", type=Path, required=True)
+    p.add_argument("--taban", type=Path, required=True)
+    p.add_argument("--aday", type=Path, required=True, help="k2_aday.json")
+    p.add_argument("--cikti", type=Path, required=True)
     p = alt.add_parser("olcum_kolu")
     p.add_argument("--k-kok", type=Path, required=True, help="K kolunun (donusum) yeniden oynatma / koşu kökü")
     p.add_argument("--dok-k", type=Path, required=True)
@@ -1557,6 +1665,10 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({k: v for k, v in t.items() if k != "kayitlar"}, ensure_ascii=False), flush=True)
             oz.append({k: v for k, v in t.items() if k != "kayitlar"})
         _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "nesne":
+        o = nesne_kiyas(args.m_kok, args.taban, args.aday)
+        _yaz(args.cikti, o)
+        print(json.dumps(o, ensure_ascii=False, indent=1))
     elif args.komut == "olcum_kolu":
         oz = []
         for a in ikililer:
