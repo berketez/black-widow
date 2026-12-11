@@ -1412,16 +1412,21 @@ class CAlgorithmIdentifier:
 
         logger.info("Paralel algoritma taramasi: %d dosya, %d worker", total_files, CPU_PERF_CORES)
 
+        # BLR: sonuçlar dosya sırasıyla (``c_files`` sıralı) birleştirilir. Eskiden
+        # ``as_completed`` (iş parçacığı bitiş) sırasıyla birleşiyordu: aynı adlı
+        # işlevlerden (``deflate`` / ``inflate``: thunk + dış tanım) hangisinin adresinin
+        # bulguda kalacağı ve eşit güvenli bulguların sırası koşudan koşuya değişiyordu.
+        dosya_sonuclari: list[list[AlgorithmMatch]] = [[] for _ in c_files]
         with ThreadPoolExecutor(max_workers=CPU_PERF_CORES) as pool:
-            futures = {pool.submit(_analyze_file, f): f for f in c_files}
+            futures = {pool.submit(_analyze_file, f): i for i, f in enumerate(c_files)}
             for future in as_completed(futures):
                 processed_count += 1
                 try:
                     file_matches = future.result()
                     with matches_lock:
-                        all_matches.extend(file_matches)
+                        dosya_sonuclari[futures[future]] = file_matches
                 except Exception as exc:
-                    c_file = futures[future]
+                    c_file = c_files[futures[future]]
                     with errors_lock:
                         errors.append(f"Algorithm analysis failed for {c_file.name}: {exc}")
                 if processed_count % 100 == 0:
@@ -1429,6 +1434,8 @@ class CAlgorithmIdentifier:
                         "  Algorithm ID ilerleme: %d/%d dosya (%.0f%%)",
                         processed_count, total_files, 100.0 * processed_count / total_files,
                     )
+        for file_matches in dosya_sonuclari:
+            all_matches.extend(file_matches)
 
         # Sonuclari birlestirilmis ve tekillestirilmis olarak dondur
         merged = self._merge_matches(all_matches)
