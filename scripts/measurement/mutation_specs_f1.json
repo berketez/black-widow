@@ -1,0 +1,261 @@
+{
+ "_comment": "F-1 ilk dilim (analysis.geri_kurma_cagri: fazla argümanın kanıtla atılması) mutasyon koruması. Çağrılan kararı (tablo / makine; değişken, mimari, yığın izi, taslak imzası), komut modeli ve akış (okuma, yazma, çağrı, dolaylı dal, dışarı düşme, belirsiz döküm), kapanış, çağrı yeri (C > D, tanı eşlemesi, saflık, hizalama, yığın sınırı, yazım), ürün bağlaması (birim kabulü, bayrak, kayıt, etiket). Mutant metinlerinin uzunluğu özgününden farklı (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_f1.json",
+ "mutants": [
+  {
+   "id": "f1_tablo_degisken",
+   "desc": "tablo kanıtında `...` denetimi kalkar (değişken argümanlı kitaplık işlevine kural)",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        elif imza.degisken:",
+   "replace": "        elif imza.degisken and False:"
+  },
+  {
+   "id": "f1_c_buyuk_d",
+   "desc": "çağrı yeri koşulu C > D → C >= D",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "y.arguman <= karar.d:",
+   "replace": "y.arguman < karar.d:"
+  },
+  {
+   "id": "f1_yigin_siniri",
+   "desc": "makine kanıtında C ≤ 8 sınırı kalkar",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "if karar.kanit == KANIT_MAKINE and y.arguman > YAZMAC_N:",
+   "replace": "if karar.kanit == KANIT_MAKINE and y.arguman > YAZMAC_N + 99:"
+  },
+  {
+   "id": "f1_saf_cagri",
+   "desc": "saflık: çağrı içeren atılan argüman kabul edilir",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "    if re.search(r\"[A-Za-z_]\\w*\\s*\\(\", m):\n        return False\n    for e in re.finditer",
+   "replace": "    for e in re.finditer"
+  },
+  {
+   "id": "f1_saf_atama",
+   "desc": "saflık: atama içeren atılan argüman kabul edilir",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "if \"++\" in m or \"--\" in m or _ATAMA_RE.search(m):",
+   "replace": "if \"++\" in m or \"--\" in m:"
+  },
+  {
+   "id": "f1_saf_artirma",
+   "desc": "saflık: ++ / -- içeren atılan argüman kabul edilir",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "if \"++\" in m or \"--\" in m or _ATAMA_RE.search(m):",
+   "replace": "if _ATAMA_RE.search(m):"
+  },
+  {
+   "id": "f1_hizalama",
+   "desc": "hizalama denetimi (D ≥ 1'de kalan argüman kayan olamaz) kalkar",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        if karar.d >= 1:",
+   "replace": "        if karar.d >= 99:"
+  },
+  {
+   "id": "f1_okuma_sayilmaz",
+   "desc": "tüketim: giriş değeriyle okuma kümeye eklenmez",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        okunan |= oku & durum",
+   "replace": "        okunan |= oku & durum & 0"
+  },
+  {
+   "id": "f1_cagri_bozmaz",
+   "desc": "çağrıdan sonra yazmaçlar giriş değerinde kalır",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "            gec(i, hedef if ad == _CAGRI_DOGRUDAN else None, durum)\n            durum = 0",
+   "replace": "            gec(i, hedef if ad == _CAGRI_DOGRUDAN else None, durum)\n            durum = durum & TUM"
+  },
+  {
+   "id": "f1_gecis_kaydedilmez",
+   "desc": "çağrıya geçen yazmaçlar kaydedilmez",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        if durum:\n            cagrilar[(i, hedef)]",
+   "replace": "        if durum and False:\n            cagrilar[(i, hedef)]"
+  },
+  {
+   "id": "f1_bilinmeyen_hedef",
+   "desc": "kapanış: bilinmeyen hedefli çağrı hiçbir şey tüketmez",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "yeni |= gecen if th is None else (gecen & th)",
+   "replace": "yeni |= 0 if th is None else (gecen & th)"
+  },
+  {
+   "id": "f1_ic_cagri_tasinmaz",
+   "desc": "kapanış: iç çağrının tüketimi çağırana taşınmaz",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "yeni |= gecen if th is None else (gecen & th)",
+   "replace": "yeni |= gecen if th is None else 0"
+  },
+  {
+   "id": "f1_cmp_yazar",
+   "desc": "komut modeli: cmp / str ilk işlenenini yazılmış sayar (okuma kaçar)",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "mov movz movn mvn add adds",
+   "replace": "mov cmp str movz movn mvn add adds"
+  },
+  {
+   "id": "f1_yazma_hepsini_oldurur",
+   "desc": "komut modeli: her yazma bütün yazmaçların giriş değerini öldürür",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "            durum &= ~yaz",
+   "replace": "            durum &= 0"
+  },
+  {
+   "id": "f1_mimari",
+   "desc": "mimari kapısı (AARCH64) kalkar",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "makine = kip == CAGRI_MAKINE and _mimari(program_bilgisi) == MIMARI_AARCH64",
+   "replace": "makine = kip == CAGRI_MAKINE"
+  },
+  {
+   "id": "f1_bir_fazla_atilir",
+   "desc": "yazım: bir argüman fazla atılır (D − 1'den)",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "bas = y.ac + 1 if karar.d == 0 else y.virguller[karar.d - 1]",
+   "replace": "bas = y.ac + 1 if karar.d <= 1 else y.virguller[karar.d - 1 - 1]"
+  },
+  {
+   "id": "f1_tani_eslemesi",
+   "desc": "tanısı olmayan çağrıya da yazılır",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        if i not in tanili:",
+   "replace": "        if i not in tanili and False:"
+  },
+  {
+   "id": "f1_yigin_izi",
+   "desc": "gövdede `stack0x` izi denetimi kalkar",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        elif adres[ad] in yigin_izi:",
+   "replace": "        elif adres[ad] in yigin_izi and False:"
+  },
+  {
+   "id": "f1_kayan_taslak",
+   "desc": "kayan parametreli içe aktarım v yazmaçlarını tüketmez sayılır",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": " | (V_MASKESI if SINIF_KAYAN in imza.siniflar else 0)",
+   "replace": ""
+  },
+  {
+   "id": "f1_degisken_maske",
+   "desc": "değişken argümanlı imza sabit ariteli gibi maskelenir",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "if imza is None or imza.degisken or SINIF_BILINMIYOR in imza.siniflar or imza.d > YAZMAC_N:",
+   "replace": "if imza is None or SINIF_BILINMIYOR in imza.siniflar or imza.d > YAZMAC_N:"
+  },
+  {
+   "id": "f1_taslak_sabit_sifir",
+   "desc": "içe aktarım taslağı hiçbir şey tüketmez sayılır",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "sabit[a] = imza_maskesi(imzalar.get(ad)) if guvenilir else TUM",
+   "replace": "sabit[a] = 0"
+  },
+  {
+   "id": "f1_dolayli_dal",
+   "desc": "dolaylı dal (br) giriş değerindeki yazmaçları tüketmez",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        elif ad in _DAL_DOLAYLI:\n            gec(i, None, durum)",
+   "replace": "        elif ad in _DAL_DOLAYLI:\n            gec(i, None, 0)"
+  },
+  {
+   "id": "f1_disari_dusen",
+   "desc": "dökümün dışına düşen akış tüketmez",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "                gec(i, None, durum)           # akış dökümün dışına düşüyor: bilinmeyen kod",
+   "replace": "                pass"
+  },
+  {
+   "id": "f1_belirsiz_dokum",
+   "desc": "çözülmemiş birimli (`??`) döküm belirsiz sayılmaz",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "or any(k.ad == COZULMEMIS for k in komutlar)):",
+   "replace": "or False):"
+  },
+  {
+   "id": "f1_tablo_kaynagi",
+   "desc": "program tanımlı çağrılan tablo kanıtı alır (makine kanıtı olmadan)",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        elif karar.kaynak == B.KAYNAK_IMZA_TABLOSU:",
+   "replace": "        elif karar.kaynak in (B.KAYNAK_IMZA_TABLOSU, B.KAYNAK_TANIM):"
+  },
+  {
+   "id": "f1_kayan_yerel",
+   "desc": "hizalama: bildirimi kayan olan yerel kabul edilir",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "            if any(s in KAYAN_SOZCUKLER for s in _SOZCUK_RE.findall(tip)):\n                return False",
+   "replace": "            if any(s in KAYAN_SOZCUKLER for s in _SOZCUK_RE.findall(tip)):\n                pass"
+  },
+  {
+   "id": "f1_bayrak_bilinmeyen",
+   "desc": "bilinmeyen bayrak değeri hata vermez",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "    if deger not in CAGRI_DEGERLERI:",
+   "replace": "    if deger not in CAGRI_DEGERLERI and False:"
+  },
+  {
+   "id": "f1_birim_kabulu",
+   "desc": "birim kabulü: dönüşüm dışı hata azalmasa da uzlaşma tutulur",
+   "module": "karadul/reconstruction/gerikurma/birim.py",
+   "test": "tests/test_f1_urun.py",
+   "find": "elif DN._diger_hata(list(s1.kalan_tanilar)) >= DN._diger_hata(ilk_tanilar):",
+   "replace": "elif DN._diger_hata(list(s1.kalan_tanilar)) >= 99 + DN._diger_hata(ilk_tanilar):"
+  },
+  {
+   "id": "f1_kapali_calisir",
+   "desc": "bayrak kapali iken çağrılan kararları kurulur",
+   "module": "karadul/reconstruction/gerikurma/birim.py",
+   "test": "tests/test_f1_urun.py",
+   "find": "    if ayar.cagri not in CU.CAGRI_ACIKLAR:\n        return None",
+   "replace": "    if ayar.cagri not in CU.CAGRI_ACIKLAR and False:\n        return None"
+  },
+  {
+   "id": "f1_kayit_kapaliyken",
+   "desc": "bayrak kapalıyken kayda cagri bölümü yazılır",
+   "module": "karadul/reconstruction/gerikurma/birim.py",
+   "test": "tests/test_f1_urun.py",
+   "find": "        if donusum.cagri in CU.CAGRI_ACIKLAR and sonuclar is not None:     # F-1 (kapalıyken kayıt aynen)",
+   "replace": "        if sonuclar is not None:"
+  },
+  {
+   "id": "f1_adim_bayrak_okumaz",
+   "desc": "adım bayrağı ayara geçirmez",
+   "module": "karadul/pipeline/steps/geri_kurma.py",
+   "test": "tests/test_f1_urun.py",
+   "find": "                                          cagri=cagri)",
+   "replace": "                                          )"
+  },
+  {
+   "id": "f1_etiket_yok",
+   "desc": "uzlaşmalı kopyaya etiket satırı yazılmaz",
+   "module": "karadul/reconstruction/gerikurma/birim.py",
+   "test": "tests/test_f1_urun.py",
+   "find": "                    son_metin = CU.etiketle(s1.metin, len(uz.kayitlar))",
+   "replace": "                    son_metin = s1.metin"
+  }
+ ]
+}
