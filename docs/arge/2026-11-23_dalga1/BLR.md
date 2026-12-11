@@ -10,11 +10,11 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/BLR/` (özetler `ozet/`).
 | 1. Okuma, ilerleme dosyası | bitti (08:50) |
 | 2a. Keşif (1): kararsız sınama | bitti (08:50; aşağıda) |
 | 2b. Keşif (2): aşağı akım yeniden oynatma N = 5 | bitti (08:58) |
-| 2c. Keşif (2)+(3): zstd gerçek koşuları N = 4, sqlite3 N = 2 (kuyruk) | Z1–Z3 bitti, Z4 ve Q1–Q2 sürüyor |
-| 3. Ön kayıt | `BLR_on_kayit.md` (bu commit) |
-| 4. Onarımlar | kod yazıldı, commit'lenmedi (ön kayıttan sonra) |
-| 5. Araç `belirlenim_olc.py` | ilk sürüm yazıldı (keşifte kullanıldı) |
-| 6. Kabul ölçümleri | — |
+| 2c. Keşif (2)+(3): zstd gerçek koşuları N = 4, sqlite3 N = 2 (kuyruk) | bitti (09:07) |
+| 3. Ön kayıt | `92cead5b` |
+| 4. Onarımlar | (1) `4f6452c1`, (2) `935aa45f` |
+| 5. Araç `belirlenim_olc.py` + `s8_esitlik --gecici-ad-ayri` | `ab88f3bd`, `a9f6bb05` |
+| 6. Kabul ölçümleri | (1) bitti; (2) yeniden oynatma ve gerçek koşular sürüyor (09:2x) |
 | 7. Mutasyon, tam takım | — |
 | 8. Kapanış | — |
 
@@ -54,3 +54,25 @@ Betikler `ozet/kesif1/` (`z3_secim.py`, `sinama_tekrar.py`, `sirali.py`); ham ka
 - Z1 ↔ Z2: farklı 31 dosya: künye 19, **algoritma 9** (`algorithms.json`, iki `algorithms.md`, `annotated/` ve `commented/` altında `inflate.c` ↔ `inflate_00105054.c`: `@algorithm zlib inflate` yer değiştirdi, `import_thunks_part2.c`'nin iki kopyası), **sıra 3** (`report.md`, `report.sarif.json`, `pipeline_result.json`). **Ghidra sınıfı 0, geçici ad 0.**
 - Taban ↔ Z1: künye 14, BSim 7 (taze önbellek: sorgu atlandı), algoritma 3, sıra 3. Ghidra 0.
 - (3) `FUN_001063c0` farkı şimdiye kadar **görülmedi**.
+
+### Ölçüm notu: keşif (1)'in betikleri hangi kodu yükledi
+
+`ozet/kesif1/*.py` koşu kökünden çalıştırıldı: `import karadul` düzenlenebilir kurulumdan **ana ağacı** (`/Users/apple/Black_Widow/karadul`) yükledi. Ana ağacın `solver.py`'si tabanla (`41adec3a`) bayt eşit (denetlendi): keşif sayıları taban kodunun sayılarıdır. Kabul koşularında `PYTHONPATH=<worktree>` verildi ve her kayıtta `karadul.__file__` worktree'yi gösteriyor (`ozet/kabul1/*.jsonl`). İlk kabul denemesi ana ağaçla koştu (`ozet/kabul1/gecersiz_ana_agac/`: 121 / 240 ve 42 / 60 kaldı, yük 9 → 14): onarım öncesinin ek ölçümü sayılır, kabul değil.
+
+## Kabul (1): kararsız sınama, onarımdan sonra (`4f6452c1`; `ozet/kabul1/`)
+
+| Koşul | Koşu | Kalan | Seçim |
+|---|---:|---:|---|
+| 4 eşzamanlı süreç, işçi 2, `PYTHONHASHSEED=0`, yük 11,7 → 17,2 | 240 | **0** | (a8, a8, a8) 480 / 480 |
+| 4 eşzamanlı süreç, işçi 3, `PYTHONHASHSEED` rastgele, yük 17,2 → 20,7 | 60 | **0** | (a8, a8, a8) 120 / 120 |
+
+Önce → sonra (yük altında, aynı gövde): **272 / 700 → 0 / 300**. Sıralı yol da aynı adları veriyor (`test_blr_yapi_kanonik.py::test_paralel_ve_sirali_ayni_adi_secer`, işçi 1 / 2 / 3).
+
+## (3) Ghidra geçici değişken numarası: kaynak Ghidra'nın decompile çıktısı (ölçülen)
+
+- V-İ'nin özgün koşuları diskte duruyor (`ANA/dogrulama/vi/s3_K`, `s3_A`; salt okundu). İki koşunun farkı yalnız `geri_kurma_isaret: kanit` (aşağı akım; Ghidra'ya dokunmaz). **Ghidra'nın kendi çıktısı** `static/ghidra_output/decompiled/FUN_001063c0.c` farklı: 5468–5469 satırlarında iki bağımsız atamanın sırası ve `iVar11` / `iVar12` numarası birlikte değişiyor (6 satır); çağrı argümanları tutarlı (anlam aynı).
+- Aynı iki koşunun `static/` dökümleri (işlevler, tipler, çağrı çizgesi) **eşit**; farklı olanlar yalnız bu işlevin decompile metni, onu taşıyan `decompiled.json` ve `pcode.jsonl` (`ozet/kesif2/vi_s3_static.md`). Yani program veritabanının durumu (analiz, imzalar) aynı; fark decompiler'ın bu işlevdeki iç seçimi.
+- Ürünün decompile yolu (`headless.py` paralel kol; okundu, değiştirilmedi): işlevler adres sırasıyla sabit parçalara bölünüyor, her parça kendi `DecompInterface`'inde sırayla; decompile sırasında programa yazan işlem yok; işlev başına süre sınırı 30 sn (aşılırsa çıktı **yok**, farklı çıktı değil); yeniden deneme yolu yok. Ürün tarafında onarılabilir neden bulunmadı → **hüküm: Ghidra kaynaklı, ürün dışı.**
+- Sıklık (`~/karadul_olcum/runs` altındaki 48 zstd koşusunun Ghidra çıktısı, salt okuma; `ozet/kesif2/fun63_static_liste.txt`): 6 sürüm. Çoğunluk `ea00…` 38 koşu; `cbb9…` 2 koşu (`s3_A` ve 27 Kasım tabanı `s8_taban_ed28e36b`) — bu ikisi çoğunluktan **yalnız geçici ad / sıra** farklı (`gecici_ad_esit`). Öbür 4 sürüm (6 koşu) Ghidra'ya dokunan bayraklı kollar (EV, S-1 `acik`, S-2 `acik_donus`, ADK birleşik A; koşu adlarından, TAHMİN) ve geçici ad dışında da farklı. Bayrağı Ghidra'ya dokunmayan koşularda görülme oranı ≈ 2 / 40 (TAHMİN; koşuların bayrakları tek tek denetlenmedi).
+- Bu paketin gerçek koşularında (Z1–Z4, S1–S3) görülmedi.
+- **Öneri (bayt eşitlik kabulleri):** S8 eşitliğinde `.c` farkı `s8_esitlik.py --gecici-ad-ayri` ile ayrı sayılsın (öntanım kapalı; açıkken yalnız geçici ad / sıra farklı dosya `c_gecici_ad` listesine düşer, `c` farkı sayılmaz). Aşağı akım kıyaslarında `belirlenim_olc.py karsilastir` aynı sınıfı `gecici_ad` diye ayırır.
