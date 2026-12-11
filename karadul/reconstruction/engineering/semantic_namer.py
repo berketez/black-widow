@@ -253,6 +253,8 @@ R1K_KOKEN_ALANI = "kaynak_oneri"
 # R1-K2 K2a (yalnız ``a14``): köken kaydının ``semantic_params`` bölümünde R2 önerisi olan
 # parametrede düşen R1 adaylarının kanal başına sayısı.
 R1K2_R2_ONCELIGI_ALANI = "r2_onceligi"
+#: B2I2: c_namer'ın b2a / b2b öneri kaydında kuralı taşıyan alan (``_b2i_r2_oneriler`` süzgeci).
+B2I_KURAL_ALANI = "b2i_kural"
 
 
 def _r1k_gerekce_eki(kaynak: dict[str, Any] | None) -> str:
@@ -2599,6 +2601,11 @@ class SemanticParameterNamer:
         # R1-K2 K2a (yalnız a14): R2 önerisi olan parametrede düşen R1 adayları, kanal → sayı.
         # Bayrak kapalıyken ``None`` (köken kaydına alan yazılmaz).
         self._r1k2_r2_onceligi: dict[str, int] | None = None
+        # B2I2 (a14 kapalıyken c_namer'ın b2a / b2b kuralı açıksa; ``rename`` doldurur): R2'nin bu
+        # kurallarla öneriye indirdiği parametreler (dosya adı → Ghidra adı → kayıt). R2 önceliği
+        # kapısı tektir (``_r2_oncelikli``): a14'te ``_r1k_oneriler`` (bütün R2 önerileri, R1-K2
+        # K2a), yoksa bu harita; ikisi aynı anda dolu olmaz. R1-K'nın yayılım kolu bunu okumaz.
+        self._b2i_r2_oneriler: dict[str, dict[str, dict[str, Any]]] = {}
 
     @staticmethod
     def _local_threshold(config: Any) -> float:
@@ -2736,17 +2743,19 @@ class SemanticParameterNamer:
         return clean, kayit
 
     def _r2_oncelikli(self, func_name: str, adaylar: list[SemanticName]) -> list[SemanticName]:
-        """R1-K2 K2a (a14): R2'nin öneri verdiği parametreye R1 hiçbir kanaldan aday üretmez.
+        """R1-K2 K2a (a14) ve B2I2 (b2a / b2b): R2'nin öneri verdiği parametreye R1 aday üretmez.
 
         Parametre işlevin dosya adı (``_r1k_stem``) ve Ghidra adıyla R2 öneri haritasında aranır
         (kaydın sınıfı ve adı fark etmez). Düşen aday çakışma çözümüne, öneri kaydına, köken
         kaydına ve iki adımlı yayılımın ``known_names``'ine girmez (bayrak kapalıyken R2 adı
         koddaydı ve R1 o parametreye bakmıyordu: aynı durum). Düşen aday kanal başına sayılır.
-        Bayrak kapalıyken (harita boş) liste aynen döner.
+        Harita a14'te ``_r1k_oneriler`` (bütün R2 önerileri), B2I2'de ``_b2i_r2_oneriler`` (yalnız
+        b2a / b2b önerileri). Bayrak kapalıyken (harita boş) liste aynen döner.
         """
-        if not self._r1k_oneriler or not adaylar:
+        harita = self._r1k_oneriler or self._b2i_r2_oneriler
+        if not harita or not adaylar:
             return adaylar
-        r2_kayitlari = self._r1k_oneriler.get(self._r1k_stem.get(func_name, func_name))
+        r2_kayitlari = harita.get(self._r1k_stem.get(func_name, func_name))
         if not r2_kayitlari:
             return adaylar
         kalan: list[SemanticName] = []
@@ -2824,6 +2833,11 @@ class SemanticParameterNamer:
         # karar mantığı değişmez, yalnız adın yazıldığı yer değişir.
         yerel_a14 = (_yerel_ad.yerel_ad_esigi_kipi(self._config)
                      == _yerel_ad.YEREL_AD_ESIGI_A14)
+        # B2I2 (B2I'nin yaması): c_namer'ın b2a / b2b kuralı açıkken (a14 kapalı) o kuralların
+        # öneriye indirdiği parametrede R1 aday üretmez; yoksa R1 boşluğu doldurur (B2I ölçümü:
+        # doğru → yanlış 18). a14'te R1-K2 K2a bütün R2 önerilerini zaten kapsar.
+        from karadul.reconstruction.c_namer import B2I_YEREL_KURALLARI, b2i_kurallari
+        b2i_r2 = (not yerel_a14) and bool(b2i_kurallari(self._config) & B2I_YEREL_KURALLARI)
         oneri_ids: set[int] = set()
         r1_oneriler: dict[str, list[dict[str, Any]]] = {}
         func_stem: dict[str, str] = {}
@@ -2882,7 +2896,7 @@ class SemanticParameterNamer:
         for c_file in c_files:
             try:
                 code = c_file.read_text(encoding="utf-8", errors="replace")
-                onceki = set(self._func_codes) if yerel_a14 else None
+                onceki = set(self._func_codes) if (yerel_a14 or b2i_r2) else None
                 self._extract_functions_from_code(code)
                 if onceki is not None:
                     for fn in self._func_codes.keys() - onceki:
@@ -2899,10 +2913,22 @@ class SemanticParameterNamer:
             self._r1k_stem = func_stem
             # R1-K2 K2a: R2 önerisi olan parametrede R1 adayı düşer (``_r2_oncelikli``).
             self._r1k2_r2_onceligi = {}
+            self._b2i_r2_oneriler = {}
+        elif b2i_r2:
+            # B2I2: aynı kapı, yalnız ``b2i_kural`` taşıyan R2 önerileriyle; yayılım kolu kapalı.
+            self._r1k_oneriler = {}
+            self._r1k_stem = func_stem
+            self._r1k2_r2_onceligi = {}
+            self._b2i_r2_oneriler = {
+                kok: h for kok, h in (
+                    (kok, {g: r for g, r in v.items() if r.get(B2I_KURAL_ALANI)})
+                    for kok, v in _yerel_ad.r2_oneri_haritasi(output_dir.parent).items())
+                if h}
         else:
             self._r1k_oneriler = {}
             self._r1k_stem = {}
             self._r1k2_r2_onceligi = None
+            self._b2i_r2_oneriler = {}
 
         # 5. Her fonksiyon icin stratejileri uygula (2 fazli paralel yaklasim)
         #

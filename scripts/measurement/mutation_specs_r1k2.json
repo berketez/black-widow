@@ -6,8 +6,8 @@
    "desc": "K2a süzgeci hiç uygulanmaz",
    "module": "karadul/reconstruction/engineering/semantic_namer.py",
    "test": "tests/test_r1k2_r2_onceligi.py",
-   "find": "        if not self._r1k_oneriler or not adaylar:\n            return adaylar\n",
-   "replace": "        if True:\n            return adaylar\n"
+   "find": "        harita = self._r1k_oneriler or self._b2i_r2_oneriler\n        if not harita or not adaylar:\n            return adaylar\n",
+   "replace": "        harita = self._r1k_oneriler or self._b2i_r2_oneriler\n        if True:\n            return adaylar\n"
   },
   {
    "id": "r1k2_k2a_yalniz_yayilim",
@@ -30,8 +30,8 @@
    "desc": "K2a anahtarı dosya adı yerine işlev adıyla aranır",
    "module": "karadul/reconstruction/engineering/semantic_namer.py",
    "test": "tests/test_r1k2_r2_onceligi.py::test_suzgec_dosya_adiyla_arar",
-   "find": "        r2_kayitlari = self._r1k_oneriler.get(self._r1k_stem.get(func_name, func_name))\n",
-   "replace": "        r2_kayitlari = self._r1k_oneriler.get(func_name)\n"
+   "find": "        r2_kayitlari = harita.get(self._r1k_stem.get(func_name, func_name))\n",
+   "replace": "        r2_kayitlari = harita.get(func_name)\n"
   },
   {
    "id": "r1k2_k2a_butun_parametreler",
@@ -70,8 +70,8 @@
    "desc": "a14'te sayaç koşu başında sıfırlanmaz",
    "module": "karadul/reconstruction/engineering/semantic_namer.py",
    "test": "tests/test_r1k2_r2_onceligi.py::test_rename_a14_ikinci_kosu_sayaci_tasimaz",
-   "find": "            self._r1k2_r2_onceligi = {}\n        else:\n",
-   "replace": "            self._r1k2_r2_onceligi = self._r1k2_r2_onceligi if self._r1k2_r2_onceligi is not None else {}\n        else:\n"
+   "find": "            self._r1k2_r2_onceligi = {}\n            self._b2i_r2_oneriler = {}\n        elif b2i_r2:\n",
+   "replace": "            self._r1k2_r2_onceligi = self._r1k2_r2_onceligi if self._r1k2_r2_onceligi is not None else {}\n            self._b2i_r2_oneriler = {}\n        elif b2i_r2:\n"
   },
   {
    "id": "r1k2_k2b_yok",

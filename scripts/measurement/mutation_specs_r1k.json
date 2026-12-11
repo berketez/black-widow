@@ -46,8 +46,8 @@
       "desc": "rename a14'te işlev → dosya adı eşlemesini vermez",
       "module": "karadul/reconstruction/engineering/semantic_namer.py",
       "test": "tests/test_r1k_yayilim_onerisi.py::test_rename_a14_islev_adi_kodda_dosya_adindan_farkli",
-      "find": "            self._r1k_stem = func_stem\n",
-      "replace": "            self._r1k_stem = {}\n"
+      "find": "            self._r1k_oneriler = _yerel_ad.r2_oneri_haritasi(output_dir.parent)\n            self._r1k_stem = func_stem\n",
+      "replace": "            self._r1k_oneriler = _yerel_ad.r2_oneri_haritasi(output_dir.parent)\n            self._r1k_stem = {}\n"
     },
     {
       "id": "r1k_suzgec_ghidra_bicimi",
