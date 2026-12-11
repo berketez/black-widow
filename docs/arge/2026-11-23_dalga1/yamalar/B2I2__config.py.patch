@@ -1,6 +1,17 @@
 --- a/karadul/config.py	2026-12-11 08:18:44
-+++ b/karadul/config.py	2026-12-11 08:18:44
-@@ -886,8 +886,11 @@
++++ b/karadul/config.py	2026-12-11 08:30:58
+@@ -677,6 +677,10 @@
+     tip_esleme: str = "eski"
+     enable_algorithm_id: bool = True
+     enable_comment_generation: bool = True
++    # OP-1 bulgusu (B2I2, 2026-12-11): mantık yorumunun ileri bakış penceresi satır sonundaki blok
++    # yorumları (`/* OPAQUE_PRED … */`, `/* DECRYPTED … */`) saymaz. Öntanım kapalı (yorumlar bayt eşit).
++    # Okuyan reconstruction/c_comment_generator.py `yorum_penceresi_yorumsuz`.
++    yorum_penceresi_yorumsuz: bool = False
+     enable_string_decryption: bool = True
+     enable_packed_detection: bool = True
+     enable_binary_name_extraction: bool = True
+@@ -886,8 +890,11 @@
      # (ad haritası ve `.c` bayt eşit). "b2a": `api_param` ile `body_param` farklı ad veriyorsa yerel ad
      # koda girmez, öneri satırına iner; "b2b": çağrı yerleri farklı ad öneren `api_param` adı öneriye
      # iner; "i1": başka işlevde de geçen dizgi `oz_ad` kanıtı sayılmaz; "i3": tanım dosyası işlenmeyen

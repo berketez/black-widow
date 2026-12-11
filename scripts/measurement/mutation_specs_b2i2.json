@@ -1,5 +1,5 @@
 {
- "_comment": "B2I2 (gövde ayırıcısının govde kuralı, R1 dolgusu, belge bloğu) mutasyon koruması. Her mutant bir kuralı bozar; ilgili sınama KIRMIZI olmalı (killed). find dosyada tekil, replace farklı uzunlukta (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_b2i2.json",
+ "_comment": "B2I2 (gövde ayırıcısının govde kuralı, R1 dolgusu, belge bloğu, OP-1 penceresi) mutasyon koruması. Her mutant bir kuralı bozar; ilgili sınama KIRMIZI olmalı (killed). find dosyada tekil, replace farklı uzunlukta (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_b2i2.json",
  "mutants": [
   {
    "id": "b2i2_govde_kural_yok",
@@ -120,6 +120,38 @@
    "test": "tests/test_b2i2_kurallar.py",
    "find": "    return bool(b2i_kurallari(config) & B2I_YEREL_KURALLARI)\n",
    "replace": "    return bool(b2i_kurallari(config))\n"
+  },
+  {
+   "id": "b2i2_pencere_bayrak_yok",
+   "desc": "OP-1: bayrak açıkken de pencere ham metin",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "            if pencere_yorumsuz:\n                ctx_after = yorumsuz_pencere(content, line_offset)\n",
+   "replace": "            if False:\n                ctx_after = yorumsuz_pencere(content, line_offset)\n"
+  },
+  {
+   "id": "b2i2_pencere_hep_acik",
+   "desc": "OP-1: bayrak okunmaz, pencere hep yorumsuz",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "        pencere_yorumsuz = yorum_penceresi_yorumsuz(self.config)\n",
+   "replace": "        pencere_yorumsuz = True\n"
+  },
+  {
+   "id": "b2i2_pencere_yorum_cikmaz",
+   "desc": "OP-1: yorumsuz pencere yorumları çıkarmaz",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "    return _BLOK_YORUM_RE.sub(\"\", content[baslangic:baslangic + genislik + YORUM_PAYI])[:genislik]\n",
+   "replace": "    return content[baslangic:baslangic + genislik]\n"
+  },
+  {
+   "id": "b2i2_pencere_bayrak_dogruluk",
+   "desc": "OP-1: bool olmayan (Mock) değer bayrağı açar",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "    return deger is True\n",
+   "replace": "    return bool(deger)\n"
   }
  ]
 }

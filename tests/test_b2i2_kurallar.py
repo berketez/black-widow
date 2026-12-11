@@ -346,3 +346,66 @@ def test_belge_blogu_b2i_yerel_kapali_oneri_okunmaz_cikti_ayni(tmp_path, kuralla
     onerisiz = _yorumla(tmp_path / "k2", _cfg(None), False)
     assert "@oneri" not in onerili
     assert onerili == onerisiz
+
+
+# =================================================================================================
+# 4. OP-1 bulgusu: mantık yorumunun ileri bakış penceresi (``yorum_penceresi_yorumsuz``)
+# =================================================================================================
+import types  # noqa: E402
+
+from karadul.reconstruction import c_comment_generator as ccg  # noqa: E402
+
+# OP-1'in örnek biçimi: ``if`` satırının sonunda ~70 karakterlik OPAQUE_PRED yorumu, 150 karakterlik
+# ileri bakış penceresini dolduruyor; ``goto`` pencerenin dışında kalıyordu.
+_OPAQUE = "/* OPAQUE_PRED: always-true (x_times_x_plus_1_even) — simplified, original kept */"
+_PENCERE_GOVDE = (
+    "// Function: FUN_00101000\n// Address:  00101000\n\n"
+    "void FUN_00101000(char *param_1)\n{\n"
+    f"  if (param_1 == 0) {{ {_OPAQUE} {_OPAQUE}\n"
+    "    goto LAB_00101040;\n  }\n  return;\nLAB_00101040:\n  return;\n}\n"
+)
+
+
+def _pencere_cfg(deger) -> Config:
+    c = Config()
+    setattr(c.binary_reconstruction, ccg.YORUM_PENCERESI_ALANI, deger)
+    return c
+
+
+def _pencere_yorumla(tmp: Path, cfg: Config) -> str:
+    dec = tmp / "dec"
+    dec.mkdir(parents=True)
+    (dec / "FUN_00101000.c").write_text(_PENCERE_GOVDE, encoding="utf-8")
+    out = tmp / "out"
+    CCommentGenerator(cfg).generate(dec, out)
+    return (out / "FUN_00101000.c").read_text(encoding="utf-8")
+
+
+def test_yorumsuz_pencere_blok_yorumu_cikarir():
+    metin = "ab /* x\n y */cd /* z */ef" + "g" * 10
+    assert ccg.yorumsuz_pencere(metin, 0, 6) == "ab cd "
+    assert ccg.yorumsuz_pencere(metin, 3, 4) == "cd e"
+    assert len(ccg.yorumsuz_pencere("q" * 900, 0)) == ccg.MANTIK_PENCERESI
+
+
+def test_pencere_bayragi_okuma():
+    assert ccg.yorum_penceresi_yorumsuz(Config()) is False                # alan yok (yama uygulanmadı)
+    assert ccg.yorum_penceresi_yorumsuz(_pencere_cfg(True)) is True
+    assert ccg.yorum_penceresi_yorumsuz(_pencere_cfg(False)) is False
+    assert ccg.yorum_penceresi_yorumsuz(types.SimpleNamespace()) is False
+    from unittest.mock import Mock
+    assert ccg.yorum_penceresi_yorumsuz(Mock()) is False                  # sınama taklidi
+
+
+def test_pencere_acik_satir_sonu_yorumu_gozu_kapatmaz(tmp_path):
+    kapali = _pencere_yorumla(tmp_path / "k", Config())
+    acik = _pencere_yorumla(tmp_path / "a", _pencere_cfg(True))
+    assert "/* null check on param_1 */" in kapali             # pencere yorumla dolu: goto görülmez
+    assert "/* null check: param_1 -- jump to cleanup */" in acik
+    # yalnız o yorum satırı değişir
+    fark = [(a, b) for a, b in zip(kapali.splitlines(), acik.splitlines()) if a != b]
+    assert len(fark) == 1 and len(kapali.splitlines()) == len(acik.splitlines())
+
+
+def test_pencere_kapali_alan_yok_ve_false_bayt_esit(tmp_path):
+    assert _pencere_yorumla(tmp_path / "y", Config()) == _pencere_yorumla(tmp_path / "f", _pencere_cfg(False))
