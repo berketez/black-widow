@@ -57,6 +57,30 @@ TABAKA_DIZINI = {
 V1_DERLEYICI = {"v1gcc": "gcc", "v1clang": "clang"}
 KITAPLIK_IKILI = {"libzstd": ("libzstd1", "usr/lib/aarch64-linux-gnu/libzstd.so.1.5.7")}
 
+
+def _ek_mac_kokleri(deger: Optional[str]) -> dict[str, Path]:
+    """PK-6c (2026-12-11): V1 düzeninde (``macho_measure`` ``korpus.json`` + ``corpus/<ikili>/{orig,bin,gt}``) ek Mac
+    derleme kökleri. ``KIMLIK_D0_EK_MAC="lto_clang=/yol/clang_lto,lto_gcc=/yol/gcc_lto"`` → ``lto_clang/<ikili>``
+    kimliği: girdi ``<yol>/corpus/<ikili>/bin/<ikili>``, GT ``<yol>`` (``ks1.gt_mac``), koşu ``KOSU/lto_clang/<ikili>``.
+    Var olan öneklerle çakışan ad hata (sessiz ezme yok)."""
+    out: dict[str, Path] = {}
+    for parca in (deger or "").split(","):
+        parca = parca.strip()
+        if not parca:
+            continue
+        ad, esit, yol = parca.partition("=")
+        ad = ad.strip()
+        if not esit or not ad or not yol.strip():
+            raise ValueError(f"KIMLIK_D0_EK_MAC: ad=yol bekleniyor: {parca!r}")
+        if ad in TABAKA_DIZINI or ad in V1_DERLEYICI or ad in ("kitaplik", "debian", "mac", "macgnu", "macgnu2",
+                                                                "macgcc", "macsym", "korpus", "s8"):
+            raise ValueError(f"KIMLIK_D0_EK_MAC: {ad} var olan bir önek")
+        out[ad] = Path(yol.strip()).expanduser()
+    return out
+
+
+EK_MAC = _ek_mac_kokleri(os.environ.get("KIMLIK_D0_EK_MAC"))
+
 _OZGUN_SPEC = veri._spec
 
 
@@ -90,6 +114,8 @@ def girdi(kimlik: str) -> tuple[Path, Optional[str]]:
     if p[0] == "kitaplik":
         paket, yol = KITAPLIK_IKILI[p[1]]
         return N2 / "kitaplik" / f"x_{paket}" / yol, None     # künyedeki sha256 .deb'in; .so'nunki koşuda yazılır
+    if p[0] in EK_MAC:
+        return EK_MAC[p[0]] / "corpus" / p[1] / "bin" / p[1], None
     raise ValueError(f"Dalga 0 girdisi değil: {kimlik}")
 
 
@@ -126,6 +152,8 @@ def spec(kimlik: str) -> dict[str, Any]:
     if p[0] == "kitaplik":
         return dict(platform="debian", program=p[1], ad=p[1], kok=KOSU / "kitaplik" / p[1],
                     d0_indir=gt_indir_kur("kitaplik"))
+    if p[0] in EK_MAC:
+        return dict(platform="mac", program=p[1], ad=p[1], kok=KOSU / p[0] / p[1], mac_veri=EK_MAC[p[0]])
     return _OZGUN_SPEC(kimlik)
 
 
