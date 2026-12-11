@@ -876,6 +876,303 @@ def tanik(kok: Path, taban: Path, dok_dizini: Path, a: str, esleme: dict, n_orne
 
 
 # ---------------------------------------------------------------------------
+# capraz: ürünün metin tabanlı tüketim kararı ↔ Capstone (özgün ikili) + değişken / DWARF denetimi
+# ---------------------------------------------------------------------------
+#: Capstone 5.0.7 ``regs_access`` düzeltmeleri (ölçüldü: S8'de komut komut karşılaştırma, ``komut_capraz``):
+#: (1) UBFM / SBFM takma adlarında hedef yazmaç "okunan" da sayılıyor; anlamı hedefi okumaz
+#:     (Ghidra 12.1.2 ``AARCH64base.sinc``: ``sxtw``: ``Rd = sext(Rn)``; ``lsr``: ``Rd = Rn >> imm``; BFM okur).
+#: (2) bayrak kuran ``adds`` / ``subs`` … bazı kodlamalarda hedef yazmaç "yazılan"da yok (yalnız ``nzcv``).
+_CS_BIT_ALANI = frozenset("sxtw sxtb sxth uxtw uxtb uxth lsl lsr asr ubfx sbfx ubfiz sbfiz ubfm sbfm".split())
+_CS_BAYRAKLI = frozenset("adds subs ands bics adcs sbcs negs ngcs".split())
+#: (3) aynı hata bayraklı aritmetikte ve anlık değerli kayan / vektör taşımada da görüldü (ör.
+#:     ``adds w1,w11,#1``: w1 "okunan"; ``fmov d0,#10.0``, ``mvni v0.2s,#0x80``: hedef "okunan"). Bu
+#:     komutların hiçbiri hedefini okumaz (hedef ayrıca kaynak işleneni değilse).
+_CS_HEDEF_OKUMAZ = _CS_BIT_ALANI | _CS_BAYRAKLI | frozenset("fmov movi mvni".split())
+
+
+def capstone_etkisi(i) -> tuple[int, int]:
+    """Capstone'dan (okunan, yazılan) argüman yazmacı bitleri (x0–x7 → 0–7, v0–v7 → 8–15), düzeltmeli."""
+    import capstone.arm64 as A
+
+    okur, yazar = i.regs_access()
+
+    def maske(kume) -> int:
+        m = 0
+        for r in kume:
+            x = _x_no(i, r)
+            if x is not None and x < ARG_N:
+                m |= 1 << x
+            v = _v_no(i, r)
+            if v is not None and v < ARG_N:
+                m |= 1 << (ARG_N + v)
+        return m
+
+    oku, yaz = maske(okur), maske(yazar)
+    ops = list(i.operands)
+    if ops and ops[0].type == A.ARM64_OP_REG:
+        hedef = maske([ops[0].reg])
+        obur = maske([o.reg for o in ops[1:] if o.type == A.ARM64_OP_REG])
+        if i.mnemonic in _CS_HEDEF_OKUMAZ:
+            oku &= ~(hedef & ~obur)
+        if i.mnemonic in _CS_BAYRAKLI:
+            yaz |= hedef
+    return oku, yaz
+
+
+def komut_capraz(kok: Path, taban: Path, a: str) -> dict:
+    """Ürünün metin tabanlı komut modeli ↔ Capstone, dökümdeki HER komutta.
+
+    Güvensiz yön (kuralı yanlış kabule götürebilir): ürünün KAÇIRDIĞI okuma, ürünün FAZLADAN saydığı
+    yazma. Güvenli yön (kural yalnız susar): ürünün fazladan okuması, eksik yazması."""
+    import lief
+
+    from karadul.reconstruction.gerikurma import cagri_uzlasma as CU
+
+    girdi, _evren = evren_yukle(kok, a)
+    ikili = lief.parse(str(ham_ikili(taban, a)))
+    kayma = VAO.ELF_GHIDRA_TABANI if isinstance(ikili, lief.ELF.Binary) else 0
+    md = _capstone()
+    c: collections.Counter = collections.Counter()
+    kacan: collections.Counter = collections.Counter()
+    fazla: collections.Counter = collections.Counter()
+    gorulen: set[int] = set()
+    for anahtar in sorted(girdi.birimler):
+        metin = girdi.birimler[anahtar]
+        if B._DOKUM_BASI not in metin:
+            continue
+        for d in CU.dokumleri_oku(metin):
+            for k in d.komutlar:
+                if k.adres in gorulen:
+                    continue
+                gorulen.add(k.adres)
+                c["komut"] += 1
+                try:
+                    b = bytes(ikili.get_content_from_virtual_address(k.adres - kayma, 4))
+                except Exception:  # noqa: BLE001
+                    b = b""
+                ins = list(md.disasm(b, k.adres)) if len(b) == 4 else []
+                if len(ins) != 1:
+                    c["capstone_cozemedi"] += 1
+                    continue
+                try:
+                    co, cy = capstone_etkisi(ins[0])
+                except Exception:  # noqa: BLE001
+                    c["capstone_erisim_yok"] += 1
+                    continue
+                uo, uy = CU.komut_etkisi(k)
+                c["karsilastirilan"] += 1
+                if co & ~uo:
+                    c["GUVENSIZ_okuma_kacti"] += 1
+                    kacan[k.ad] += 1
+                if uy & ~cy:
+                    c["GUVENSIZ_fazla_yazma"] += 1
+                    fazla[k.ad] += 1
+                c["guvenli_fazla_okuma"] += bool(uo & ~co)
+                c["guvenli_eksik_yazma"] += bool(cy & ~uy)
+    return {"ikili": a, "sayac": dict(sorted(c.items())), "okuma_kacan_komut": dict(kacan.most_common()),
+            "fazla_yazma_komut": dict(fazla.most_common())}
+
+
+def capstone_akisi(md, ikili, kayma: int, dokum) -> "object":
+    """Ürünün dökümündeki adreslerin ÖZGÜN İKİLİDEN Capstone ile çözümü → ``cagri_uzlasma.IslevAkisi``.
+
+    Bağımsız olan: baytların kaynağı (ikili, Ghidra'nın metni değil) ve komut etkisi (Capstone
+    ``regs_access``; ürünün metin modeli değil). Akış kuralları (çağrı / kuyruk / dışarı düşme) ürünle aynı."""
+    from karadul.reconstruction.gerikurma import cagri_uzlasma as CU
+
+    komutlar = []
+    for k in dokum.komutlar:
+        try:
+            b = bytes(ikili.get_content_from_virtual_address(k.adres - kayma, 4))
+        except Exception:  # noqa: BLE001
+            b = b""
+        d = list(md.disasm(b, k.adres)) if len(b) == 4 else []
+        if len(d) != 1:
+            return CU.IslevAkisi(CU.TUM, (), belirsiz=True)
+        komutlar.append(d[0])
+    if not komutlar or komutlar[0].address != dokum.adres:
+        return CU.IslevAkisi(CU.TUM, (), belirsiz=True)
+    sira = {i.address: n for n, i in enumerate(komutlar)}
+    giris = {0: CU.TUM}
+    okunan = 0
+    cagrilar: dict = {}
+    isler = [0]
+
+    def gec(n, hedef, durum):
+        if durum:
+            cagrilar[(n, hedef)] = cagrilar.get((n, hedef), 0) | durum
+
+    while isler:
+        n = isler.pop()
+        i = komutlar[n]
+        durum = giris[n]
+        try:
+            oku, yaz = capstone_etkisi(i)
+        except Exception:  # noqa: BLE001
+            return CU.IslevAkisi(CU.TUM, (), belirsiz=True)
+        okunan |= oku & durum
+        mn = i.mnemonic
+        hedef = dal_hedefi(i)
+        ardil = []
+        dusen = True
+        if mn in _CAGRI or mn in ("svc", "hvc", "smc"):
+            gec(n, hedef if mn == "bl" else None, durum)
+            durum = 0
+        elif mn in ("br", "braa", "brab", "braaz", "brabz"):
+            gec(n, None, durum)
+            dusen = False
+        elif mn in ("ret", "retaa", "retab", "udf", "brk"):
+            dusen = False
+        elif mn == "b":
+            dusen = False
+            if hedef in sira:
+                ardil.append(sira[hedef])
+            else:
+                gec(n, hedef, durum)
+        elif mn.startswith("b.") or mn in _DAL_KOSULLU:
+            if hedef in sira:
+                ardil.append(sira[hedef])
+            else:
+                gec(n, hedef, durum)
+        else:
+            durum &= ~yaz
+        if dusen:
+            if n + 1 < len(komutlar) and komutlar[n + 1].address == i.address + 4:
+                ardil.append(n + 1)
+            else:
+                gec(n, None, durum)
+        for j in ardil:
+            eski = giris.get(j)
+            yeni = durum if eski is None else (eski | durum)
+            if yeni != eski:
+                giris[j] = yeni
+                isler.append(j)
+    return CU.IslevAkisi(okunan, tuple((h, m) for (_n, h), m in sorted(
+        cagrilar.items(), key=lambda x: (x[0][0], -1 if x[0][1] is None else x[0][1]))))
+
+
+def capraz(kok: Path, taban: Path, a: str, tohum: int, n_ornek: int) -> dict:
+    """M kolunun (``fazla``) yeniden oynatma kökünde: uzlaşma yazılan program çağrılanları için
+
+    * P6: Capstone kapanışı "fazladan yazmaç tüketiliyor" diyor mu (beklenti 0);
+    * P5: çağrılan değişken argümanlı mı (makine tanıyıcısı ∪ DWARF; beklenti 0);
+    * P7: DWARF parametre sayısı ↔ bildirim (tanım doğru / çağrı doğru), tohumlu örneklem."""
+    import lief
+
+    from karadul.reconstruction.gerikurma import cagri_uzlasma as CU
+
+    girdi, evren = evren_yukle(kok, a)
+    proje = CU.baglam_kur(CU.CAGRI_MAKINE, evren, girdi.birimler, girdi.islevler, girdi.program_bilgisi)
+    kayit = json.loads((proje_dizini(kok, a) / BR.DIZIN / BR.KAYIT_DOSYASI).read_text(encoding="utf-8"))
+    yazilan = [k for b in kayit["donusum"]["birimler"].values() for k in (b.get("cagri") or {}).get("kayitlar", [])]
+    ikili = lief.parse(str(ham_ikili(taban, a)))
+    elf = isinstance(ikili, lief.ELF.Binary)
+    kayma = VAO.ELF_GHIDRA_TABANI if elf else 0
+    md = _capstone()
+    adres = tanim_adresleri(girdi)
+    # Capstone akışları: ürünün gördüğü bütün dökümler (aynı adres kümesi)
+    akis_c: dict[int, object] = {}
+    akis_u: dict[int, object] = {}
+    for anahtar in sorted(girdi.birimler):
+        metin = girdi.birimler[anahtar]
+        if B._DOKUM_BASI not in metin:
+            continue
+        for d in CU.dokumleri_oku(metin):
+            if d.adres in akis_c:
+                continue
+            akis_u[d.adres] = CU.akis_cozumle(d)
+            akis_c[d.adres] = capstone_akisi(md, ikili, kayma, d)
+    taslak = CU._taslak_adresleri(girdi.islevler)
+    imzalar = {ad: CU.bildirim_imzasi(k.bildirim, ad) for ad, k in evren.islevler.items()}
+
+    def sabitler(akislar) -> dict[int, int]:
+        sabit = {}
+        for ad, adr in adres.items():
+            ak = akislar.get(adr)
+            if adr not in taslak or ak is None:
+                continue
+            if ak.belirsiz or any(h is None for h, _m in ak.cagrilar):
+                kr = evren.islevler.get(ad)
+                guvenilir = kr is not None and kr.bildirim is not None and kr.kaynak in (
+                    B.KAYNAK_GHIDRA, B.KAYNAK_IMZA_TABLOSU)
+                sabit[adr] = CU.imza_maskesi(imzalar.get(ad)) if guvenilir else CU.TUM
+        return sabit
+
+    t_c = CU.tuketim_kapanisi(akis_c, sabitler(akis_c))
+    t_u = CU.tuketim_kapanisi(akis_u, sabitler(akis_u))
+    makine_deg, dwarf_deg, dwarf_var = degisken_tanimlar(taban, a, girdi)
+    esleme = json.loads(VAO.DBGSYM_ESLEME.read_text(encoding="utf-8")) if VAO.DBGSYM_ESLEME.is_file() else {}
+    zemin, simge = dwarf_oku(Path(esleme[a]["debug"])) if (elf and a in esleme) else ({}, {})
+
+    c: collections.Counter = collections.Counter()
+    ihlal = []
+    # çağrılan düzeyi: ürünün KANIT_MAKINE dediği bütün işlevler
+    for ad, kr in proje.kararlar.items():
+        if kr.kanit != CU.KANIT_MAKINE:
+            if kr.neden == CU.RET_TUKETIYOR and ad in adres:
+                ust = ~((1 << kr.d) - 1)
+                c["urun_tuketiyor"] += 1
+                c["urun_tuketiyor_capstone_tuketmiyor"] += not (t_c.get(adres[ad], CU.TUM) & ust)
+            continue
+        ust = ~((1 << kr.d) - 1)
+        c["urun_kanit_makine"] += 1
+        if t_c.get(adres[ad], CU.TUM) & ust:
+            c["P6_ihlal_cagrilan"] += 1
+            ihlal.append({"ad": ad, "d": kr.d, "capstone": t_c.get(adres[ad], CU.TUM), "urun": t_u.get(adres[ad])})
+        if ad in makine_deg or ad in dwarf_deg:
+            c["kanit_makine_ama_degisken_tanim"] += 1
+    # çağrı yeri düzeyi: yazılan uzlaşmalar
+    makine_yazilan = [k for k in yazilan if k["kanit"] == CU.KANIT_MAKINE]
+    c["yazilan"] = len(yazilan)
+    c["yazilan_makine"] = len(makine_yazilan)
+    c["yazilan_tablo"] = len(yazilan) - len(makine_yazilan)
+    for k in yazilan:
+        ad = k["cagrilan"]
+        if ad in makine_deg or ad in dwarf_deg:
+            c["P5_ihlal_yazilan_degisken"] += 1
+        if k["kanit"] == CU.KANIT_MAKINE and t_c.get(adres.get(ad, -1), CU.TUM) & ~((1 << k["sonra"]) - 1):
+            c["P6_ihlal_yazilan"] += 1
+    # P7: DWARF örneklemi (yalnız makine kanıtlı; klon ve değişken hariç)
+    rng = random.Random(f"{tohum}:{a}")
+    sirali = sorted(makine_yazilan, key=lambda k: (k["dosya"], k["satir"], k["sutun"]))
+    rng.shuffle(sirali)
+    p7: collections.Counter = collections.Counter()
+    ornek = 0
+    for k in sirali:
+        if ornek >= n_ornek:
+            break
+        ad = k["cagrilan"]
+        adr = adres.get(ad)
+        z = zemin.get(adr - kayma) if adr is not None else None
+        if not zemin:
+            p7["dwarf_yok (mac)"] += 1
+            ornek += 1
+            continue
+        if z is None:
+            p7["dwarf_kaydi_yok"] += 1
+        elif z["degisken"]:
+            p7["degisken"] += 1
+        elif _KLON_RE.search(simge.get(adr - kayma, "")):
+            p7["klon"] += 1
+        elif z["adli"] == k["sonra"]:
+            p7["tanim_dogru"] += 1
+        elif z["adli"] > k["sonra"]:
+            p7["cagri_dogru (kaynakta parametre var, makinede tüketilmiyor)" if z["adli"] >= k["once"]
+               else "kaynak_arada (D < T < C)"] += 1
+        else:
+            p7["kaynak_az (T < D)"] += 1
+        # makinede okunan yazmacı atılan (Capstone: doğrudan okuma)
+        ak = akis_c.get(adr)
+        if ak is not None and not ak.belirsiz and ak.okunan & CU.X_MASKESI & ~((1 << k["sonra"]) - 1):
+            p7["MAKINEDE_OKUNAN_ATILDI"] += 1
+        ornek += 1
+    return {"ikili": a, "sayac": dict(sorted(c.items())), "p7": dict(sorted(p7.items())), "p7_orneklem": ornek,
+            "ihlal": ihlal[:20], "dokumlu_islev": len(akis_c),
+            "capstone_belirsiz": sum(1 for x in akis_c.values() if x.belirsiz),
+            "urun_belirsiz": sum(1 for x in akis_u.values() if x.belirsiz)}
+
+
+# ---------------------------------------------------------------------------
 # yeniden: Ghidra'sız yeniden oynatma (ürünün `geri_kurma` adımı; kip donusum + F-1 bayrağı)
 # ---------------------------------------------------------------------------
 def yeniden(taban: Path, hedef: Path, cagri: str, a: str) -> dict:
@@ -973,6 +1270,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n", type=int, default=ORNEK_N, help="ikili başına örneklem")
     p.add_argument("--tohum", type=int, default=ORNEK_TOHUMU)
     p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("komut_capraz")
+    p.add_argument("--kok", type=Path, required=True)
+    p.add_argument("--taban", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("capraz")
+    p.add_argument("--kok", type=Path, required=True, help="`fazla` kolunun yeniden oynatma / koşu kökü")
+    p.add_argument("--taban", type=Path, required=True, help="S8 tabanı (ham ikili)")
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--n", type=int, default=100000, help="P7 örneklemi (ikili başına; öntanım hepsi)")
+    p.add_argument("--tohum", type=int, default=20261212)
+    p.add_argument("--yalniz", action="append", default=[])
     p = alt.add_parser("yeniden")
     p.add_argument("--taban", type=Path, required=True)
     p.add_argument("--hedef", type=Path, required=True)
@@ -1023,6 +1332,20 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({k: v for k, v in t.items() if k != "kayitlar"}, ensure_ascii=False), flush=True)
             oz.append({k: v for k, v in t.items() if k != "kayitlar"})
         _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "komut_capraz":
+        oz = []
+        for a in ikililer:
+            o = komut_capraz(args.kok, args.taban, a)
+            print(json.dumps(o, ensure_ascii=False), flush=True)
+            oz.append(o)
+        _yaz(args.cikti, oz)
+    elif args.komut == "capraz":
+        oz = []
+        for a in ikililer:
+            o = capraz(args.kok, args.taban, a, args.tohum, args.n)
+            print(json.dumps(o, ensure_ascii=False), flush=True)
+            oz.append(o)
+        _yaz(args.cikti, oz)
     elif args.komut == "yeniden":
         oz = json.loads(args.ozet.read_text(encoding="utf-8")) if args.ozet.is_file() else []
         for a in ikililer:
