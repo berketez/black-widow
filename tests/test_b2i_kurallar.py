@@ -154,7 +154,7 @@ def test_okuyucu_dizgi_hata():
 
 
 def test_kural_listesi_sabit():
-    assert cn.B2I_KURALLARI == ("b2a", "b2b", "i1", "i3")
+    assert cn.B2I_KURALLARI == ("b2a", "b2b", "i1", "i3", "govde")  # B2I2: govde
     assert cn.B2I_YEREL_KURALLARI == {"b2a", "b2b"}
 
 
@@ -252,7 +252,7 @@ def test_acik_kol_dort_kural(kollar):
     assert kayit["param_1"]["b2i_kural"] == "b2b"
     assert kayit["param_2"]["b2i_kural"] == "b2a"
     assert {kayit[g][Y.YAZIM_ALANI] for g in ("param_1", "param_2")} == {Y.YAZIM_ONERI}
-    assert a.prov["b2i"]["kurallar"] == ["b2a", "b2b", "i1", "i3"]
+    assert a.prov["b2i"]["kurallar"] == sorted(cn.B2I_KURALLARI)  # B2I2: govde dahil
     say = a.prov["b2i"]["sayim"]
     assert say["b2a"] == 1 and say["b2b"] == 1
     assert say[cn.I1_ELEME_NEDENI] == 1

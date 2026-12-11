@@ -369,7 +369,10 @@ CAGRI_YERLERI_ALANI = "cagri_yerleri"
 #: ``b2a`` çelişkili ``api_param`` ↔ ``body_param`` değişkeninde ad koda girmez; ``b2b`` çağrı
 #: yerleri farklı ad öneren ``api_param`` adı koda girmez; ``i1`` başka işlevde de geçen dizgi
 #: ``oz_ad`` kanıtı sayılmaz; ``i3`` tanımı işlenmeyen işlevin adı yalnız başvurulara yazılmaz.
-B2I_KURALLARI: tuple[str, ...] = ("b2a", "b2b", "i1", "i3")
+#: ``govde`` (B2I2) gövde ayırıcısında imzadan sonra ``;`` gelen eşleşme tanım sayılmaz.
+B2I_KURALLARI: tuple[str, ...] = ("b2a", "b2b", "i1", "i3", "govde")
+#: B2I2: gövde ayırıcısının tanım sınaması (``govde_olaylari``).
+GOVDE_KURALI = "govde"
 #: Ad kararını yerel anahtarda değiştiren kurallar (öneri satırına indirir).
 B2I_YEREL_KURALLARI: frozenset[str] = frozenset({"b2a", "b2b"})
 #: ``b2a``'nın çelişki çifti (GK-AD2 §9.1: ikisi de ≈ %10).
@@ -905,6 +908,89 @@ def _balanced_signature(
         if j < limit:
             text = lines[j]
     return None
+
+
+def _govde_tanim_degil(lines: list[str], sig_end: int) -> bool:
+    """B2I2 ``govde``: imza sonrası ``;`` ile başlıyorsa tanım değildir (çok satırlı çağrı).
+
+    Kapanış parantezinden sonra satır boşsa ve sonraki boş olmayan satır ``;`` ile başlıyorsa
+    eşleşme bir çağrı ifadesidir (Ghidra uzun çağrıyı böler: ``…,uStack_6c)`` / ``;``). Tanımda
+    imzadan sonra ``{`` gelir. Kapanış satırında ``{`` varsa tanımdır (tek satırlık gövde).
+    """
+    if "{" in lines[sig_end]:
+        return False
+    for s in lines[sig_end + 1:]:
+        if s.strip():
+            return s.lstrip().startswith(";")
+    return False
+
+
+def govde_olaylari(
+    content: str, finder: "AhoFinder | None", govde: bool = False,
+) -> list[tuple[str, str, int, int]]:
+    """C metninden işlev gövdeleri: (ad, gövde, imza satırı, imza sonu satırı), metin sırasıyla.
+
+    Ad doğrulama (P12c): addan sonra dengeli parantezle kapanan parametre listesi ve satırın
+    kalanında yalnız ``{`` / boşluk. Liste sonraki satırlarda kapanabilir (Ghidra uzun imzayı
+    böler) ve iç parantez taşıyabilir (işlev işaretçisi parametresi). Gövde, imzanın ilk
+    satırından parantez dengesi sıfıra inene (ve en az bir ``{`` görülene) dek sürer.
+
+    ``govde`` (B2I2; ``binary_reconstruction.b2i_kurallari``'nda ``"govde"``, öntanım kapalı):
+    ``_govde_tanim_degil`` tutan eşleşme tanım sayılmaz; satırdaki sonraki ad denenir. Kusur
+    (B2I "I-3'ün kökü"): imzası bu koşunun ad listesinde olmayan (önceki yinelemede yeniden
+    adlandırılmış) işlevin gövdesi taranırken, satır sonunda kapanan çok satırlı bir çağrı
+    çağrılanın tanımı sanılıyordu; sahte gövde gerçeğinin üstüne de yazılabiliyordu.
+    """
+    lines = content.split("\n")
+    olaylar: list[tuple[str, str, int, int]] = []
+    current_func: str | None = None
+    brace_depth = 0
+    body_lines: list[str] = []
+    bas = 0
+    son = 0
+
+    n_lines = len(lines)
+    idx = 0
+    while idx < n_lines:
+        line = lines[idx]
+        if current_func is None:
+            if finder:
+                # Satirdaki TUM fonksiyon isimlerini bul
+                # (ayni isim birden fazla yerde olabilir, imza uyani ariyoruz)
+                all_hits = finder.find_all_words(line)
+                matched_func = None
+                sig_end = idx
+                for start_pos, name in all_hits:
+                    res = _balanced_signature(
+                        lines, idx, start_pos + len(name), _SIG_TAIL_DEF)
+                    if res is not None and govde and _govde_tanim_degil(lines, res[0]):
+                        res = None
+                    if res is not None:
+                        matched_func = name
+                        sig_end = res[0]
+                        break
+                if matched_func:
+                    current_func = matched_func
+                    body_lines = lines[idx:sig_end + 1]
+                    brace_depth = sum(_count_braces(s) for s in body_lines)
+                    bas, son = idx, sig_end
+                    idx = sig_end + 1
+                    continue
+        else:
+            body_lines.append(line)
+            brace_depth += _count_braces(line)
+
+            if brace_depth <= 0 and "{" in "".join(body_lines):
+                # Fonksiyon bitti
+                olaylar.append((current_func, "\n".join(body_lines), bas, son))
+                current_func = None
+                body_lines = []
+        idx += 1
+
+    # Son fonksiyon kapanmamis olabilir
+    if current_func and body_lines:
+        olaylar.append((current_func, "\n".join(body_lines), bas, son))
+    return olaylar
 
 
 def _signature_params_blob(body: str, fname: str) -> str | None:
@@ -3651,63 +3737,16 @@ class CVariableNamer:
             return_type func_name(params) {
                 ...
             }
-        seklindedir.
+        seklindedir. Ayırma ``govde_olaylari``'nda (saf; B2I2 ölçümü de onu kullanır);
+        ``b2i_kurallari`` ``govde`` içeriyorsa tanım sınaması sıkılaşır.
         """
-        # Fonksiyon baslangicini bul: tip + isim + parantez + {
-        # Basit yaklasim: her bilinen fonksiyon ismi icin body'yi bul
-        lines = content.split("\n")
-
-        current_func: str | None = None
-        brace_depth = 0
-        body_lines: list[str] = []
-
         # Aho-Corasick ile fonksiyon isimlerini ara -- O(N+M)
         # (Eski yontem: devasa alternation regex O(N*M), 22K+ isim)
         all_names = list(self._func_by_name.keys())
         func_finder = AhoFinder(all_names) if all_names else None
-        # Ad doğrulama (P12c): addan sonra dengeli parantezle kapanan parametre listesi ve
-        # satırın kalanında yalnız `{` / boşluk. Liste sonraki satırlarda kapanabilir (Ghidra
-        # uzun imzayı böler) ve iç parantez taşıyabilir (işlev işaretçisi parametresi).
-        # Eski desen `\s*\([^)]*\)\s*\{?\s*$` bu iki biçimi kaçırıyordu.
-
-        n_lines = len(lines)
-        idx = 0
-        while idx < n_lines:
-            line = lines[idx]
-            if current_func is None:
-                if func_finder:
-                    # Satirdaki TUM fonksiyon isimlerini bul
-                    # (ayni isim birden fazla yerde olabilir, imza uyani ariyoruz)
-                    all_hits = func_finder.find_all_words(line)
-                    matched_func = None
-                    sig_end = idx
-                    for start_pos, name in all_hits:
-                        res = _balanced_signature(
-                            lines, idx, start_pos + len(name), _SIG_TAIL_DEF)
-                        if res is not None:
-                            matched_func = name
-                            sig_end = res[0]
-                            break
-                    if matched_func:
-                        current_func = matched_func
-                        body_lines = lines[idx:sig_end + 1]
-                        brace_depth = sum(_count_braces(s) for s in body_lines)
-                        idx = sig_end + 1
-                        continue
-            else:
-                body_lines.append(line)
-                brace_depth += _count_braces(line)
-
-                if brace_depth <= 0 and "{" in "".join(body_lines):
-                    # Fonksiyon bitti
-                    self._func_bodies[current_func] = "\n".join(body_lines)
-                    current_func = None
-                    body_lines = []
-            idx += 1
-
-        # Son fonksiyon kapanmamis olabilir
-        if current_func and body_lines:
-            self._func_bodies[current_func] = "\n".join(body_lines)
+        for ad, govde, _satir, _imza_sonu in govde_olaylari(
+                content, func_finder, GOVDE_KURALI in getattr(self, "_b2i", frozenset())):
+            self._func_bodies[ad] = govde
 
     # ------------------------------------------------------------------
     # Strateji calistirma
