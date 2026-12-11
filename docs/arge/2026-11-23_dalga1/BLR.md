@@ -107,8 +107,38 @@ Kalan "sıra" farkı (yeni bulgu, onarılmadı): `pipeline_result.json` / `repor
 | sqlite3 | gerçek T1 | 17 | 7 | 7 | 1 | 2 | algoritma: `uncompress.c` ↔ `uncompress_0010964c.c` yorumu (taban öbürüne koymuş), `algorithms.json`, `import_thunks_part5.c` |
 | cat, sort, tree, htop | yeniden oynatma | 4 | 0 | 0 | 0 | 2 | — |
 | tmux | yeniden oynatma | 5 | 0 | 0 | 0 | 2 | — |
-| mac/tmux | yeniden oynatma | (aşağıda) | | | | | |
+| mac/tmux | yeniden oynatma | 4 | 0 | 0 | 0 | 2 | — |
 
 - "diğer" 2 dosya her ikilide aynı: `naming_provenance.json`'a B2I'nin `cagri_yerleri` alanı (taban `0b27481e` B2I'den önce; ORTAK §6: beklenen fark). Bu paketin değişikliği değil.
 - BSim 7: taze önbellek (ORTAK §5). Ghidra sınıfı her kıyasta 0; ad haritası farkı 0 (`naming_map.json` hiçbir listede yok).
 - Ön kayıt §3: zstd 0 – 12 (ölçülen 6: algoritma 3 + sıra 3) **tuttu**; sqlite3 0 – 12 (8) **tuttu**; öbür altı ikili 0 – 3 (0) **tuttu**.
+
+## Ad hattı kapısı (ORTAK §5)
+
+Onarım (2) ad kanallarının girdisini (algoritma bulgusu) etkileyebilir. Taban ↔ onarımlı kıyasların hiçbirinde `naming_map.json` (üç yer: `out/`, `src/`, `src_iter1/`) fark listesinde yok: zstd ve sqlite3 gerçek koşu, öbür altı S8 ikilisi yeniden oynatma → **bayt eşit**; yani değişen işlev adı 0, yeni kanal ateşlemesi 0, doğru → yanlış 0 (`ad_bagi_olc.py` ayrıca koşulmadı; ad haritaları doğrudan eşit). Onarım (1) ürün öntanımında kapalı yolda (yapı çözücüsü).
+
+## Tam takım
+
+- `ab88f3bd`'den sonra, `--ayar` ve bayraktan önce (09:35–09:46, yük 10,3 → 4,1): **14 540 geçti / 126 atlandı / 0 kaldı** (161 seçilmedi; 682 sn).
+- Atlanan fazlası (ORTAK'ın 78'ine göre +48): worktree'de `scripts/node_modules` bağı yok (ORTAK §2: node sınamaları 48). Toplanan 14 666; ORTAK tabanı (14 643) + PK-6c (20) + BLR (39) = 14 702 beklenirdi: 36'lık fark bu pakette uzlaştırılmadı (aynı ortamda taban koşusu yok; kalan 0).
+- Son kodla (bayrak commit'i `d0a1334f`) ikinci koşu: aşağıda.
+
+## Riskler
+
+- (1) eş yerleşim tanımı boy + alan listesi (tip ipucu dahil) eşitliği. Amaç katkısı aynı olup yerleşimi farklı adaylar arasındaki eşitlik (ör. farklı dolgu, aynı ağırlıklı toplam) bu onarımın dışında; ölçülen örnekte yok.
+- (2) onarım bulguları dosya sırasıyla birleştiriyor; aynı adlı işlevlerde adres artık hep sıralı dosya listesinin ilkinden (`deflate.c` < `deflate_0010521c.c`). Taban bu seçimi rastgele yapıyordu: tabanla kıyasta yorumun bulunduğu dosya değişebilir (sqlite3'te `uncompress.c` ↔ `uncompress_0010964c.c`); bu bugünkü olası çıktılardan biri.
+- (3) Ghidra kaynaklı; ürün tarafında onarım yok. Bayt eşitlik kabullerinde `--gecici-ad-ayri` açılmazsa ≈ %5 koşuda (TAHMİN) zstd `FUN_001063c0` farkı görülebilir.
+- Rapor anahtar sırası (`pipeline_result.json`, `report.md`): onarılmadı (`runner.py` listemde değil). Bu iki dosyayı bayt eşit isteyen kabul (varsa) gürültü görür.
+- Kabul (2)'nin gerçek koşu kolu worktree'den koşuldu (ürün ağacı `urun-…` kurulmadı): koşu süresince `karadul/` değişmedi (mutasyon ve bayrak değişikliği koşular bittikten sonra).
+
+## Bayrak kolu: `algoritma_adres_anahtari` (`d0a1334f`; yama `BLR__config.py.patch`; ek ön kayıt `c131636b`)
+
+Ghidra'sız yeniden oynatma, aynı döküm (`ANA/s8_taban_0b27481e`), kapalı ↔ açık (`oynat --ayar binary_reconstruction.algoritma_adres_anahtari=true`; `ozet/bayrak_{zstd,sqlite3}.{json,md}`):
+
+| İkili | Bulgu kapalı → açık | Ek bulgular | Farklı dosya (künye dışı): algoritma / diğer | Ad haritası |
+|---|---|---|---|---|
+| zstd | 10 → **12** | `deflate@0x0010521c`, `inflate@0x00105054` | 8 / 5 | bayt eşit |
+| sqlite3 | 7 → **10** | `deflate@0x001085e4`, `inflate@0x0010895c`, `uncompress@0x0010964c` | 10 / 7 | bayt eşit |
+
+- Ek ön kayıt: bulgu sayısı zstd 12 – 14 **tuttu** (12), sqlite3 8 – 12 **tuttu** (10); ad haritası bayt eşit **tuttu**; "başka `.c` farkı 0" **tutmadı**: yeni yorum satırları `import_thunks` parçalarının bölünmesini kaydırıyor (zstd `import_thunks_part3.c`, sqlite3 `part2–4`: işlevler parça değiştiriyor; `function_index.json` buna göre), ayrıca `algorithm_compositions.json` / `compositions.md` / `engineering_analysis.json` aynı adı ikinci kez listeliyor ("detection only restates the function's own name" 2 → 4).
+- **Öntanım önerisi: kapalı kalsın.** Ek bulguların hepsi thunk / dış tanımın kendi adını ("deflate" işlevi → "zlib deflate") tekrar ediyor: bilgi taşımıyor, kompozisyon kaydında çift sayım yaratıyor. Belirlenimlilik onarım (2) ile zaten sağlandı. Daha yararlı iş (öneri, bu pakette değil): adı algoritmanın API adıyla aynı olan thunk / dış tanımları algoritma bulgusundan çıkarmak.
