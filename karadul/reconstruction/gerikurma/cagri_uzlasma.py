@@ -530,6 +530,9 @@ _CAGRI_OLMAYAN = B.C_ANAHTAR_SOZCUKLER
 _ATAMA_RE = re.compile(r"(?<![=!<>])=(?!=)")
 _AD_RE = re.compile(r"(?<![\w.])[A-Za-z_]\w*")
 _USLU_SAYI_RE = re.compile(r"(?<![\w.])\d+[eE][-+]?\d")
+_IC_CAGRI_RE = re.compile(r"(?<![\w.>])([A-Za-z_]\w*)\s*\(")
+#: ``donusum.kod_maskesi`` dizgi / karakter sabitinin içini ``x`` yapar, tırnakları bırakır.
+_SABIT_DIZGI_RE = re.compile(r"\"x*\"|'x*'")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -635,16 +638,25 @@ def kayan_olamaz(maske_parcasi: str, ozgun: str, yereller: Mapping[str, str],
                  onsoz_satirlari: Mapping[str, str], bilinen_tipler: frozenset[str]) -> bool:
     """Argüman ifadesi sözdizimsel kanıtla kayan noktalı DEĞİL mi (tip çıkarımı değil; emin değilse False).
 
-    Kabul: tamamı dizgi / karakter sabiti; ya da üye erişimi (``.`` / ``->``), çağrı ve üslü sayı
-    içermeyen ve içindeki her ad (a) tamsayı tip sözcüğü / niteleyici / ``struct`` vb., (b) bildirimi kayan
+    Kabul: tamamı dizgi / karakter sabiti; ya da üye erişimi (``.`` / ``->``) ve üslü sayı içermeyen,
+    içindeki her çağrının çağrılanı önsözde kayan sözcüksüz bildirilmiş ve (çağrıların dışındaki) her ad (a) tamsayı tip sözcüğü / niteleyici / ``struct`` vb., (b) bildirimi kayan
     sözcük anmayan yerel ya da parametre, (c) önsöz bildirimi kayan sözcük anmayan ad, (d) kipte bilinen ve
     kayan olmayan tip adı olan ifade."""
-    m = maske_parcasi.strip()
+    m = _SABIT_DIZGI_RE.sub(" ", maske_parcasi).strip()   # maskede dizgi içi `x`: ad sanılmasın
     if not m:
-        return bool(ozgun.strip())      # maskede boş: dizgi / karakter sabiti
+        return bool(ozgun.strip())      # yalnız dizgi / karakter sabiti
+    # Çağrı: çağrılanın önsöz bildirimi kayan sözcük anmıyorsa sonucu kayan değildir; çağrının kendi
+    # argümanları dış ifadenin tipini etkilemez (yerine `0` konur). Bildirimi görülmeyen çağrı: emin değil.
+    while True:
+        c = _IC_CAGRI_RE.search(m)
+        if not c:
+            break
+        satir = onsoz_satirlari.get(c.group(1))
+        kapa = DN._eslesen(m, c.end() - 1)
+        if satir is None or kapa < 0 or any(x in KAYAN_SOZCUKLER for x in _SOZCUK_RE.findall(satir)):
+            return False
+        m = m[:c.start()] + "0" + m[kapa + 1:]
     if "." in m or "->" in m or _USLU_SAYI_RE.search(m):
-        return False
-    if re.search(r"[A-Za-z_]\w*\s*\(", m):
         return False
     for ad in _AD_RE.findall(m):
         if ad in KAYAN_SOZCUKLER:
