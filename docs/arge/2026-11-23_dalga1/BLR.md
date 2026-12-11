@@ -15,8 +15,9 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/BLR/` (özetler `ozet/`).
 | 4. Onarımlar | (1) `4f6452c1`, (2) `935aa45f` |
 | 5. Araç `belirlenim_olc.py` + `s8_esitlik --gecici-ad-ayri` | `ab88f3bd`, `a9f6bb05`, `b16e7b0c` |
 | 6. Kabul ölçümleri | bitti (09:36; aşağıda) |
-| 7. Mutasyon, tam takım | mutasyon `blr` 13 / 13 (`bc9f20ad`); tam takım sürüyor (09:35'te başladı, TAHMİN 09:47) |
-| 8. Kapanış | — |
+| 7. Mutasyon, tam takım | mutasyon `blr` **16 / 16** (son kod `d0a1334f`); tam takım son kodla **14 546 / 126 / 0** |
+| 8. Kapanış | bitti (10:01): ara ürünler silindi, `ozet/` 2,1 MB |
+| Ek: bayrak `algoritma_adres_anahtari` | `c131636b` (ek ön kayıt), `d0a1334f`, yama `BLR__config.py.patch`; öntanım kapalı önerisi |
 
 ## Keşif (kod değişmeden; hüküm 1)
 
@@ -121,7 +122,7 @@ Onarım (2) ad kanallarının girdisini (algoritma bulgusu) etkileyebilir. Taban
 
 - `ab88f3bd`'den sonra, `--ayar` ve bayraktan önce (09:35–09:46, yük 10,3 → 4,1): **14 540 geçti / 126 atlandı / 0 kaldı** (161 seçilmedi; 682 sn).
 - Atlanan fazlası (ORTAK'ın 78'ine göre +48): worktree'de `scripts/node_modules` bağı yok (ORTAK §2: node sınamaları 48). Toplanan 14 666; ORTAK tabanı (14 643) + PK-6c (20) + BLR (39) = 14 702 beklenirdi: 36'lık fark bu pakette uzlaştırılmadı (aynı ortamda taban koşusu yok; kalan 0).
-- Son kodla (bayrak commit'i `d0a1334f`) ikinci koşu: aşağıda.
+- Son kodla (`d0a1334f`, 09:48–09:59, yük 5,2 → 8,5): **14 546 geçti / 126 atlandı / 0 kaldı** (161 seçilmedi; 657 sn). Kalan yok; değişiklikten kaynaklı kırılma yok.
 
 ## Riskler
 
@@ -142,3 +143,15 @@ Ghidra'sız yeniden oynatma, aynı döküm (`ANA/s8_taban_0b27481e`), kapalı �
 
 - Ek ön kayıt: bulgu sayısı zstd 12 – 14 **tuttu** (12), sqlite3 8 – 12 **tuttu** (10); ad haritası bayt eşit **tuttu**; "başka `.c` farkı 0" **tutmadı**: yeni yorum satırları `import_thunks` parçalarının bölünmesini kaydırıyor (zstd `import_thunks_part3.c`, sqlite3 `part2–4`: işlevler parça değiştiriyor; `function_index.json` buna göre), ayrıca `algorithm_compositions.json` / `compositions.md` / `engineering_analysis.json` aynı adı ikinci kez listeliyor ("detection only restates the function's own name" 2 → 4).
 - **Öntanım önerisi: kapalı kalsın.** Ek bulguların hepsi thunk / dış tanımın kendi adını ("deflate" işlevi → "zlib deflate") tekrar ediyor: bilgi taşımıyor, kompozisyon kaydında çift sayım yaratıyor. Belirlenimlilik onarım (2) ile zaten sağlandı. Daha yararlı iş (öneri, bu pakette değil): adı algoritmanın API adıyla aynı olan thunk / dış tanımları algoritma bulgusundan çıkarmak.
+
+## Mutasyon
+
+`scripts/measurement/mutation_specs_blr.json`: ön kayıt §4'ün 11 mutantı + 2 araç mutantı (geçici ad eşitliği sıra duyarlı; s8 seçeneği öntanımda uygulanır) + 3 bayrak mutantı. Son kodla **16 / 16 öldü**; ilk koşuda `blr_m16` (adres boşsa ada düşülmez) yaşadı → sınama eklendi (adressiz iki ayrı işlev adı). `git diff` her koşudan sonra temiz. Eski tanımlarda `solver.py`, `c_algorithm_id.py`, `s8_esitlik.py`'ye bakan `find` metinlerinin hepsi hâlâ tekil (bayatlayan yok).
+
+## Ayak izi
+
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/BLR/`: yalnız `ozet/` (2,1 MB: özet JSON / MD, keşif ve kabul betikleri, `*.jsonl` ham kayıtları, künyeler, tam takım günlükleri, mutasyon çıktısı, aracın donmuş kopyası `belirlenim_olc_kopya.py`). Silinen: `once/` (6 gerçek koşu), `sonra/` (6 gerçek koşu), `oynat/` (19 yeniden oynatma), `oynat_s8/` (6), `bayrak/` (4); toplam `du` ≈ 9 GB görünür (klonlar dahil). Disk (`diskutil`, makine geneli): başta 722,0 GB, en yüksek 727,8 GB, sonda 718,3 GB.
+- Worktree'de çalışma verisi bağları (ana ağaca; `urun_kos` için, 09:08:54): `sigs`, `vendor`, `signatures_homebrew.json`, `signatures_homebrew_bytes.json`, `sigs_macos_system.json`, `signatures.lmdb` (izlenmeyen; SİLİNMEDİ, ORTAK §2).
+- Scratchpad: `/private/tmp/claude-501/s/725962429313/scratchpad/blr/` (yama üretimi için `config.py` kopyaları + taslak sınama; < 1 MB).
+
+## PAKET BİTTİ
