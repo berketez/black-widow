@@ -27,9 +27,14 @@ Süre kaydı denetimi (HZ-1 ön kaydı H3 / H4; sonra kolunda): ``analysis.analy
 (başka liste sıralanmaz, başka alan çıkarılmaz); ``.c``'de ``// Callers:`` satırları iki tarafta da
 çıkarılıp kalan kıyaslanır, ham hâlde farklı ``// Callers:`` satırı olan dosyalar ayrıca sayılır.
 
+``--gecici-ad-ayri`` (BLR; öntanım kapalı, ham kıyas bugünkü gibi): ``.c``'de bayt farkı olan dosya,
+Ghidra geçici adları (``iVar11``, ``local_28`` …; ``belirlenim_olc.GECICI_AD_RE``) tek yer tutucuya
+indirgenince eşitse fark sayılmaz, ``c_gecici_ad`` listesinde ayrıca sayılır (koşudan koşuya
+değişebilen Ghidra numaralandırması; BLR sınıf 3).
+
 Kullanım (depo kökünden):
     python scripts/arge/hiz/s8_esitlik.py --once <kök> --sonra <kök> [--aa <kök>] \
-        [--sira-normal] [--json <çıktı.json>] [--md <çıktı.md>]
+        [--sira-normal] [--gecici-ad-ayri] [--json <çıktı.json>] [--md <çıktı.md>]
 """
 
 from __future__ import annotations
@@ -46,6 +51,11 @@ if str(DEPO) not in sys.path:
     sys.path.insert(0, str(DEPO))
 
 from karadul.ghidra.headless import DURUM_SURE_ALANLARI, GHIDRA_ADIMLARI, caller_sort_key  # noqa: E402
+
+_HIZ = Path(__file__).resolve().parent
+if str(_HIZ) not in sys.path:
+    sys.path.insert(0, str(_HIZ))
+from belirlenim_olc import gecici_ad_normal  # noqa: E402
 
 # S8 alt kümesi (hiz/PLAN.md §1; ORTAK_D0 §6'daki koşu sırası).
 S8_ANAHTARLARI: tuple[str, ...] = (
@@ -163,10 +173,12 @@ def _json_dosyalari(static: Path) -> dict[str, Path]:
     return dosyalar
 
 
-def ikili_kiyasla(once: Path, sonra: Path, sira_normal_kiyas: bool = False) -> dict[str, Any]:
+def ikili_kiyasla(once: Path, sonra: Path, sira_normal_kiyas: bool = False,
+                  gecici_ad_ayri: bool = False) -> dict[str, Any]:
     """Bir ikilinin iki koşusunu kıyaslar. Dönüş: birim → fark ayrıntısı ve özet sayılar.
 
     ``sira_normal_kiyas``: P16e H3 kıyası (modül belgesi); öntanım ham kıyas.
+    ``gecici_ad_ayri``: BLR (modül belgesi); öntanım kapalı.
     """
     wa, wb = _calisma_alani(once), _calisma_alani(sonra)
     sa, sb = wa / "static", wb / "static"
@@ -189,12 +201,18 @@ def ikili_kiyasla(once: Path, sonra: Path, sira_normal_kiyas: bool = False) -> d
     sonuc["c_dosya_sayisi"] = {"once": len(ca), "sonra": len(cb)}
     if sira_normal_kiyas:
         sonuc["c_callers_satiri_farkli"] = 0
+    if gecici_ad_ayri:
+        sonuc["c_gecici_ad"] = []
     for ad in sorted(set(ca) | set(cb)):
         if ad not in ca or ad not in cb:
             sonuc["c"][ad] = "yalnız " + ("sonra" if ad not in ca else "önce")
             continue
         ba, bb = ca[ad].read_bytes(), cb[ad].read_bytes()
         if ba == bb:
+            continue
+        if gecici_ad_ayri and (gecici_ad_normal(ba.decode("utf-8", errors="replace"))
+                               == gecici_ad_normal(bb.decode("utf-8", errors="replace"))):
+            sonuc["c_gecici_ad"].append(ad)
             continue
         if not sira_normal_kiyas:
             sonuc["c"][ad] = "bayt farkı"
@@ -301,7 +319,8 @@ def _bitti_mi(kok: Path, anahtar: str) -> bool:
     return (kok / anahtar / "BITTI").exists()
 
 
-def kos(once: Path, sonra: Path, aa: Path | None, sira_normal_kiyas: bool = False) -> dict[str, Any]:
+def kos(once: Path, sonra: Path, aa: Path | None, sira_normal_kiyas: bool = False,
+        gecici_ad_ayri: bool = False) -> dict[str, Any]:
     rapor: dict[str, Any] = {"once": str(once), "sonra": str(sonra), "aa": str(aa) if aa else None,
                              "haric_alanlar": list(HARIC_ALANLAR),
                              "durum_haric_alanlar": list(DURUM_HARIC_ALANLAR),
@@ -315,13 +334,15 @@ def kos(once: Path, sonra: Path, aa: Path | None, sira_normal_kiyas: bool = Fals
             satir["durum"] = "koşu bitmedi (BITTI yok)"
             rapor["ikililer"][anahtar] = satir
             continue
-        hz = ikili_kiyasla(once / anahtar, sonra / anahtar, sira_normal_kiyas)
+        hz = ikili_kiyasla(once / anahtar, sonra / anahtar, sira_normal_kiyas, gecici_ad_ayri)
         satir["sonra"] = {"ozet": ozet_satiri(hz), "farklar": {k: hz[k] for k in
                                                               ("json", "c", "naming_map", "durum")}}
         satir["sure_kaydi"] = sure_kaydi_denetle(sonra / anahtar)
+        if gecici_ad_ayri:
+            satir["sonra"]["c_gecici_ad"] = hz["c_gecici_ad"]
         b_hz = birimler(hz)
         if aa is not None and _bitti_mi(aa, anahtar):
-            k_aa = ikili_kiyasla(once / anahtar, aa / anahtar, sira_normal_kiyas)
+            k_aa = ikili_kiyasla(once / anahtar, aa / anahtar, sira_normal_kiyas, gecici_ad_ayri)
             satir["aa"] = {"ozet": ozet_satiri(k_aa), "farklar": {k: k_aa[k] for k in
                                                                  ("json", "c", "naming_map", "durum")}}
             b_aa = birimler(k_aa)
@@ -418,9 +439,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--md", type=Path, default=None, help="tablo (Markdown)")
     ap.add_argument("--sira-normal", action="store_true",
                     help="çağıran listeleri sıralı, .c'de // Callers: satırı dışarıda kıyasla (P16e H3)")
+    ap.add_argument("--gecici-ad-ayri", action="store_true",
+                    help=".c'de yalnız Ghidra geçici adı farklı dosyaları ayrı say (BLR sınıf 3)")
     a = ap.parse_args(argv)
     r = kos(a.once.expanduser(), a.sonra.expanduser(), a.aa.expanduser() if a.aa else None,
-            a.sira_normal)
+            a.sira_normal, a.gecici_ad_ayri)
     md = markdown(r)
     if a.json:
         a.json.write_text(json.dumps(r, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
