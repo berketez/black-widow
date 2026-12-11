@@ -413,8 +413,10 @@ def test_donusum_modulu_saf():
         assert yasak not in metin
     urun = [p.relative_to(DEPO).as_posix() for p in (DEPO / "karadul").rglob("*.py")
             if p.name != "donusum.py" and "gerikurma import donusum" in p.read_text(encoding="utf-8", errors="replace")]
-    # GK-M2 bağladı: ürünün yalnız ``birim.py``'si çağırır (bayrak ``analysis.geri_kurma=donusum``)
-    assert urun == ["karadul/reconstruction/gerikurma/birim.py"]
+    # GK-M2 bağladı: ürünün yalnız ``birim.py``'si çağırır (bayrak ``analysis.geri_kurma=donusum``).
+    # F-1: ``cagri_uzlasma.py`` (saf modül) yalnız metin yardımcılarını (maske, işlev bulucu, tanı kaydı) kullanır.
+    assert sorted(urun) == ["karadul/reconstruction/gerikurma/birim.py",
+                            "karadul/reconstruction/gerikurma/cagri_uzlasma.py"]
 
 
 # ---------------------------------------------------------------------------
