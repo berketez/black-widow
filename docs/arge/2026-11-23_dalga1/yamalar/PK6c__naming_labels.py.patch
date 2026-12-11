@@ -1,0 +1,75 @@
+--- a/karadul/core/naming_labels.py
++++ b/karadul/core/naming_labels.py
+@@ -64,15 +64,24 @@
+     # ``MEASURED_REFERENCE_SOURCE``: ``kimlik_olc yayilim sinama_tmux derleyici --nokta tutucu_v2``, aşama
+     # kırılımı, iki yön havuzu, nüfus içi tam eşitlik. ``basvuru:*`` sürüm farklı / bilinmiyor (tmux 3.5a ↔ 3.8),
+     # ``basvuru_esli:*`` sürüm eşli (tmux 3.8 GCC ↔ clang). Tek programdan (tmux): PK-6 havuzlanmış değerle
+-    # değiştirir.
++    # değiştirir. ``basvuru:*`` satırları PLATFORM FARKLI çiftten (Debian ELF ↔ Mac Mach-O).
+     "basvuru:dizgi": (737, 791, 0.912),
+     "basvuru:yayilim": (1683, 1781, 0.933),
+     "basvuru_esli:dizgi": (1085, 1085, 0.996),
+     "basvuru_esli:yayilim": (3085, 3111, 0.988),
++    # PK-6c (aynı platform): ELF ↔ ELF (Debian 12 / Ubuntu 24.04 sorgu ↔ Debian 13 başvuru, arm64), 8 program, sürüm
++    # farklı; ``tutucu_v2`` noktası, aşama kırılımı, iki yön havuzu, nüfus içi tam eşitlik (PK-6b ölçümü; kaynak
++    # ``MEASURED_REFERENCE_SAME_PLATFORM_SOURCE``). A-14 iki okumada sağlanıyor (8 program; sıkı okumada 6 / 8). Kanal
++    # bu satırları bugün OKUMAZ: ``kanal.YONTEM_KANALI`` platform ilişkisini ayırmıyor (ayrı kanal yaması).
++    "basvuru_ayni_platform:dizgi": (4316, 4419, 0.972),
++    "basvuru_ayni_platform:yayilim": (7570, 7820, 0.964),
+ }
+ MEASURED_REFERENCE_SOURCE = "docs/arge/2026-11-19_mythos/kimlik/PK-4_on_kayit.md"
+ MEASURED_REFERENCE_CHANNELS: tuple[str, ...] = (
+     "basvuru:dizgi", "basvuru:yayilim", "basvuru_esli:dizgi", "basvuru_esli:yayilim")
++MEASURED_REFERENCE_SAME_PLATFORM_SOURCE = "docs/arge/2026-11-19_mythos/kimlik/PK-6c.md"
++MEASURED_REFERENCE_SAME_PLATFORM_CHANNELS: tuple[str, ...] = (
++    "basvuru_ayni_platform:dizgi", "basvuru_ayni_platform:yayilim")
+ 
+ 
+ def measured_channel_confidence(channel: Optional[str]) -> Optional[float]:
+--- a/tests/test_p12a_on_ad_guveni.py	2026-12-11 08:21:53
++++ b/tests/test_p12a_on_ad_guveni.py	2026-12-11 08:21:53
+@@ -45,6 +45,10 @@
+     "basvuru:dizgi": (737, 791), "basvuru:yayilim": (1683, 1781),
+     "basvuru_esli:dizgi": (1085, 1085), "basvuru_esli:yayilim": (3085, 3111),
+ }
++# PK-6c: aynı platform (ELF ↔ ELF) satırları (``kimlik/PK-6c.md`` "Güven satırları"; PK-6b ``ozet/guven.json``)
++AYNI_PLATFORM_BELGEDEKI = {
++    "basvuru_ayni_platform:dizgi": (4316, 4419), "basvuru_ayni_platform:yayilim": (7570, 7820),
++}
+ 
+ 
+ def _binlik(x: int) -> str:
+@@ -52,7 +56,8 @@
+ 
+ 
+ def test_tablo_olcum_belgesiyle_ve_wilson_alt_sinirla_ayni():
+-    assert {k: v[:2] for k, v in nl.MEASURED_PRE_NAME_PRECISION.items()} == {**BELGEDEKI, **BASVURU_BELGEDEKI}
++    assert {k: v[:2] for k, v in nl.MEASURED_PRE_NAME_PRECISION.items()} == {**BELGEDEKI, **BASVURU_BELGEDEKI,
++                                                                          **AYNI_PLATFORM_BELGEDEKI}
+     for kanal, (k, n, alt) in nl.MEASURED_PRE_NAME_PRECISION.items():
+         assert alt == round(baglama.wilson(k, n)[0], 3), kanal
+         assert 0.0 < alt < 1.0, kanal
+@@ -76,6 +81,23 @@
+     assert nl.measured_channel_confidence("basvuru:dizgi") < nl.measured_channel_confidence("basvuru_esli:dizgi")
+ 
+ 
++def test_ayni_platform_satirlari_belgeyle_ayni_ve_esik_ustu():
++    assert nl.MEASURED_REFERENCE_SAME_PLATFORM_CHANNELS == tuple(AYNI_PLATFORM_BELGEDEKI)
++    belge = Path(__file__).resolve().parents[1] / nl.MEASURED_REFERENCE_SAME_PLATFORM_SOURCE
++    satirlar = belge.read_text(encoding="utf-8").splitlines()
++    for kanal, (k, n) in AYNI_PLATFORM_BELGEDEKI.items():
++        bulunan = [s for s in satirlar if s.startswith(f"| `{kanal}` |")]
++        assert len(bulunan) == 1, kanal
++        assert f"| {_binlik(k)} / {_binlik(n)} |" in bulunan[0], kanal
++        assert baglama.wilson(k, n)[0] >= nl.AD_ESIGI, kanal
++    # platform farklı (tmux) satırlar aynen kalır; aynı platform satırları onlardan yüksek
++    assert nl.MEASURED_PRE_NAME_PRECISION["basvuru:dizgi"] == (737, 791, 0.912)
++    assert nl.MEASURED_PRE_NAME_PRECISION["basvuru:yayilim"] == (1683, 1781, 0.933)
++    for asama in ("dizgi", "yayilim"):
++        assert (nl.measured_channel_confidence(f"basvuru_ayni_platform:{asama}")
++                > nl.measured_channel_confidence(f"basvuru:{asama}")), asama
++
++
+ def test_olculmemis_kanal_guven_tasimaz():
+     assert nl.measured_channel_confidence("on_ad:faz1") is None
+     assert nl.measured_channel_confidence("on_ad:elle") is None
