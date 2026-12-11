@@ -1,0 +1,23 @@
+--- a/karadul/core/yerel_ad_olcumu.py	2026-12-11 08:19:02
++++ b/karadul/core/yerel_ad_olcumu.py	2026-12-11 08:19:02
+@@ -66,7 +66,10 @@
+     (TUR_PARAM, "kanal:api_param"): (156, 832, 7),
+     (TUR_YEREL, "kanal:api_param"): (31, 190, 7),
+     (TUR_PARAM, "kanal:passthrough"): (85, 537, 7),
+-    (TUR_PARAM, "kanal:call_graph_propagation"): (74, 1135, 7),
++    # R1 yayılımı: yalnız a14'te öneriye iner ve a14'te R1-K2 K2a ile ölçüldü (R1-K2 §10, Debian 7:
++    # 53 / 408, %13,0); bayrak kapalı popülasyonun değeri (GK-AD2: 74 / 1 135, %6,5) belge bloğunda
++    # gösterilen popülasyonun değeri değildi (B2I2 kapsama aldı; R1-K2 "kalan" (1)).
++    (TUR_PARAM, "kanal:call_graph_propagation"): (53, 408, 7),
+     (TUR_PARAM, "kanal:body_param"): (565, 8425, 7),
+     (TUR_YEREL, "kanal:dataflow"): (22, 407, 7),
+     (TUR_PARAM, "kanal:type_heuristic"): (5, 70, 7),
+--- a/tests/test_gk_ad4_oneri_satiri.py	2026-12-11 08:19:15
++++ b/tests/test_gk_ad4_oneri_satiri.py	2026-12-11 08:19:15
+@@ -391,5 +391,5 @@
+     oneri = json.loads((rec / Y.ONERI_DOSYASI_R1).read_text(encoding="utf-8"))
+     assert oneri["islevler"] == {"FUN_00102000": [{
+         "ghidra_adi": "param_1", "ad": "count", "kanal": "call_graph_propagation", "sinif": "tek",
+-        "olcum_satiri": "kanal:call_graph_propagation", "dogru": 74, "n": 1135, "wilson_alt": 0.0523}]}
++        "olcum_satiri": "kanal:call_graph_propagation", "dogru": 53, "n": 408, "wilson_alt": 0.1007}]}
+     assert d["res"].provenance["accepted"][0][Y.YAZIM_ALANI] == Y.YAZIM_ONERI
