@@ -1,0 +1,999 @@
+#!/usr/bin/env python3
+"""F-1: bildirim ↔ çağrı yeri arite / tip uzlaşması — sayım, tanık ve kol ölçümü.
+
+Gönderim: ``docs/arge/2026-11-23_dalga1/gonderim/F1.md``. İlerleme:
+``docs/arge/2026-11-19_mythos/gerikurma/F-1.md``; tasarım ``F-1_TASARIM.md``.
+
+Girdi her zaman bir "yeniden oynatma kökü"dür (``kismi_erisim_olc.py yeniden``'in ürettiği düzen:
+``<kök>/<ikili>/out/src`` + ``ws/workspaces/x/1/static``; ürünün ``geri_kurma/`` ağacı içinde). Hiçbir
+hedef ikili çalıştırılmaz: derleyici yalnız ``/usr/bin/clang -fsyntax-only`` (ürünün kendi
+``compile_commands.json`` komutu), makine kodu yalnız OKUNUR (lief + Capstone), DWARF yalnız okunur.
+Çıktılarda üçüncü taraf adı bulunur: yalnız koşu köküne yazılır, depoya girmez.
+
+Komutlar::
+
+    dok       her birimi ürünün komutuyla derler; bütün hataları (ileti, yer, not) döker
+    say       dökümden dosya düzeyi sayım: ilk hata sınıfı, F-1 alt türleri, "yalnız bu kalksa geçer"
+    envanter  çağrı yeri envanteri: çağrılan başına bildirim aritesi ↔ çağrı yerindeki argüman sayısı
+    tanik     tohumlu örneklemde makine kodu + DWARF tanığı: hangi taraf yanlış
+    kiyas     iki döküm (önce / sonra): kazanılan, düşen, alt tür başına hata
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import concurrent.futures
+import dataclasses
+import importlib.util
+import json
+import random
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+DEPO = Path(__file__).resolve().parents[3]
+if str(DEPO) not in sys.path:
+    sys.path.insert(0, str(DEPO))
+
+from karadul.reconstruction.gerikurma import bildirim as B  # noqa: E402
+from karadul.reconstruction.gerikurma import birim as BR  # noqa: E402
+from karadul.reconstruction.gerikurma import donusum as DN  # noqa: E402
+
+_DER = Path(__file__).resolve().parent / "derlenebilirlik.py"
+_spec = importlib.util.spec_from_file_location("gk_derlenebilirlik_f1", _DER)
+D = importlib.util.module_from_spec(_spec)
+sys.modules["gk_derlenebilirlik_f1"] = D
+_spec.loader.exec_module(D)
+
+S8 = ("debian/coreutils/cat", "debian/coreutils/sort", "debian/tree/tree", "debian/sqlite3/sqlite3",
+      "debian/htop/htop", "debian/tmux/tmux", "debian/zstd/zstd", "mac/tmux")
+IS_SAYISI = D.ONTANIM_IS
+DOSYA_SURESI_SN = D.ONTANIM_DOSYA_ZAMAN_ASIMI_SN
+ORNEK_TOHUMU = 20261211
+ORNEK_N = 160
+
+
+def _betik(ad: str):
+    """Komşu ölçüm betiğini modül olarak yükle (tek tanım: sabitler oradan okunur)."""
+    yol = Path(__file__).resolve().parent / f"{ad}.py"
+    sp = importlib.util.spec_from_file_location(f"f1_{ad}", yol)
+    m = importlib.util.module_from_spec(sp)
+    sys.modules[f"f1_{ad}"] = m
+    sp.loader.exec_module(m)
+    return m
+
+
+VAO = _betik("degisken_arguman_olc")    # dbgsym eşlemesi ve ELF taban kayması (GK-VA1'in tanımları)
+
+# ---------------------------------------------------------------------------
+# F-1 alt türleri (derleyici iletisinden)
+# ---------------------------------------------------------------------------
+TUR_AZ = "az_arguman"                 # too few arguments to function call
+TUR_COK = "cok_arguman"               # too many arguments to function call
+TUR_DONUSUM = "tamsayi_isaretci"      # -Wint-conversion argümanı: GK-DÖ1'in işi (ayrılır, F-1'e sayılmaz)
+TUR_TIP = "arguman_tipi"              # passing … to parameter of incompatible type (yapı / kayan nokta / dizi)
+TUR_ISLEV_ISARETCISI = "islev_isaretcisi"   # incompatible function pointer types passing
+TUR_NESNE = "cagrilan_nesne"          # called object type … is not a function or function pointer
+TUR_DIGER = "diger"
+F1_TURLERI = (TUR_AZ, TUR_COK, TUR_TIP, TUR_ISLEV_ISARETCISI, TUR_NESNE)
+ARITE_TURLERI = (TUR_AZ, TUR_COK)
+
+_ARITE_RE = re.compile(r"^too (?:few|many) arguments to function call, expected (at least |at most )?(\d+), have (\d+)")
+_TEK_FAZLA_RE = re.compile(r"^too many arguments to function call, expected single argument .*, have (\d+) arguments?")
+_TEK_EKSIK_RE = re.compile(r"^too few arguments to function call, single argument .* was not specified")
+_BILDIRILDI_RE = re.compile(r"^'([^']+)' declared here")
+
+
+def f1_turu(ileti: str, secenek: str) -> str:
+    """Bir hata iletisinin F-1 alt türü (``TUR_*``). ``TUR_DIGER``: sınıfın dışında."""
+    if ileti.startswith("too few arguments to function call"):
+        return TUR_AZ
+    if ileti.startswith("too many arguments to function call"):
+        return TUR_COK
+    if secenek == DN.SECENEK_DONUSUM and " passing " in ileti:
+        return TUR_DONUSUM
+    if "incompatible function pointer types passing" in ileti:
+        return TUR_ISLEV_ISARETCISI
+    if ileti.startswith("passing ") and " to parameter of incompatible type " in ileti:
+        return TUR_TIP
+    if ileti.startswith("called object type"):
+        return TUR_NESNE
+    return TUR_DIGER
+
+
+def arite_oku(ileti: str) -> tuple[int | None, int | None, bool]:
+    """(beklenen, verilen, en_az) — clang'ın dört biçimi: "expected N, have M", "expected at least N,
+    have M" (değişken argümanlı), "single argument 'x' was not specified" (1 ↔ 0), "expected single
+    argument 'x', have M arguments" (1 ↔ M)."""
+    if _TEK_EKSIK_RE.match(ileti):
+        return 1, 0, False
+    m = _TEK_FAZLA_RE.match(ileti)
+    if m:
+        return 1, int(m.group(1)), False
+    m = _ARITE_RE.match(ileti)
+    if not m:
+        return None, None, False
+    return int(m.group(2)), int(m.group(3)), (m.group(1) or "").strip() == "at least"
+
+
+# ---------------------------------------------------------------------------
+# dok: ürünün komutuyla derle, bütün hataları dök
+# ---------------------------------------------------------------------------
+_KUYRUK_RE = re.compile(r"\s\[([^\[\]]+)\]$")
+
+
+def proje_dizini(kok: Path, a: str) -> Path:
+    return kok / a / "out" / "src"
+
+
+def statik_dizini(kok: Path, a: str) -> Path:
+    s = sorted((kok / a).glob("ws/workspaces/*/*/static"))
+    if len(s) != 1:
+        raise SystemExit(f"{kok / a}: {len(s)} static dizini (tam bir tane olmalı)")
+    return s[0]
+
+
+def _yer(yol: str, dosya: str, onsoz: str) -> str:
+    y = yol[2:] if yol.startswith("./") else yol
+    if y.endswith(dosya):
+        return "kendi"
+    if y.endswith(onsoz):
+        return "onsoz"
+    if y.endswith(BR.TYPES_H):
+        return "types_h"
+    return "diger"
+
+
+def ham_coz(ham: str, dosya: str, birim: str) -> list[dict]:
+    """Ham tanı metni → hata kayıtları (yalnız ``error``; ardından gelen notlar ``notlar``'da)."""
+    onsoz = BR.onsoz_yolu(birim)
+    hatalar: list[dict] = []
+    son: dict | None = None
+    for s in ham.splitlines():
+        m = DN._TANI_RE.match(s)
+        if not m:
+            continue
+        ileti, secenek, kategori = m["ileti"], "", ""
+        k = _KUYRUK_RE.search(ileti)
+        if k:
+            ileti = ileti[: k.start()]
+            parcalar = [x.strip() for x in k.group(1).split(",")]
+            for p in parcalar:
+                if p.startswith("-W"):
+                    secenek = p
+            kategori = parcalar[-1]
+        if m["tur"] == "note":
+            if son is not None:
+                son["notlar"].append({"yer": _yer(m["yol"], dosya, onsoz), "satir": int(m["satir"]),
+                                      "ileti": ileti[:200]})
+            continue
+        if "error" not in m["tur"]:
+            son = None
+            continue
+        son = {"yer": _yer(m["yol"], dosya, onsoz), "satir": int(m["satir"]), "sutun": int(m["sutun"]),
+               "ileti": ileti[:400], "secenek": secenek, "sinif": D._sinif(ileti, kategori),
+               "f1": f1_turu(ileti, secenek),
+               "aralik": [[int(x) for x in a] for a in DN._ARALIK_RE.findall(m["aralik"])], "notlar": []}
+        hatalar.append(son)
+    return hatalar
+
+
+def _derle_tek(proje: Path, kayit: dict) -> dict:
+    arg = list(kayit["arguments"])
+    i = arg.index(BR.DERLE_BAYRAGI)
+    dosya = arg[-1]
+    arg = ["/usr/bin/clang", *arg[1:i], BR.SOZDIZIMI_BAYRAGI, *BR.TANI_BAYRAKLARI, BR.ARALIK_BAYRAGI, dosya]
+    birim = BR.kopyadan_birim(dosya)
+    try:
+        s = subprocess.run(arg, cwd=str(proje), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.PIPE, timeout=DOSYA_SURESI_SN, check=False)
+        kod, ham = s.returncode, s.stderr.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        kod, ham = None, ""
+    return {"birim": birim, "kopya": dosya != birim, "gecti": kod == 0, "zaman_asimi": kod is None,
+            "hatalar": ham_coz(ham, dosya, birim)}
+
+
+def dok(kok: Path, a: str, cikti: Path) -> dict:
+    proje = proje_dizini(kok, a)
+    komutlar = json.loads((proje / BR.DIZIN / BR.KOMUT_DOSYASI).read_text(encoding="utf-8"))
+    komutlar = [k for k in komutlar if k["file"].endswith(".c") and f"/{BR.VERI_DIZINI}/" not in k["file"]]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=IS_SAYISI) as h:
+        sonuc = list(h.map(lambda k: _derle_tek(proje, k), komutlar))
+    cikti.mkdir(parents=True, exist_ok=True)
+    with (cikti / f"{a.replace('/', '__')}.jsonl").open("w", encoding="utf-8") as f:
+        for r in sorted(sonuc, key=lambda r: r["birim"]):
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return {"ikili": a, "dosya": len(sonuc), "gecen": sum(r["gecti"] for r in sonuc),
+            "zaman_asimi": sum(r["zaman_asimi"] for r in sonuc),
+            "hata": sum(len(r["hatalar"]) for r in sonuc)}
+
+
+def dok_oku(dizin: Path, a: str) -> list[dict]:
+    f = dizin / f"{a.replace('/', '__')}.jsonl"
+    return [json.loads(s) for s in f.read_text(encoding="utf-8").splitlines() if s.strip()]
+
+
+# ---------------------------------------------------------------------------
+# Evren ve çağrı yeri taraması
+# ---------------------------------------------------------------------------
+_CAGRI_RE = re.compile(r"(?<![\w.>])([A-Za-z_]\w*)\s*\(")
+_CAGRI_OLMAYAN = B.C_ANAHTAR_SOZCUKLER | frozenset({"__attribute__", "_Static_assert", "__builtin_va_arg"})
+
+CAGRILAN_TANIM = "program_tanimdan"
+CAGRILAN_TASLAK_GHIDRA = "taslak_ghidra_imzasi"
+CAGRILAN_TABLO = "kitaplik_tablosu"
+CAGRILAN_BILDIRIMSIZ = "bildirimsiz"
+CAGRILAN_DOLAYLI = "dolayli"
+
+
+@dataclasses.dataclass(frozen=True)
+class CagriYeri:
+    birim: str
+    cagiran: str
+    cagrilan: str
+    satir: int
+    bas: int            # `ad(`'in açılış parantezi (metin konumu)
+    son: int            # kapanış parantezi
+    arguman: int        # argüman sayısı (üst düzey virgül + 1; boş → 0)
+
+
+def arguman_say(metin: str, maske: str, ac: int, kapa: int) -> int:
+    """``(`` … ``)`` arasındaki üst düzey argüman sayısı. Virgüller maskeden (dizgi içindeki virgül
+    sayılmaz), boşluk denetimi özgün metinden (tamamı dizgi olan argüman maskede boştur)."""
+    ic = metin[ac + 1:kapa].strip()
+    if not ic or ic == "void":
+        return 0
+    derinlik = n = 0
+    for c in maske[ac + 1:kapa]:
+        if c in "([{":
+            derinlik += 1
+        elif c in ")]}":
+            derinlik -= 1
+        elif c == "," and derinlik == 0:
+            n += 1
+    return n + 1
+
+
+_BASLIK_ADI_RE = re.compile(r"([A-Za-z_]\w*)\s*\($")
+
+
+def islev_adi(maske: str, isl) -> str:
+    """Tanım başlığındaki işlev adı: parametre listesinin açılış parantezinden önceki belirteç."""
+    baslik = maske[isl.bas:isl.govde].rstrip()
+    if not baslik.endswith(")"):
+        return ""
+    d = 0
+    for j in range(len(baslik) - 1, -1, -1):
+        d += baslik[j] == ")"
+        d -= baslik[j] == "("
+        if d == 0:
+            m = _BASLIK_ADI_RE.search(baslik[:j + 1])
+            return m.group(1) if m else ""
+    return ""
+
+
+def cagri_yerleri(metin: str, birim: str, adlar) -> list[CagriYeri]:
+    """Birimin işlev gövdelerindeki ``ad(…)`` çağrıları (``ad ∈ adlar``). Dizgi ve yorum maskeli.
+
+    Dizgi sabiti maskede boşluktur: yalnız dizgiden oluşan argüman özgün metinden sayılır."""
+    maske = DN.kod_maskesi(metin)
+    sonuc: list[CagriYeri] = []
+    for isl in DN.islevleri_bul(metin, maske):
+        cagiran = islev_adi(maske, isl)
+        for m in _CAGRI_RE.finditer(maske, isl.govde, isl.son):
+            ad = m.group(1)
+            if ad in _CAGRI_OLMAYAN or ad not in adlar:
+                continue
+            ac = m.end() - 1
+            kapa = DN._eslesen(maske, ac)
+            if kapa < 0:
+                continue
+            sonuc.append(CagriYeri(birim, cagiran, ad, metin.count("\n", 0, m.start()) + 1, ac, kapa,
+                                   arguman_say(metin, maske, ac, kapa)))
+    return sonuc
+
+
+def bildirim_aritesi(karar: B.IslevKarari) -> tuple[int | None, bool]:
+    """(parametre sayısı, ``...``) — bildirimi yazılan işlev için; yazılmıyorsa (None, False)."""
+    if karar.bildirim is None:
+        return None, False
+    imza = B.imza_ayristir(karar.bildirim.rstrip().rstrip(";"), karar.ad)
+    if imza is None:
+        return None, False
+    return len(imza.parametreler), imza.degisken
+
+
+def cagrilan_turu(karar: B.IslevKarari | None) -> str:
+    if karar is None or karar.bildirim is None:
+        return CAGRILAN_BILDIRIMSIZ
+    return {B.KAYNAK_TANIM: CAGRILAN_TANIM, B.KAYNAK_GHIDRA: CAGRILAN_TASLAK_GHIDRA,
+            B.KAYNAK_IMZA_TABLOSU: CAGRILAN_TABLO}.get(karar.kaynak, CAGRILAN_BILDIRIMSIZ)
+
+
+def evren_yukle(kok: Path, a: str):
+    proje = proje_dizini(kok, a)
+    girdi = BR.girdi_oku(proje, statik_dizini(kok, a))
+    return girdi, BR.evren_kur(girdi)
+
+
+def envanter(kok: Path, a: str) -> dict:
+    """Çağrılan başına: bildirim aritesi, çağrı yerlerindeki argüman sayılarının dağılımı."""
+    girdi, evren = evren_yukle(kok, a)
+    adlar = evren.islevler
+    cagrilanlar: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    yerler = 0
+    for k in sorted(girdi.birimler):
+        for c in cagri_yerleri(girdi.birimler[k], k, adlar):
+            cagrilanlar[c.cagrilan][c.arguman] += 1
+            yerler += 1
+    satirlar = []
+    for ad in sorted(cagrilanlar):
+        karar = adlar[ad]
+        n, degisken = bildirim_aritesi(karar)
+        dag = cagrilanlar[ad]
+        satirlar.append({"ad": ad, "tur": cagrilan_turu(karar), "taslak": ad.startswith("thunk_"),
+                         "bildirim": n, "degisken": degisken, "neden": karar.neden,
+                         "dagilim": {str(x): c for x, c in sorted(dag.items())},
+                         "farkli": len(dag), "yer": sum(dag.values()),
+                         "uyusmayan": (sum(c for x, c in dag.items()
+                                           if (x < n if degisken else x != n)) if n is not None else None)})
+    return {"ikili": a, "cagri_yeri": yerler, "cagrilan": len(satirlar), "satirlar": satirlar}
+
+
+def envanter_ozeti(e: dict) -> dict:
+    oz: dict = {"ikili": e["ikili"], "cagri_yeri": e["cagri_yeri"], "cagrilan": e["cagrilan"]}
+    tur: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for s in e["satirlar"]:
+        t = s["tur"] + ("|degisken" if s["degisken"] else "")
+        c = tur[t]
+        c["cagrilan"] += 1
+        c["yer"] += s["yer"]
+        if s["bildirim"] is None:
+            continue
+        n = s["bildirim"]
+        az = sum(v for k, v in s["dagilim"].items() if int(k) < n)
+        cok = sum(v for k, v in s["dagilim"].items() if int(k) > n and not s["degisken"])
+        c["az_yer"] += az
+        c["cok_yer"] += cok
+        if az or cok:
+            c["uyusmayan_cagrilan"] += 1
+            # çağrı yerleri kendi aralarında tutarlı mı
+            c["uyusmayan_tek_arite" if s["farkli"] == 1 else "uyusmayan_cok_arite"] += 1
+            if s["farkli"] == 1:
+                c["tek_arite_yer"] += s["yer"]
+            # çoğunluk: uyuşmayan çağrı yerlerinin hepsi aynı sayıda mı ve bildirime uyan çağrı yeri var mı
+            uyan = s["dagilim"].get(str(n), 0)
+            c["uyan_yeri_olmayan" if not uyan else "uyan_yeri_olan"] += 1
+    oz["tur"] = {k: dict(v) for k, v in sorted(tur.items())}
+    return oz
+
+
+def tanim_adresleri(girdi) -> dict[str, int]:
+    """Çıktıdaki işlev adı → adres (tanımın ``// Address:`` satırı; ad haritası adı değiştirmiş olabilir)."""
+    adres: dict[str, int] = {}
+    for k in sorted(girdi.birimler):
+        for t in B.birim_tanimlari(girdi.birimler[k], k):
+            if t.adres is not None:
+                adres.setdefault(t.ad, t.adres)
+    return adres
+
+
+def ham_ikili(taban: Path, a: str) -> Path:
+    st = statik_dizini(taban, a)
+    hamlar = [p for p in sorted((st.parent / "raw").iterdir()) if p.is_file() and p.name != "target_info.json"]
+    if len(hamlar) != 1:
+        raise SystemExit(f"{st.parent / 'raw'}: {len(hamlar)} girdi dosyası")
+    return hamlar[0]
+
+
+def degisken_tanimlar(taban: Path, a: str, girdi) -> tuple[set[str], set[str], bool]:
+    """Değişken argümanlı tanımlar: (makine tanıyıcısının dedikleri, DWARF'ın dedikleri, DWARF var mı).
+
+    Makine: ``karadul.ghidra.degisken_arguman.tani`` (GK-VA1'in ölçütü; ürünün kendi tanıyıcısı).
+    DWARF: ``DW_TAG_unspecified_parameters`` (yalnız Debian ikilileri; ikinci tanık)."""
+    st = statik_dizini(taban, a)
+    abi, kodlar, _ = VAO.islev_kodlari(ham_ikili(taban, a), st / BR.ISLEV_DOKUMU)
+    adres = tanim_adresleri(girdi)
+    makine = set()
+    for ad, adr in adres.items():
+        kod = kodlar.get(adr)
+        if kod is None:
+            continue
+        try:
+            if VAO.VA.tani(kod, adr, abi).degisken:
+                makine.add(ad)
+        except Exception:  # noqa: BLE001
+            continue
+    dwarf: set[str] = set()
+    esleme = json.loads(VAO.DBGSYM_ESLEME.read_text(encoding="utf-8")) if VAO.DBGSYM_ESLEME.is_file() else {}
+    var = abi == VAO.VA.ABI_AAPCS64 and a in esleme
+    if var:
+        zemin, _simge = dwarf_oku(Path(esleme[a]["debug"]))
+        for ad, adr in adres.items():
+            z = zemin.get(adr - VAO.ELF_GHIDRA_TABANI)
+            if z is not None and z["degisken"]:
+                dwarf.add(ad)
+    return makine, dwarf, var
+
+
+def hata_cagrilani(h: dict) -> str | None:
+    """Arite hatasının çağrılanı: derleyicinin "'ad' declared here" notundan (dolaylı çağrıda not yok)."""
+    return next((m.group(1) for n in h["notlar"] for m in [_BILDIRILDI_RE.match(n["ileti"])] if m), None)
+
+
+def alt_sinif(h: dict, evren, makine: set[str], dwarf: set[str]) -> str:
+    """Bir hatanın F-1 alt sınıfı: alt tür × çağrılanın türü (değişken argümanlılar ayrı)."""
+    t = h["f1"]
+    if t not in ARITE_TURLERI or h["yer"] != "kendi":
+        return t if t != TUR_DIGER else "diger:" + h["sinif"]
+    ad = hata_cagrilani(h)
+    if ad is None:
+        return f"{t}|{CAGRILAN_DOLAYLI}"
+    karar = evren.islevler.get(ad)
+    tur = cagrilan_turu(karar)
+    if karar is not None and karar.bildirim and "..." in karar.bildirim:
+        tur += "|degisken"
+    elif ad in makine or ad in dwarf:
+        tur += "|degisken_taninan"
+    if ad.startswith("thunk_"):
+        tur += "|taslak"
+    return f"{t}|{tur}"
+
+
+# ---------------------------------------------------------------------------
+# say: dosya düzeyi
+# ---------------------------------------------------------------------------
+def say(dok_dizini: Path, ikililer) -> dict:
+    top: collections.Counter = collections.Counter()
+    ilk_sinif: collections.Counter = collections.Counter()
+    ilk_f1: collections.Counter = collections.Counter()
+    icinde: collections.Counter = collections.Counter()
+    hata_tur: collections.Counter = collections.Counter()
+    yalniz: collections.Counter = collections.Counter()
+    ikili_basina = {}
+    cagrilan_notu: collections.Counter = collections.Counter()
+    for a in ikililer:
+        R = dok_oku(dok_dizini, a)
+        ib: collections.Counter = collections.Counter()
+        for r in R:
+            ib["dosya"] += 1
+            if r["gecti"]:
+                ib["gecen"] += 1
+                continue
+            hs = r["hatalar"]
+            if not hs:
+                ib["hatasiz_gecmeyen"] += 1
+                continue
+            ilk = hs[0]
+            ilk_sinif[f"{ilk['yer']}:{ilk['sinif']}"] += 1
+            ib[f"ilk_sinif:{ilk['sinif']}"] += 1
+            if ilk["sinif"] == "cagri_tip":
+                ilk_f1[ilk["f1"]] += 1
+                ib[f"ilk_cagri_tip:{ilk['f1']}"] += 1
+            turler = [h["f1"] for h in hs]
+            for t in set(turler):
+                icinde[t] += 1
+            for h in hs:
+                hata_tur[h["f1"]] += 1
+                if h["f1"] in ARITE_TURLERI:
+                    ad = next((m.group(1) for n in h["notlar"]
+                               for m in [_BILDIRILDI_RE.match(n["ileti"])] if m), None)
+                    cagrilan_notu["adli" if ad else "adsiz (dolaylı / işaretçi)"] += 1
+            kume = frozenset(turler)
+            if TUR_DIGER not in kume:
+                anahtar = "+".join(sorted(kume))
+                yalniz[anahtar] += 1
+                if kume <= set(F1_TURLERI):
+                    ib["yalniz_f1"] += 1
+                if kume <= set(ARITE_TURLERI):
+                    ib["yalniz_arite"] += 1
+            ib["ilk_f1_sinifi"] += ilk["f1"] in F1_TURLERI
+            ib["icinde_f1"] += bool(set(turler) & set(F1_TURLERI))
+            ib["icinde_arite"] += bool(set(turler) & set(ARITE_TURLERI))
+        ikili_basina[a] = dict(sorted(ib.items()))
+        top.update({k: v for k, v in ib.items() if not k.startswith("ilk_")})
+        top["ilk_f1_sinifi"] += ib["ilk_f1_sinifi"]
+    return {"toplam": dict(sorted(top.items())), "ilk_sinif": dict(ilk_sinif.most_common()),
+            "ilk_cagri_tip_alt_tur": dict(ilk_f1.most_common()),
+            "icinde_gectigi_dosya": dict(icinde.most_common()), "hata": dict(hata_tur.most_common()),
+            "yalniz_bu_turlerle_kalan_dosya": dict(yalniz.most_common()),
+            "arite_hatasinda_cagrilan": dict(cagrilan_notu), "ikili_basina": ikili_basina}
+
+
+# ---------------------------------------------------------------------------
+# hata_ayrinti: arite hatalarının çağrılan türü / yön / fark dağılımı (envanterle birleştirir)
+# ---------------------------------------------------------------------------
+def hata_ayrinti(kok: Path, dok_dizini: Path, a: str, taban: Path | None = None) -> dict:
+    girdi, evren = evren_yukle(kok, a)
+    makine, dwarf, dwarf_var = degisken_tanimlar(taban, a, girdi) if taban else (set(), set(), False)
+    R = dok_oku(dok_dizini, a)
+    c: collections.Counter = collections.Counter()
+    fark: collections.Counter = collections.Counter()
+    cagrilan_hata: collections.Counter = collections.Counter()
+    kume: collections.Counter = collections.Counter()
+    for r in R:
+        siniflar = set()
+        for h in r["hatalar"]:
+            x = alt_sinif(h, evren, makine, dwarf)
+            siniflar.add(x)
+            if h["f1"] not in ARITE_TURLERI or h["yer"] != "kendi":
+                continue
+            ad = hata_cagrilani(h)
+            bek, ver, _ = arite_oku(h["ileti"])
+            c[x] += 1
+            if ad is not None:
+                cagrilan_hata[(x.split("|", 1)[1], ad)] += 1
+            if bek is not None and ver is not None:
+                fark[f"{x}|{ver - bek:+d}"] += 1
+        if not r["gecti"] and siniflar:
+            kume["+".join(sorted(siniflar))] += 1
+    en_cok = collections.defaultdict(list)
+    for (tur, ad), n in cagrilan_hata.most_common():
+        if len(en_cok[tur]) < 8:
+            en_cok[tur].append([ad, n])
+    adres = tanim_adresleri(girdi)
+    return {"ikili": a, "tur": dict(sorted(c.items())), "fark": dict(sorted(fark.items())),
+            "hatali_cagrilan": dict(collections.Counter(t for (t, _a) in cagrilan_hata)),
+            "degisken_tanim": {"makine": len(makine), "dwarf": len(dwarf) if dwarf_var else None,
+                               "ikisi": len(makine & dwarf) if dwarf_var else None,
+                               "tanim": len(adres)},
+            "dosya_kumesi": dict(kume.most_common()), "en_cok": dict(en_cok)}
+
+
+def kume_alt(kume: dict, izin: set[str]) -> int:
+    """Hata kümesi ``izin``'in alt kümesi olan (yalnız bu alt sınıflar kalksa geçecek) dosya sayısı."""
+    return sum(c for k, c in kume.items() if set(k.split("+")) <= izin)
+
+
+# ---------------------------------------------------------------------------
+# tanik: makine kodu (Capstone) + DWARF
+# ---------------------------------------------------------------------------
+ARG_N = 8
+# Yazmaç durumu: olası değer kaynaklarının bit kümesi (birleşim = VEYA).
+D_GIRIS = 1       # işlev girişindeki değer (çağıranın kendi parametresi olabilir)
+D_YAZILDI = 2     # girişten / son çağrıdan beri yazıldı
+D_DONUS = 4       # önceki çağrının dönüş değeri (x0)
+D_BOZUK = 8       # önceki çağrı bozdu, sonra yazılmadı (çöp)
+
+
+def _capstone():
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+    md.detail = True
+    return md
+
+
+def _x_no(i, reg_id: int) -> int | None:
+    ad = i.reg_name(reg_id)
+    if ad and len(ad) >= 2 and ad[0] in "xw" and ad[1:].isdigit():
+        return int(ad[1:])
+    return None
+
+
+def _v_no(i, reg_id: int) -> int | None:
+    ad = i.reg_name(reg_id)
+    if ad and len(ad) >= 2 and ad[0] in "qdshbv" and ad[1:].isdigit():
+        return int(ad[1:])
+    return None
+
+
+_DAL_KOSULLU = ("cbz", "cbnz", "tbz", "tbnz")
+_BITIREN = ("ret", "br", "retaa", "retab", "braa", "brab", "udf", "brk")
+_CAGRI = ("bl", "blr", "blraa", "blrab", "blraaz", "blrabz")
+
+
+def islev_coz(md, kod: bytes, adres: int) -> list:
+    return list(md.disasm(kod, adres))
+
+
+def dal_hedefi(i) -> int | None:
+    """``b`` / ``bl`` / ``b.<koşul>`` / ``cbz`` ailesinin hedef adresi (son anlık işlenen)."""
+    import capstone.arm64 as A
+    mn = i.mnemonic
+    if not (mn in ("b", "bl") or mn.startswith("b.") or mn in _DAL_KOSULLU):
+        return None
+    hedef = None
+    for op in i.operands:
+        if op.type == A.ARM64_OP_IMM:
+            hedef = op.imm
+    return hedef
+
+
+def akis_cozumle(komutlar: list, bas: int, son: int):
+    """İleri "olabilir" veri akışı (işlev içi): her komutun GİRİŞİNDE x0–x7'nin olası durumları.
+
+    Dönen: (giris: adres → (x durumu[8], v girişte mi[8]), okunan: bir yolda giriş değeriyle okunan
+    x numaraları, gecis: bir yolda giriş değeriyle çağrıya / kuyruk çağrısına ulaşan x numaraları,
+    v_okunan: giriş değeriyle okunan v0–v7). Çağrı x0–x18'i bozar; x0 dönüş değeridir.
+    Sınır: dolaylı dal (``br``) hedefleri izlenmez (atlama tablosu); çağrılan işlev dönmüyorsa
+    (``noreturn``) düşen akış yine izlenir."""
+    if not komutlar:
+        return {}, set(), set(), set()
+    sira = {i.address: n for n, i in enumerate(komutlar)}
+    ilk = komutlar[0].address
+    giris: dict[int, tuple] = {ilk: ((D_GIRIS,) * ARG_N, (True,) * ARG_N)}
+    okunan: set[int] = set()
+    gecis: set[int] = set()
+    v_okunan: set[int] = set()
+    isler = [ilk]
+    while isler:
+        adr = isler.pop()
+        n = sira[adr]
+        i = komutlar[n]
+        durum = list(giris[adr][0])
+        vdurum = list(giris[adr][1])
+        try:
+            okur, yazar = i.regs_access()
+        except Exception:  # noqa: BLE001
+            okur, yazar = [], []
+        mn = i.mnemonic
+        cagri = mn in _CAGRI
+        hedef = dal_hedefi(i)
+        kuyruk = (mn == "b" and hedef is not None and not (bas <= hedef < son)) or mn in ("br", "braa", "brab")
+        for r in okur:
+            x = _x_no(i, r)
+            if x is not None and x < ARG_N and durum[x] & D_GIRIS:
+                okunan.add(x)
+            v = _v_no(i, r)
+            if v is not None and v < ARG_N and vdurum[v]:
+                v_okunan.add(v)
+        if cagri or kuyruk:
+            gecis.update(x for x in range(ARG_N) if durum[x] & D_GIRIS)
+        if cagri:
+            durum = [D_BOZUK] * ARG_N
+            durum[0] = D_DONUS
+            vdurum = [False] * ARG_N
+        else:
+            for r in yazar:
+                x = _x_no(i, r)
+                if x is not None and x < ARG_N:
+                    durum[x] = D_YAZILDI
+                v = _v_no(i, r)
+                if v is not None and v < ARG_N:
+                    vdurum[v] = False
+        ardillar: list[int] = []
+        if mn in _BITIREN or kuyruk:
+            pass
+        elif mn == "b":
+            if hedef in sira:
+                ardillar.append(hedef)
+        else:
+            if (mn.startswith("b.") or mn in _DAL_KOSULLU) and hedef in sira:
+                ardillar.append(hedef)
+            if n + 1 < len(komutlar):
+                ardillar.append(komutlar[n + 1].address)
+        cikis = (tuple(durum), tuple(vdurum))
+        for s_ in ardillar:
+            eski = giris.get(s_)
+            if eski is None:
+                yeni = cikis
+            else:
+                yeni = (tuple(x | y for x, y in zip(eski[0], cikis[0])),
+                        tuple(x or y for x, y in zip(eski[1], cikis[1])))
+            if yeni != eski:
+                giris[s_] = yeni
+                isler.append(s_)
+    return giris, okunan, gecis, v_okunan
+
+
+def onde_gelen(durum: tuple, yasak: int) -> int:
+    """Baştan itibaren, olası durumlarında ``yasak`` biti bulunmayan yazmaç sayısı."""
+    n = 0
+    for x in durum:
+        if x & yasak:
+            break
+        n += 1
+    return n
+
+
+def dwarf_oku(debug: Path) -> tuple[dict[int, dict], dict[int, str]]:
+    """dbgsym → (low_pc → {adli, degisken}, adres → simge adı). Adlar yalnız klon eki için okunur."""
+    from elftools.elf.elffile import ELFFile
+    zemin: dict[int, dict] = {}
+    simge: dict[int, str] = {}
+    with open(debug, "rb") as f:
+        elf = ELFFile(f)
+        st = elf.get_section_by_name(".symtab")
+        if st is not None:
+            for s in st.iter_symbols():
+                if s["st_info"]["type"] == "STT_FUNC" and s["st_value"]:
+                    simge.setdefault(int(s["st_value"]), s.name)
+        dw = elf.get_dwarf_info(follow_links=False)
+        for cu in dw.iter_CUs():
+            for die in cu.iter_DIEs():
+                if die.tag != "DW_TAG_subprogram" or "DW_AT_low_pc" not in die.attributes:
+                    continue
+                cocuk = list(die.iter_children())
+                zemin[int(die.attributes["DW_AT_low_pc"].value)] = {
+                    "degisken": any(c.tag == "DW_TAG_unspecified_parameters" for c in cocuk),
+                    "adli": sum(1 for c in cocuk if c.tag == "DW_TAG_formal_parameter"),
+                    "konumlu": sum(1 for c in cocuk if c.tag == "DW_TAG_formal_parameter"
+                                   and "DW_AT_location" in c.attributes)}
+    return zemin, simge
+
+
+_KLON_RE = re.compile(r"\.(isra|constprop|part|cold|lto_priv)\b")
+
+
+def tanik(kok: Path, taban: Path, dok_dizini: Path, a: str, esleme: dict, n_ornek: int, tohum: int) -> dict:
+    """Arite hatası veren çağrı yerlerinden tohumlu örneklem; her biri için makine + DWARF tanığı.
+
+    Eşleme kuralı (sınır): çağıran işlevde çağrılana giden TEK makine çağrısı (``bl`` / kuyruk ``b``)
+    ve TEK metin çağrısı varsa çağrı yeri eşlenir; değilse ``eslenemedi`` (sayılır)."""
+    import lief
+
+    girdi, evren = evren_yukle(kok, a)
+    st = statik_dizini(taban, a)
+    ikili = lief.parse(str(ham_ikili(taban, a)))
+    elf = isinstance(ikili, lief.ELF.Binary)
+    kayma = VAO.ELF_GHIDRA_TABANI if elf else 0
+    islevler = json.loads((st / BR.ISLEV_DOKUMU).read_text(encoding="utf-8"))["functions"]
+    ada = {}
+    adrese = {}
+    for f in islevler:
+        adr = int(f["address"], 16)
+        adrese[adr] = f
+        ada.setdefault(f["name"], adr)
+    tanim_adresi = tanim_adresleri(girdi)
+    makine_degisken, _dw, _var = degisken_tanimlar(taban, a, girdi)
+    md = _capstone()
+    onbellek: dict[int, tuple] = {}
+
+    def coz(adr: int):
+        if adr in onbellek:
+            return onbellek[adr]
+        f = adrese.get(adr)
+        boy = int(f.get("size") or 0) if f else 0
+        sonuc = None
+        if boy >= 4:
+            try:
+                kod = bytes(ikili.get_content_from_virtual_address(adr - kayma, boy))
+            except Exception:  # noqa: BLE001
+                kod = b""
+            if len(kod) >= 4:
+                komutlar = islev_coz(md, kod, adr)
+                if komutlar:
+                    sonuc = (komutlar, *akis_cozumle(komutlar, adr, adr + boy))
+        onbellek[adr] = sonuc
+        return sonuc
+
+    zemin, simge = ({}, {})
+    if elf and a in esleme:
+        zemin, simge = dwarf_oku(Path(esleme[a]["debug"]))
+
+    # aday çağrı yerleri: dökümdeki arite hataları (kendi satırında, adlı çağrılan, program tanımı)
+    R = dok_oku(dok_dizini, a)
+    adaylar = []
+    for r in R:
+        metin = girdi.birimler.get(r["birim"])
+        if metin is None:
+            continue
+        yerler = None
+        for h in r["hatalar"]:
+            if h["f1"] not in ARITE_TURLERI or h["yer"] != "kendi":
+                continue
+            ad = next((m.group(1) for n in h["notlar"] for m in [_BILDIRILDI_RE.match(n["ileti"])] if m), None)
+            if ad is None:
+                continue
+            karar = evren.islevler.get(ad)
+            if cagrilan_turu(karar) != CAGRILAN_TANIM or ad.startswith("thunk_"):
+                continue
+            bek, ver, _ = arite_oku(h["ileti"])
+            if bek is None:
+                continue
+            if yerler is None:
+                yerler = cagri_yerleri(metin, r["birim"], evren.islevler)
+            ayni = [c for c in yerler if c.cagrilan == ad and c.satir == h["satir"]]
+            cagiran = ayni[0].cagiran if ayni else None
+            adaylar.append({"birim": r["birim"], "satir": h["satir"], "cagrilan": ad, "cagiran": cagiran,
+                            "tur": h["f1"], "D": bek, "C": ver,
+                            "metin_cagri": sum(1 for c in yerler if c.cagrilan == ad and c.cagiran == cagiran)})
+    rng = random.Random(f"{tohum}:{a}")
+    rng.shuffle(adaylar)
+    secilen = adaylar[:n_ornek]
+    sonuc = []
+    for x in secilen:
+        k = dict(x)
+        cagiran_adr = tanim_adresi.get(x["cagiran"]) if x["cagiran"] else None
+        cagrilan_adr = tanim_adresi.get(x["cagrilan"])
+        k["hukum"] = "yargilanamaz"
+        k["neden"] = None
+        if cagiran_adr is None or cagrilan_adr is None:
+            k["neden"] = "adres_yok"
+            sonuc.append(k)
+            continue
+        cc = coz(cagiran_adr)
+        ce = coz(cagrilan_adr)
+        if cc is None or ce is None:
+            k["neden"] = "kod_yok"
+            sonuc.append(k)
+            continue
+        komutlar, giris, _ok, _gc, _vo = cc
+        makine = [i for i in komutlar if i.mnemonic in ("bl", "b") and dal_hedefi(i) == cagrilan_adr]
+        k["makine_cagri"] = len(makine)
+        k["makine_kuyruk"] = sum(1 for i in makine if i.mnemonic == "b")
+        k["degisken_makine"] = x["cagrilan"] in makine_degisken
+        _k2, _g2, okunan, gecis, v_okunan = ce
+        L = max(okunan) + 1 if okunan else 0
+        U_cagrilan = max(okunan | gecis) + 1 if (okunan | gecis) else 0
+        k["cagrilan_okunan"] = sorted(okunan)
+        k["cagrilan_gecis"] = sorted(gecis)
+        k["cagrilan_v_okunan"] = sorted(v_okunan)
+        k["L"] = L
+        k["U_cagrilan"] = U_cagrilan
+        # DWARF
+        dz = zemin.get(cagrilan_adr - kayma)
+        sad = simge.get(cagrilan_adr - kayma, "")
+        k["dwarf"] = dz
+        k["klon"] = bool(_KLON_RE.search(sad))
+        # çağrı yeri (tek ↔ tek eşleme)
+        if len(makine) == 1 and x["metin_cagri"] == 1 and makine[0].address in giris:
+            durum = giris[makine[0].address][0]
+            k["yer_durum"] = list(durum)
+            k["U_yer"] = onde_gelen(durum, D_BOZUK)                 # hiçbir yolda çöp olmayan önek
+            k["yer_yazildi"] = onde_gelen(durum, D_BOZUK | D_GIRIS)   # her yolda yazılmış önek
+        else:
+            k["neden"] = "eslenemedi"
+        # doğru sayı T
+        T = None
+        kaynak = None
+        if v_okunan:
+            k["kayan_nokta"] = True
+        if dz is not None and not dz["degisken"] and not k["klon"] and not v_okunan:
+            T, kaynak = dz["adli"], "dwarf"
+            if T < L:
+                T, kaynak = None, "dwarf_makine_celiski"
+        elif not v_okunan and "U_yer" in k and L == min(U_cagrilan, k["U_yer"]) and not (dz and dz["degisken"]):
+            T, kaynak = L, "makine_kesin"
+        elif not v_okunan and L == U_cagrilan and not (dz and dz["degisken"]):
+            T, kaynak = L, "makine_cagrilan_kesin"
+        k["T"] = T
+        k["T_kaynak"] = kaynak
+        if (dz and dz["degisken"]) or k["degisken_makine"]:
+            k["neden"] = "degisken_argumanli"
+            T = None
+            k["T"] = None
+        if T is not None:
+            if x["D"] == T and x["C"] != T:
+                k["hukum"] = "tanim_dogru"
+            elif x["C"] == T and x["D"] != T:
+                k["hukum"] = "cagri_dogru"
+            elif x["C"] != T and x["D"] != T:
+                k["hukum"] = "ikisi_de_yanlis"
+            else:
+                k["hukum"] = "ikisi_de_dogru?"
+        elif k["neden"] is None:
+            k["neden"] = "T_bilinmiyor" + ("_kayan" if v_okunan else "") + ("_klon" if k["klon"] else "")
+        sonuc.append(k)
+    oz: collections.Counter = collections.Counter()
+    for k in sonuc:
+        oz[f"{k['tur']}|{k['hukum']}" + (f"|{k['neden']}" if k["hukum"] == "yargilanamaz" else f"|{k['T_kaynak']}")] += 1
+    return {"ikili": a, "aday": len(adaylar), "orneklem": len(sonuc), "ozet": dict(sorted(oz.items())),
+            "kayitlar": sonuc}
+
+
+# ---------------------------------------------------------------------------
+# kiyas: iki döküm
+# ---------------------------------------------------------------------------
+def kiyas(once: Path, sonra: Path, ikililer) -> dict:
+    sonuc: dict = {}
+    top: collections.Counter = collections.Counter()
+    for a in ikililer:
+        if not (once / f"{a.replace('/', '__')}.jsonl").is_file() or \
+                not (sonra / f"{a.replace('/', '__')}.jsonl").is_file():
+            continue
+        A = {r["birim"]: r for r in dok_oku(once, a)}
+        Bk = {r["birim"]: r for r in dok_oku(sonra, a)}
+        r = {"dosya": len(A), "gecen_once": sum(x["gecti"] for x in A.values()),
+             "gecen_sonra": sum(x["gecti"] for x in Bk.values()),
+             "kazanilan": sorted(b for b in Bk if Bk[b]["gecti"] and not A[b]["gecti"]),
+             "dusen": sorted(b for b in Bk if not Bk[b]["gecti"] and A[b]["gecti"]),
+             "hata_once": sum(len(x["hatalar"]) for x in A.values()),
+             "hata_sonra": sum(len(x["hatalar"]) for x in Bk.values())}
+        for ad, K in (("once", A), ("sonra", Bk)):
+            c: collections.Counter = collections.Counter(h["f1"] for x in K.values() for h in x["hatalar"])
+            r[f"tur_{ad}"] = dict(sorted(c.items()))
+            for t, n in c.items():
+                top[f"tur_{ad}:{t}"] += n
+        sonuc[a] = r
+        for k in ("dosya", "gecen_once", "gecen_sonra", "hata_once", "hata_sonra"):
+            top[k] += r[k]
+        top["kazanilan"] += len(r["kazanilan"])
+        top["dusen"] += len(r["dusen"])
+    sonuc["toplam"] = dict(sorted(top.items()))
+    return sonuc
+
+
+# ---------------------------------------------------------------------------
+def _yaz(yol: Path, veri) -> None:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(json.dumps(veri, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    alt = ap.add_subparsers(dest="komut", required=True)
+    p = alt.add_parser("dok")
+    p.add_argument("--kok", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("say")
+    p.add_argument("--dok", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("envanter")
+    p.add_argument("--kok", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True, help="dizin: ikili başına tam envanter + ozet.json")
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("ayrinti")
+    p.add_argument("--kok", type=Path, required=True)
+    p.add_argument("--taban", type=Path, help="S8 tabanı (ham ikili); verilirse değişken argümanlı tanımlar ayrılır")
+    p.add_argument("--dok", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("tanik")
+    p.add_argument("--kok", type=Path, required=True, help="yeniden oynatma kökü (birimler)")
+    p.add_argument("--taban", type=Path, required=True, help="S8 tabanı (ham ikili: ws/…/raw)")
+    p.add_argument("--dok", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--n", type=int, default=ORNEK_N, help="ikili başına örneklem")
+    p.add_argument("--tohum", type=int, default=ORNEK_TOHUMU)
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("kiyas")
+    p.add_argument("--once", type=Path, required=True)
+    p.add_argument("--sonra", type=Path, required=True)
+    p.add_argument("--cikti", type=Path, required=True)
+    p.add_argument("--yalniz", action="append", default=[])
+    args = ap.parse_args(argv)
+    ikililer = args.yalniz or list(S8)
+    if args.komut == "dok":
+        oz = []
+        for a in ikililer:
+            o = dok(args.kok, a, args.cikti)
+            print(json.dumps(o, ensure_ascii=False), flush=True)
+            oz.append(o)
+        _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "say":
+        s = say(args.dok, ikililer)
+        _yaz(args.cikti, s)
+        print(json.dumps({k: v for k, v in s.items() if k != "ikili_basina"}, ensure_ascii=False, indent=1))
+    elif args.komut == "envanter":
+        oz = []
+        for a in ikililer:
+            e = envanter(args.kok, a)
+            _yaz(args.cikti / f"{a.replace('/', '__')}.json", e)
+            o = envanter_ozeti(e)
+            print(json.dumps(o, ensure_ascii=False), flush=True)
+            oz.append(o)
+        _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "ayrinti":
+        oz = []
+        for a in ikililer:
+            o = hata_ayrinti(args.kok, args.dok, a, args.taban)
+            print(json.dumps({k: v for k, v in o.items() if k not in ("en_cok", "dosya_kumesi")},
+                             ensure_ascii=False), flush=True)
+            oz.append(o)
+        _yaz(args.cikti, oz)
+    elif args.komut == "tanik":
+        esleme = json.loads(VAO.DBGSYM_ESLEME.read_text(encoding="utf-8")) if VAO.DBGSYM_ESLEME.is_file() else {}
+        oz = []
+        for a in ikililer:
+            t = tanik(args.kok, args.taban, args.dok, a, esleme, args.n, args.tohum)
+            _yaz(args.cikti / f"{a.replace('/', '__')}.json", t)
+            print(json.dumps({k: v for k, v in t.items() if k != "kayitlar"}, ensure_ascii=False), flush=True)
+            oz.append({k: v for k, v in t.items() if k != "kayitlar"})
+        _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "kiyas":
+        s = kiyas(args.once, args.sonra, ikililer)
+        _yaz(args.cikti, s)
+        print(json.dumps(s["toplam"], ensure_ascii=False))
+        for a, r in s.items():
+            if a != "toplam":
+                print(a, r["gecen_once"], "->", r["gecen_sonra"], "kaz", len(r["kazanilan"]), "dus", r["dusen"])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
