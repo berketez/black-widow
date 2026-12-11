@@ -174,8 +174,8 @@
    "desc": "belge bloğu: öneriler bayrak kapalıyken okunur",
    "module": "karadul/reconstruction/c_comment_generator.py",
    "test": "tests/test_gk_ad4_oneri_satiri.py",
-   "find": "if _yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14:",
-   "replace": "if _yerel_ad.yerel_ad_esigi_kipi(self.config) != _yerel_ad.YEREL_AD_ESIGI_A14 :"
+   "find": "        if (_yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14\n",
+   "replace": "        if (_yerel_ad.yerel_ad_esigi_kipi(self.config) != _yerel_ad.YEREL_AD_ESIGI_A14 \n"
   },
   {
    "id": "gkad4_belge_alanlari",
