@@ -1359,6 +1359,61 @@ def yeniden(taban: Path, hedef: Path, cagri: str, a: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# olcum_kolu: ürün bağlamasından BAĞIMSIZ kol (saf modül + dönüşüm; birim kabulü / geri alma yok)
+# ---------------------------------------------------------------------------
+def olcum_kolu(k_kok: Path, hedef: Path, a: str, kip: str, dok_k: Path) -> dict:
+    """K kolunun (``geri_kurma = donusum``) çıktısına saf modül doğrudan uygulanır: ``uzlastir`` → dönüşüm
+    turu → derleme. Ürünün ``birim.py``'deki kabul / geri alma mantığı YOKTUR (uzlaşma yazıldıysa tutulur).
+    Uzlaşma yazılmayan birimin sonucu K dökümünden alınır. Girdi köküne yazılmaz (APFS klonu ``hedef``'te)."""
+    from karadul.reconstruction.gerikurma import cagri_uzlasma as CU
+
+    KO = _betik("kismi_erisim_olc")
+    KO._cikti_denetle(k_kok, hedef)
+    h = hedef / a
+    if not (h / "out" / "src").exists():
+        (h / "out").mkdir(parents=True, exist_ok=True)
+        subprocess.run(["/bin/cp", "-c", "-R", str(k_kok / a / "out" / "src"), str(h / "out" / "src")], check=True)
+    proje = h / "out" / "src"
+    girdi = BR.girdi_oku(proje, statik_dizini(k_kok, a))
+    evren, onsozler = BR.onsozler(girdi)
+    proje_b = CU.baglam_kur(kip, evren, girdi.birimler, girdi.islevler, girdi.program_bilgisi)
+    bilgi = girdi.program_bilgisi or {}
+    model = DN.veri_modeli(bilgi.get("address_size"), bilgi.get("executable_format"))
+    uclu = BR.hedef_uclusu(girdi)
+    clang = "/usr/bin/clang"
+    taban = {r["birim"]: r["gecti"] for r in dok_oku(dok_k, a)}
+
+    def derle(k: str, dosya: str | None) -> str:
+        return BR.clang_kos(BR.tani_argumanlari(clang, k, uclu, dosya), proje, 120.0, BR.CIKTI_SINIRI_BAYT)
+
+    def tek(k: str) -> dict:
+        metin = girdi.birimler[k]
+        tanilar = DN.tanilari_coz(derle(k, None), k)
+        uz = CU.uzlastir(metin, tanilar, proje_b, onsozler[k], k)
+        if not uz.kayitlar:
+            return {"birim": k, "gecti": taban.get(k, False), "yazilan": 0}
+        kopya_rel = BR.kopya_yolu(k)
+        kopya = proje / kopya_rel
+
+        def kopyada(m: str) -> str:
+            kopya.parent.mkdir(parents=True, exist_ok=True)
+            kopya.write_text(m, encoding="utf-8")
+            return derle(k, kopya_rel)
+
+        sn = DN.turlu_donustur(uz.metin, kopyada, k, DN.baglam_kur(evren, onsozler[k], model), birim=k)
+        son = kopyada(sn.metin)
+        return {"birim": k, "gecti": not ham_coz(son, kopya_rel, k), "yazilan": len(uz.kayitlar),
+                "donusum_geri": sn.geri_alindi}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=IS_SAYISI) as havuz:
+        sonuc = list(havuz.map(tek, sorted(girdi.birimler)))
+    return {"ikili": a, "kip": kip, "dosya": len(sonuc), "gecen": sum(r["gecti"] for r in sonuc),
+            "gecen_taban": sum(taban.values()), "uzlasmali_dosya": sum(1 for r in sonuc if r["yazilan"]),
+            "yazilan": sum(r["yazilan"] for r in sonuc),
+            "gecenler": sorted(r["birim"] for r in sonuc if r["gecti"])}
+
+
+# ---------------------------------------------------------------------------
 # kiyas: iki döküm
 # ---------------------------------------------------------------------------
 def kiyas(once: Path, sonra: Path, ikililer) -> dict:
@@ -1424,6 +1479,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cikti", type=Path, required=True)
     p.add_argument("--n", type=int, default=ORNEK_N, help="ikili başına örneklem")
     p.add_argument("--tohum", type=int, default=ORNEK_TOHUMU)
+    p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("olcum_kolu")
+    p.add_argument("--k-kok", type=Path, required=True, help="K kolunun (donusum) yeniden oynatma / koşu kökü")
+    p.add_argument("--dok-k", type=Path, required=True)
+    p.add_argument("--hedef", type=Path, required=True)
+    p.add_argument("--kip", required=True, choices=("fazla_tablo", "fazla"))
+    p.add_argument("--dok-urun", type=Path, help="ürünün aynı kipteki dökümü (karşılaştırma)")
+    p.add_argument("--cikti", type=Path, required=True)
     p.add_argument("--yalniz", action="append", default=[])
     p = alt.add_parser("k2_aday")
     p.add_argument("--m-kok", type=Path, required=True, help="`fazla` kolunun kökü")
@@ -1494,6 +1557,18 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({k: v for k, v in t.items() if k != "kayitlar"}, ensure_ascii=False), flush=True)
             oz.append({k: v for k, v in t.items() if k != "kayitlar"})
         _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "olcum_kolu":
+        oz = []
+        for a in ikililer:
+            o = olcum_kolu(args.k_kok, args.hedef, a, args.kip, args.dok_k)
+            if args.dok_urun:
+                urun = {r["birim"] for r in dok_oku(args.dok_urun, a) if r["gecti"]}
+                o["urun_gecen"] = len(urun)
+                o["yalniz_olcum_kolu"] = sorted(set(o["gecenler"]) - urun)
+                o["yalniz_urun"] = sorted(urun - set(o["gecenler"]))
+            print(json.dumps({k: v for k, v in o.items() if k != "gecenler"}, ensure_ascii=False), flush=True)
+            oz.append(o)
+        _yaz(args.cikti, oz)
     elif args.komut == "k2_aday":
         o = k2_aday(args.m_kok, args.dok_k, args.dok_m, args.s8_taban, args.kok, args.cikti)
         print(json.dumps({k: v for k, v in o.items() if k != "kayitlar"}, ensure_ascii=False))
