@@ -1,0 +1,125 @@
+{
+ "_comment": "B2I2 (gövde ayırıcısının govde kuralı, R1 dolgusu, belge bloğu) mutasyon koruması. Her mutant bir kuralı bozar; ilgili sınama KIRMIZI olmalı (killed). find dosyada tekil, replace farklı uzunlukta (.pyc tuzağı). Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_b2i2.json",
+ "mutants": [
+  {
+   "id": "b2i2_govde_kural_yok",
+   "desc": "govde açıkken de sahte tanım kabul edilir",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "                    if res is not None and govde and _govde_tanim_degil(lines, res[0]):\n",
+   "replace": "                    if False and res is not None and govde and _govde_tanim_degil(lines, res[0]):\n"
+  },
+  {
+   "id": "b2i2_govde_hep_acik",
+   "desc": "namer kural ayarını okumaz, govde hep açık",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "                content, func_finder, GOVDE_KURALI in getattr(self, \"_b2i\", frozenset())):\n",
+   "replace": "                content, func_finder, True):\n"
+  },
+  {
+   "id": "b2i2_suslu_kapanis_sayilmaz",
+   "desc": "kapanış satırındaki { tanım sayılmaz",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "    if \"{\" in lines[sig_end]:\n        return False\n    for s in lines[sig_end + 1:]:\n",
+   "replace": "    for s in lines[sig_end + 1:]:\n"
+  },
+  {
+   "id": "b2i2_noktali_virgul_yanlis",
+   "desc": "sonraki satırın ; denetimi bozulur",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "            return s.lstrip().startswith(\";\")\n",
+   "replace": "            return s.lstrip().startswith(\";;\")\n"
+  },
+  {
+   "id": "b2i2_bos_satir_atlanmaz",
+   "desc": "boş satır atlanmaz (ilk satıra bakar)",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "    for s in lines[sig_end + 1:]:\n        if s.strip():\n",
+   "replace": "    for s in lines[sig_end + 1:]:\n        if True:\n"
+  },
+  {
+   "id": "b2i2_govde_yerel_kural_sayilir",
+   "desc": "govde yerel ad kuralı sayılır",
+   "module": "karadul/reconstruction/c_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "B2I_YEREL_KURALLARI: frozenset[str] = frozenset({\"b2a\", \"b2b\"})\n",
+   "replace": "B2I_YEREL_KURALLARI: frozenset[str] = frozenset({\"b2a\", \"b2b\", \"govde\"})\n"
+  },
+  {
+   "id": "b2i2_r1_kapi_kapali",
+   "desc": "b2a / b2b açıkken R1 önceliği hiç kurulmaz",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "        b2i_r2 = (not yerel_a14) and bool(b2i_kurallari(self._config) & B2I_YEREL_KURALLARI)\n",
+   "replace": "        b2i_r2 = False and (not yerel_a14) and bool(b2i_kurallari(self._config) & B2I_YEREL_KURALLARI)\n"
+  },
+  {
+   "id": "b2i2_r1_her_kural_tetikler",
+   "desc": "yerel olmayan kural (i1 / i3 / govde) de R1 önceliğini açar",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "        b2i_r2 = (not yerel_a14) and bool(b2i_kurallari(self._config) & B2I_YEREL_KURALLARI)\n",
+   "replace": "        b2i_r2 = (not yerel_a14) and bool(b2i_kurallari(self._config))\n"
+  },
+  {
+   "id": "b2i2_r1_kuralsiz_kayit_da",
+   "desc": "b2i_kural taşımayan R2 kaydı da süzgece girer",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "                    (kok, {g: r for g, r in v.items() if r.get(B2I_KURAL_ALANI)})\n",
+   "replace": "                    (kok, {g: r for g, r in v.items()})\n"
+  },
+  {
+   "id": "b2i2_r1_sayac_yok",
+   "desc": "b2i kipinde r2_onceligi yazılmaz",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "            self._r1k2_r2_onceligi = {}\n            self._b2i_r2_oneriler = {\n",
+   "replace": "            self._r1k2_r2_onceligi = None\n            self._b2i_r2_oneriler = {\n"
+  },
+  {
+   "id": "b2i2_r1_stem_yok",
+   "desc": "b2i kipinde dosya adı eşlemesi kurulmaz",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "            self._r1k_stem = func_stem\n            self._r1k2_r2_onceligi = {}\n            self._b2i_r2_oneriler = {\n",
+   "replace": "            self._r1k_stem = {}\n            self._r1k2_r2_onceligi = {}\n            self._b2i_r2_oneriler = {\n"
+  },
+  {
+   "id": "b2i2_r1_kapi_b2i_haritasini_okumaz",
+   "desc": "kapı yalnız a14 haritasını okur",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "        harita = self._r1k_oneriler or self._b2i_r2_oneriler\n",
+   "replace": "        harita = self._r1k_oneriler\n"
+  },
+  {
+   "id": "b2i2_r1_a14_b2i_haritasi",
+   "desc": "a14'te b2i haritası da kurulur (iki kapı)",
+   "module": "karadul/reconstruction/engineering/semantic_namer.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "            self._r1k2_r2_onceligi = {}\n            self._b2i_r2_oneriler = {}\n        elif b2i_r2:\n",
+   "replace": "            self._r1k2_r2_onceligi = {}\n            self._b2i_r2_oneriler = dict(self._r1k_oneriler)\n        elif b2i_r2:\n"
+  },
+  {
+   "id": "b2i2_belge_b2i_okumaz",
+   "desc": "belge bloğu b2a / b2b'de öneri okumaz",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "                or _b2i_yerel_acik(self.config)):\n",
+   "replace": "                or False):\n"
+  },
+  {
+   "id": "b2i2_belge_her_kural",
+   "desc": "yerel olmayan kural da belge bloğunu açar",
+   "module": "karadul/reconstruction/c_comment_generator.py",
+   "test": "tests/test_b2i2_kurallar.py",
+   "find": "    return bool(b2i_kurallari(config) & B2I_YEREL_KURALLARI)\n",
+   "replace": "    return bool(b2i_kurallari(config))\n"
+  }
+ ]
+}

@@ -197,11 +197,12 @@ FAZ1 = [_sn("FUN_00103000", "param_1", "ctx", "type_heuristic"),
         _sn("FUN_00103000", "param_2", "flags", "type_heuristic", 0.8)]
 
 
-def _rename(tmp: Path, cfg: Config, r2: dict | None) -> dict:
+def _rename(tmp: Path, cfg: Config, r2: dict | None, cagrilan: str = _CAGRILAN,
+            faz1: list[SemanticName] | None = None) -> dict:
     rec = tmp / "reconstructed"
     dec = rec / "struct_recovered"
     dec.mkdir(parents=True)
-    for ad, kod in (("FUN_00102000", _CAGIRAN), ("FUN_00103000", _CAGRILAN),
+    for ad, kod in (("FUN_00102000", _CAGIRAN), ("FUN_00103000", cagrilan),
                     ("FUN_00104000", _TORUN)):
         (dec / f"{ad}.c").write_text(kod, encoding="utf-8")
     if r2 is not None:
@@ -218,7 +219,7 @@ def _rename(tmp: Path, cfg: Config, r2: dict | None) -> dict:
         "edges": [{"from": "00102000", "to": "00103000"},
                   {"from": "00103000", "to": "00104000"}]}), encoding="utf-8")
     namer = SemanticParameterNamer(cfg)
-    namer._phase1_sequential = lambda names, structs: list(FAZ1)
+    namer._phase1_sequential = lambda names, structs: list(FAZ1 if faz1 is None else faz1)
     out = rec / "semantic_named"
     res = namer.rename(dec, fj, cg, out)
     return {"res": res, "namer": namer,
@@ -241,6 +242,17 @@ def test_r1_b2i_acik_b2i_onerisi_olan_parametre_dusur_sayac(tmp_path):
     assert d["r1_dosyasi"] is False                    # a14 değil: R1 öneri dosyası yazılmaz
     assert d["namer"]._r1k_oneriler == {}              # R1-K yayılım kolu açılmaz
     assert set(d["namer"]._b2i_r2_oneriler) == {"FUN_00103000"}
+
+
+def test_r1_b2i_yeniden_adlandirilmis_islev_dosya_adiyla_aranir(tmp_path):
+    """R2 önerisi dosya adıyla (Ghidra adı) anahtarlı; R1'in gördüğü işlev adı kodda başka olabilir."""
+    kod = _CAGRILAN.replace("FUN_00103000(", "tree_walk(")
+    faz1 = [_sn("tree_walk", "param_1", "ctx", "type_heuristic")]
+    d = _rename(tmp_path / "a", _cfg(["b2b"]), R2_B2I, kod, faz1)
+    assert "param_1" not in _adlar(d, "tree_walk")
+    assert d["res"].provenance[sem.R1K2_R2_ONCELIGI_ALANI] == {"type_heuristic": 1}
+    k = _rename(tmp_path / "k", _cfg(None), R2_B2I, kod, faz1)
+    assert _adlar(k, "tree_walk").get("param_1") == "ctx"
 
 
 def test_r1_b2i_yalniz_yerel_kural_tetikler(tmp_path):
