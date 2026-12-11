@@ -1173,6 +1173,122 @@ def capraz(kok: Path, taban: Path, a: str, tohum: int, n_ornek: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# k2_aday: K2 örneklemi (uzlaşma yazılan ve yeni derlenen işlevler) + N1 (bir argüman fazla atılmış mutant)
+# ---------------------------------------------------------------------------
+KUME_YENI = "f1_yeni"
+KUME_N1 = "f1_n1_mutant"
+K2_TOHUM = "f1-k2-20261211"
+K2_TABLO_N = 30
+
+
+def n1_mutant(metin: str, kayit: dict) -> str | None:
+    """Uzlaşmalı kopyada kaydın çağrısını bir argüman DAHA atılmış hâle getirir (negatif kontrol).
+
+    ``ad(a1 … aD)`` → ``((__typeof__(ad(a1 … aD)) (*)())ad)(a1 … a(D−1))``: prototipsiz işlev işaretçisiyle
+    çağrı derlenir, son argümanın yazmacı YAZILMAZ. D = 0 ise ya da çağrı bulunamazsa None."""
+    if kayit["sonra"] < 1:
+        return None
+    satirlar = metin.split("\n")
+    if not (1 <= kayit["satir"] <= len(satirlar)):
+        return None
+    bas = sum(len(x) + 1 for x in satirlar[: kayit["satir"] - 1])
+    maske = DN.kod_maskesi(metin)
+    for m in re.finditer(r"(?<![\w.>])" + re.escape(kayit["cagrilan"]) + r"\s*\(", maske[bas:]):
+        ac = bas + m.end() - 1
+        if maske.count("\n", bas, ac) > 0:
+            break
+        kapa = DN._eslesen(maske, ac)
+        if kapa < 0 or arguman_say(metin, maske, ac, kapa) != kayit["sonra"]:
+            continue
+        virgul, d = [], 0
+        for j in range(ac + 1, kapa):
+            ch = maske[j]
+            d += ch in "([{"
+            d -= ch in ")]}"
+            if ch == "," and d == 0:
+                virgul.append(j)
+        kalan = metin[ac + 1: virgul[-1]] if virgul else ""
+        cagri = metin[bas + m.start(): kapa + 1]
+        yeni = f"((__typeof__({cagri}) (*)()){kayit['cagrilan']})({kalan})"
+        return metin[: bas + m.start()] + yeni + metin[kapa + 1:]
+    return None
+
+
+def k2_aday(m_kok: Path, dok_k: Path, dok_m: Path, s8_taban: Path, kok: Path, cikti: Path) -> dict:
+    """K2 girdisi: M kolunda (``fazla``) yeni derlenen birimlerin işlevleri. Makine kanıtlı uzlaşması olan
+    birimlerin HEPSİ + yalnız tablo kanıtlı olanlardan tohumlu ``K2_TABLO_N``. Nesneler K2 profiliyle derlenir
+    (çalıştırılmaz). N1: makine kanıtlı (D ≥ 1) her birimde ilk uygun kayıttan bir mutant."""
+    from karadul.reconstruction.gerikurma import cagri_uzlasma as CU
+
+    KO = _betik("kismi_erisim_olc")
+    DO = _betik("donusum_olc")
+    K2, CK, UO = DO._k2_betigi(), DO._betik("cift_kumesi"), DO.UO
+    KO._cikti_denetle(s8_taban, kok)
+    etiket = {v: k for k, v in UO.S8_ANAHTARLARI.items()}
+    havuz_makine, havuz_tablo = [], []
+    sayac: dict = {}
+    for a in S8:
+        k0 = {r["birim"]: r for r in dok_oku(dok_k, a)}
+        k1 = {r["birim"]: r for r in dok_oku(dok_m, a)}
+        yeni = sorted(b for b, r in k1.items() if r["gecti"] and not k0[b]["gecti"])
+        kayit = json.loads((proje_dizini(m_kok, a) / BR.DIZIN / BR.KAYIT_DOSYASI).read_text(encoding="utf-8"))
+        sayac[a] = {"yeni": len(yeni), "makine": 0, "tablo": 0}
+        for b in yeni:
+            ks = (kayit["donusum"]["birimler"].get(b, {}).get("cagri") or {}).get("kayitlar", [])
+            if not ks:
+                continue
+            if any(k["kanit"] == CU.KANIT_MAKINE for k in ks):
+                havuz_makine.append((a, b, ks))
+                sayac[a]["makine"] += 1
+            else:
+                havuz_tablo.append((a, b, ks))
+                sayac[a]["tablo"] += 1
+    rnd = random.Random(K2_TOHUM)
+    havuz_tablo.sort(key=lambda t: (t[0], t[1]))
+    rnd.shuffle(havuz_tablo)
+    secilen = sorted(havuz_makine + havuz_tablo[:K2_TABLO_N], key=lambda t: (t[0], t[1]))
+    ciktilar: dict[str, object] = {}
+    kayitlar: list[dict] = []
+    n1: list[dict] = []
+    for a, b, ks in secilen:
+        e = etiket[a]
+        if e not in ciktilar:
+            ciktilar[e] = DO.Cikti(e, s8_taban, K2)
+        c = ciktilar[e]
+        proje = proje_dizini(m_kok, a)
+        kaynak = proje / BR.kopya_yolu(b)
+        onsoz = proje / BR.onsoz_yolu(b)
+        d = DO.birimi_derle(CK, K2, c, kok, KUME_YENI, b, kaynak, onsoz, ("k2",))
+        kanitlar = sorted({k["kanit"] for k in ks})
+        for ad, adres, boyut in c.basliklar.get(b, []):
+            kayitlar.append({"kume": KUME_YENI, "cikti": e, "dosya": b, "islev": ad, "adres": f"{adres:x}",
+                             "boyut": boyut, "nesne_k2": d["nesne"].get("k2"), "derleme_hatasi": d["hata"],
+                             "donusum": len(ks), "dallar": kanitlar})
+        metin = kaynak.read_text(encoding="utf-8")
+        for k in ks:
+            mt = n1_mutant(metin, k)
+            if mt is None:
+                continue
+            yol = kok / KUME_N1 / e.replace("/", "__") / b
+            yol.parent.mkdir(parents=True, exist_ok=True)
+            yol.write_text(mt, encoding="utf-8")
+            dm = DO.birimi_derle(CK, K2, c, kok, KUME_N1, b, yol, onsoz, ("k2",))
+            if dm["nesne"].get("k2"):
+                for ad, adres, boyut in c.basliklar.get(b, []):
+                    n1.append({"kume": KUME_N1, "cikti": e, "dosya": b, "islev": ad, "adres": f"{adres:x}",
+                               "boyut": boyut, "nesne_k2": dm["nesne"]["k2"], "derleme_hatasi": {},
+                               "donusum": len(ks), "dallar": kanitlar,
+                               "zorlanan": f"{k['cagrilan']}: {k['sonra']} → {k['sonra'] - 1} argüman (satır {k['satir']})"})
+                break
+    ozet = {"sayac": sayac, "havuz_makine": len(havuz_makine), "havuz_tablo": len(havuz_tablo),
+            "secilen_birim": len(secilen), "yeni_islev": len(kayitlar),
+            "yeni_derlenen_k2": sum(1 for k in kayitlar if k["nesne_k2"]), "n1": len(n1),
+            "kayitlar": kayitlar + n1}
+    _yaz(cikti, ozet)
+    return ozet
+
+
+# ---------------------------------------------------------------------------
 # yeniden: Ghidra'sız yeniden oynatma (ürünün `geri_kurma` adımı; kip donusum + F-1 bayrağı)
 # ---------------------------------------------------------------------------
 def yeniden(taban: Path, hedef: Path, cagri: str, a: str) -> dict:
@@ -1270,6 +1386,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n", type=int, default=ORNEK_N, help="ikili başına örneklem")
     p.add_argument("--tohum", type=int, default=ORNEK_TOHUMU)
     p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("k2_aday")
+    p.add_argument("--m-kok", type=Path, required=True, help="`fazla` kolunun kökü")
+    p.add_argument("--dok-k", type=Path, required=True)
+    p.add_argument("--dok-m", type=Path, required=True)
+    p.add_argument("--s8-taban", type=Path, required=True)
+    p.add_argument("--kok", type=Path, required=True, help="nesnelerin yazılacağı kök")
+    p.add_argument("--cikti", type=Path, required=True)
     p = alt.add_parser("komut_capraz")
     p.add_argument("--kok", type=Path, required=True)
     p.add_argument("--taban", type=Path, required=True)
@@ -1294,7 +1417,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cikti", type=Path, required=True)
     p.add_argument("--yalniz", action="append", default=[])
     args = ap.parse_args(argv)
-    ikililer = args.yalniz or list(S8)
+    ikililer = getattr(args, "yalniz", None) or list(S8)
     if args.komut == "dok":
         oz = []
         for a in ikililer:
@@ -1332,6 +1455,9 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({k: v for k, v in t.items() if k != "kayitlar"}, ensure_ascii=False), flush=True)
             oz.append({k: v for k, v in t.items() if k != "kayitlar"})
         _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "k2_aday":
+        o = k2_aday(args.m_kok, args.dok_k, args.dok_m, args.s8_taban, args.kok, args.cikti)
+        print(json.dumps({k: v for k, v in o.items() if k != "kayitlar"}, ensure_ascii=False))
     elif args.komut == "komut_capraz":
         oz = []
         for a in ikililer:
