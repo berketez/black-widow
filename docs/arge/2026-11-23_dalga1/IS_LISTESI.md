@@ -1,4 +1,4 @@
-# İş listesi (güncel; 2026-12-09, oturum 13)
+# İş listesi (güncel; 2026-12-11, oturum 14)
 
 Açık işlerin TEK listesi. Kapanan iş satırı silinir, sonucu `DURUM.md`'ye ve paketin raporuna yazılır. Gerekçelerin uzun metni (2 Aralık planı ve 3 / 5 Aralık durum blokları) `arsiv/PLAN_KOTU_HABERLER.md`'dedir; orası okunmadan bu liste yeter.
 
@@ -11,9 +11,8 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | İş | Not |
 |---|---|
 | K2 örneklemleri | T-1'in `undefined *` listesi (`T1/ozet/olcum/isaretci_T0_s8_liste.json`; aritmetikli 35); S-1'in dönüşü değişen işlevleri (`void` → değer; 16 bayt) |
-| Koşudan koşuya belirlenimsizlik (PK-4'ün açık sorusu; 7 Aralık'ta yeniden üretildi) | zstd'de aynı kodla iki koşu arasında (i) `@algorithm zlib deflate` açıklaması başka işleve geçiyor (kanal `api`), (ii) ≈ 5 900 satırlık işlevde Ghidra'nın geçici değişken numarası değişiyor. Her koşuda çıkmıyor. Nedeni ölçülmedi (yük?); bayt eşitlik kabullerinde gürültü. Örnek `ANA/dogrulama/vi/s3_{K,A}` |
-| Tam takımda sayı farkı 2 | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı |
-| Kararsız sınama: `test_struct_parallel_solve::test_solve_parallel_deterministic` | T3b'nin tam takımında yük altında kaldı (9 Aralık); tek başına 4 / 4 geçiyor, birleşik main'in koşusunda geçti. Paralel çözümde belirlenimsizlik şüphesi (`karadul.computation.struct_recovery`) |
+| BLR'nin kalanları (BLR main'de, 11 Aralık: algoritma sırası / etiket yeri onarıldı, zstd 9 → 0, sqlite3 7 → 0 farklı dosya; kararsız sınama 272 / 700 → 0 / 300; Ghidra geçici değişken numarası ürün dışı) | (1) `pipeline_result.json` / `report.md`'de `stages/reconstruct/stats` ve `artifacts` anahtar sırası koşudan koşuya değişiyor (`karadul/pipeline/runner.py`: paralel adımlar `as_completed`, `ctx.stats`'a eşzamanlı yazım; değerler aynı) → kararlı sıralama; (2) yeni S8 tabanı (BLR'den sonra zstd / sqlite3'te algoritma dosyaları `s8_taban_0b27481e`'den farklı: beklenen); (3) bayt eşitlik kabullerinde `s8_esitlik.py --gecici-ad-ayri` |
+| Tam takımda sayı farkı | 5 Aralık: beklenen 13 597, ölçülen 13 595; bakılmadı. 11 Aralık: bağsız worktree'de toplanan sınama sayısı main'dekinden 36 az (F1, BLR; TAHMİN: veri bağına dayalı parametreli sınamalar); bakılmadı |
 | `tip_esleme = genislik` / `genislik_isaret` öntanımı | 9 Aralık: birleşik ağaçta S8 ölçüldü (K4P / K5P aynı, ad hattı farkı 0); kalan 119'luk sette geriye gitme yok ölçümü (iki kol ≈ 3,5 saat Ghidra; Berke'ye soruldu) |
 
 ## 2. Geri kurma (ana amaç; iki yuva)
@@ -27,7 +26,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | D-2 = GK-E6 | İşlevden ayrılmış parçanın yerleştirilmesi (zstd tanıklarının %58'i `hükümsüz`) | — | Mythos |
 | D-4 = GK-E4b | K2 tam ölçümü: program başına ≥ 299 hükümlü tanık | üçüncü program sorusu açık (redis tek başına yetmiyor) | ana oturum |
 | E-4 | `bool` dönüş, çağıran-kaydeden yazmaç, ifade sırası | tasarım | Mythos |
-| F hattı | Derlenmeyen dosyaların ilk hata sınıfları: F-1 bildirim ↔ çağrı yeri arite uzlaşması (Mythos tasarım), F-2 kalan "çelişki" (308 ad) ve `imza_bilinmiyor`, F-3 değer tipi uyuşmazlığı (önce sayım), F-4 `thunk_FUN_…` taslak bildirimi, F-6 yapı kurtarma ↔ `types.h`; saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F; sıra F-4 → F-2 → F-1 → F-3 / F-6 (F-5 = GK-G1 kapandı; NAN / ABS / INFINITY: NANABS main'de, 9 Aralık, S8'de işleç hatası 25 → 0) | Opus |
+| F hattı | Derlenmeyen dosyaların ilk hata sınıfları. **F-1 ilk dilim main'de (F1, 11 Aralık: `geri_kurma_cagri`; `fazla` K5P 2 870 → 3 069, `fazla_tablo` 3 037, düşen 0; tasarım `gerikurma/F-1_TASARIM.md`).** F-1'in kalanı: S-D (az argüman, eksik yazmaç çağıranın kendi parametresi; makine kanıtıyla parametre adı; TAHMİN 150 – 300 dosya), S-C (çağrılan fazla yazmacı tüketiyor, Ghidra tanımı kısa: 1 338 çağrı yeri; tanıma parametre ekleme), P8 riski (atılan ifade son kullanımsa bellek okuması kayar: zstd `FUN_001d9480`); S-E (değer çağıranda hesaplanıyor) imza işleme hattının, S-F (değişken argümanlı) GK-VA2'nin işi. Sınıfın bugünkü boyu: ilk hatası `cagri_tip` 2 270 dosya, yalnız arite kalan 1 580. F-2 kalan "çelişki" (308 ad) ve `imza_bilinmiyor`, F-3 değer tipi uyuşmazlığı (önce sayım), F-4 `thunk_FUN_…` taslak bildirimi, F-6 yapı kurtarma ↔ `types.h`; saplamada kalan 1 267 işlevin gerçek tanımı | sınıf sayımı `arsiv/PLAN_KOTU_HABERLER.md` §F; sıra F-1 S-D → F-4 → F-2 → F-3 / F-6 (F-5 = GK-G1 kapandı; NAN / ABS / INFINITY: NANABS main'de) | Opus |
 | E-1'in devamı: GK-VA2 | Değişken argümanlı işlevler: tanıma, imza, çağrı yerinde argüman (GK-DÖ1'in 13 farkının 8'i); Ghidra'nın "Variadic Function Signature Override" çözümleyicisi üründe çalışmıyor; önsöz `...`'ı taşımıyor (debian/tmux'ta 10 dosya) | GK-VA1 (envanter) main'de; 9 Aralık'ta listeye eklendi | Opus |
 | GK-EÖ1'in kalanı (EOE1 main'de, 9 Aralık: bayrak `elf_ice_veri_adi`, `c_adi`'de 8 604 → 0 geçiş, bağlama sınıfı 13 / 77 → 0) | Öntanım kararı (119 + Berke); açılırsa GK-E5'in geçici D-1(b) dalı kaldırılır; `_` + içe aktarılan işlev 7 geçiş (`_fileno`, `_kill`) kapsam dışı | — | Opus, küçük |
 | G hattı | ELF'te bağlama denemesi; 64 MiB veri eşiği; `-dead_strip` son bağlamada | `ld.lld` kurulumu Berke'de | Opus |
@@ -60,7 +59,7 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 
 | İş | Not |
 |---|---|
-| 2 Aralık planının küçük bulguları (9 Aralık'ta listeye eklendi) | GK-MÖ1'in Mac ad dönüşümü işlev ile veriyi ayırmıyor (bugün etkisiz); GK-VT3'ün düşürdüğü 3 dosya (Ghidra'nın dönüş tipi tamsayı; F-3 ile); `c_comment_generator`'ın `if (...)` sonrası satır sonu penceresi (OP-1); zstd'de `analysis/algorithms.md` satır sırası koşudan koşuya değişiyor (§1'deki belirlenimsizlikle birlikte). Kaynak `arsiv/PLAN_KOTU_HABERLER.md` "Ayrıca" |
+| 2 Aralık planının küçük bulguları (9 Aralık'ta listeye eklendi; 11 Aralık: OP-1 penceresi B2I2'de bayrak arkasında, `algorithms.md` satır sırası BLR'de onarıldı) | GK-MÖ1'in Mac ad dönüşümü işlev ile veriyi ayırmıyor (bugün etkisiz); GK-VT3'ün düşürdüğü 3 dosya (Ghidra'nın dönüş tipi tamsayı; F-3 ile). Kaynak `arsiv/PLAN_KOTU_HABERLER.md` "Ayrıca" |
 | ALT'ın önerileri (9 Aralık) | node betikleri için paket kökü ayarı (ürün; bağsız worktree'de 48 node sınaması atlanıyor); CI'a isteğe bağlı `-m network` adımı; KR-1 gerçek koşusunun önek düzeltmesiyle yenilenmesi |
 
 ## 6. Öntanım kararları (hiçbiri hazır değil)
@@ -78,11 +77,13 @@ Rapor yerleri: geri kurma ve tip `docs/arge/2026-11-19_mythos/gerikurma/`, kimli
 | `yerel_ad_esigi` | `kapali`; `a14` | **9 Aralık: R1-K2 main'de**: `a14` + `tutarli` kolunda yayılım 2 751 → 583, isabet %7,7 → %13,0, Y4 590 / 596, K4P 1 962; teknik önkoşul kalmadı. Kalan: hedef seti ölçümü ve Berke'nin kararı (A-50 madde 3) |
 | Üst veri okuyucuları: `binary_reconstruction.enable_{go,objc,swift}_metadata_recovery`, `enable_rtti_recovery`, `enable_objc_metadata_naming`, `enable_macho_entry_main`, `enable_go_metadata_integrity` (7 bayrak; 9 Aralık'ta listeye eklendi) | hepsi `False` | açılış ölçümü (A-14; P-ÜV9 kalem 3; §9 Üst veri). BA-1'in Ollama kabul koşusundaki 10 626 üst veri adının hangi yoldan geldiği ayrıca doğrulanacak |
 | `analysis.geri_kurma_kismi` (K-E, K-E3; 9 Aralık) | `kapali`; `acik`, `acik2` | `acik2`: `donusum` 2 869 → 2 877 (düşen 0), K2 8 işlevde çeviriye bağlı `fark_var` 0; açılırsa `acik2`; kalan engeller §2 K-E'nin kalanları |
+| `analysis.geri_kurma_cagri` (F-1; 11 Aralık) | `kapali`; `fazla_tablo`, `fazla` | `fazla_tablo` (belgeli imza): K5P 2 870 → 3 037, düşen 0; `fazla` (+ makine kanıtı): 3 069. K2'de 62 işlevde 1 `fark_var` (P8: atılan argüman gerçek dönüş değeri). Ajan önerisi: `fazla_tablo` `geri_kurma = donusum` ile birlikte açılabilir; `stack_chk_imzasi` açılırsa kazanç oraya geçer (toplanmaz); `fazla` için hedef seti. Berke |
 | `binary_reconstruction.bindiff_yon_kapisi` (PK-4d; 9 Aralık) | `kapali` | `acik`: A-14'ü sağlamayan yönde eski `BinaryDiffer` yolunun adı kanıt satırına (ELF ← Mach-O 113 / 119, alt 0,894; Mach-O ← Mach-O 337 / 344, 2 program). Bedeli beş hedefte 450 doğru / 13 yanlış ad. Karar Berke'nin; önce çapalı kanalın (aşağıda) ve Mach-O ← Mach-O üçüncü programın ölçümü |
 | `binary_reconstruction.elf_ice_veri_adi` (GK-EÖ1; 9 Aralık) | `kapali` | `c_adi`: kayıpsız (K4P / K5P aynı, bağlama sınıfı 13 / 77 → 0, ad hattı 0); 119 ve Berke |
 | `binary_reconstruction.enable_separate_debug_naming` (PK-5; 9 Aralık) | `False` | açık kipte kapsam %2,3 → %99,5 (1 / 434 yanlış); "dizin verildiyse aç" önerisi; B1–B4 bulguları; Berke |
 | `binary_reconstruction.b2i_kurallari` (B2I; B2I2, 11 Aralık) | boş (hepsi kapalı) | `b2a` + `b2b` + `i3`: doğru → yanlış 0, doğru → yok 59, yanlış → yok 413, K4P düşen 0 (R1 dolgusu kapısı kodda); `govde`: sahte tanım 16 → 0, ad hattı 0; `i1` açılmasın; hedef seti / 119 ve Berke |
 | `binary_reconstruction.yorum_penceresi_yorumsuz` (B2I2; 11 Aralık) | `False` | K'de 2 yorum satırı değişir, kod satırı 0; düşük risk; Berke |
+| `binary_reconstruction.algoritma_adres_anahtari` (BLR; 11 Aralık) | `False` | açıkken bulgu zstd 10 → 12, sqlite3 7 → 10; ek bulgular API adıyla aynı adlı taslak / dış tanım (çift sayım). Ajan önerisi: açılmasın |
 | `binary_reconstruction.enable_anchored_reference_matching` | kapalı | PK-6c (platform farklı merdiven, LTO, güven satırları), bayrak açık ürün ölçümü (üç program). Sürüm uzaklığı kapısı PK-6b'yle zayıfladı (ρ +0,39) |
 
 ## 7. Berke'den bekleyen kararlar
