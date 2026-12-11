@@ -1,4 +1,4 @@
-# Ortak brif (güncel; 2026-12-11)
+# Ortak brif (güncel; 2026-12-11, oturum 14 kapanışı)
 
 Bu dosya ajanların okuduğu TEK ortak briftir. `ORTAK_D0.md` ve on dört ekli `ORTAK_D1.md`'nin bugün geçerli olan kuralları burada birleştirildi; eskileri `arsiv/` altında durur ve okunmaz. Kural değişirse bu dosya düzenlenir, ek yazılmaz.
 
@@ -6,7 +6,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 
 ## 1. Bu oturum
 
-- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `bf55d3e7`'deki gibidir (9 Aralık'ta main'e giren 14 paket dahil; sonrası yalnız belge). **Tam takım: 14 565 geçti / 78 atlandı / 0 kaldı** (`bf55d3e7`; 656 sn, yük altında; 161 sınama öntanımda seçilmez).
+- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `3ed445a5`'deki gibidir (11 Aralık oturum 14'te main'e giren PK6c, B2I2, BLR, F1 dahil; sonrası yalnız belge). **Tam takım:** 14 753 geçti / 78 atlandı / 0 kaldı (638 sn; 161 seçilmedi; başlangıçta yük 2,4).
 - Aynı anda en çok **3** ajan (Berke, 11 Aralık oturum 14): bir büyük paket Mythos ajanında, orta paketler Opus'ta. Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
 - İş listesi: `IS_LISTESI.md`. Durum ve bugünkü kayıt: `DURUM.md`. Karar A-51: ad / analiz doğruluğu, kimlik hattı ve geri kurma yuvaları paylaşır.
 
@@ -75,6 +75,7 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 
   Hazır örnek: `~/karadul_olcum/runs/dalga1-2026-11-23/ANA/s8_taban_21583a47/kos.sh`.
 - **S8 tabanları (salt okunur):** bayrak kapalı `ANA/s8_taban_21583a47/` (7 Aralık sabahı) ve onunla bayt eşit ölçülen `ANA/s8_taban_46847c4f/` (ikisi de geçerli); imza işleme açık kol `ANA/s8_EV_46847c4f/`. 7 Aralık ürün koduyla taban **`ANA/s8_taban_6e0d919d/`** (7 Aralık 12:37; `s8_taban_21583a47` ile 8 / 8 ikilide bayt eşit: JSON, `.c`, ad haritası): K kolu bu taban. 9 Aralık'ta `ANA/s8_taban_e5205d18/` (öğlen) ve **`ANA/s8_taban_0b27481e/`** (öğleden sonra) koşuldu: 6e0d919d ile hepsi 8 / 8 bayt eşit. Yeni paketler `s8_taban_0b27481e`'i kullanır (B2I'den sonra köken kaydındaki `cagri_yerleri` alanı beklenen fark). Kök: `~/karadul_olcum/runs/dalga1-2026-11-23/`.
+- **11 Aralık (BLR) sonrası:** algoritma bulguları dosya sırasıyla birleşiyor; zstd ve sqlite3'te `algorithms.json` / `algorithms.md` sırası ve aynı adlı işlevlerde yorum yeri `s8_taban_0b27481e`'den farklı (beklenen fark; ad haritası eşit). Yeni taban kurulana dek bayt eşitlik kıyasında bu dosyaları ayrı say. Ghidra'nın geçici değişken numarası koşudan koşuya değişebilir (ürün dışı): `scripts/arge/hiz/s8_esitlik.py --gecici-ad-ayri`. F1 / B2I2 / BLR'nin yollarını koşacak paket kendi ürün ağacını kurar.
 
 ## 7. Veri ve disk
 
