@@ -1177,16 +1177,25 @@ def capraz(kok: Path, taban: Path, a: str, tohum: int, n_ornek: int) -> dict:
 # ---------------------------------------------------------------------------
 KUME_YENI = "f1_yeni"
 KUME_N1 = "f1_n1_mutant"
+KUME_KONTROL = "f1_kontrol"
 K2_TOHUM = "f1-k2-20261211"
 K2_TABLO_N = 30
 
 
-def n1_mutant(metin: str, kayit: dict) -> str | None:
-    """Uzlaşmalı kopyada kaydın çağrısını bir argüman DAHA atılmış hâle getirir (negatif kontrol).
+KIP_N1 = "n1"            # bir argüman DAHA atılmış (negatif kontrol)
+KIP_KONTROL = "kontrol"  # atılan argümanlar geri konmuş (işlev işaretçisi dönüşümüyle çağrı): kurala bağlı farkı ayırır
 
-    ``ad(a1 … aD)`` → ``((__typeof__(ad(a1 … aD)) (*)())ad)(a1 … a(D−1))``: prototipsiz işlev işaretçisiyle
-    çağrı derlenir, son argümanın yazmacı YAZILMAZ. D = 0 ise ya da çağrı bulunamazsa None."""
-    if kayit["sonra"] < 1:
+
+def cagriyi_degistir(metin: str, kayit: dict, kip: str) -> str | None:
+    """Uzlaşmalı kopyada kaydın çağrısını (``ad(a1 … aD)``) prototipsiz işlev işaretçisiyle yeniden yazar:
+
+    * ``KIP_N1``: ``((__typeof__(ad(a1 … aD)) (*)())ad)(a1 … a(D−1))`` — son argümanın yazmacı YAZILMAZ
+      (D = 0 ise None);
+    * ``KIP_KONTROL``: ``((__typeof__(ad(a1 … aD)) (*)())ad)(a1 … aD, <atılanlar>)`` — Ghidra'nın yazdığı
+      bütün argümanlar yazmaçlarına yazılır (uzlaşma YOKMUŞ gibi; derlenir).
+
+    Çağrı satırında ``ad(`` ve argüman sayısı ``sonra`` olan ilk çağrı; bulunamazsa None."""
+    if kip == KIP_N1 and kayit["sonra"] < 1:
         return None
     satirlar = metin.split("\n")
     if not (1 <= kayit["satir"] <= len(satirlar)):
@@ -1207,11 +1216,29 @@ def n1_mutant(metin: str, kayit: dict) -> str | None:
             d -= ch in ")]}"
             if ch == "," and d == 0:
                 virgul.append(j)
-        kalan = metin[ac + 1: virgul[-1]] if virgul else ""
         cagri = metin[bas + m.start(): kapa + 1]
-        yeni = f"((__typeof__({cagri}) (*)()){kayit['cagrilan']})({kalan})"
+        if kip == KIP_N1:
+            arg = metin[ac + 1: virgul[-1]] if virgul else ""
+        else:
+            kalan = metin[ac + 1: kapa].strip()
+            arg = ",".join(([kalan] if kayit["sonra"] else []) + list(kayit["atilan"]))
+        yeni = f"((__typeof__({cagri}) (*)()){kayit['cagrilan']})({arg})"
         return metin[: bas + m.start()] + yeni + metin[kapa + 1:]
     return None
+
+
+def n1_mutant(metin: str, kayit: dict) -> str | None:
+    return cagriyi_degistir(metin, kayit, KIP_N1)
+
+
+def kontrol_metni(metin: str, kayitlar: list[dict]) -> str | None:
+    """Birimin BÜTÜN uzlaşmaları geri konmuş kontrol metni (sondan başa; biri bulunamazsa None)."""
+    for k in sorted(kayitlar, key=lambda k: (k["satir"], k["sutun"]), reverse=True):
+        yeni = cagriyi_degistir(metin, k, KIP_KONTROL)
+        if yeni is None:
+            return None
+        metin = yeni
+    return metin
 
 
 def k2_aday(m_kok: Path, dok_k: Path, dok_m: Path, s8_taban: Path, kok: Path, cikti: Path) -> dict:
@@ -1250,6 +1277,7 @@ def k2_aday(m_kok: Path, dok_k: Path, dok_m: Path, s8_taban: Path, kok: Path, ci
     ciktilar: dict[str, object] = {}
     kayitlar: list[dict] = []
     n1: list[dict] = []
+    kontrol: list[dict] = []
     for a, b, ks in secilen:
         e = etiket[a]
         if e not in ciktilar:
@@ -1265,6 +1293,16 @@ def k2_aday(m_kok: Path, dok_k: Path, dok_m: Path, s8_taban: Path, kok: Path, ci
                              "boyut": boyut, "nesne_k2": d["nesne"].get("k2"), "derleme_hatasi": d["hata"],
                              "donusum": len(ks), "dallar": kanitlar})
         metin = kaynak.read_text(encoding="utf-8")
+        kt = kontrol_metni(metin, ks)
+        if kt is not None:
+            yol = kok / KUME_KONTROL / e.replace("/", "__") / b
+            yol.parent.mkdir(parents=True, exist_ok=True)
+            yol.write_text(kt, encoding="utf-8")
+            dk = DO.birimi_derle(CK, K2, c, kok, KUME_KONTROL, b, yol, onsoz, ("k2",))
+            for ad, adres, boyut in c.basliklar.get(b, []):
+                kontrol.append({"kume": KUME_KONTROL, "cikti": e, "dosya": b, "islev": ad, "adres": f"{adres:x}",
+                                "boyut": boyut, "nesne_k2": dk["nesne"].get("k2"), "derleme_hatasi": dk["hata"],
+                                "donusum": len(ks), "dallar": kanitlar})
         for k in ks:
             mt = n1_mutant(metin, k)
             if mt is None:
@@ -1283,7 +1321,8 @@ def k2_aday(m_kok: Path, dok_k: Path, dok_m: Path, s8_taban: Path, kok: Path, ci
     ozet = {"sayac": sayac, "havuz_makine": len(havuz_makine), "havuz_tablo": len(havuz_tablo),
             "secilen_birim": len(secilen), "yeni_islev": len(kayitlar),
             "yeni_derlenen_k2": sum(1 for k in kayitlar if k["nesne_k2"]), "n1": len(n1),
-            "kayitlar": kayitlar + n1}
+            "kontrol": len(kontrol), "kontrol_derlenen_k2": sum(1 for k in kontrol if k["nesne_k2"]),
+            "kayitlar": kayitlar + kontrol + n1}
     _yaz(cikti, ozet)
     return ozet
 
