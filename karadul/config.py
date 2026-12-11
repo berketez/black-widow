@@ -478,6 +478,13 @@ class AnalysisConfig:
     # ataması / ``return dizi;`` (bütün dizinin bellek görünümü); "acik" çıktısı değişmez. Okuyan:
     # reconstruction/gerikurma/donusum.py ``kismi_bayragi`` (adım üzerinden); bilinmeyen değer hata.
     geri_kurma_kismi: str = "kapali"
+    # F-1 (A-41, A-50 madde 1): çağrı yerindeki FAZLA argümanın kanıtla atılması; yalnız "donusum" kipinde,
+    # yalnız ``geri_kurma/birim/`` kopyasına yazar (``src/`` ve ad haritası değişmez). "kapali" (öntanım):
+    # çıktı bugünküyle bayt eşit. "fazla_tablo": kanıt belgeli kitaplık imza tablosu (``__stack_chk_fail``
+    # vb.). "fazla": ek olarak çağrılan program işleviyse ve özgün makine kodu fazladan yazmacı tüketmediğini
+    # gösteriyorsa (AArch64). Okuyan: reconstruction/gerikurma/cagri_uzlasma.py ``cagri_bayragi`` (adım
+    # üzerinden); bilinmeyen değer hata. Tasarım: docs/arge/2026-11-19_mythos/gerikurma/F-1_TASARIM.md.
+    geri_kurma_cagri: str = "kapali"
     # GK-AD4 (A-14, A-50 madde 3): yerel değişken / parametre adı kapısı. "kapali" (öntanım): çıktı
     # bugünküyle bayt eşit. "a14": ölçülmüş satırı (core/yerel_ad_olcumu.py; GK-AD2 tablosu) A-14'ü
     # sağlamayan yerel / parametre adı koda yazılmaz, işlevin belge bloğuna öneri satırı olarak iner.
