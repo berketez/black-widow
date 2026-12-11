@@ -36,6 +36,29 @@ from karadul.reconstruction.c_algorithm_id import (
 logger = logging.getLogger(__name__)
 
 
+#: OP-1 bulgusu (B2I2 kapsama aldı): satır sonundaki blok yorum (``/* OPAQUE_PRED … */``,
+#: ``/* DECRYPTED … */``) mantık yorumunun ileri bakış penceresini doldurur. Bayrak
+#: ``binary_reconstruction.yorum_penceresi_yorumsuz`` (öntanım kapalı; alan yamayla gelir:
+#: ``yamalar/B2I2__config.py.patch``) açıkken pencere blok yorumlar çıkarılarak kurulur.
+YORUM_PENCERESI_ALANI = "yorum_penceresi_yorumsuz"
+#: Mantık yorumunun ileri bakış penceresi (karakter; ``_check_logic_pattern``'a giden metin).
+MANTIK_PENCERESI = 500
+#: Yorumsuz pencere kurulurken çıkarılacak yorumlar için okunan ek pay (``_lookahead``'inki gibi).
+YORUM_PAYI = 4000
+_BLOK_YORUM_RE = re.compile(r"/\*.*?\*/", re.S)
+
+
+def yorum_penceresi_yorumsuz(config: Any) -> bool:
+    """OP-1: ``binary_reconstruction.yorum_penceresi_yorumsuz`` (alan yoksa / bool değilse kapalı)."""
+    deger = getattr(getattr(config, "binary_reconstruction", None), YORUM_PENCERESI_ALANI, False)
+    return deger is True
+
+
+def yorumsuz_pencere(content: str, baslangic: int, genislik: int = MANTIK_PENCERESI) -> str:
+    """``content[baslangic:]``'tan blok yorumları (``/* … */``) çıkarılmış ilk ``genislik`` karakter."""
+    return _BLOK_YORUM_RE.sub("", content[baslangic:baslangic + genislik + YORUM_PAYI])[:genislik]
+
+
 def _b2i_yerel_acik(config: Any) -> bool:
     """B2I2: c_namer'ın yerel ad kuralı (``b2a`` / ``b2b``) açık mı (``b2i_kurallari``; öntanım boş)."""
     from karadul.reconstruction.c_namer import B2I_YEREL_KURALLARI, b2i_kurallari
@@ -1526,6 +1549,8 @@ class CCommentGenerator:
         # +1 = split("\n") ile kaybolan satir sonu karakteri.
         line_offsets: list[int] = []
         _acc = 0
+        # OP-1 (bayrak kapalıyken pencere bugünkü gibi ham metin)
+        pencere_yorumsuz = yorum_penceresi_yorumsuz(self.config)
         for _l in lines:
             line_offsets.append(_acc)
             _acc += len(_l) + 1
@@ -1556,7 +1581,10 @@ class CCommentGenerator:
             # Logic comment -- blok seviyesi mantik yorumu
             # Surrounding context: satirdan sonraki 300 karakteri ver
             line_offset = line_offsets[i]
-            ctx_after = content[line_offset:line_offset + 500]
+            if pencere_yorumsuz:
+                ctx_after = yorumsuz_pencere(content, line_offset)
+            else:
+                ctx_after = content[line_offset:line_offset + MANTIK_PENCERESI]
             logic_comment = self._check_logic_pattern(stripped, ctx_after)
             if logic_comment:
                 insertions.append((i, _inline_comment(indent, logic_comment)))
