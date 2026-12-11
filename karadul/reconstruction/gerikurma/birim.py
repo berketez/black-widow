@@ -27,6 +27,12 @@ Derleyici çağrısının sınırı (``clang_kos``): yalnız ``clang``, yalnız 
 ``geri_kurma/`` ya da ``src/`` altındaki (ürünün yazdığı) birim; kabuk yok, argüman listesi,
 ``safe_subprocess.safe_env`` ortamı, süre ve çıktı boyu sınırı. Hiçbir şey çalıştırılmaz; nesne
 dosyası üretilmez. Derleyici yoksa dönüşüm "atlandı: derleyici yok" (hata değil); önsöz yine yazılır.
+
+F-1 (``DonusumAyari.cagri``; ``analysis.geri_kurma_cagri``): dönüşüm kipinde, derleyicinin "too many
+arguments to function call" dediği çağrılardan KANITI olanlarda fazla argüman atılır (``cagri_uzlasma``;
+kanıt belgeli imza tablosu ya da çağrılanın makine kodu). Uzlaşma dönüşümden ÖNCE uygulanır; uzlaşmalı
+metin dönüşüm dışı hata sayısını azaltmıyorsa ya da dönüşüm turu geri alınıyorsa uzlaşma geri alınır ve
+birim bugünkü yoldan işlenir. ``kapali`` (öntanım) iken hiçbir kod yolu değişmez: çıktı bayt eşit.
 """
 from __future__ import annotations
 
@@ -48,6 +54,7 @@ from typing import Any, Mapping
 from karadul.core.safe_subprocess import safe_env
 from karadul.reconstruction.c_project_builder import C_STANDARD_FLAG
 from karadul.reconstruction.gerikurma import bildirim as B
+from karadul.reconstruction.gerikurma import cagri_uzlasma as CU
 from karadul.reconstruction.gerikurma import donusum as DN
 from karadul.reconstruction.gerikurma import imza_tablosu as I
 from karadul.reconstruction.gerikurma import pcode_baslik as PB
@@ -122,6 +129,9 @@ DURUM_CALISTI = "calisti"
 ATLANDI_DERLEYICI_YOK = "atlandı: derleyici yok"
 ATLANDI_SURE = "atlandı: süre"
 ATLANDI_CIKTI = "atlandı: çıktı boyu"
+#: F-1: uzlaşmanın birim düzeyinde geri alınma nedenleri.
+CAGRI_GERI_DONUSUM = "donusum_geri_alindi"     # uzlaşmalı metinle dönüşüm turu geri alındı
+CAGRI_GERI_HATA = "hata_azalmadi"              # dönüşüm dışı hata sayısı özgün metninkinden küçük değil
 
 
 @dataclasses.dataclass(frozen=True)
@@ -362,6 +372,8 @@ class DonusumAyari:
     is_sayisi: int = EN_COK_IS
     #: K-E: ``analysis.geri_kurma_kismi`` (``donusum.kismi_bayragi``); ``acik``'ta kısmi erişim çevirisi.
     kismi: str = DN.KISMI_KAPALI
+    #: F-1: ``analysis.geri_kurma_cagri`` (``cagri_uzlasma.cagri_bayragi``); ``kapali`` dışında fazla argüman uzlaşması.
+    cagri: str = CU.CAGRI_KAPALI
 
 
 def derleyici_bul(ayar: Any = None) -> str | None:
@@ -473,6 +485,8 @@ class BirimDonusumu:
     durum: str                      # DURUM_CALISTI | ATLANDI_SURE | ATLANDI_CIKTI
     sonuc: DN.Sonuc | None = None   # None: dönüşüm tanısı yok (denenmedi) ya da atlandı
     metin: str | None = None        # dönüşümlü metin (yazılan dönüşüm varsa)
+    cagri: CU.Sonuc | None = None   # F-1: uzlaşma sonucu (bayrak kapalıyken hep None)
+    cagri_geri: str | None = None   # F-1: uzlaşma geri alındıysa nedeni (CAGRI_GERI_*)
 
 
 def _bos_dizinleri_sil(dizin: Path, kok: Path) -> None:
@@ -482,11 +496,15 @@ def _bos_dizinleri_sil(dizin: Path, kok: Path) -> None:
 
 
 def birim_donustur(proje: Path, birim: str, metin: str, baglam: DN.Baglam, uclu: str | None,
-                   ayar: DonusumAyari, kilit: threading.Lock) -> BirimDonusumu:
+                   ayar: DonusumAyari, kilit: threading.Lock,
+                   cagri: tuple[CU.ProjeBaglami, B.BirimOnsozu] | None = None) -> BirimDonusumu:
     """Tek birim: tanı derlemesi; kendi satırında ``-Wint-conversion`` varsa ``turlu_donustur``.
 
     Ara metinler ve son metin ``geri_kurma/birim/<birim>``'e yazılır ve orada derlenir; yazılan
-    dönüşüm kalmazsa (yok / geri alındı / atlandı) kopya silinir. ``src/`` okunur, yazılmaz."""
+    dönüşüm kalmazsa (yok / geri alındı / atlandı) kopya silinir. ``src/`` okunur, yazılmaz.
+
+    F-1: ``cagri`` verilirse (bayrak açık) ilk tanıdan sonra fazla argüman uzlaşması denenir; kabul
+    edilmezse birim ``cagri=None`` ile aynı yoldan işlenir (sonuca yalnız uzlaşma kaydı eklenir)."""
     assert ayar.derleyici is not None
     son_an = time.monotonic() + ayar.birim_sure_siniri_sn
     kopya_rel = kopya_yolu(birim)
@@ -516,10 +534,27 @@ def birim_donustur(proje: Path, birim: str, metin: str, baglam: DN.Baglam, uclu:
         # Tanının yolu birim yoluyla biter: ``src/x.c`` ve kopya ``geri_kurma/birim/src/x.c``
         # (önsöz ``….c.h`` ile biter, eşleşmez).
         kismi = ayar.kismi in DN.KISMI_ACIKLAR
-        if not any(t.secenek == DN.SECENEK_DONUSUM for t in DN.tanilari_coz(ham, birim)) and not (
+        ilk_tanilar = DN.tanilari_coz(ham, birim)
+        uz: CU.Sonuc | None = None
+        uz_geri: str | None = None
+        if cagri is not None:
+            # F-1: uzlaşma dönüşümden önce; uzlaşmalı metin kopyada derlenir (özgün metnin tanısı `ham`)
+            uz = CU.uzlastir(metin, ilk_tanilar, cagri[0], cagri[1], birim)
+            if uz.kayitlar:
+                s1 = DN.turlu_donustur(uz.metin, kopyada_derle, birim, baglam, birim=birim, kismi=kismi,
+                                       ke3=ayar.kismi == DN.KISMI_ACIK2)
+                if s1.geri_alindi is not None:
+                    uz_geri = CAGRI_GERI_DONUSUM
+                elif DN._diger_hata(list(s1.kalan_tanilar)) >= DN._diger_hata(ilk_tanilar):
+                    uz_geri = CAGRI_GERI_HATA
+                else:
+                    son_metin = CU.etiketle(s1.metin, len(uz.kayitlar))
+                    kopya.write_text(son_metin, encoding=METIN_KODLAMASI)
+                    return BirimDonusumu(birim, DURUM_CALISTI, s1, son_metin, uz)
+        if not any(t.secenek == DN.SECENEK_DONUSUM for t in ilk_tanilar) and not (
                 kismi and DN.kismi_gecisi_var(metin, baglam, ayar.kismi)):
             kopyayi_sil()
-            return BirimDonusumu(birim, DURUM_CALISTI)
+            return BirimDonusumu(birim, DURUM_CALISTI, cagri=uz, cagri_geri=uz_geri)
         ilk = [ham]
 
         def derle(m: str) -> str:
@@ -537,23 +572,68 @@ def birim_donustur(proje: Path, birim: str, metin: str, baglam: DN.Baglam, uclu:
         return BirimDonusumu(birim, ATLANDI_CIKTI)
     if s.kayitlar:
         kopya.write_text(s.metin, encoding=METIN_KODLAMASI)
-        return BirimDonusumu(birim, DURUM_CALISTI, s, s.metin)
+        return BirimDonusumu(birim, DURUM_CALISTI, s, s.metin, uz, uz_geri)
     kopyayi_sil()
-    return BirimDonusumu(birim, DURUM_CALISTI, s)
+    return BirimDonusumu(birim, DURUM_CALISTI, s, cagri=uz, cagri_geri=uz_geri)
+
+
+def cagri_baglami(girdi: Girdi, evren: B.Evren, ayar: DonusumAyari) -> CU.ProjeBaglami | None:
+    """F-1: çağrılan kararları (program düzeyinde bir kez). ``kapali`` iken None (hiçbir şey hesaplanmaz)."""
+    if ayar.cagri not in CU.CAGRI_ACIKLAR:
+        return None
+    return CU.baglam_kur(ayar.cagri, evren, girdi.birimler, girdi.islevler, girdi.program_bilgisi)
+
+
+def cagri_ozeti(r: BirimDonusumu) -> dict:
+    """F-1: birimin uzlaşma kaydı (yazılanlar iddia olarak tek tek; reddedilenler neden başına)."""
+    assert r.cagri is not None
+    yazildi = r.metin is not None and r.cagri_geri is None and bool(r.cagri.kayitlar)
+    return {"yazilan": len(r.cagri.kayitlar) if yazildi else 0,
+            "etiket": r.cagri.etiket if yazildi else None,
+            "geri_alindi": r.cagri_geri,
+            "geri_alinan": len(r.cagri.kayitlar) if r.cagri_geri else 0,
+            "kayitlar": [dataclasses.asdict(k) for k in r.cagri.kayitlar] if yazildi else [],
+            "reddedilen": dict(sorted(collections.Counter(n for _a, n in r.cagri.reddedilen).items()))}
+
+
+def cagri_kaydi(ayar: DonusumAyari, sonuclar: Mapping[str, BirimDonusumu], proje_b: CU.ProjeBaglami | None) -> dict:
+    """Kaydın ``donusum.cagri`` bölümü (yalnız bayrak açıkken yazılır)."""
+    ozetler = {k: cagri_ozeti(r) for k, r in sonuclar.items() if r.cagri is not None}
+    kanit: collections.Counter = collections.Counter()
+    red: collections.Counter = collections.Counter()
+    for o in ozetler.values():
+        kanit.update(x["kanit"] for x in o["kayitlar"])
+        red.update(o["reddedilen"])
+    return {"surum": CU.CAGRI_SURUMU, "kip": ayar.cagri,
+            "makine_kaniti": bool(proje_b and proje_b.makine),
+            "akisi_cozulen_islev": proje_b.islev_sayisi if proje_b else 0,
+            "cagrilan_karari": CU.karar_ozeti(proje_b) if proje_b else {},
+            "uzlasmali_dosya": sum(1 for o in ozetler.values() if o["yazilan"]),
+            "yazilan": sum(o["yazilan"] for o in ozetler.values()),
+            "yazilan_kanit": dict(sorted(kanit.items())),
+            "reddedilen": dict(sorted(red.items())),
+            "geri_alinan_dosya": dict(sorted(collections.Counter(
+                o["geri_alindi"] for o in ozetler.values() if o["geri_alindi"]).items()))}
 
 
 def donusturulenler(proje: Path, girdi: Girdi, evren: B.Evren, onsozler_: Mapping[str, B.BirimOnsozu],
-                    uclu: str | None, ayar: DonusumAyari) -> dict[str, BirimDonusumu]:
-    """Bütün birimler (iş parçacığı havuzu, en çok ``min(EN_COK_IS, çekirdek)``); sonuç birim sırasıyla."""
+                    uclu: str | None, ayar: DonusumAyari,
+                    cagri_b: CU.ProjeBaglami | None = None) -> dict[str, BirimDonusumu]:
+    """Bütün birimler (iş parçacığı havuzu, en çok ``min(EN_COK_IS, çekirdek)``); sonuç birim sırasıyla.
+
+    ``cagri_b``: F-1 çağrılan kararları (``yaz`` kayda da yazdığı için dışarıdan verir); verilmezse ve bayrak
+    açıksa burada kurulur."""
     bilgi = girdi.program_bilgisi or {}
     model = DN.veri_modeli(bilgi.get("address_size"), bilgi.get("executable_format"))
     kilit = threading.Lock()
     is_sayisi = max(1, min(ayar.is_sayisi, EN_COK_IS, os.cpu_count() or 1))
     anahtarlar = sorted(onsozler_)
+    if cagri_b is None:
+        cagri_b = cagri_baglami(girdi, evren, ayar)      # F-1; bayrak kapalıyken None
 
     def tek(k: str) -> BirimDonusumu:
         return birim_donustur(proje, k, girdi.birimler[k], DN.baglam_kur(evren, onsozler_[k], model),
-                              uclu, ayar, kilit)
+                              uclu, ayar, kilit, None if cagri_b is None else (cagri_b, onsozler_[k]))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=is_sayisi) as havuz:
         return dict(zip(anahtarlar, havuz.map(tek, anahtarlar)))
@@ -566,8 +646,12 @@ def donusum_kaydi(ayar: DonusumAyari, sonuclar: Mapping[str, BirimDonusumu] | No
     if sonuclar is None:
         return {"surum": DONUSUM_SURUMU, "kural_surumu": DN.DONUSUM_KURAL_SURUMU,
                 "durum": ATLANDI_DERLEYICI_YOK}
-    birimler = {k: {"durum": r.durum, **donusum_ozeti(r.sonuc)} for k, r in sonuclar.items()
-                if r.durum != DURUM_CALISTI or r.sonuc is not None}
+    def icerikli(r: BirimDonusumu) -> bool:     # F-1: uzlaşması yazılan / reddedilen birim de kayda girer
+        return r.cagri is not None and bool(r.cagri.kayitlar or r.cagri.reddedilen)
+
+    birimler = {k: {"durum": r.durum, **donusum_ozeti(r.sonuc)} | ({"cagri": cagri_ozeti(r)} if icerikli(r) else {})
+                for k, r in sonuclar.items()
+                if r.durum != DURUM_CALISTI or r.sonuc is not None or icerikli(r)}
     ds = list(birimler.values())
     ilk: collections.Counter = collections.Counter()
     red: collections.Counter = collections.Counter()
@@ -653,11 +737,13 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None,
         hedef.parent.mkdir(parents=True, exist_ok=True)
         hedef.write_text(onsozler_[k].metin, encoding=METIN_KODLAMASI)
     sonuclar: dict[str, BirimDonusumu] | None = None
+    cagri_b: CU.ProjeBaglami | None = None
     if donusum is not None:
         if donusum.derleyici is None:
             logger.warning("geri_kurma: dönüşüm %s", ATLANDI_DERLEYICI_YOK)
         else:
-            sonuclar = donusturulenler(proje_koku, girdi, evren, onsozler_, uclu, donusum)
+            cagri_b = cagri_baglami(girdi, evren, donusum)      # F-1; bayrak kapalıyken None
+            sonuclar = donusturulenler(proje_koku, girdi, evren, onsozler_, uclu, donusum, cagri_b)
             _bos_dizinleri_sil(kok / BIRIM_DIZINI, kok)
     kopyali = {k for k, r in (sonuclar or {}).items() if r.metin is not None}
     komutlar = [derleme_kaydi(proje_koku, k, uclu, kopya_yolu(k) if k in kopyali else None)
@@ -674,6 +760,10 @@ def yaz(proje_koku: Path, girdi: Girdi, donusum: DonusumAyari | None = None,
         if donusum.kismi in DN.KISMI_ACIKLAR:
             kayit["modul_surumleri"][Path(DN.KE.__file__).name] = hashlib.sha256(
                 Path(DN.KE.__file__).read_bytes()).hexdigest()
+        if donusum.cagri in CU.CAGRI_ACIKLAR and sonuclar is not None:     # F-1 (kapalıyken kayıt aynen)
+            kayit["donusum"]["cagri"] = cagri_kaydi(donusum, sonuclar, cagri_b)
+            kayit["modul_surumleri"][Path(CU.__file__).name] = hashlib.sha256(
+                Path(CU.__file__).read_bytes()).hexdigest()
     if ek_bolum is not None:
         kayit["veri"] = dict(ek_bolum)
     # Süre kayda yazılmaz (belirlenimcilik: iki koşu bayt eşit); adım onu kendi sayacına yazar.

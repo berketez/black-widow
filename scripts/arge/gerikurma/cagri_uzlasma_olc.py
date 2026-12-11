@@ -30,6 +30,7 @@ import random
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 DEPO = Path(__file__).resolve().parents[3]
@@ -875,6 +876,37 @@ def tanik(kok: Path, taban: Path, dok_dizini: Path, a: str, esleme: dict, n_orne
 
 
 # ---------------------------------------------------------------------------
+# yeniden: Ghidra'sız yeniden oynatma (ürünün `geri_kurma` adımı; kip donusum + F-1 bayrağı)
+# ---------------------------------------------------------------------------
+def yeniden(taban: Path, hedef: Path, cagri: str, a: str) -> dict:
+    """S8 tabanının ``out/src`` + ``static``'i APFS klonuyla ``hedef``'e kopyalanır ve ürünün adımı
+    (``birim.yaz``; ``geri_kurma = donusum``, ``geri_kurma_cagri = cagri``) orada koşulur. Tabana yazılmaz."""
+    from karadul.reconstruction.gerikurma import cagri_uzlasma as CU
+
+    KO = _betik("kismi_erisim_olc")
+    KO._cikti_denetle(taban, hedef)
+    statik = statik_dizini(taban, a)
+    h = hedef / a
+    hs = h / "ws" / "workspaces" / "x" / "1" / "static"
+    if not (h / "out" / "src").exists():
+        (h / "out").mkdir(parents=True, exist_ok=True)
+        hs.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["/bin/cp", "-c", "-R", str(taban / a / "out" / "src"), str(h / "out" / "src")], check=True)
+        subprocess.run(["/bin/cp", "-c", "-R", str(statik), str(hs)], check=True)
+    proje = h / "out" / "src"
+    once = KO._agac(proje, BR.DIZIN)
+    t0 = time.monotonic()
+    kayit = BR.yaz(proje, BR.girdi_oku(proje, hs), BR.DonusumAyari(derleyici=BR.derleyici_bul(), cagri=cagri))
+    d = kayit.get("donusum") or {}
+    return {"ikili": a, "cagri": cagri, "birim": kayit["birim_sayisi"], "sure_sn": round(time.monotonic() - t0, 2),
+            "src_esit": once == KO._agac(proje, BR.DIZIN) == KO._agac(taban / a / "out" / "src", BR.DIZIN),
+            "geri_kurma_ozeti": KO._agac(proje / BR.DIZIN, None), "birim_py": BR.__file__,
+            "cagri_kaydi": d.get("cagri"), "kural_surumu": CU.CAGRI_SURUMU,
+            "donusum": {k: v for k, v in d.items() if k in ("durum", "denenen_dosya", "etiketli_dosya",
+                                                            "donusum_toplam", "geri_alinan_dosya", "atlanan")}}
+
+
+# ---------------------------------------------------------------------------
 # kiyas: iki döküm
 # ---------------------------------------------------------------------------
 def kiyas(once: Path, sonra: Path, ikililer) -> dict:
@@ -941,6 +973,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n", type=int, default=ORNEK_N, help="ikili başına örneklem")
     p.add_argument("--tohum", type=int, default=ORNEK_TOHUMU)
     p.add_argument("--yalniz", action="append", default=[])
+    p = alt.add_parser("yeniden")
+    p.add_argument("--taban", type=Path, required=True)
+    p.add_argument("--hedef", type=Path, required=True)
+    p.add_argument("--cagri", required=True, help="analysis.geri_kurma_cagri değeri (kapali | fazla_tablo | fazla)")
+    p.add_argument("--ozet", type=Path, required=True)
+    p.add_argument("--yalniz", action="append", default=[])
     p = alt.add_parser("kiyas")
     p.add_argument("--once", type=Path, required=True)
     p.add_argument("--sonra", type=Path, required=True)
@@ -985,6 +1023,13 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({k: v for k, v in t.items() if k != "kayitlar"}, ensure_ascii=False), flush=True)
             oz.append({k: v for k, v in t.items() if k != "kayitlar"})
         _yaz(args.cikti / "ozet.json", oz)
+    elif args.komut == "yeniden":
+        oz = json.loads(args.ozet.read_text(encoding="utf-8")) if args.ozet.is_file() else []
+        for a in ikililer:
+            o = yeniden(args.taban, args.hedef, args.cagri, a)
+            print(json.dumps(o, ensure_ascii=False), flush=True)
+            oz = [x for x in oz if x["ikili"] != a] + [o]
+        _yaz(args.ozet, oz)
     elif args.komut == "kiyas":
         s = kiyas(args.once, args.sonra, ikililer)
         _yaz(args.cikti, s)
