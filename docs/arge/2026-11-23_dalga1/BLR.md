@@ -13,9 +13,9 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/BLR/` (özetler `ozet/`).
 | 2c. Keşif (2)+(3): zstd gerçek koşuları N = 4, sqlite3 N = 2 (kuyruk) | bitti (09:07) |
 | 3. Ön kayıt | `92cead5b` |
 | 4. Onarımlar | (1) `4f6452c1`, (2) `935aa45f` |
-| 5. Araç `belirlenim_olc.py` + `s8_esitlik --gecici-ad-ayri` | `ab88f3bd`, `a9f6bb05` |
-| 6. Kabul ölçümleri | (1) bitti; (2) yeniden oynatma ve gerçek koşular sürüyor (09:2x) |
-| 7. Mutasyon, tam takım | — |
+| 5. Araç `belirlenim_olc.py` + `s8_esitlik --gecici-ad-ayri` | `ab88f3bd`, `a9f6bb05`, `b16e7b0c` |
+| 6. Kabul ölçümleri | bitti (09:36; aşağıda) |
+| 7. Mutasyon, tam takım | mutasyon `blr` 13 / 13 (`bc9f20ad`); tam takım sürüyor (09:35'te başladı, TAHMİN 09:47) |
 | 8. Kapanış | — |
 
 ## Keşif (kod değişmeden; hüküm 1)
@@ -76,3 +76,39 @@ Betikler `ozet/kesif1/` (`z3_secim.py`, `sinama_tekrar.py`, `sirali.py`); ham ka
 - Sıklık (`~/karadul_olcum/runs` altındaki 48 zstd koşusunun Ghidra çıktısı, salt okuma; `ozet/kesif2/fun63_static_liste.txt`): 6 sürüm. Çoğunluk `ea00…` 38 koşu; `cbb9…` 2 koşu (`s3_A` ve 27 Kasım tabanı `s8_taban_ed28e36b`) — bu ikisi çoğunluktan **yalnız geçici ad / sıra** farklı (`gecici_ad_esit`). Öbür 4 sürüm (6 koşu) Ghidra'ya dokunan bayraklı kollar (EV, S-1 `acik`, S-2 `acik_donus`, ADK birleşik A; koşu adlarından, TAHMİN) ve geçici ad dışında da farklı. Bayrağı Ghidra'ya dokunmayan koşularda görülme oranı ≈ 2 / 40 (TAHMİN; koşuların bayrakları tek tek denetlenmedi).
 - Bu paketin gerçek koşularında (Z1–Z4, S1–S3) görülmedi.
 - **Öneri (bayt eşitlik kabulleri):** S8 eşitliğinde `.c` farkı `s8_esitlik.py --gecici-ad-ayri` ile ayrı sayılsın (öntanım kapalı; açıkken yalnız geçici ad / sıra farklı dosya `c_gecici_ad` listesine düşer, `c` farkı sayılmaz). Aşağı akım kıyaslarında `belirlenim_olc.py karsilastir` aynı sınıfı `gecici_ad` diye ayırır.
+
+## Kabul (2): algoritma sırası ve etiket yeri, onarımdan sonra (`935aa45f`; `ozet/kabul2/`)
+
+### Yeniden oynatma (Ghidra'sız, zstd, aynı döküm)
+
+| | Koşu | Farklı dosya (künye dışı) | algoritma | sıra | diğer |
+|---|---:|---:|---:|---:|---:|
+| Önce (`oynat_once`) | 5 | 2 (5 / 5 farklı sürüm) | 2 | 0 | 0 |
+| Sonra (`oynat_sonra_N10`) | 10 | **0** | **0** | 0 | 0 |
+
+- **Ortam olayı (ölçüm kayıtta):** ilk sonra dizisinin (`sonra_01`–`10`) ortasında (09:08:54) worktree'ye çalışma verisi bağlarını kurdum (`urun_kos` için). Bağdan önce biten koşular imza veritabanını `~/.karadul/signatures.lmdb`'den (eski), sonrakiler bağdan okudu; n-gram ad veritabanı da bağla geldi (`naming_provenance.json`'da `ngram_locals`). Bu dizinin kıyası (`oynat_sonra.md`: `signature_matches.json` 4 koşu, `naming_provenance.json` 2 koşu farklı) ortam farkıdır, belirlenimsizlik değil (dosya zamanlarıyla eşleşti). Kabul N = 10, bağdan sonraki 6 koşu + 4 yeni koşu (`sonra_03–05, 08–14`): künye dışı **0 fark**. Önce dizisi (5 koşu) tümüyle bağsız ortamda (kendi içinde tutarlı).
+
+### Gerçek koşular (kuyrukla; onarımlı ürün = bu worktree, bağlı; taze önbellek)
+
+| İkili | Önce (urun-0b27481e) | Sonra (worktree `935aa45f`+) |
+|---|---|---|
+| zstd | Z1–Z4: algoritma **9**, sıra 3 (`report.md`, `report.sarif.json`, `pipeline_result.json`), Ghidra 0, geçici ad 0 | S1–S3: algoritma **0**, sıra 2 (`report.md`, `pipeline_result.json`), Ghidra 0, geçici ad 0 |
+| sqlite3 | Q1–Q2: algoritma **7** (`inflate.c` ↔ `inflate_0010895c.c` yorumu, `algorithms.json`, `import_thunks_part1.c`), sıra 2 | T1–T3: algoritma **0**, sıra 2 (`report.md`, `pipeline_result.json`) |
+
+Kalan "sıra" farkı (yeni bulgu, onarılmadı): `pipeline_result.json` / `report.md`'de `stages/reconstruct/stats` ve `artifacts` anahtarlarının sırası (ör. `param_name_propagation_*`, `compositions`, `trace_*`, `project_*`, `project_dir`). Kaynak (kod okuması): `karadul/pipeline/runner.py` paralel düzeyleri `as_completed` sırasıyla topluyor ve adımlar `ctx.stats`'a eşzamanlı yazıyor. Bu dosya listemde değil; değerler aynı, yalnız anahtar sırası. Yama bırakılmadı (adım başına istatistik sırası tasarım ister); iş listesine öneri.
+
+### Tabanla fark (`ANA/s8_taban_0b27481e`; ön kayıt §3)
+
+`belirlenim_olc.py karsilastir` iki kök; `--normal-yol` ile iki kolun ürün ağacı yolu künyeye iner.
+
+| İkili | Kol | künye | BSim | algoritma | sıra | diğer | Not |
+|---|---|---:|---:|---:|---:|---:|---|
+| zstd | gerçek S1 | 16 | 7 | 3 | 3 | 2 | algoritma: `algorithms.json` + iki `algorithms.md` sırası; diğer: `naming_provenance.json` (src, src_iter1) |
+| sqlite3 | gerçek T1 | 17 | 7 | 7 | 1 | 2 | algoritma: `uncompress.c` ↔ `uncompress_0010964c.c` yorumu (taban öbürüne koymuş), `algorithms.json`, `import_thunks_part5.c` |
+| cat, sort, tree, htop | yeniden oynatma | 4 | 0 | 0 | 0 | 2 | — |
+| tmux | yeniden oynatma | 5 | 0 | 0 | 0 | 2 | — |
+| mac/tmux | yeniden oynatma | (aşağıda) | | | | | |
+
+- "diğer" 2 dosya her ikilide aynı: `naming_provenance.json`'a B2I'nin `cagri_yerleri` alanı (taban `0b27481e` B2I'den önce; ORTAK §6: beklenen fark). Bu paketin değişikliği değil.
+- BSim 7: taze önbellek (ORTAK §5). Ghidra sınıfı her kıyasta 0; ad haritası farkı 0 (`naming_map.json` hiçbir listede yok).
+- Ön kayıt §3: zstd 0 – 12 (ölçülen 6: algoritma 3 + sıra 3) **tuttu**; sqlite3 0 – 12 (8) **tuttu**; öbür altı ikili 0 – 3 (0) **tuttu**.

@@ -292,7 +292,31 @@ def _icinde(a: Path, b: Path) -> bool:
         return False
 
 
-def oynat(kaynak: Path, hedef: Path, asamalar: str = "BC") -> dict:
+def ayar_uygula(cfg, ayarlar: Iterable[str]) -> dict:
+    """``bolum.alan=deger`` ayarlarını yapılandırmaya yazar (değer JSON ise çözülür; ör. ``true``).
+
+    Bayrak kolu ölçümü için (yapılandırma alanı henüz yokken de: öznitelik olarak eklenir).
+    """
+    uygulanan: dict = {}
+    for ayar in ayarlar:
+        yol, _, ham = ayar.partition("=")
+        if not yol or not _:
+            raise SystemExit(f"ayar biçimi bolum.alan=deger olmalı: {ayar!r}")
+        try:
+            deger = json.loads(ham)
+        except ValueError:
+            deger = ham
+        hedef = cfg
+        parcalar = yol.split(".")
+        for parca in parcalar[:-1]:
+            hedef = getattr(hedef, parca)
+        setattr(hedef, parcalar[-1], deger)
+        uygulanan[yol] = deger
+    return uygulanan
+
+
+def oynat(kaynak: Path, hedef: Path, asamalar: str = "BC",
+          ayarlar: Iterable[str] = ()) -> dict:
     kaynak, hedef = kaynak.expanduser().resolve(), hedef.expanduser().resolve()
     if hedef.exists():
         raise SystemExit(f"hedef zaten var (silme yok): {hedef}")
@@ -326,10 +350,11 @@ def oynat(kaynak: Path, hedef: Path, asamalar: str = "BC") -> dict:
     ws.create()
     cfg = Config.load(None)
     cfg.project_root = (hedef / "ws").resolve()
+    uygulanan = ayar_uygula(cfg, ayarlar)
     ctx = PipelineContext(target=target, workspace=ws, config=cfg)
     kunye: dict = {"kaynak": str(kaynak), "hedef": str(hedef), "karadul": karadul.__file__,
                    "PYTHONHASHSEED": os.environ.get("PYTHONHASHSEED"),
-                   "yuk_basta": os.getloadavg(), "sure_sn": {}}
+                   "yuk_basta": os.getloadavg(), "sure_sn": {}, "ayarlar": uygulanan}
     if "B" in asamalar:
         from karadul.deobfuscators.binary_deobfuscator import BinaryDeobfuscator
         t0 = time.perf_counter()
@@ -354,6 +379,8 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--kaynak", type=Path, required=True)
     o.add_argument("--hedef", type=Path, required=True)
     o.add_argument("--asamalar", default="BC")
+    o.add_argument("--ayar", action="append", default=[],
+                   help="bolum.alan=deger (bayrak kolu; ör. binary_reconstruction.x=true)")
     k = alt.add_parser("karsilastir")
     k.add_argument("--kok", type=Path, nargs="+", required=True)
     k.add_argument("--alt", default="", help="her kökün altında kıyaslanacak göreli dizin")
@@ -363,7 +390,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="künye normalleştirmesinde yer tutucuya inen ek mutlak yol (ör. ürün ağacı)")
     a = ap.parse_args(argv)
     if a.komut == "oynat":
-        print(json.dumps(oynat(a.kaynak, a.hedef, a.asamalar), ensure_ascii=False, default=str))
+        print(json.dumps(oynat(a.kaynak, a.hedef, a.asamalar, a.ayar), ensure_ascii=False,
+                         default=str))
         return 0
     kokler = [(k / a.alt) if a.alt else k for k in a.kok]
     if len(kokler) < 2:

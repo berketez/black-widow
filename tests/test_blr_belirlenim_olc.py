@@ -214,3 +214,19 @@ def test_karsilastir_ek_normal_yol(tmp_path: Path) -> None:
     ozet = bo.karsilastir([a, b], ["/agac/A", "/agac/B"])
     assert ozet["sinif_sayim"][bo.SINIF_KUNYE] == 1
     assert ozet["sinif_sayim"][bo.SINIF_DIGER] == 0
+
+
+def test_ayar_uygula() -> None:
+    class _B:
+        x = False
+
+    class _C:
+        binary_reconstruction = _B()
+
+    cfg = _C()
+    out = bo.ayar_uygula(cfg, ["binary_reconstruction.x=true", "binary_reconstruction.y=abc"])
+    assert cfg.binary_reconstruction.x is True
+    assert cfg.binary_reconstruction.y == "abc"
+    assert out == {"binary_reconstruction.x": True, "binary_reconstruction.y": "abc"}
+    with pytest.raises(SystemExit):
+        bo.ayar_uygula(cfg, ["eksik"])
