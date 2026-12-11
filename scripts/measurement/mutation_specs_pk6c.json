@@ -1,0 +1,109 @@
+{
+ "_comment": "PK-6c (2026-12-11): platform farklı merdiven ölçüm betiği (scripts/arge/kimlik/platform_merdiven_olc.py), d0_veri'nin ek / kalıcı Mac kökleri ve PK-6c grupları. Ön kayıt kimlik/PK-6c_on_kayit.md §6. Koşum: PYTHONDONTWRITEBYTECODE=1 python scripts/mutation_probe.py --spec scripts/measurement/mutation_specs_pk6c.json",
+ "mutants": [
+  {
+   "id": "pk6c_m1_newcombe_ust_yanlis_taraf",
+   "desc": "Newcombe üst sınırı: ikinci oranın alt yerine üst sapması alınır",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "    ust = d + math.sqrt((a1[1] - p1) ** 2 + (p2 - a2[0]) ** 2)",
+   "replace": "    ust = d + math.sqrt((a1[1] - p1) ** 2 + (a2[1] - p2) ** 2 + 0)"
+  },
+  {
+   "id": "pk6c_m2_zayif_yon_max",
+   "desc": "zayıf yön alt: iki yönün küçüğü yerine büyüğü",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "    return None if None in altlar else min(altlar)",
+   "replace": "    return None if None in altlar else max(altlar[::1])"
+  },
+  {
+   "id": "pk6c_m3_program_basvurudan",
+   "desc": "program birimi başvuru (Mac) tarafından alınır",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "            return program_adi(q)",
+   "replace": "            return program_adi(r if r else q)"
+  },
+  {
+   "id": "pk6c_m4_esik_esitligi",
+   "desc": "A-14 sıkı sayımı: eşiğe eşit program eşik altı sayılır",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "v[\"zayif_yon_alt\"] is not None and v[\"zayif_yon_alt\"] >= esik)",
+   "replace": "v[\"zayif_yon_alt\"] is not None and v[\"zayif_yon_alt\"] > esik)"
+  },
+  {
+   "id": "pk6c_m5_ek_mac_cakisma",
+   "desc": "KIMLIK_D0_EK_MAC: var olan önekle çakışma denetimi kalkar",
+   "module": "scripts/arge/kimlik/d0_veri.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "            raise ValueError(f\"KIMLIK_D0_EK_MAC: {ad} var olan bir önek\")",
+   "replace": "            pass  # çakışma denetimi yok"
+  },
+  {
+   "id": "pk6c_m6_kalici_onek_eski_kok",
+   "desc": "tur 1 Mac önekleri kalıcı köke değil eski (silinmiş) köke çözülür",
+   "module": "scripts/arge/kimlik/d0_veri.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "    if p[0] in KALICI_MAC_ONEKLERI:",
+   "replace": "    if p[0] in KALICI_MAC_ONEKLERI and False:"
+  },
+  {
+   "id": "pk6c_m7_platform_tabaka_gcc",
+   "desc": "platform_d12 / platform_u24 başvurusu macOS clang yerine GCC",
+   "module": "scripts/measurement/kimlik_ciftler.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "    return [(kok + d[len(\"debian\"):], f\"v1clang/{b}\") for _, b, d in V1_IKILILERI]",
+   "replace": "    return [(kok + d[len(\"debian\"):], f\"v1gcc/{b}\") for _, b, d in V1_IKILILERI]"
+  },
+  {
+   "id": "pk6c_m8_bilinmiyor_farkli",
+   "desc": "sürüm karışıklığı: okunamayan (bilinmiyor) hüküm farklı sayılır",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "        t[\"gt_ayni\" if c[\"gt_esit\"] else \"gt_farkli\"][c[\"hukum\"]] += 1",
+   "replace": "        t[\"gt_ayni\" if c[\"gt_esit\"] else \"gt_farkli\"][c[\"hukum\"] if c[\"hukum\"] != \"bilinmiyor\" else \"farkli\"] += 1"
+  },
+  {
+   "id": "pk6c_m9_tek_tarafli_payda",
+   "desc": "tek taraflı pay: payda bütün yanlışlar yerine tek taraflı olmayanlar",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "    return (tek / toplam_yanlis) if toplam_yanlis else None",
+   "replace": "    return (tek / (toplam_yanlis - tek)) if toplam_yanlis - tek else None"
+  },
+  {
+   "id": "pk6c_m10_lto_hukmu_araliksiz",
+   "desc": "LTO hükmü: aralığa bakmadan farkın işareti",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "    if f[\"ust\"] < 0:",
+   "replace": "    if f[\"fark\"] < 0:"
+  },
+  {
+   "id": "pk6c_m11_yon_ters",
+   "desc": "yön: grubun tanım sırası geri sayılır",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "    if (sorgu, basvuru) in c:\n        return \"ileri\"",
+   "replace": "    if (sorgu, basvuru) in c:\n        return \"geri\""
+  },
+  {
+   "id": "pk6c_m12_topla_nufus",
+   "desc": "toplama: nüfus yerine nüfus + doğru",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "            v[y][2] += a[\"nufus\"]",
+   "replace": "            v[y][2] += a[\"nufus\"] + a[\"dogru\"]"
+  },
+  {
+   "id": "pk6c_m13_grup_disi_cift",
+   "desc": "havuz: grubun tanımında olmayan çift ayıklanmaz",
+   "module": "scripts/arge/kimlik/platform_merdiven_olc.py",
+   "test": "tests/test_pk6c_platform.py",
+   "find": "        if (q, r) not in c and (r, q) not in c:",
+   "replace": "        if False and (q, r) not in c and (r, q) not in c:"
+  }
+ ]
+}
