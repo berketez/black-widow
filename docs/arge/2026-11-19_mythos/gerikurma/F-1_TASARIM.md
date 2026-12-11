@@ -112,6 +112,7 @@ Reddedilen her çağrı yeri nedeniyle sayılır (`degisken`, `kanit_yok`, `tuke
 
 ## 7. İlk dilimin ölçümünden sonra (ön kayıttan SONRA eklenen bölüm; yukarıdaki metin değişmedi, yalnız S-C satırının büyüklüğü ölçümle dolduruldu)
 
+- Uygulamada tasarıma göre iki inceltme (ikisi de güvenli yönde ya da kapsam içinde; `cagri_uzlasma.py`): (1) §5.2 koşul 4: kalan argümandaki çağrı, çağrılanın önsöz bildirimi kayan sözcük anmıyorsa kabul edilir (bildirimi görülmeyen çağrı reddedilir); (2) §5.1 akış: sistem çağrısı (`svc`) argüman yazmaçlarını örtük okur, bilinmeyen hedefli çağrı sayılır.
 - S-A beklendiği gibi kapandı: 1 209 hatanın 1 199'una uzlaşma yazıldı; yalnız bu hata kalan 167 dosyanın 167'si derleniyor.
 - **S-B küçük, S-C büyük çıktı.** "Çok → program" 1 651 çağrı yerinin (değişken argümanlılar dahil) yalnız 264'ünde çağrılan fazladan yazmacı tüketmiyor (237'sine uzlaşma yazıldı); 1 338'inde çağrılan o yazmacı tüketiyor: yani Ghidra'nın TANIMI kısa. Kanıtsız "fazlayı at" kuralı bu 1 338 çağrıda gerçek bir argümanı atardı: makine kanıtı şartı sınıfın beşte dördünde kuralı durduruyor.
 - Sonuç: "çok argüman → program" büyük ölçüde "az argüman"ın (S-E) yansımasıdır: iç çağrı yerinde argüman düşünce dıştaki işlevin parametresi kullanılmıyor görünüyor ve başlıktan çıkıyor. İkisinin ortak çaresi çağrılan imzasının Ghidra'da kilitlenmesi (imza işleme); EV kolunda (yön gösterici) çok → program (sabit) 1 397 → 315, az → program (sabit) 2 827 → 1 562.
