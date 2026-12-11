@@ -80,6 +80,17 @@ def _ek_mac_kokleri(deger: Optional[str]) -> dict[str, Path]:
 
 
 EK_MAC = _ek_mac_kokleri(os.environ.get("KIMLIK_D0_EK_MAC"))
+# PK-6c (hata onarımı): tur 1'in Mac önekleri ``veri.py``'de silinen araştırma köklerine (``runs/arge-2026-11-19/
+# kimlik``, ``runs/onarim-2026-11-18``) ve worktree'de olmayan ``workspaces/olcum_mac``'e bakıyor (ölçüm "dosya yok"
+# ile düşüyordu). Bu önekler kalıcı girdi köküne çözülür: ``kimlik_veri.spec`` (``KOKLER``: ``kimlik_girdi_v2``; Mac
+# GT kökü ``KARADUL_KIMLIK_MAC_VERI`` ile ezilir). Ölçüm aynı: dosyalar PK-3'ün taşıdığı kopyalar (``kimlik_girdi_v2/
+# KUNYE.json``, sha256 eşit); ``debian/`` ve öbür önekler değişmez.
+KALICI_MAC_ONEKLERI = ("mac", "macgnu", "macgnu2", "macgcc", "macsym")
+
+
+def _kalici_spec(kimlik: str) -> dict[str, Any]:
+    import kimlik_veri
+    return kimlik_veri.spec(kimlik)
 
 _OZGUN_SPEC = veri._spec
 
@@ -154,6 +165,8 @@ def spec(kimlik: str) -> dict[str, Any]:
                     d0_indir=gt_indir_kur("kitaplik"))
     if p[0] in EK_MAC:
         return dict(platform="mac", program=p[1], ad=p[1], kok=KOSU / p[0] / p[1], mac_veri=EK_MAC[p[0]])
+    if p[0] in KALICI_MAC_ONEKLERI:
+        return _kalici_spec(kimlik)
     return _OZGUN_SPEC(kimlik)
 
 
