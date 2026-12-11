@@ -104,6 +104,30 @@
    "test": "tests/test_blr_belirlenim_olc.py",
    "find": "        if gecici_ad_ayri and gecici_ad_esit(",
    "replace": "        if \"c_gecici_ad\" in sonuc or gecici_ad_esit("
+  },
+  {
+   "id": "blr_m14_adres_anahtari_yok_sayilir",
+   "desc": "bayrak açıkken de anahtar işlev adı",
+   "module": "karadul/reconstruction/c_algorithm_id.py",
+   "test": "tests/test_blr_algoritma_sira.py",
+   "find": "            islev = (m.address or m.function_name) if adres_anahtari else m.function_name",
+   "replace": "            islev = m.function_name"
+  },
+  {
+   "id": "blr_m15_adres_anahtari_ontanim_acik",
+   "desc": "alan yokken bayrak açık sayılır (getattr yedeği True)",
+   "module": "karadul/reconstruction/c_algorithm_id.py",
+   "test": "tests/test_blr_algoritma_sira.py",
+   "find": "            self.config.binary_reconstruction, \"algoritma_adres_anahtari\", False,",
+   "replace": "            self.config.binary_reconstruction, \"algoritma_adres_anahtari\", True,"
+  },
+  {
+   "id": "blr_m16_adres_bossa_bos_anahtar",
+   "desc": "adres boşsa ada düşülmez (boş adresli bulgular tek anahtara iner)",
+   "module": "karadul/reconstruction/c_algorithm_id.py",
+   "test": "tests/test_blr_algoritma_sira.py",
+   "find": "            islev = (m.address or m.function_name) if adres_anahtari else m.function_name",
+   "replace": "            islev = m.address if adres_anahtari else m.function_name"
   }
  ]
 }

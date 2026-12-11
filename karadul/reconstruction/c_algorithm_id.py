@@ -1437,8 +1437,12 @@ class CAlgorithmIdentifier:
         for file_matches in dosya_sonuclari:
             all_matches.extend(file_matches)
 
-        # Sonuclari birlestirilmis ve tekillestirilmis olarak dondur
-        merged = self._merge_matches(all_matches)
+        # Sonuclari birlestirilmis ve tekillestirilmis olarak dondur. BLR: bayrak açıkken
+        # anahtar (ad, işlev adresi); öntanım kapalı: (ad, işlev adı) (alan yama ile gelir).
+        adres_anahtari = bool(getattr(
+            self.config.binary_reconstruction, "algoritma_adres_anahtari", False,
+        ))
+        merged = self._merge_matches(all_matches, adres_anahtari=adres_anahtari)
 
         # v1.4.2 Fix C: Post-filter -- numeric library + constant-based => suppress
         # Eger binary BLAS/ML kutuphanesi ise VE constant-based tespit varsa,
@@ -1875,20 +1879,26 @@ class CAlgorithmIdentifier:
     }
 
     @classmethod
-    def _merge_matches(cls, matches: list[AlgorithmMatch]) -> list[AlgorithmMatch]:
+    def _merge_matches(
+        cls, matches: list[AlgorithmMatch], adres_anahtari: bool = False,
+    ) -> list[AlgorithmMatch]:
         """Ayni fonksiyonda ayni algoritmadan birden fazla eslesme varsa birlestirir.
 
         En yuksek confidence'i alir, tum evidence'i birlestirir.
         v1.4.3: Alias tablosu ile 3DES->DES, Salsa20/ChaCha20 birlestirmesi.
+        BLR: ``adres_anahtari`` açıkken işlev adres ile ayırt edilir (aynı adlı ayrı
+        işlevler, ör. ``deflate`` thunk'ı ve dış tanımı, ayrı bulgu olur); adres boşsa
+        ad kullanılır. Kapalıyken (öntanım) anahtar işlev adıdır.
         """
-        # Key: (algorithm_name_normalized, function_name)
+        # Key: (algorithm_name_normalized, function_name) — BLR bayrağında (…, adres)
         merged: dict[tuple[str, str], AlgorithmMatch] = {}
 
         for m in matches:
             # Normalize: alias tablosundan kanonik ada cevir
             norm_name = m.name.lower().strip()
             norm_name = cls._ALGO_ALIASES.get(norm_name, norm_name)
-            key = (norm_name, m.function_name)
+            islev = (m.address or m.function_name) if adres_anahtari else m.function_name
+            key = (norm_name, islev)
 
             if key in merged:
                 existing = merged[key]

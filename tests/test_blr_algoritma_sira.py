@@ -105,3 +105,68 @@ def test_dosya_hatasi_dogru_dosyayi_adlandirir(
     sonuc = ident.identify(ayristirilmis)
     assert sonuc.algorithms == []
     assert any("deflate.c" in e for e in sonuc.errors)
+
+
+# ---------------------------------------------------------------------------
+# Bayrak: algoritma_adres_anahtari (öntanım kapalı; config alanı yama ile gelir)
+# ---------------------------------------------------------------------------
+
+def _cfg(acik: bool | None) -> Config:
+    cfg = Config()
+    if acik is not None:
+        cfg.binary_reconstruction.algoritma_adres_anahtari = acik
+    elif hasattr(cfg.binary_reconstruction, "algoritma_adres_anahtari"):
+        # Yama uygulanmış ağaçta alanı sil: getattr yedeği (alan yokken kapalı) sınansın.
+        object.__delattr__(cfg.binary_reconstruction, "algoritma_adres_anahtari")
+    return cfg
+
+
+def _kos_cfg(d: Path, cfg: Config, sira=lambda fs: list(reversed(fs))):
+    orijinal = cai.as_completed
+    cai.as_completed = lambda fs: sira(list(fs))
+    try:
+        return _ozet(CAlgorithmIdentifier(cfg).identify(d))
+    finally:
+        cai.as_completed = orijinal
+
+
+@pytest.mark.parametrize("acik", [None, False])
+def test_adres_anahtari_kapali_ayni_adli_tek_bulgu(ayristirilmis: Path, acik) -> None:
+    sonuc = _kos_cfg(ayristirilmis, _cfg(acik))
+    deflate = [s for s in sonuc if s[0] == "zlib deflate"]
+    assert [(s[1], s[2]) for s in deflate] == [("deflate", "0x00105218")]
+
+
+def test_adres_anahtari_acik_her_adres_ayri(ayristirilmis: Path) -> None:
+    sonuc = _kos_cfg(ayristirilmis, _cfg(True))
+    deflate = [s for s in sonuc if s[0] == "zlib deflate"]
+    assert [(s[1], s[2]) for s in deflate] == [
+        ("deflate", "0x00105218"), ("deflate", "0x0010521c"), ("deflate", "0x002520f8"),
+    ]
+    # Ayrı adlı işlevler bayraktan etkilenmez.
+    inflate = [s[1] for s in sonuc if s[0] == "zlib inflate"]
+    assert inflate == ["FUN_00100010", "FUN_00100020"]
+
+
+def test_adres_anahtari_acik_bitis_sirasindan_bagimsiz(ayristirilmis: Path) -> None:
+    cfg = _cfg(True)
+    ileri = _kos_cfg(ayristirilmis, cfg, lambda fs: fs)
+    geri = _kos_cfg(ayristirilmis, cfg, lambda fs: list(reversed(fs)))
+    assert ileri == geri
+
+
+def test_merge_adres_bossa_ad_anahtari() -> None:
+    """Adres yoksa (boş) bayrak açıkken de ad anahtarına düşülür."""
+    from karadul.reconstruction.c_algorithm_id import AlgorithmMatch
+
+    def _m(adres: str, ad: str = "deflate") -> AlgorithmMatch:
+        return AlgorithmMatch(name="zlib deflate", category="compression", confidence=0.9,
+                              detection_method="api", evidence=["e"], function_name=ad,
+                              address=adres)
+
+    assert len(CAlgorithmIdentifier._merge_matches([_m(""), _m("")], adres_anahtari=True)) == 1
+    # Adressiz iki ayrı işlev adı: ada düşülür, ayrı kalır.
+    assert len(CAlgorithmIdentifier._merge_matches(
+        [_m("", "f1"), _m("", "f2")], adres_anahtari=True)) == 2
+    assert len(CAlgorithmIdentifier._merge_matches([_m("0x1"), _m("0x2")], adres_anahtari=True)) == 2
+    assert len(CAlgorithmIdentifier._merge_matches([_m("0x1"), _m("0x2")])) == 1
