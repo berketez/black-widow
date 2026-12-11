@@ -320,6 +320,22 @@ Kaynak PK-6b (`ozet/guven.json`, `kimlik/PK-6b.md` hüküm 5): ELF ↔ ELF, Debi
 - Sürüm tanıma 35 çiftte hatasız ama sqlite3, redis-cli ve Homebrew tmux okunamıyor: ürün bu programlarda `bilinmiyor`
   diyor (sessiz yanlış yok).
 
+## Disk ve ayak izi
+
+- Disk (Volume Used; ortak makine, F1 ve B2I2 de yazıyor): başlangıç 716,9 GB (08:10), koşular bitince 720,3 GB
+  (08:28), ara ürün silinmeden hemen önce 720,5 GB, silindikten sonra 719,6 GB (08:38).
+- Koşu kökü `~/karadul_olcum/runs/dalga1-2026-11-23/PK6c/`: `kosu/` (13 yeni Ghidra koşusu + 11 Dalga 0 klonu; `du`
+  1,3 GB, klonlar APFS paylaşımlı), `derle/` (LTO / LTO'suz derleme ağaçları ve ikilileri, 70 MB), `yama_dogrula/`
+  (yamalı `git archive` kopyası, 74 MB), `yama_kopya/` (yama üretim kopyası), `gt_indir/` (bağlar) **silindi** (08:38, tek
+  deneme, `rm -rf`, çıkış 0). Silmeden önce künyeler `ozet/kunye/` altına alındı (koşu kayıtları, `BITTI`, derleme
+  künyeleri, `korpus.json`, derleme günlükleri, klon notu).
+- Kalan yalnız `ozet/` (**6,7 MB**): `olcum/` (d0_olc çıktıları; yalnız sayı), `havuz.json`, `lto.json`,
+  `ayni_platform.json`, `surum.json`, `derleyici_ailesi.json`, `hukum2_esitlik_*.json`, `rapor_tablolar.md`, iş listeleri,
+  sürücü / ölçüm günlükleri, `kos.jsonl`, `agac_kunyesi.json`, `capa_kapali.yaml`, betikler (`kos_a.sh`, `olc.sh`,
+  `betik/rapor.py`, `betik/derleyici_ailesi.py`), tam takım günlüğü. Not: `olc.sh` / `kos_a.sh` `kosu/` olmadan yeniden
+  koşulamaz (Ghidra koşuları ve `derle_lto.sh` ile yeniden üretilir).
+- Ürün ağacı açılmadı (var olan `~/karadul_olcum/urun-0b27481e`). Worktree'de veri bağı kurulmadı.
+
 ## Bekleme (08:17; geçmiş kayıt — koşular 08:26'da bitti)
 
 - Ghidra zinciri A (`ozet/isler_a.txt`, 11 iş, `ozet/kos_a.sh`, günlük `ozet/surucu_a.log`); kuyruk boştu. TAHMİNİ
