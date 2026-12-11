@@ -677,6 +677,10 @@ class BinaryReconstructionConfig:
     tip_esleme: str = "eski"
     enable_algorithm_id: bool = True
     enable_comment_generation: bool = True
+    # OP-1 bulgusu (B2I2, 2026-12-11): mantık yorumunun ileri bakış penceresi satır sonundaki blok
+    # yorumları (`/* OPAQUE_PRED … */`, `/* DECRYPTED … */`) saymaz. Öntanım kapalı (yorumlar bayt eşit).
+    # Okuyan reconstruction/c_comment_generator.py `yorum_penceresi_yorumsuz`.
+    yorum_penceresi_yorumsuz: bool = False
     enable_string_decryption: bool = True
     enable_packed_detection: bool = True
     enable_binary_name_extraction: bool = True
@@ -886,8 +890,11 @@ class BinaryReconstructionConfig:
     # (ad haritası ve `.c` bayt eşit). "b2a": `api_param` ile `body_param` farklı ad veriyorsa yerel ad
     # koda girmez, öneri satırına iner; "b2b": çağrı yerleri farklı ad öneren `api_param` adı öneriye
     # iner; "i1": başka işlevde de geçen dizgi `oz_ad` kanıtı sayılmaz; "i3": tanım dosyası işlenmeyen
-    # işlevin adı yalnız çağrı yerlerine yazılmaz. Okuyan reconstruction/c_namer.py `b2i_kurallari`
-    # (bilinmeyen kural ve dizgi değer hata). Ölçüm: docs/arge/2026-11-19_mythos/gerikurma/B2I.md.
+    # işlevin adı yalnız çağrı yerlerine yazılmaz; "govde" (B2I2): gövde ayırıcısı imzadan sonra `;`
+    # gelen eşleşmeyi (çok satırlı çağrı) tanım saymaz. b2a / b2b açıkken R1 (semantic_namer) o
+    # parametreye aday üretmez ve belge bloğu öneri satırlarını yazar. Okuyan reconstruction/c_namer.py
+    # `b2i_kurallari` (bilinmeyen kural ve dizgi değer hata). Ölçüm: docs/arge/2026-11-19_mythos/
+    # gerikurma/B2I.md, B2I2.md.
     b2i_kurallari: list[str] = field(default_factory=list)
     # ÖK-2: R1 teklik kapısı; tutmayan oz_ad adayı ad değil kanıt satırı olur.
     oz_ad_uniqueness_gate: bool = False  # ETKİSİZ: ÖK-2 bağlayacak (INERT_SETTINGS)

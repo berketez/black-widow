@@ -391,5 +391,5 @@ def test_r1_rename_kapali_koda_a14_oneriye(tmp_path, monkeypatch):
     oneri = json.loads((rec / Y.ONERI_DOSYASI_R1).read_text(encoding="utf-8"))
     assert oneri["islevler"] == {"FUN_00102000": [{
         "ghidra_adi": "param_1", "ad": "count", "kanal": "call_graph_propagation", "sinif": "tek",
-        "olcum_satiri": "kanal:call_graph_propagation", "dogru": 74, "n": 1135, "wilson_alt": 0.0523}]}
+        "olcum_satiri": "kanal:call_graph_propagation", "dogru": 53, "n": 408, "wilson_alt": 0.1007}]}
     assert d["res"].provenance["accepted"][0][Y.YAZIM_ALANI] == Y.YAZIM_ONERI

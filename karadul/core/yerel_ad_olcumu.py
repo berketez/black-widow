@@ -66,7 +66,10 @@ YEREL_AD_OLCUMU: dict[tuple[str, str], tuple[int, int, int]] = {
     (TUR_PARAM, "kanal:api_param"): (156, 832, 7),
     (TUR_YEREL, "kanal:api_param"): (31, 190, 7),
     (TUR_PARAM, "kanal:passthrough"): (85, 537, 7),
-    (TUR_PARAM, "kanal:call_graph_propagation"): (74, 1135, 7),
+    # R1 yayılımı: yalnız a14'te öneriye iner ve a14'te R1-K2 K2a ile ölçüldü (R1-K2 §10, Debian 7:
+    # 53 / 408, %13,0); bayrak kapalı popülasyonun değeri (GK-AD2: 74 / 1 135, %6,5) belge bloğunda
+    # gösterilen popülasyonun değeri değildi (B2I2 kapsama aldı; R1-K2 "kalan" (1)).
+    (TUR_PARAM, "kanal:call_graph_propagation"): (53, 408, 7),
     (TUR_PARAM, "kanal:body_param"): (565, 8425, 7),
     (TUR_YEREL, "kanal:dataflow"): (22, 407, 7),
     (TUR_PARAM, "kanal:type_heuristic"): (5, 70, 7),
