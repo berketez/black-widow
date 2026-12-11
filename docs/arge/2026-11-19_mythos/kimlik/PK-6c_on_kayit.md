@@ -113,3 +113,20 @@ Mac önekleri eski köke düşer; m7 `platform_d12` başvurusu `v1gcc` olur; m8 
 `tabB12/redis-tools/redis-benchmark`, `tabB24/redis-tools/redis-benchmark`. `tabB12/tree`, `tabB24/tree`,
 `tabB12/sqlite3` ve V1'in tree dışı ikilileri Dalga 0 klonu (dayanak: küçük sınama ve PK-6b hüküm 1). Sert sonda
 bitmeyen çift "kalan"dır; hüküm `--kismi` ile verilir.
+
+## 8. Ek ön kayıt (2026-12-11 08:34; aşağıdaki iki grubun ölçümünden ÖNCE)
+
+Hüküm 3'ün ölçüm sonrası gözlemi (aynı sürümde Debian 13 ↔ Mac başvuru GCC 16 iken 0,993, clang iken 0,954: kesinliği
+düşüren platform değil derleyici ailesi) ön kayıtta yoktu. Sınaması, yeni Ghidra koşusu gerektirmeyen bağımsız
+çiftlerde: basamak 1'in aynı 10 sorgusu (Debian 12 / Ubuntu 24.04), başvuru macOS **GCC 16** (V1):
+`platform_d12_gcc`, `platform_u24_gcc` (`kimlik_ciftler.py`, bu commit'ten önce).
+
+| # | Beklenti (TAHMİN) |
+|---|---|
+| G1 | 10 çiftin `kural` iki yön havuzu 0,945–0,985; clang başvurulu karşılığından (0,930) yüksek |
+| G2 | Fark (GCC − clang), Newcombe %95 aralığı 0'ı dışlar ve pozitif (+0,015 … +0,055) |
+| G3 | Aynı sorgularda Debian 13 başvurulu (PK-6b, 0,971) ile fark ±0,02 içinde (platformun kendi payı küçük) |
+| G4 | Program düzeyinde zstd en çok kazanan (clang başvuruda D12 0,887 / U24 0,800) |
+
+Hüküm kuralı: G1 ve G2 tutarsa "derleyici ailesi gözlemi bağımsız çiftlerde tekrarlandı"; G2'nin aralığı 0'ı içerirse
+"tekrarlanmadı (bu n'de)"; ters işaretle dışlarsa "çürüdü".
