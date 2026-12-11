@@ -24,7 +24,8 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK6c/` (`kosu/` Ghidra ko�
 | 11 Hüküm 6: güven satırları (yama + öneri) | bitti: `yamalar/PK6c__naming_labels.py.patch` | `03791ab4` |
 | 12 Ölçüm betiği + sınamalar, mutasyon | `platform_merdiven_olc.py`, `tests/test_pk6c_platform.py` 20 geçti; mutant **13 / 13** öldü | `4885002f`, `6600b747` |
 | 13 Ek ön kayıt §8 (derleyici ailesi; `platform_d12_gcc`, `platform_u24_gcc`) | bitti: tekrarlandı | `01a294de`, `d022e5c7`, `c083022a` |
-| 14 Tam takım | sürüyor (08:29'da başladı; commit `6600b747`) | — |
+| 14 Tam takım | **14 484 geçti / 144 atlandı / 0 kaldı** (`6600b747`, 712 sn, yük 8–10) | — |
+| 15 Kapanış, temizlik | bitti: ara ürün silindi, `ozet/` 6,7 MB | (son commit) |
 
 ## Hüküm 1 — envanter (indirme yok; hiçbir ikili çalıştırılmadı)
 
@@ -320,6 +321,17 @@ Kaynak PK-6b (`ozet/guven.json`, `kimlik/PK-6b.md` hüküm 5): ELF ↔ ELF, Debi
 - Sürüm tanıma 35 çiftte hatasız ama sqlite3, redis-cli ve Homebrew tmux okunamıyor: ürün bu programlarda `bilinmiyor`
   diyor (sessiz yanlış yok).
 
+## Tam takım (yamasız; worktree; veri bağı yok)
+
+- `PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider`, commit `6600b747`, 08:28:40–08:40:34 (712 sn; yük
+  8,7 → 10,3 / 14 çekirdek, F1 ve B2I2 yanında; yük altında): **14 484 geçti / 144 atlandı / 0 kaldı** (161 seçim dışı).
+  Günlük `ozet/tam_takim.log`. Taban (`bf55d3e7`, ana oturum, veri bağlı) 14 565 / 78 / 0: atlanan farkı bu worktree'de
+  `scripts/node_modules` ve `vendor` bağlarının olmamasından (node / vendor sınamaları atlanır ya da toplanmaz; ORTAK §2);
+  bu paketin değişikliği yalnız araştırma betikleri, yeni grup tanımları ve yeni sınama dosyası (ayrıca sayılmadı).
+- Tam takımdan sonra değişen kod: `kimlik_ciftler.py` (iki ek grup, `01a294de`). `tests/test_kimlik_ciftler.py`,
+  `tests/test_pk6c_platform.py`, `tests/test_pk6b_merdiven.py` yeniden koşuldu (76 geçti); mutasyon yeniden koşuldu
+  (pk6c 13 / 13, kimlik_ciftler 3 / 3; `git diff` temiz).
+
 ## Disk ve ayak izi
 
 - Disk (Volume Used; ortak makine, F1 ve B2I2 de yazıyor): başlangıç 716,9 GB (08:10), koşular bitince 720,3 GB
@@ -341,3 +353,5 @@ Kaynak PK-6b (`ozet/guven.json`, `kimlik/PK-6b.md` hüküm 5): ELF ↔ ELF, Debi
 - Ghidra zinciri A (`ozet/isler_a.txt`, 11 iş, `ozet/kos_a.sh`, günlük `ozet/surucu_a.log`); kuyruk boştu. TAHMİNİ
   bitiş 08:35–09:00 (yük 5–7). Bu arada ek veri gerektirmeyen gruplar ölçülüyor (`platform_urun`, `platform_urun_gcc`,
   `platform_esli_gcc`, `lto_taban`, `lto_esli_gcc_elf`).
+
+## PAKET BİTTİ
