@@ -136,6 +136,32 @@ V1_DERLEYICILER = ("v1gcc", "v1clang")
 
 CIFT_GOMULU_KITAPLIK = [("debian/zstd/zstd", "kitaplik/libzstd")]
 
+# ------------------------------------------------------------------------------------------------
+# PK-6c (2026-12-11; ölçümden önce ``PK-6c_on_kayit.md``'de yazıldı): platform farklı merdiven (Debian ELF ↔
+# Mac Mach-O) ve yapılandırması eşlenmiş LTO deneyi. Sorgu Debian (ELF, AArch64), başvuru Mac (Mach-O, arm64).
+#   basamak 0 (sürüm eşli): ``surum_esli_platform`` (Dalga 0; Debian 13 GCC 14 ↔ macOS clang) ve
+#     ``platform_esli_gcc`` (Debian 13 GCC 14 ↔ macOS Homebrew GCC 16: derleyici ailesi aynı, platform farklı);
+#   basamak 1 (sürüm farklı; tabaka B ↔ macOS clang, V1 programları): ``platform_d12``, ``platform_u24``;
+#   ürün kullanımı (sürüm farklı; Debian 13 ↔ Homebrew / Mac derlemesi, PK-4'ün hedefleri): ``platform_urun``
+#     (başvuru clang) ve ``platform_urun_gcc`` (başvuru Mac GCC 16).
+# LTO deneyi (aynı platform: macOS; aynı kaynak / sürüm / derleyici, tek fark LTO; ``derle_lto.sh``): kol
+# ``lto_gcc`` (GCC 16 -flto ↔ macOS clang) ve ``lto_clang`` (clang -flto ↔ macOS GCC 16); taban ``lto_taban``
+# (V1 GCC 16 ↔ V1 clang, LTO yok; ``surum_esli``'nin tree / zstd alt kümesi). Ek (platform farklı): ``lto_gcc_elf``
+# (Debian 13 ↔ GCC 16 -flto), tabanı ``lto_esli_gcc_elf`` (Debian 13 ↔ V1 GCC 16; ``platform_esli_gcc``'nin tree / zstd
+# satırları). ``lto_*`` önekleri
+# ``KIMLIK_D0_EK_MAC`` ile çözülür (``d0_veri.EK_MAC``).
+PK6C_TABAKA_KOKLERI = ("tabB12", "tabB24")
+PK6C_LTO_IKILILERI: tuple[tuple[str, str], ...] = (("tree", "debian/tree/tree"), ("zstd", "debian/zstd/zstd"))
+CIFT_PLATFORM_URUN = [("debian/tmux", "mac/tmux"), ("debian/htop", "mac/htop"),
+                      ("debian/coreutils/cat", "macgnu/gcat"), ("debian/coreutils/sort", "macgnu/gsort"),
+                      ("debian/coreutils/mktemp", "macgnu/gmktemp")]
+CIFT_PLATFORM_URUN_GCC = [("debian/tmux", "macgcc/tmux"), ("debian/htop", "macgcc/htop")]
+
+
+def _platform_tabaka(kok: str) -> list[tuple[str, str]]:
+    """Tabaka B ikilisi (sorgu) ↔ aynı ikilinin macOS clang V1 derlemesi (başvuru)."""
+    return [(kok + d[len("debian"):], f"v1clang/{b}") for _, b, d in V1_IKILILERI]
+
 # Ölçülemeyen gruplar: ad → neden (ölçüm "veri yok" yazar; 0 yazılmaz)
 VERI_YOK = {
     "iyilestirme": "tabaka C (ÖLÇÜ P-Ö6, clang iyileştirme merdiveni) yok; Dalga 2'de üretilecek",
@@ -151,6 +177,7 @@ _SABIT_GRUPLAR: dict[str, list[tuple[str, str]]] = {
     "iyilestirme_o0": CIFT_IYILESTIRME_O0, "iyilestirme_o3": CIFT_IYILESTIRME_O3,
     "gomulu_kitaplik": CIFT_GOMULU_KITAPLIK,
     "pk4_on_s8": CIFT_PK4_ON_S8,
+    "platform_urun": CIFT_PLATFORM_URUN, "platform_urun_gcc": CIFT_PLATFORM_URUN_GCC,
 }
 _HESAPLI_GRUPLAR: dict[str, Callable[[], list[tuple[str, str]]]] = {
     "sinama_cu_ic": sinama_cu_ic,
@@ -162,6 +189,15 @@ _HESAPLI_GRUPLAR: dict[str, Callable[[], list[tuple[str, str]]]] = {
     "surum_esli": lambda: [(f"v1gcc/{b}", f"v1clang/{b}") for _, b, _ in V1_IKILILERI],
     # Ek (PLAN §5 A6): Linux GCC 14 (Debian ikilisi) ↔ macOS clang, aynı kaynak sürümü; yalnız rapor.
     "surum_esli_platform": lambda: [(d, f"v1clang/{b}") for _, b, d in V1_IKILILERI],
+    # PK-6c (yukarıdaki blok)
+    "platform_esli_gcc": lambda: [(d, f"v1gcc/{b}") for _, b, d in V1_IKILILERI],
+    "platform_d12": lambda: _platform_tabaka("tabB12"),
+    "platform_u24": lambda: _platform_tabaka("tabB24"),
+    "lto_taban": lambda: [(f"v1gcc/{b}", f"v1clang/{b}") for b, _ in PK6C_LTO_IKILILERI],
+    "lto_gcc": lambda: [(f"lto_gcc/{b}", f"v1clang/{b}") for b, _ in PK6C_LTO_IKILILERI],
+    "lto_clang": lambda: [(f"lto_clang/{b}", f"v1gcc/{b}") for b, _ in PK6C_LTO_IKILILERI],
+    "lto_gcc_elf": lambda: [(d, f"lto_gcc/{b}") for b, d in PK6C_LTO_IKILILERI],
+    "lto_esli_gcc_elf": lambda: [(d, f"v1gcc/{b}") for b, d in PK6C_LTO_IKILILERI],
 }
 GRUP_ADLARI = tuple(sorted(set(_SABIT_GRUPLAR) | set(_HESAPLI_GRUPLAR) | set(VERI_YOK)))
 
