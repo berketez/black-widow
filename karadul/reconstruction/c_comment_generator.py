@@ -36,6 +36,12 @@ from karadul.reconstruction.c_algorithm_id import (
 logger = logging.getLogger(__name__)
 
 
+def _b2i_yerel_acik(config: Any) -> bool:
+    """B2I2: c_namer'ın yerel ad kuralı (``b2a`` / ``b2b``) açık mı (``b2i_kurallari``; öntanım boş)."""
+    from karadul.reconstruction.c_namer import B2I_YEREL_KURALLARI, b2i_kurallari
+    return bool(b2i_kurallari(config) & B2I_YEREL_KURALLARI)
+
+
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
@@ -1175,7 +1181,7 @@ def _init_comment_worker(
         "cfg_index": cfg_index,
         "formula_index": formula_index,
         "output_dir": output_dir_str,
-        # GK-AD4: dosya adı (uzantısız) → yerel ad önerileri (yalnız bayrak a14; yoksa boş)
+        # GK-AD4: dosya adı (uzantısız) → yerel ad önerileri (bayrak a14 ya da B2I2 b2a / b2b; yoksa boş)
         "oneriler": oneriler or {},
     }
 
@@ -1312,8 +1318,11 @@ class CCommentGenerator:
 
         # GK-AD4: bayrak a14'te öneriye inen yerel / parametre adları (c_namer + R1 öneri
         # dosyaları; ``reconstructed`` = girdi dizininin üstü). Bayrak kapalıyken okunmaz.
+        # B2I2 (B2I'nin yaması): c_namer'ın b2a / b2b kuralı açıkken de okunur (öneri dosyası
+        # aynı düzende; a14 kapalıyken içinde yalnız bu kuralların indirdiği adlar vardır).
         oneriler: dict[str, list[dict[str, Any]]] = {}
-        if _yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14:
+        if (_yerel_ad.yerel_ad_esigi_kipi(self.config) == _yerel_ad.YEREL_AD_ESIGI_A14
+                or _b2i_yerel_acik(self.config)):
             oneriler = _yerel_ad.onerileri_topla(decompiled_dir.parent)
 
         # C dosyalarini topla
