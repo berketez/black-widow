@@ -30,16 +30,16 @@
       "desc": "3A: gövde imzanın son satırından başlar (dönüş tipi ve ilk parametreler kaybolur)",
       "module": "karadul/reconstruction/c_namer.py",
       "test": "tests/test_p12c_govde_cikarici.py::test_cok_satirli_imza_govdesi_alinir",
-      "find": "                        body_lines = lines[idx:sig_end + 1]",
-      "replace": "                        body_lines = lines[sig_end:sig_end + 1]"
+      "find": "                    body_lines = lines[idx:sig_end + 1]",
+      "replace": "                    body_lines = lines[sig_end:sig_end + 1]"
     },
     {
       "id": "p12c_imza_satiri_iki_kez",
       "desc": "3A: tarama imzanın ikinci satırından sürer (imza satırları gövdede iki kez)",
       "module": "karadul/reconstruction/c_namer.py",
       "test": "tests/test_p12c_govde_cikarici.py::test_cok_satirli_imza_govdesi_alinir",
-      "find": "                        idx = sig_end + 1\n",
-      "replace": "                        idx = idx + 1\n"
+      "find": "                    idx = sig_end + 1\n",
+      "replace": "                    idx = idx + 1\n"
     },
     {
       "id": "p12c_acik_parantezde_durmaz",
