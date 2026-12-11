@@ -1,4 +1,4 @@
-# Ortak brif (güncel; 2026-12-09)
+# Ortak brif (güncel; 2026-12-11)
 
 Bu dosya ajanların okuduğu TEK ortak briftir. `ORTAK_D0.md` ve on dört ekli `ORTAK_D1.md`'nin bugün geçerli olan kuralları burada birleştirildi; eskileri `arsiv/` altında durur ve okunmaz. Kural değişirse bu dosya düzenlenir, ek yazılmaz.
 
@@ -6,8 +6,8 @@ Bağlayıcılık sırası (çelişkide üstteki geçerli): `docs/arge/2026-11-19
 
 ## 1. Bu oturum
 
-- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `b1a76c34`'teki gibidir (7 Aralık öğleden sonra main'e giren T-2, GK-E5b, S-2b + S-2c, T-3, R1-K, PK-6b dahil; sonrası yalnız belge). **Tam takım: 14 097 geçti / 77 atlandı / 0 kaldı** (`b1a76c34`; 613 sn, yük altında).
-- Aynı anda en çok **4** ajan, hepsi Opus (Berke, 9 Aralık oturum 13). Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
+- Taban: main'in bu dosyanın commit'lendiği andaki ucu. Ürün kodu ve testler `bf55d3e7`'deki gibidir (9 Aralık'ta main'e giren 14 paket dahil; sonrası yalnız belge). **Tam takım: 14 565 geçti / 78 atlandı / 0 kaldı** (`bf55d3e7`; 656 sn, yük altında; 161 sınama öntanımda seçilmez).
+- Aynı anda en çok **3** ajan (Berke, 11 Aralık oturum 14): bir büyük paket Mythos ajanında, orta paketler Opus'ta. Ana oturumun doğrulama koşuları da çalışır (paket adı `ANA`).
 - İş listesi: `IS_LISTESI.md`. Durum ve bugünkü kayıt: `DURUM.md`. Karar A-51: ad / analiz doğruluğu, kimlik hattı ve geri kurma yuvaları paylaşır.
 
 ## 2. Ortam
