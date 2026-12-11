@@ -23,7 +23,8 @@ Koşu kökü: `~/karadul_olcum/runs/dalga1-2026-11-23/PK6c/` (`kosu/` Ghidra ko�
 | 10 Hüküm 5: "aynı sürüm" tanıması (35 çift) | bitti | (bu commit) |
 | 11 Hüküm 6: güven satırları (yama + öneri) | bitti: `yamalar/PK6c__naming_labels.py.patch` | `03791ab4` |
 | 12 Ölçüm betiği + sınamalar, mutasyon | `platform_merdiven_olc.py`, `tests/test_pk6c_platform.py` 20 geçti; mutant **13 / 13** öldü | `4885002f`, `6600b747` |
-| 13 Tam takım | sürüyor (08:29'da başladı) | — |
+| 13 Ek ön kayıt §8 (derleyici ailesi; `platform_d12_gcc`, `platform_u24_gcc`) | bitti: tekrarlandı | `01a294de`, `d022e5c7`, `c083022a` |
+| 14 Tam takım | sürüyor (08:29'da başladı; commit `6600b747`) | — |
 
 ## Hüküm 1 — envanter (indirme yok; hiçbir ikili çalıştırılmadı)
 
@@ -271,6 +272,10 @@ Kaynak PK-6b (`ozet/guven.json`, `kimlik/PK-6b.md` hüküm 5): ELF ↔ ELF, Debi
 | S3 | sürüm farklıda `farkli` %20–50 | %71: **tutmadı** (yüksek) |
 | §5 | dizgi sıkı 3–6 / 7; yayılım 2–5 / 7 | 3 / 7 ve 5 / 7, **tuttu** (dizgi sınırda) |
 | §6 | ≥ 6 mutant, hepsi ölür | 13 / 13, **tuttu** |
+| G1 (§8, `d022e5c7`) | B1 sorguları ← macOS GCC 16: 0,945–0,985, clang'dan yüksek | 0,957, **tuttu** |
+| G2 | GCC − clang farkı pozitif, aralık 0'ı dışlar (+0,015 … +0,055) | +0,027 [+0,014, +0,040], **tuttu** |
+| G3 | GCC Mac başvuru ↔ Debian 13 (PK-6b) farkı ±0,02 içinde | −0,014 [−0,023, −0,005], **tuttu** |
+| G4 | zstd en çok kazanan | +0,083, **tuttu** |
 
 ## Sınamalar, mutasyon, yama doğrulaması
 
@@ -315,7 +320,7 @@ Kaynak PK-6b (`ozet/guven.json`, `kimlik/PK-6b.md` hüküm 5): ELF ↔ ELF, Debi
 - Sürüm tanıma 35 çiftte hatasız ama sqlite3, redis-cli ve Homebrew tmux okunamıyor: ürün bu programlarda `bilinmiyor`
   diyor (sessiz yanlış yok).
 
-## Bekleme (08:17)
+## Bekleme (08:17; geçmiş kayıt — koşular 08:26'da bitti)
 
 - Ghidra zinciri A (`ozet/isler_a.txt`, 11 iş, `ozet/kos_a.sh`, günlük `ozet/surucu_a.log`); kuyruk boştu. TAHMİNİ
   bitiş 08:35–09:00 (yük 5–7). Bu arada ek veri gerektirmeyen gruplar ölçülüyor (`platform_urun`, `platform_urun_gcc`,
