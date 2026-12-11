@@ -198,8 +198,8 @@
    "desc": "birim: turlu_donustur'a bayrak geçmez",
    "module": "karadul/reconstruction/gerikurma/birim.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "birim=birim, kismi=kismi,",
-   "replace": "birim=birim,"
+   "find": "(metin, derle, birim, baglam, birim=birim, kismi=kismi,",
+   "replace": "(metin, derle, birim, baglam, birim=birim,"
   },
   {
    "id": "bg_ozet_kismi_yok",
@@ -246,8 +246,8 @@
    "desc": "adım: bayrak DonusumAyari'na verilmez",
    "module": "karadul/pipeline/steps/geri_kurma.py",
    "test": "tests/test_ke_kismi_erisim.py",
-   "find": "kismi=kismi)",
-   "replace": "kismi=birim.DN.KISMI_KAPALI)"
+   "find": "kismi=kismi,",
+   "replace": "kismi=birim.DN.KISMI_KAPALI,"
   },
   {
    "id": "adim_bayrak_sabit_acik",

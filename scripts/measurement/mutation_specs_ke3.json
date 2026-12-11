@@ -118,8 +118,8 @@
    "desc": "birim acik2'yi dönüşüm katmanına geçirmez",
    "module": "karadul/reconstruction/gerikurma/birim.py",
    "test": "tests/test_ke3_dizi_bayt.py",
-   "find": "ke3=ayar.kismi == DN.KISMI_ACIK2)",
-   "replace": "ke3=False)"
+   "find": "(metin, derle, birim, baglam, birim=birim, kismi=kismi,\n                              ke3=ayar.kismi == DN.KISMI_ACIK2)",
+   "replace": "(metin, derle, birim, baglam, birim=birim, kismi=kismi,\n                              ke3=False)"
   },
   {
    "id": "ke3_simd_kaniti_yok",
