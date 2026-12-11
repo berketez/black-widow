@@ -205,3 +205,12 @@ def test_s8_gecici_ad_ayri(tmp_path: Path) -> None:
     ayri = s8.ikili_kiyasla(a, b, gecici_ad_ayri=True)
     assert sorted(ayri["c"]) == ["g.c"]
     assert ayri["c_gecici_ad"] == ["f.c"]
+
+
+def test_karsilastir_ek_normal_yol(tmp_path: Path) -> None:
+    a = _agac(tmp_path / "a", {"r/s.json": '{"sigdb_path": "/agac/A/signatures.lmdb"}'})
+    b = _agac(tmp_path / "b", {"r/s.json": '{"sigdb_path": "/agac/B/signatures.lmdb"}'})
+    assert bo.karsilastir([a, b])["sinif_sayim"][bo.SINIF_DIGER] == 1
+    ozet = bo.karsilastir([a, b], ["/agac/A", "/agac/B"])
+    assert ozet["sinif_sayim"][bo.SINIF_KUNYE] == 1
+    assert ozet["sinif_sayim"][bo.SINIF_DIGER] == 0

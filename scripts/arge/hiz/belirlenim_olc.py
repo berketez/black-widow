@@ -226,8 +226,13 @@ def _normal_yol(goreli: str) -> str:
     return re.sub(r"(ws/workspaces/[^/]+/)\d{8}_\d{6}/", r"\1*/", goreli)
 
 
-def karsilastir(kokler: list[Path]) -> dict:
-    """N kökü kıyaslar; sınıf başına dosya sayısı ve dosya dökümü döner."""
+def karsilastir(kokler: list[Path], normal_yollar: Iterable[str] = ()) -> dict:
+    """N kökü kıyaslar; sınıf başına dosya sayısı ve dosya dökümü döner.
+
+    ``normal_yollar``: künye normalleştirmesinde kökler gibi yer tutucuya inen ek mutlak yollar
+    (ör. iki kolun ürün ağaçları: ``sigdb_path`` / ``db_dir`` ağaç yolunu taşır).
+    """
+    ek_yollar = [str(y) for y in normal_yollar]
     haritalar = [{_normal_yol(g): p for g, p in _dosyalar(k).items()} for k in kokler]
     tum = sorted(set().union(*haritalar))
     dosyalar: list[dict] = []
@@ -244,7 +249,7 @@ def karsilastir(kokler: list[Path]) -> dict:
         cogunluk, _ = Counter(ozler).most_common(1)[0]
         bas = icerikler[ozler.index(cogunluk)]
         farkli_kosu = [i for i, o in enumerate(ozler) if o != cogunluk]
-        sinif = sinifla(g, icerikler, [str(k) for k in kokler])
+        sinif = sinifla(g, icerikler, [str(k) for k in kokler] + ek_yollar)
         sol, sag = degisen_satirlar(bas, icerikler[farkli_kosu[0]])
         dosyalar.append({
             "dosya": g, "sinif": sinif, "surum_sayisi": len(set(ozler)),
@@ -354,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--alt", default="", help="her kökün altında kıyaslanacak göreli dizin")
     k.add_argument("--cikti", type=Path, required=True)
     k.add_argument("--md", type=Path)
+    k.add_argument("--normal-yol", action="append", default=[],
+                   help="künye normalleştirmesinde yer tutucuya inen ek mutlak yol (ör. ürün ağacı)")
     a = ap.parse_args(argv)
     if a.komut == "oynat":
         print(json.dumps(oynat(a.kaynak, a.hedef, a.asamalar), ensure_ascii=False, default=str))
@@ -361,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
     kokler = [(k / a.alt) if a.alt else k for k in a.kok]
     if len(kokler) < 2:
         raise SystemExit("en az iki kök gerekir")
-    ozet = karsilastir(kokler)
+    ozet = karsilastir(kokler, a.normal_yol)
     a.cikti.write_text(json.dumps(ozet, indent=1, ensure_ascii=False))
     if a.md:
         a.md.write_text(_md(ozet))
