@@ -142,8 +142,8 @@
    "desc": "gövdede `stack0x` izi denetimi kalkar",
    "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
    "test": "tests/test_f1_cagri_uzlasma.py",
-   "find": "        elif adres[ad] in yigin_izi:",
-   "replace": "        elif adres[ad] in yigin_izi and False:"
+   "find": "        elif adresler[ad] & yigin_izi:",
+   "replace": "        elif adresler[ad] & yigin_izi and False:"
   },
   {
    "id": "f1_kayan_taslak",
@@ -166,8 +166,8 @@
    "desc": "içe aktarım taslağı hiçbir şey tüketmez sayılır",
    "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
    "test": "tests/test_f1_cagri_uzlasma.py",
-   "find": "sabit[a] = imza_maskesi(imzalar.get(ad)) if guvenilir else TUM",
-   "replace": "sabit[a] = 0"
+   "find": "yeni = imza_maskesi(imzalar.get(ad)) if guvenilir else TUM",
+   "replace": "yeni = 0"
   },
   {
    "id": "f1_dolayli_dal",
@@ -256,6 +256,22 @@
    "test": "tests/test_f1_urun.py",
    "find": "                    son_metin = CU.etiketle(s1.metin, len(uz.kayitlar))",
    "replace": "                    son_metin = s1.metin"
+  },
+  {
+   "id": "f1_cok_tanim",
+   "desc": "aynı ad birden çok adreste tanımlıyken makine kanıtı verilir",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "        elif len(adresler.get(ad, ())) > 1:",
+   "replace": "        elif len(adresler.get(ad, ())) > 99:"
+  },
+  {
+   "id": "f1_taslak_ilk_adres",
+   "desc": "taslak imzası adın yalnız ilk adresine uygulanır (PLT taslağı kaçar)",
+   "module": "karadul/reconstruction/gerikurma/cagri_uzlasma.py",
+   "test": "tests/test_f1_cagri_uzlasma.py",
+   "find": "            for a in sorted(adresler[ad]):",
+   "replace": "            for a in sorted(adresler[ad])[:1]:"
   }
  ]
 }
