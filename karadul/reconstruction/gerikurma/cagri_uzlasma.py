@@ -50,6 +50,7 @@ RET_KAYNAK = "kaynak_kapsam_disi"           # bildirimin kaynağı bu kipte kan�
 RET_PARAMETRE = "parametre_yalin_degil"     # kayan nokta / yapı / bilinmeyen tip (yazmaç eşlemesi belirsiz)
 RET_MIMARI = "mimari_kapsam_disi"
 RET_DOKUM_YOK = "dokum_yok"
+RET_COK_TANIM = "cok_tanimli_ad"            # aynı ad birden çok adreste tanımlı: hangi kodun çağrıldığı addan bilinmez
 RET_YIGIN_IZI = "yigin_izi"                 # gövdede giriş yığını adresi (`stack0x`): değişken argüman / yığın parametresi
 RET_TUKETIYOR = "tuketiyor"
 # Çağrı yeri düzeyinde ret nedenleri
@@ -451,7 +452,7 @@ def baglam_kur(kip: str, evren: B.Evren, birimler: Mapping[str, str], islev_doku
     imzalar = {ad: bildirim_imzasi(k.bildirim, ad) for ad, k in evren.islevler.items()}
     makine = kip == CAGRI_MAKINE and _mimari(program_bilgisi) == MIMARI_AARCH64
     tuketim: dict[int, int] = {}
-    adres: dict[str, int] = {}
+    adresler: dict[str, set[int]] = {}      # ad → tanımlandığı BÜTÜN adresler (içe aktarımda taslak + dış yer tutucu)
     yigin_izi: set[int] = set()
     dokumlu: set[int] = set()
     islev_sayisi = 0
@@ -462,7 +463,7 @@ def baglam_kur(kip: str, evren: B.Evren, birimler: Mapping[str, str], islev_doku
             metin = birimler[anahtar]
             for t in B.birim_tanimlari(metin, anahtar):
                 if t.adres is not None:
-                    adres.setdefault(t.ad, t.adres)
+                    adresler.setdefault(t.ad, set()).add(t.adres)
             if B._DOKUM_BASI not in metin:
                 continue
             for d in dokumleri_oku(metin):
@@ -474,16 +475,19 @@ def baglam_kur(kip: str, evren: B.Evren, birimler: Mapping[str, str], islev_doku
                     yigin_izi.add(d.adres)
         islev_sayisi = len(akislar)
         # içe aktarım taslağı: dolaylı dalla biter (akış göremez); bildirimi güvenilir kaynaktansa imzadan
+        # (adın her adresi için: ELF'te aynı ad hem PLT taslağında hem dış yer tutucuda tanımlıdır)
         sabit: dict[int, int] = {}
-        for ad, a in adres.items():
-            ak = akislar.get(a)
-            if a not in taslaklar or ak is None:
-                continue
-            if ak.belirsiz or any(h is None for h, _m in ak.cagrilar):
-                karar = evren.islevler.get(ad)
-                guvenilir = karar is not None and karar.bildirim is not None and karar.kaynak in (
-                    B.KAYNAK_GHIDRA, B.KAYNAK_IMZA_TABLOSU)
-                sabit[a] = imza_maskesi(imzalar.get(ad)) if guvenilir else TUM
+        for ad in sorted(adresler):
+            for a in sorted(adresler[ad]):
+                ak = akislar.get(a)
+                if a not in taslaklar or ak is None:
+                    continue
+                if ak.belirsiz or any(h is None for h, _m in ak.cagrilar):
+                    karar = evren.islevler.get(ad)
+                    guvenilir = karar is not None and karar.bildirim is not None and karar.kaynak in (
+                        B.KAYNAK_GHIDRA, B.KAYNAK_IMZA_TABLOSU)
+                    yeni = imza_maskesi(imzalar.get(ad)) if guvenilir else TUM
+                    sabit[a] = sabit.get(a, 0) | yeni      # aynı adres iki adla tanımlıysa birleşim (güvenli yön)
         tuketim = tuketim_kapanisi(akislar, sabit)
 
     kararlar: dict[str, CagrilanKarari] = {}
@@ -506,11 +510,13 @@ def baglam_kur(kip: str, evren: B.Evren, birimler: Mapping[str, str], islev_doku
             kararlar[ad] = ret(RET_MIMARI, imza.d)
         elif any(s != SINIF_TAMSAYI for s in imza.siniflar) or imza.d > YAZMAC_N:
             kararlar[ad] = ret(RET_PARAMETRE, imza.d)
-        elif ad not in adres or adres[ad] not in dokumlu:
+        elif len(adresler.get(ad, ())) > 1:
+            kararlar[ad] = ret(RET_COK_TANIM, imza.d)
+        elif ad not in adresler or not (adresler[ad] <= dokumlu):
             kararlar[ad] = ret(RET_DOKUM_YOK, imza.d)
-        elif adres[ad] in yigin_izi:
+        elif adresler[ad] & yigin_izi:
             kararlar[ad] = ret(RET_YIGIN_IZI, imza.d)
-        elif tuketim.get(adres[ad], TUM) & ~((1 << imza.d) - 1):
+        elif tuketim.get(next(iter(adresler[ad])), TUM) & ~((1 << imza.d) - 1):
             kararlar[ad] = ret(RET_TUKETIYOR, imza.d)
         else:
             kararlar[ad] = CagrilanKarari(ad, imza.d, KANIT_MAKINE, None)

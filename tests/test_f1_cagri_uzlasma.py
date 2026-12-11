@@ -259,6 +259,26 @@ def test_baglam_mimari_kapisi():
     assert p.kararlar["g"].neden == CU.RET_MIMARI
 
 
+def test_baglam_cok_tanimli_ad_makine_kaniti_almaz():
+    # aynı ad iki adreste tanımlı (aynı başlık): hangisinin çağrıldığı addan bilinmez → makine kanıtı yok
+    ek = {"src/g2.c": _birim("g", 0x2800, "long g(long x)", "  return x + 2;\n", ["add x0,x0,#0x2", "ret"])}
+    _e, _b, p = _proje(CU.CAGRI_MAKINE, ek=ek)
+    assert p.kararlar["g"].kanit is None and p.kararlar["g"].neden == CU.RET_COK_TANIM
+
+
+def test_baglam_tasl_imzasi_adin_her_adresinde():
+    # ELF: aynı içe aktarım adı hem dış yer tutucuda (`??`; burada daha küçük adres) hem PLT taslağında tanımlı. İmzadan tüketim PLT
+    # adresine de uygulanmalı: `r` __stack_chk_fail'in PLT taslağına (0x9000) kuyruk çağrısı yapıyor, tüketmez.
+    yer_tutucu = _birim("__stack_chk_fail", 0x800, "void __stack_chk_fail(void)", "  halt_baddata();\n", ["?? ??"])
+    ek = {"src/a_dis.c": yer_tutucu,      # ada göre sıralamada `src/t.c`'den (PLT taslağı) ÖNCE
+          "src/r.c": _birim("r", 0x8000, "void r(long x)", "  __stack_chk_fail();\n", ["b 0x00009000"])}
+    islevler = F1_TASLAK_ISLEVLERI + [{"name": "__stack_chk_fail", "address": "00000800", "is_thunk": True,
+                                       "return_type": "undefined", "parameters": []}]
+    evren, birimler, _p = _proje(CU.CAGRI_MAKINE, ek=ek)
+    p = CU.baglam_kur(CU.CAGRI_MAKINE, evren, birimler, islevler, AARCH64)
+    assert p.kararlar["r"].kanit == CU.KANIT_MAKINE
+
+
 def test_baglam_kapali_kip_hata():
     evren, birimler, _p = _proje(CU.CAGRI_TABLO)
     with pytest.raises(ValueError):

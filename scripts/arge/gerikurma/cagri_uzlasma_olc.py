@@ -381,6 +381,16 @@ def tanim_adresleri(girdi) -> dict[str, int]:
     return adres
 
 
+def tanim_adresleri_hepsi(girdi) -> dict[str, set[int]]:
+    """Çıktıdaki işlev adı → tanımlandığı BÜTÜN adresler (ELF'te içe aktarım adı PLT taslağı + dış yer tutucu)."""
+    adres: dict[str, set[int]] = {}
+    for k in sorted(girdi.birimler):
+        for t in B.birim_tanimlari(girdi.birimler[k], k):
+            if t.adres is not None:
+                adres.setdefault(t.ad, set()).add(t.adres)
+    return adres
+
+
 def ham_ikili(taban: Path, a: str) -> Path:
     st = statik_dizini(taban, a)
     hamlar = [p for p in sorted((st.parent / "raw").iterdir()) if p.is_file() and p.name != "target_info.json"]
@@ -1085,17 +1095,20 @@ def capraz(kok: Path, taban: Path, a: str, tohum: int, n_ornek: int) -> dict:
     taslak = CU._taslak_adresleri(girdi.islevler)
     imzalar = {ad: CU.bildirim_imzasi(k.bildirim, ad) for ad, k in evren.islevler.items()}
 
+    hepsi = tanim_adresleri_hepsi(girdi)
+
     def sabitler(akislar) -> dict[int, int]:
-        sabit = {}
-        for ad, adr in adres.items():
-            ak = akislar.get(adr)
-            if adr not in taslak or ak is None:
-                continue
-            if ak.belirsiz or any(h is None for h, _m in ak.cagrilar):
-                kr = evren.islevler.get(ad)
-                guvenilir = kr is not None and kr.bildirim is not None and kr.kaynak in (
-                    B.KAYNAK_GHIDRA, B.KAYNAK_IMZA_TABLOSU)
-                sabit[adr] = CU.imza_maskesi(imzalar.get(ad)) if guvenilir else CU.TUM
+        sabit: dict[int, int] = {}
+        for ad in sorted(hepsi):
+            for adr in sorted(hepsi[ad]):
+                ak = akislar.get(adr)
+                if adr not in taslak or ak is None:
+                    continue
+                if ak.belirsiz or any(h is None for h, _m in ak.cagrilar):
+                    kr = evren.islevler.get(ad)
+                    guvenilir = kr is not None and kr.bildirim is not None and kr.kaynak in (
+                        B.KAYNAK_GHIDRA, B.KAYNAK_IMZA_TABLOSU)
+                    sabit[adr] = sabit.get(adr, 0) | (CU.imza_maskesi(imzalar.get(ad)) if guvenilir else CU.TUM)
         return sabit
 
     t_c = CU.tuketim_kapanisi(akis_c, sabitler(akis_c))
