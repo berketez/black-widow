@@ -136,6 +136,28 @@ Program düzeyi (birincil havuz; zayıf yön Wilson alt):
   3.5.3; tmux 0,940 ↔ 0,935, htop 0,989 ↔ 0,970). Yani bu veride "ELF ↔ Mach-O" ayrımının kendisi yaklaşık 1 puan,
   "GCC ↔ clang" sürüm eşliyken 3–4 puan, sürüm farklıyken ~1 puan.
 
+### Ek ön kayıt §8 — derleyici ailesi sınaması (`d022e5c7`; 08:35, `ozet/derleyici_ailesi.json`)
+
+B1'in aynı 10 sorgusu (Debian 12 / Ubuntu 24.04), başvuru macOS **GCC 16** (`platform_d12_gcc`, `platform_u24_gcc`;
+yeni Ghidra koşusu yok), `kural`, iki yön havuzu:
+
+| Başvuru (aynı kaynak sürümü: Debian 13) | doğru / ad | kesinlik | zayıf yön alt | fark (GCC − öbürü) [%95] |
+|---|---|---|---|---|
+| macOS GCC 16 (V1) | 2 821 / 2 948 | **0,957** | 0,944 | — |
+| macOS clang (V1; hüküm 3'ün B1'i) | 1 974 / 2 122 | 0,930 | 0,903 | **+0,027 [+0,014, +0,040]** |
+| Debian 13 GCC 14 ELF (PK-6b) | 3 237 / 3 334 | 0,971 | 0,959 | −0,014 [−0,023, −0,005] |
+
+- Program (GCC ↔ clang başvuru, fark): **zstd 0,941 ↔ 0,859 (+0,083 [+0,049, +0,119])**, sqlite3 0,976 ↔ 0,936
+  (+0,040 [+0,017, +0,065]), redis 0,955 ↔ 0,953 (+0,002, ayrılamadı), tree 0,974 ↔ 0,989 (−0,016, ayrılamadı). Zayıf yön
+  alt GCC başvuruda 4 / 4 program eşik üstü (zstd 0,910 sınırda), clang başvuruda 1 / 4 (tree).
+- Beklentiler: **G1 tuttu** (0,957 ∈ 0,945–0,985), **G2 tuttu** (+0,027, aralık 0'ı dışlıyor, +0,015…+0,055 içinde),
+  **G3 tuttu** (−0,014 ∈ ±0,02; aralık 0'ı dışlıyor: platformun kendi payı ~1,4 puan), **G4 tuttu** (zstd en çok kazanan).
+  Hüküm: **derleyici ailesi gözlemi sürüm farklı 10 çiftte tekrarlandı** (aynı sorgu ikilileri; tam bağımsız değil).
+- Keşif (ön kayıtsız): ürün başvurunun derleyici ailesini ikiliden doğrudan okuyabilir mi? Mach-O'da `LC_BUILD_VERSION`
+  yalnız bağlayıcıyı (araç 3 = ld) taşıyor, derleyiciyi taşımıyor (V1 GCC / clang tree, Homebrew tmux, GCC tmux); soyulmuş
+  ikilinin dizgilerinde "GCC" / "clang" izi yok. Debian ELF'te `.comment` soyulmuş (PK-6b: derleyici build-id → dbgsym ile
+  okundu). Yani ayırt etmek için kod deseni sınıflayıcısı gerekir (ölçülmedi).
+
 ## Hüküm 4 — yapılandırması eşlenmiş LTO deneyi (aynı kaynak / sürüm / derleyici; tek fark `-flto`)
 
 `ozet/lto.json`; `kural`, iki yön havuzu; fark = kol − taban, Newcombe %95 aralığı. Kollar ve taban aynı başvuru
@@ -213,10 +235,11 @@ Kaynak PK-6b (`ozet/guven.json`, `kimlik/PK-6b.md` hüküm 5): ELF ↔ ELF, Debi
 1. **A-14 platform farklı kullanımda sağlandı** (7 program; havuz zayıf yön alt `kural` 0,924, `tutucu_v2` 0,936; sıkı
    4 / 7 ve 5 / 7). PK-4.md'nin engeli (2) ("güven satırları tek programdan") için veri artık var: yukarıdaki öneri.
 2. **Ama 7 programın 2–3'ünde (coreutils, zstd; `kural`'da redis) kanal ölçülmüş satırdan kötü ad yazar** ve ürün bu
-   programları önceden bilemiyor. Ayırt ettirebilecek görünen tek sinyal **başvurunun derleyici ailesi** (GCC başvuru
-   0,993 / clang 0,954 aynı sürümde) ve LTO (clang LTO'lu tarafta −9 puan); sürüm uzaklığı değil (PK-6b). Derleyici ailesini
-   ürün okuyabiliyor mu (Mach-O'da `LC_BUILD_VERSION` / `__DATA` izleri, ELF'te `.comment`) ölçülmedi: açılmadan önce
-   "başvuru derleyicisi ↔ hedef derleyicisi aynı aile" satırı ayrı ölçülüp `naming_labels`'a ayrılabilir.
+   programları önceden bilemiyor. Ayırt ettirebilecek görünen sinyal **hedef ↔ başvuru derleyici ailesi** (aynı sürümde
+   GCC başvuru 0,993 / clang 0,954; sürüm farklı 10 çiftte +2,7 puan, ek ön kayıtla tekrarlandı) ve LTO (clang LTO'lu
+   tarafta −9 puan); sürüm uzaklığı değil (PK-6b). Ürün derleyici ailesini ikiliden doğrudan okuyamıyor (Mach-O
+   `LC_BUILD_VERSION` yalnız ld; ELF `.comment` soyulmuş): ayrım için kod deseni sınıflayıcısı ya da analistin bildirimi
+   gerekir. Açılmadan önce "aynı aile" / "farklı aile" satırları ayrı ölçülüp `naming_labels`'a ayrılabilir.
 3. **Sürüm etiketi** okunduğunda hatasız (0 / 35), ama `ayni` hükmüyle `basvuru_esli:*` satırına geçmek platform farklı
    clang başvuruda güveni ~4 puan fazla yazar: `basvuru_esli` satırı platform farklı için yeniden ölçülmeli (B0 clang
    1 406 / 1 474 = 0,954, GCC 2 087 / 2 106 = 0,991) ya da `esli` yalnız aynı platformda uygulanmalı.
