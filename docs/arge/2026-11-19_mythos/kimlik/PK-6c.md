@@ -225,6 +225,73 @@ Kaynak PK-6b (`ozet/guven.json`, `kimlik/PK-6b.md` hüküm 5): ELF ↔ ELF, Debi
 5. Öntanım önerim: **bayrak kapalı kalsın**; önce (a) güven satırlarının yeni değerleri ve aynı platform yaması, (b)
    derleyici ailesi satırı (ya da en azından clang başvuru için ayrı satır) ana oturumca karara bağlansın.
 
+## Ön kayıt dökümü (`7f41adac`)
+
+| # | Beklenti (TAHMİN) | Sonuç |
+|---|---|---|
+| T1 | birincil `kural` 0,920–0,955; aynı platformdan (0,965) düşük | 0,937, **tuttu** |
+| T2 | zayıf yön alt 0,900–0,945; hat hedefi değil | 0,924 "ad yazabilir", **tuttu** |
+| T3 | eşik üstü 2–5 / 7; A-14 gevşek tutar (sıkı yarı yarıya) | 4 / 7; gevşek ve sıkı sağlandı, **tuttu** |
+| T4 | `tutucu_v2` `kural`'dan en çok 1 puan farklı | 0,945 (+0,8), **tuttu** |
+| T5 | yön farkı ≤ 3 puan | 0,5 puan, **tuttu** (zayıf yön her basamakta ELF ← Mach-O) |
+| T6 | B1 < B0, fark 0–5 puan; BU 0,90–0,95 | B1 0,930 (−2,4), BU 0,934, **tuttu** |
+| T7 | aynı sorgular, Mac clang başvuru Debian 13'ten 1–6 puan düşük | −4,1 [−5,3, −2,9], **tuttu** |
+| T8 | `platform_esli_gcc` B0'dan 0–3 puan yüksek | +3,9 puan (0,993): **tutmadı** (yön tuttu, büyüklük aralığın üstünde) |
+| T9 | tek taraflı pay %25–55 | %46, **tuttu** |
+| L1 | GCC LTO farkı −0,06 … +0,01, negatif | −0,027 [−0,047, −0,008], **tuttu** |
+| L2 | clang LTO −0,10 … +0,01, GCC'den büyük düşüş | −0,087 [−0,121, −0,057], **tuttu** |
+| L3 | en az bir kolda (havuz) "ayrılamadı" | üç kolun üçünde aralık 0'ın altında: **tutmadı** (yalnız program düzeyinde tree ayrılamadı) |
+| L4 | kapsam iki kolda düşer, clang'da 10+ puan | −6,0 ve −18,0 puan, **tuttu** |
+| L5 | LTO tek başına tree / zstd'nin en çok 1'ini eşik altına indirir | GCC kolu 1 / 2 (zstd) ve ELF kolu 0 / 2 tuttu; clang kolu 2 / 2: **kısmen** |
+| S1 | yanlış hüküm 0–1 | 0 / 35, **tuttu** |
+| S2 | sürüm eşlide `ayni` %20–50 | %78: **tutmadı** (yüksek) |
+| S3 | sürüm farklıda `farkli` %20–50 | %71: **tutmadı** (yüksek) |
+| §5 | dizgi sıkı 3–6 / 7; yayılım 2–5 / 7 | 3 / 7 ve 5 / 7, **tuttu** (dizgi sınırda) |
+| §6 | ≥ 6 mutant, hepsi ölür | 13 / 13, **tuttu** |
+
+## Sınamalar, mutasyon, yama doğrulaması
+
+- `tests/test_pk6c_platform.py` **20 sınama** (Newcombe yayın örneği ve simetri, Wilson ↔ ürün, LTO hükmü, zayıf yön,
+  özet / sınıf, yön, program anahtarı sorgu tarafından, eşik eşitliği, toplama, tek taraflı payda, sürüm karışıklığı,
+  sentetik `havuz` ve `lto`, `KIMLIK_D0_EK_MAC` ayrıştırma / çakışma / çözüm, kalıcı Mac önekleri, PK-6c grupları, yamanın
+  sayıları + `git apply --check`). `tests/test_kimlik_ciftler.py` 14, `tests/test_pk6b_merdiven.py` geçti.
+- Mutasyon `scripts/measurement/mutation_specs_pk6c.json`: **13 / 13 öldü**, `git diff` temiz. Eski tanımlar:
+  `mutation_specs_kimlik_ciftler.json` 3 / 3 öldü; `mutation_specs_pk3.json`'ın `kimlik_ciftler.py`'ye bakan tek
+  mutantının `find` metni tekil (değişmedi).
+- **Yamalı kopyada doğrulama** (`git archive HEAD` → koşu kökünde `yama_dogrula/`, `patch -p1`; worktree'ye UYGULANMADI):
+  `test_p12a_on_ad_guveni.py` 5 / 5 (yeni `test_ayni_platform_satirlari_belgeyle_ayni_ve_esik_ustu` dahil),
+  `test_pk4_basvuru_kanali.py`, `test_pk1_basvuru_yontem_kapisi.py`, `test_pk6c_platform.py`: 75 geçti / 1 atlandı (kopyada
+  `.git` yok: `git apply --check` adımı atlandı). Yamalı kopyada üç mutant (dizgi alt sınırı, yayılım paydası, kaynak
+  belge yolu) **3 / 3 öldü**.
+
+## Sapmalar
+
+- **Ölçüm aracı onarımı (ayrı commit `0e6ccfde`):** tur 1'in Mac önekleri silinmiş köklere bakıyordu; `d0_veri`
+  bunları kalıcı köke çözüyor (dosyalar sha256 eşit kopyalar). Ölçüm davranışı değişmedi; onarımsız platform farklı
+  ürün çiftleri ölçülemiyordu.
+- **Klonlar:** V1'in tree dışı 8 ikilisi ve `tabB12/tree`, `tabB24/tree`, `tabB12/sqlite3` Dalga 0 kökünden APFS klonu
+  (ürün b6aceb9). Dayanak: küçük sınama (40 / 40 satır eşit) ve PK-6b hüküm 1. Yeni 11 koşu `urun-0b27481e` ile.
+- **Ön kayıttan önce bilinen sonuç:** Dalga 0'ın `surum_esli_platform` sayısı (B0) ve küçük sınamanın tree satırı
+  ön kayıttan önce biliniyordu (keşif diye yazıldı). Öbür beş grup ve LTO kolları ön kayıttan sonra ölçüldü.
+- **Ön kayıtta olmayan çözümleme:** derleyici ailesi karşılaştırması (B0 ↔ `platform_esli_gcc`, ürün çiftlerinde GCC ↔
+  Homebrew) ölçüm sonrası gözlem; `platform_esli_gcc` ek satır olarak ön kayıtlıydı (T8), "ana bulgu" yorumu değil.
+- `redis-benchmark` tabaka çiftleri (D12, U24) de koşuldu (ön kayıt §7'de vardı).
+- gnupg kullanılmadı (Debian ELF koşusu yok; derlemek bu paketin kapsamını aşardı).
+
+## Riskler
+
+- Ölçüm araştırma betiğiyle (`esle.py` noktaları; d0_olc), ürünün kanal çıktısıyla değil. PK-4'te ikisi ±%5 içinde
+  tutmuştu (H2); `platform_urun`'un tmux sayıları `naming_labels`'ın PK-4 satırlarıyla birebir aynı.
+- V1 Mac derlemeleri bizim derlememiz (Debian kaynağı + Debian yamaları, `-O2`); Homebrew'un gerçek yapılandırması
+  (ör. `-O3`, LTO) yalnız tmux / htop / coreutils'te. Program sayısı 7 ama coreutils (3 ikili, gnulib) ve redis (2 ikili)
+  havuzlanmış; tree'nin n'i küçük.
+- "Derleyici ailesi" bulgusu ölçüm sonrası ve sürüm eşli 4 programdan; ürün çiftlerinde etki küçük (~1 puan).
+  Doğrulanmadan bayrak ölçütü yapılmamalı.
+- LTO deneyi macOS'ta, 2 programla; GCC'nin Darwin LTO'su Linux'takinden (Ubuntu) farklı olabilir. Kol ve taban aynı
+  başvuruyu paylaşıyor (Newcombe bağımsızlık varsayar; aralık yaklaşık).
+- Sürüm tanıma 35 çiftte hatasız ama sqlite3, redis-cli ve Homebrew tmux okunamıyor: ürün bu programlarda `bilinmiyor`
+  diyor (sessiz yanlış yok).
+
 ## Bekleme (08:17)
 
 - Ghidra zinciri A (`ozet/isler_a.txt`, 11 iş, `ozet/kos_a.sh`, günlük `ozet/surucu_a.log`); kuyruk boştu. TAHMİNİ
