@@ -24,9 +24,16 @@ Sayılanlar (kol başına; ``--kol ad=kök`` birden çok verilirse ilki taban, �
 
 Çıktı ``<cikti>/b2i_<ad>.json`` (yalnız sayı); ad / dizgi dökümü yalnız ``--dokum`` ile (koşu kökü).
 
+``govde`` (B2I2 hüküm 1; yeniden oynatma, Ghidra yok): c_namer'ın her geçişinin (``src``,
+``src_iter<N>``) girdisi kök ağaçtan kurulur, gövde ayırıcısı (``c_namer.govde_olaylari``) kapalı ve
+``govde`` kipinde koşulur; olaylar ``tanim`` / sahte (``cagri_noktali_virgul``, ``girintili``,
+``diger``) diye sınıflanır; son gövdesi sahte kalan işlevin o geçişteki genel adı (strateji, DWARF
+gevşek doğruluk) ve yerel kayıt sayısı sayılır. Çıktı ``<cikti>/govde_<ad>.json``.
+
 Kullanım (worktree kökünden)::
 
     python scripts/arge/gerikurma/b2i_olc.py say --kol K=<kök> [--kol A=<kök>] --cikti <dizin> --ad <ad>
+    python scripts/arge/gerikurma/b2i_olc.py govde --kol <kök> --cikti <dizin> --ad <ad> [--dokum <dizin>]
 """
 from __future__ import annotations
 
@@ -306,9 +313,158 @@ def komut_say(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# B2I2: gövde ayırıcısı (``c_namer.govde_olaylari``) — sahte tanım sayımı (yeniden oynatma)
+# ---------------------------------------------------------------------------
+def govde_olay_sinifi(lines: list[str], bas: int, son: int) -> str:
+    """Bir gövde olayının sınıfı: ``tanim`` ya da sahte alt türü (B2I2 hüküm 1).
+
+    Tanım: imza satırı girintisiz ve kapanış satırında ``{`` var ya da sonraki boş olmayan satır
+    ``{`` ile başlıyor. Sahte: ``cagri_noktali_virgul`` (sonraki satır ``;``: çok satırlı çağrı),
+    ``girintili`` (imza satırı girintili, sonrası ``;`` değil), ``diger``.
+    """
+    sonraki = next((s.lstrip() for s in lines[son + 1:] if s.strip()), "")
+    if not lines[bas][:1].isspace() and ("{" in lines[son] or sonraki.startswith("{")):
+        return "tanim"
+    if "{" not in lines[son] and sonraki.startswith(";"):
+        return "cagri_noktali_virgul"
+    return "girintili" if lines[bas][:1].isspace() else "diger"
+
+
+def gecis_girdileri(ws: Path) -> list[tuple[str, list[Path]]]:
+    """c_namer geçişleri: (çıktı dizini adı, girdi dosyaları sıralı).
+
+    ``src``: ``deobfuscated/decompiled`` (yoksa Ghidra ham çıktısı); ``src_iter<N>``: önceki
+    yinelemenin son dizininden (``typed`` / ``typed_iter<N-1>``) yalnız ``src_iter<N>``'de yazılan
+    dosyalar (artımlı yineleme; ``_feedback_naming``'in seçimi).
+    """
+    rec = Path(ws) / "reconstructed"
+    g0 = Path(ws) / "deobfuscated" / "decompiled"
+    if not g0.is_dir():
+        g0 = Path(ws) / "static" / "ghidra_output" / "decompiled"
+    r = [("src", sorted(g0.glob("*.c")))]
+    n = 1
+    while (rec / f"src_iter{n}").is_dir():
+        onceki = rec / ("typed" if n == 1 else f"typed_iter{n - 1}")
+        adlar = {p.name for p in (rec / f"src_iter{n}").glob("*.c")}
+        r.append((f"src_iter{n}", sorted(p for p in onceki.glob("*.c") if p.name in adlar)))
+        n += 1
+    return r
+
+
+def gecis_govde_say(dosyalar: list[Path], adlar: list[str], govde: bool) -> dict:
+    """Bir geçişin gövde olayları → sınıf sayıları, son gövdesi sahte olan adlar, üstüne yazılanlar."""
+    from karadul.reconstruction.aho_replacer import AhoFinder
+    from karadul.reconstruction.c_namer import govde_olaylari
+    finder = AhoFinder(adlar) if adlar else None
+    c = collections.Counter()
+    son_sinif: dict[str, str] = {}
+    ust_yazilan: set[str] = set()
+    sahte_ornek: dict[str, dict] = {}
+    for p in dosyalar:
+        metin = p.read_text(encoding="utf-8", errors="replace")
+        lines = metin.split("\n")
+        olaylar = govde_olaylari(metin, finder, govde)
+        if not any(govde_olay_sinifi(lines, b, s) == "tanim" for _a, _g, b, s in olaylar):
+            c["dosya:tanimsiz"] += 1
+        for ad, _g, b, s in olaylar:
+            sinif = govde_olay_sinifi(lines, b, s)
+            c[f"olay:{sinif}"] += 1
+            if sinif != "tanim":
+                if son_sinif.get(ad) == "tanim":
+                    ust_yazilan.add(ad)
+                sahte_ornek[ad] = {"dosya": p.name, "satir": b + 1, "sinif": sinif}
+            son_sinif[ad] = sinif
+    c["dosya"] = len(dosyalar)
+    sahte = {a: sahte_ornek[a] for a, s in son_sinif.items() if s != "tanim"}
+    return {"sayim": c, "sahte": sahte, "ust_yazilan": ust_yazilan}
+
+
+def kol_govde(anahtar: str, kok: Path, dwarf: dict | None, ofset: int, gevsek, dokum: list | None) -> dict:
+    ws = AB.calisma_alani(kok, anahtar)
+    if ws is None:
+        return {"durum": "kol_yok"}
+    fj = _json(ws / "static" / "ghidra_functions.json") or _json(
+        ws / "static" / "ghidra_output" / "functions.json") or {}
+    adlar = [str(f.get("name")) for f in fj.get("functions") or [] if f.get("name")]
+    c = collections.Counter()
+    for gecis, dosyalar in gecis_girdileri(ws):
+        for kip, govde in (("kapali", False), ("govde", True)):
+            r = gecis_govde_say(dosyalar, adlar, govde)
+            for k, n in r["sayim"].items():
+                c[f"{kip}:{gecis}:{k}"] += n
+            c[f"{kip}:{gecis}:sahte_kalan"] += len(r["sahte"])
+            c[f"{kip}:{gecis}:sahte_ust_yazdi"] += len(r["ust_yazilan"] & set(r["sahte"]))
+            if kip != "kapali":
+                continue
+            prov = _json(ws / "reconstructed" / gecis / "naming_provenance.json") or {}
+            g = prov.get("global") or {}
+            pf = prov.get("per_function") or {}
+            islenen = {p.stem for p in dosyalar}
+            for ad, ornek in sorted(r["sahte"].items()):
+                c[f"{kip}:{gecis}:sahte:tanim_dosyasi_" + ("islendi" if ad in islenen else "islenmedi")] += 1
+                rec = g.get(ad)
+                if rec and rec.get("new_name"):
+                    st = f"{rec.get('strategy')}/{rec.get('sub_channel') or '-'}"
+                    c[f"{kip}:{gecis}:sahte_ad:{st}"] += 1
+                    m = _FUN.match(ad)
+                    fn = dwarf.get(int(m.group(1), 16) - ofset) if (dwarf is not None and m) else None
+                    if fn and fn.get("ad"):
+                        d = bool(gevsek(str(rec.get("new_name")), [fn["ad"]]))
+                        c[f"{kip}:{gecis}:sahte_ad:eslendi"] += 1
+                        c[f"{kip}:{gecis}:sahte_ad:dogru"] += int(d)
+                yerel = pf.get(ad) or {}
+                if yerel:
+                    c[f"{kip}:{gecis}:sahte_yerel_kayit"] += len(yerel)
+                if dokum is not None:
+                    dokum.append({"ikili": anahtar, "gecis": gecis, "islev": ad, **ornek,
+                                  "genel_ad": (rec or {}).get("new_name"),
+                                  "strateji": (rec or {}).get("strategy"), "yerel_kayit": len(yerel)})
+    return {"durum": "tamam", "sayim": dict(sorted(c.items()))}
+
+
+def komut_govde(args) -> int:
+    gevsek, _tam = AB.ad_olcutleri()
+    kok = Path(args.kol).expanduser()
+    esleme = _json(AB.DBGSYM_ESLEME) or {}
+    dokum: list | None = [] if args.dokum else None
+    sonuc: dict = {"ikili": {}, "toplam": collections.Counter()}
+    for anahtar in args.yalniz or AB.S8:
+        dwarf, ofset = None, 0
+        if anahtar in esleme:
+            dwarf = AB.dwarf_yukle(Path(esleme[anahtar]["debug"]))
+            v0 = AB.kol_oku(kok, anahtar)
+            adresler = {int(s["a"], 16) for s in (v0 or {}).get("pcode", []) if s.get("a")}
+            ofset = max((0, 0x100000), key=lambda o: sum(1 for a in dwarf if a + o in adresler))
+        s = kol_govde(anahtar, kok, dwarf, ofset, gevsek, dokum)
+        sonuc["ikili"][anahtar] = s
+        sonuc["toplam"].update(s.get("sayim") or {})
+        print(anahtar, json.dumps({k: v for k, v in (s.get("sayim") or {}).items()
+                                   if "sahte" in k or "olay:" in k}, ensure_ascii=False))
+    sonuc["toplam"] = dict(sorted(sonuc["toplam"].items()))
+    cikti = AB.cikti_koku(args.cikti)
+    cikti.mkdir(parents=True, exist_ok=True)
+    (cikti / f"govde_{args.ad}.json").write_text(
+        json.dumps(sonuc, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    if dokum is not None:
+        d = AB.cikti_koku(args.dokum)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"govde_{args.ad}_dokum.json").write_text(json.dumps(dokum, ensure_ascii=False, indent=0) + "\n",
+                                                       encoding="utf-8")
+    print("TOPLAM", json.dumps(sonuc["toplam"], ensure_ascii=False))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     alt = p.add_subparsers(dest="komut", required=True)
+    g = alt.add_parser("govde", help="B2I2: gövde ayırıcısının sahte tanımları (yeniden oynatma)")
+    g.add_argument("--kol", required=True, help="S8 kökü")
+    g.add_argument("--cikti", type=Path, required=True)
+    g.add_argument("--ad", required=True)
+    g.add_argument("--yalniz", action="append")
+    g.add_argument("--dokum", type=Path)
+    g.set_defaults(fn=komut_govde)
     q = alt.add_parser("say")
     q.add_argument("--kol", action="append", required=True, help="ad=<kök>; ilki taban")
     q.add_argument("--cikti", type=Path, required=True)

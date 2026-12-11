@@ -52,3 +52,33 @@ def test_tanim_ve_cagrilar_i3():
     assert "yorum_icinde" not in cagri
     urun = {"screen_reflow": "candidates:x", "helper_ok": "mappings:y", "args_copy": "c_namer:z"}
     assert B.i3_adlari(urun, tanim, cagri) == {"screen_reflow": "candidates:x"}
+
+
+# --- B2I2: gövde ayırıcısı sayımı (``govde`` alt komutu) ------------------------------------------
+def test_govde_olay_sinifi():
+    tanim = ["void f(int a)", "", "{", "}"]
+    assert B.govde_olay_sinifi(tanim, 0, 0) == "tanim"
+    assert B.govde_olay_sinifi(["int f(int a) {", "}"], 0, 0) == "tanim"
+    cagri = ["  f(a,", "    b)", "  ;"]
+    assert B.govde_olay_sinifi(cagri, 0, 1) == "cagri_noktali_virgul"
+    assert B.govde_olay_sinifi(["  f(a)", "  x = 1;"], 0, 0) == "girintili"
+    assert B.govde_olay_sinifi(["f(a)", "x = 1;"], 0, 0) == "diger"
+
+
+def test_gecis_girdileri_ve_say(tmp_path):
+    ws = tmp_path / "ws"
+    (ws / "deobfuscated" / "decompiled").mkdir(parents=True)
+    rec = ws / "reconstructed"
+    for d in ("typed", "src_iter1"):
+        (rec / d).mkdir(parents=True)
+    (ws / "deobfuscated" / "decompiled" / "FUN_1.c").write_text("void FUN_1(int a)\n\n{\n}\n")
+    (rec / "typed" / "FUN_1.c").write_text("void ad_bir(int a)\n\n{\n  FUN_2(a,\n        a)\n  ;\n}\n")
+    (rec / "typed" / "FUN_3.c").write_text("void FUN_3(void)\n\n{\n}\n")
+    (rec / "src_iter1" / "FUN_1.c").write_text("")
+    g = B.gecis_girdileri(ws)
+    assert [(a, [p.name for p in d]) for a, d in g] == [("src", ["FUN_1.c"]), ("src_iter1", ["FUN_1.c"])]
+    kapali = B.gecis_govde_say(g[1][1], ["FUN_1", "FUN_2", "FUN_3"], False)
+    assert kapali["sayim"]["olay:cagri_noktali_virgul"] == 1 and kapali["sayim"]["dosya:tanimsiz"] == 1
+    assert set(kapali["sahte"]) == {"FUN_2"}
+    acik = B.gecis_govde_say(g[1][1], ["FUN_1", "FUN_2", "FUN_3"], True)
+    assert acik["sahte"] == {} and acik["sayim"]["dosya:tanimsiz"] == 1
