@@ -162,6 +162,13 @@ def _platform_tabaka(kok: str) -> list[tuple[str, str]]:
     """Tabaka B ikilisi (sorgu) ↔ aynı ikilinin macOS clang V1 derlemesi (başvuru)."""
     return [(kok + d[len("debian"):], f"v1clang/{b}") for _, b, d in V1_IKILILERI]
 
+
+# PK-6c ek ön kaydı (2026-12-11, ölçümden önce; ``PK-6c_on_kayit.md`` §8): derleyici ailesi gözleminin sınaması.
+# Basamak 1'in sorguları, başvuru macOS GCC 16 (V1) — ``platform_d12`` / ``platform_u24``'ün GCC karşılığı.
+def _platform_tabaka_gcc(kok: str) -> list[tuple[str, str]]:
+    """Tabaka B ikilisi (sorgu) ↔ aynı ikilinin macOS GCC 16 V1 derlemesi (başvuru)."""
+    return [(kok + d[len("debian"):], f"v1gcc/{b}") for _, b, d in V1_IKILILERI]
+
 # Ölçülemeyen gruplar: ad → neden (ölçüm "veri yok" yazar; 0 yazılmaz)
 VERI_YOK = {
     "iyilestirme": "tabaka C (ÖLÇÜ P-Ö6, clang iyileştirme merdiveni) yok; Dalga 2'de üretilecek",
@@ -193,6 +200,8 @@ _HESAPLI_GRUPLAR: dict[str, Callable[[], list[tuple[str, str]]]] = {
     "platform_esli_gcc": lambda: [(d, f"v1gcc/{b}") for _, b, d in V1_IKILILERI],
     "platform_d12": lambda: _platform_tabaka("tabB12"),
     "platform_u24": lambda: _platform_tabaka("tabB24"),
+    "platform_d12_gcc": lambda: _platform_tabaka_gcc("tabB12"),
+    "platform_u24_gcc": lambda: _platform_tabaka_gcc("tabB24"),
     "lto_taban": lambda: [(f"v1gcc/{b}", f"v1clang/{b}") for b, _ in PK6C_LTO_IKILILERI],
     "lto_gcc": lambda: [(f"lto_gcc/{b}", f"v1clang/{b}") for b, _ in PK6C_LTO_IKILILERI],
     "lto_clang": lambda: [(f"lto_clang/{b}", f"v1gcc/{b}") for b, _ in PK6C_LTO_IKILILERI],
